@@ -115,6 +115,15 @@
       "chargeLean": 30,
       "armsBack": 65
     },
+    "KhornesContempt": {
+      "cooldown": 12,
+      "windup": 0.25,
+      "damage": 6,
+      "range": 5,
+      "arcDegrees": 60,
+      "silenceDuration": 1.25,
+      "energyPerHit": 8
+    },
     "Maim": {
       "cooldown": 7,
       "damage": 8,

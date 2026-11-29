@@ -91,8 +91,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 175
   team: 1
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!114 &581284450209026953
 MonoBehaviour:
   m_ObjectHideFlags: 0

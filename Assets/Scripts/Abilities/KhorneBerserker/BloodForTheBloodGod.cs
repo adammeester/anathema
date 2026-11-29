@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Anathema.Abilities.KhorneBerserker
 {
-    // Ultimate (R): Blood for the Blood God! Costs a full energy bar. The Berserker roars and braces for three quarters of a second
+    // Ultimate (F): Blood for the Blood God! Costs a full energy bar. The Berserker roars and braces for three quarters of a second
     // (rooted, with a ground telegraph of the charge lane that follows the aim and fills as the wind-up builds), then
     // charges a long way forward along the aim direction, tearing a blood fissure into the ground behind him. Every
     // enemy he passes through takes heavy damage once, is stunned and starts Bleeding (same as the axe toss).
@@ -68,10 +68,10 @@ namespace Anathema.Abilities.KhorneBerserker
         // Skullthrone's Favour makes the ultimate cheaper.
         float Cost => energyCost * (Anathema.Upgrades.UpgradeState.Has(gameObject, BerserkerUpgrade.SkullthroneFavour) ? BerserkerUpgrade.SkullthroneCostScale : 1f);
 
-        public override string DisplayName => "Blood God";
+        public override string DisplayName => "Blood for the Blood God";
         public override float MovementRange => chargeDistance;
         public override bool EscapesCasket => false; // an ultimate, not a dedicated movement ability
-        public override string KeyLabel => "R";
+        public override string KeyLabel => "F";
 
         // The HUD greys the slot out until the bar is full.
         public override bool Available => energy != null && energy.Current >= Cost
@@ -173,7 +173,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
         protected override bool IsTriggered()
         {
-            return Input.GetKeyDown(KeyCode.R) && energy != null && energy.Current >= Cost;
+            return Input.GetKeyDown(KeyCode.F) && energy != null && energy.Current >= Cost;
         }
 
         protected override void Activate()

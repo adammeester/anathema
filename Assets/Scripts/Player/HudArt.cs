@@ -33,6 +33,7 @@ namespace Anathema.Player
         public float BarK { get; private set; }  // pixels per design unit for bar art
 
         public Art SlotFrame, SlotRing, SlotDisc, SlotMask, Gem;
+        public Art UltFrame, UltGlow; // the ultimate slot's extra gilded ring, and the soft halo behind it when ready
         public Art BarFrameLeft, BarFrameRight, BarMask, BarSheen, EmblemArt;
         public Texture2D Pill; // key-label plate, in screen pixels; drawn three-sliced (caps + stretched middle)
 
@@ -45,6 +46,8 @@ namespace Anathema.Player
             a.SlotDisc = Bake(PaintSlotDisc(slotK));
             a.SlotMask = Bake(PaintSlotMask(slotK));
             a.Gem = Bake(PaintGem(slotK));
+            a.UltFrame = Bake(PaintUltFrame(slotK));
+            a.UltGlow = Bake(PaintUltGlow(slotK));
             a.BarFrameLeft = Bake(PaintBarFrame(barK, barDesignWidth, true));
             a.BarFrameRight = Bake(PaintBarFrame(barK, barDesignWidth, false));
             a.BarMask = Bake(PaintBarMask(barK, barDesignWidth, false));
@@ -69,7 +72,7 @@ namespace Anathema.Player
 
         public void Dispose()
         {
-            foreach (var t in new[] { SlotFrame.Tex, SlotRing.Tex, SlotDisc.Tex, SlotMask.Tex, Gem.Tex, BarFrameLeft.Tex,
+            foreach (var t in new[] { SlotFrame.Tex, SlotRing.Tex, SlotDisc.Tex, SlotMask.Tex, Gem.Tex, UltFrame.Tex, UltGlow.Tex, BarFrameLeft.Tex,
                          BarFrameRight.Tex, BarMask.Tex, BarSheen.Tex, EmblemArt.Tex, Pill })
                 if (t != null) UnityEngine.Object.Destroy(t);
         }
@@ -161,6 +164,43 @@ namespace Anathema.Player
         {
             var c = new Canvas(new Rect(-88f, -88f, 176f, 176f), k);
             c.Circle(V(0, 0), SlotRadius, Color.white);
+            return c;
+        }
+
+        // The ultimate's extra ring, drawn under the normal slot frame: a gilded band just outside the iron rim, with
+        // short iron spikes left and right and four studs on the diagonals. The frame's top spike and skull sit over it.
+        public static Canvas PaintUltFrame(float k)
+        {
+            var c = new Canvas(new Rect(-100f, -100f, 200f, 200f), k);
+            Color gild = Hex(0xb8892f), gildLight = Hex(0xf0cd7a, 0.6f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                c.Poly(new[] { V(side * 76, -8), V(side * 96, 0), V(side * 76, 8) }, Iron, IronDark, 2f);
+                c.Poly(new[] { V(side * 78, -3.5f), V(side * 90, 0), V(side * 78, 3.5f) }, SpikeInner);
+            }
+            c.Ring(V(0, 0), 75f, 8f, Edge);
+            c.Ring(V(0, 0), 75f, 5f, gild);
+            c.Ring(V(0, 0), 76.6f, 1f, gildLight);
+            c.Ring(V(0, 0), 72.8f, 1f, BrassDark);
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = (45f + 90f * i) * Mathf.Deg2Rad;
+                c.Circle(V(MathF.Cos(ang) * 75f, MathF.Sin(ang) * 75f), 3.2f, Rivet, IronDark, 1f);
+            }
+            return c;
+        }
+
+        // Soft white halo around the ultimate's frame (tinted with the character's accent when drawn).
+        public static Canvas PaintUltGlow(float k)
+        {
+            var c = new Canvas(new Rect(-110f, -110f, 220f, 220f), k);
+            const float inner = 64f, outer = 106f;
+            c.Fill(p => Sdf.Circle(p, Vector2.zero, outer), Circ(Vector2.zero, outer), p =>
+            {
+                float t = Mathf.Clamp01((p.magnitude - inner) / (outer - inner));
+                float a = (1f - t) * (1f - t);
+                return new Color(1f, 1f, 1f, a);
+            });
             return c;
         }
 

@@ -24,6 +24,8 @@ namespace Anathema.Combat
         readonly System.Collections.Generic.List<Transform> dividers = new System.Collections.Generic.List<Transform>();
         float builtMax = -1f;
 
+        public float Height => height;
+
         public void Configure(float barHeight)
         {
             height = barHeight;

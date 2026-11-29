@@ -14,6 +14,8 @@ namespace Anathema.Player
         // Layout, in 1080p pixels.
         const float SlotSize = 92f;
         const float SlotGap = 28f;   // room for the round frames' brass rims
+        const float UltGap = 16f;    // extra room either side of the ultimate's gilded ring and side spikes
+        const float UltFlashTime = 0.6f;
         const float BarWidth = 380f;
         const float BarHeight = 50f;
         const float BarGap = 44f;    // room for the bar frame and the slot rim beside it
@@ -48,7 +50,10 @@ namespace Anathema.Player
         {
             health = GetComponent<Health>();
             energy = GetComponent<Energy>();
-            abilities = System.Array.FindAll(GetComponents<Ability>(), a => a.ShownOnBar);
+            // Keep component order, but the ultimate always goes last on the bar.
+            var shown = System.Array.FindAll(GetComponents<Ability>(), a => a.ShownOnBar);
+            abilities = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(
+                System.Array.FindAll(shown, a => !a.IsUltimate), System.Array.FindAll(shown, a => a.IsUltimate)));
 
             pixel = new Texture2D(1, 1);
             pixel.SetPixel(0, 0, Color.white);
@@ -70,8 +75,9 @@ namespace Anathema.Player
             EnsureArt();
 
             int count = abilities.Length;
-            float slot = SlotSize * scale, gap = SlotGap * scale;
-            float abilityWidth = count > 0 ? count * slot + (count - 1) * gap : 0f;
+            float slot = SlotSize * scale, gap = SlotGap * scale, ultGap = UltGap * scale;
+            int ults = System.Array.FindAll(abilities, a => a.IsUltimate).Length;
+            float abilityWidth = count > 0 ? count * slot + (count - 1) * gap + ults * 2f * ultGap : 0f;
             float centerX = Screen.width * 0.5f;
             float bottom = Screen.height - BottomMargin * scale;
             float barW = BarWidth * scale, barH = BarHeight * scale, barGap = BarGap * scale;
@@ -94,12 +100,20 @@ namespace Anathema.Player
             Ability hovered = null;
             Rect hoveredSlot = default;
             bool canHover = MouseAim.AltHeld && Cursor.visible;
-            foreach (Ability ability in abilities)
+            // Slot positions first, so the ultimate's halo can go down before any frame (it spills past its neighbour's).
+            var rects = new Rect[count];
+            for (int i = 0; i < count; i++)
             {
-                var r = new Rect(x, slotY, slot, slot);
-                DrawSlot(r, ability);
-                if (canHover && r.Contains(Event.current.mousePosition)) { hovered = ability; hoveredSlot = r; }
-                x += slot + gap;
+                if (abilities[i].IsUltimate) x += ultGap;
+                rects[i] = new Rect(x, slotY, slot, slot);
+                x += slot + gap + (abilities[i].IsUltimate ? ultGap : 0f);
+            }
+            for (int i = 0; i < count; i++)
+                if (abilities[i].IsUltimate) DrawUltGlow(rects[i], abilities[i]);
+            for (int i = 0; i < count; i++)
+            {
+                DrawSlot(rects[i], abilities[i]);
+                if (canHover && rects[i].Contains(Event.current.mousePosition)) { hovered = abilities[i]; hoveredSlot = rects[i]; }
             }
 
             DrawPassives(centerX, slotY, abilityWidth);
@@ -612,6 +626,7 @@ namespace Anathema.Player
             // The frame on top: its brass dulls while the ability isn't ready, and the inner ring carries the
             // character's colour (blue for a lit EX).
             bool bright = exLit || (ready && !exDim);
+            if (ability.IsUltimate) DrawArt(art.UltFrame, c, k, bright ? Color.white : new Color(0.55f, 0.53f, 0.50f, 1f));
             DrawArt(art.SlotFrame, c, k, bright ? Color.white : new Color(0.62f, 0.60f, 0.58f, 1f));
             Color ring = exLit ? EnergyColor : accent;
             DrawArt(art.SlotRing, c, k, new Color(ring.r, ring.g, ring.b, bright ? 0.9f : 0.4f));
@@ -639,6 +654,34 @@ namespace Anathema.Player
                 bool affordable = energy != null && energy.Current >= ability.ExCost;
                 DrawText(new Rect(r.x, r.y + 2f * scale, r.width, 22f * scale), $"EX {Mathf.CeilToInt(ability.ExCost)}",
                     Mathf.RoundToInt(16f * scale), FontStyle.Bold, affordable ? EnergyColor : new Color(EnergyColor.r, EnergyColor.g, EnergyColor.b, 0.5f));
+            }
+        }
+
+        // The ultimate's halo, in the character's colour. When it comes up it flares once (a bright ring swelling outward
+        // and fading), then settles into a slow, soft pulse for as long as it stays ready. Hidden while EX mode greys it out.
+        bool ultWasReady = true; // no flare for an ultimate that is already up when the HUD appears
+        float ultReadyAt = -10f;
+
+        void DrawUltGlow(Rect r, Ability ability)
+        {
+            bool exDim = Input.GetKey(KeyCode.LeftShift) && ability.ExCost <= 0f && ability.ExSibling == null;
+            bool ready = ability.CooldownNormalized <= 0f && !ability.IsCasting && ability.Available;
+            if (ready && !ultWasReady) ultReadyAt = Time.time;
+            ultWasReady = ready;
+            if (!ready || exDim) return;
+
+            float k = art.SlotK;
+            Vector2 c = r.center;
+            float pulse = 0.32f + 0.14f * Mathf.Sin((Time.time - ultReadyAt) * 2.4f);
+            DrawArt(art.UltGlow, c, k, new Color(accent.r, accent.g, accent.b, pulse));
+
+            float t = (Time.time - ultReadyAt) / UltFlashTime;
+            if (t < 1f)
+            {
+                Color previous = GUI.color;
+                GUI.color = new Color(Mathf.Lerp(1f, accent.r, t), Mathf.Lerp(1f, accent.g, t), Mathf.Lerp(1f, accent.b, t), (1f - t) * (1f - t));
+                GUI.DrawTexture(ArtRect(art.UltGlow, c, k * (1f + 0.35f * t)), art.UltGlow.Tex); // stretched as it swells
+                GUI.color = previous;
             }
         }
 

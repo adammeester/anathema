@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-55 -55 110 110">
+<defs>
+<radialGradient id="bg" cx="0" cy="-6" r="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a1e16"/><stop offset="1" stop-color="#060403"/></radialGradient>
+<radialGradient id="glow" cx="0" cy="0" r="1"><stop offset="0" stop-color="#ff5238" stop-opacity="0.5"/><stop offset="1" stop-color="#ff5238" stop-opacity="0"/></radialGradient>
+<radialGradient id="warp" cx="0" cy="0" r="1"><stop offset="0" stop-color="#9a6aff" stop-opacity="0.55"/><stop offset="1" stop-color="#9a6aff" stop-opacity="0"/></radialGradient>
+<linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="-20" y1="10" x2="20" y2="50"><stop offset="0" stop-color="#e3b862"/><stop offset="1" stop-color="#5e4014"/></linearGradient>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+<clipPath id="disc"><circle r="55"/></clipPath>
+</defs>
+<g clip-path="url(#disc)">
+<circle r="55" fill="url(#bg)"/>
+<g fill="#000" opacity="0.3"><circle cx="-34" cy="-30" r="9"/><circle cx="36" cy="26" r="11"/><circle cx="-38" cy="20" r="7"/></g>
+<circle cy="10" r="44" fill="url(#glow)"/>
+<!-- the warp sigil being shouted down -->
+<circle cy="-38" r="16" fill="url(#warp)"/>
+<path d="M-14,-38 Q0,-48 14,-38 Q0,-28 -14,-38 Z" fill="#2a1a4a" stroke="#b090ff" stroke-width="1.6"/>
+<circle cy="-38" r="3.6" fill="#d8c4ff"/>
+<polyline points="2,-49 -2,-42 3,-37 -2,-31" fill="none" stroke="#060403" stroke-width="2.4"/>
+<g fill="#b090ff" opacity="0.85"><path d="M17,-45 L22,-47 L20,-42 Z"/><path d="M-18,-44 L-23,-45 L-20,-40 Z"/><path d="M15,-31 L19,-28 L14,-27 Z"/></g>
+<!-- the roar: a 60 degree cone of fury -->
+<g fill="none" stroke="#ff3a1a" stroke-linecap="round" opacity="0.5" filter="url(#soft)">
+<path d="M-12,5.2 A24 24 0 0 1 12,5.2" stroke-width="7"/>
+<path d="M-19,-6.9 A38 38 0 0 1 19,-6.9" stroke-width="6"/>
+<path d="M-26,-19 A52 52 0 0 1 26,-19" stroke-width="5"/>
+</g>
+<g fill="none" stroke="#c4161c" stroke-linecap="round">
+<path d="M-12,5.2 A24 24 0 0 1 12,5.2" stroke-width="4.5"/>
+<path d="M-19,-6.9 A38 38 0 0 1 19,-6.9" stroke-width="3.6"/>
+<path d="M-26,-19 A52 52 0 0 1 26,-19" stroke-width="2.8"/>
+</g>
+<g fill="none" stroke="#ffb070" stroke-width="1" stroke-linecap="round" opacity="0.8">
+<path d="M-9,3.5 A24 24 0 0 1 9,3.5"/>
+<path d="M-15,-8.6 A38 38 0 0 1 15,-8.6"/>
+</g>
+<!-- the open, fanged maw -->
+<path d="M-20,26 Q0,16 20,26 L20,32 Q0,44 -20,32 Z" fill="#3a0404"/>
+<ellipse cy="30" rx="13" ry="5" fill="#ff3a1a" opacity="0.55" filter="url(#soft)"/>
+<g fill="#e8e0cc" stroke="#2a1a08" stroke-width="0.6">
+<path d="M-16,24.8 L-12,23.6 L-13.6,29.5 Z"/><path d="M-9,22.9 L-5,22 L-6.8,28 Z"/><path d="M-2,21.2 L2,21.2 L0,27.5 Z"/><path d="M5,22 L9,22.9 L6.8,28 Z"/><path d="M12,23.6 L16,24.8 L13.6,29.5 Z"/>
+<path d="M-15,34.2 L-11,35.8 L-13.4,29.8 Z"/><path d="M-6,37.2 L-2,37.9 L-4,31.8 Z"/><path d="M2,37.9 L6,37.2 L4,31.8 Z"/><path d="M11,35.8 L15,34.2 L13.4,29.8 Z"/>
+</g>
+<path d="M-24,22 Q0,8 24,22 L20,26 Q0,16 -20,26 Z" fill="url(#brass)" stroke="#2a1a08" stroke-width="1.4"/>
+<path d="M-20,32 Q0,44 20,32 L24,36 Q0,52 -24,36 Z" fill="url(#brass)" stroke="#2a1a08" stroke-width="1.4"/>
+<path d="M-18,20 Q0,11 18,20" fill="none" stroke="#fff0c8" stroke-width="0.9" opacity="0.6"/>
+<g fill="#7a0c0c"><circle cx="-9" cy="44" r="1.6"/><circle cx="6" cy="46" r="1.4"/></g>
+<g fill="#ff8a3a"><circle cx="-34" cy="-14" r="1.2"/><circle cx="36" cy="-8" r="1.1"/><circle cx="-30" cy="6" r="1"/></g>
+</g>
+</svg>

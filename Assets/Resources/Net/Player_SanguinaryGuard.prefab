@@ -18,12 +18,14 @@ GameObject:
   - component: {fileID: 886568315405272477}
   - component: {fileID: 158481303312481996}
   - component: {fileID: 4223919388478631790}
-  - component: {fileID: 7800582536862560870}
+  - component: {fileID: 1590151329502954364}
   - component: {fileID: 2817982307309857896}
   - component: {fileID: 1138671391898980804}
   - component: {fileID: 7688133109226877958}
+  - component: {fileID: 5813421106447044391}
   - component: {fileID: 3798672095062849671}
   - component: {fileID: 854745230867917883}
+  - component: {fileID: 1717275057727649140}
   - component: {fileID: 5416047828095913967}
   - component: {fileID: 1031015433345459284}
   - component: {fileID: 8140757202978619340}
@@ -91,8 +93,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 170
   team: 1
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!114 &4372608627072222045
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -195,8 +195,6 @@ MonoBehaviour:
   windupDuration: 0.12
   swingDuration: 0.12
   recoverDuration: 0.2
-  healPerSwing: 5
-  healRange: 10
   energyPerHit: 6
   arcWindup: 0.25
   arcSpinDuration: 0.3
@@ -205,15 +203,18 @@ MonoBehaviour:
   arcDamage: 28
   arcSlow: 0.3
   arcSlowDuration: 1
+  arcLifesteal: 0.8
+  arcBloodReturn: 0.5
   arcHealShare: 0.4
   arcHealRadius: 6
   arcEnergyPerHit: 10
   arcSpinDegrees: 450
   ascendedCooldown: 0.9
+  ascendedChaliceRefund: 0.25
   spineTwist: 35
   armRaise: 80
   crouchLean: 22
---- !u!114 &7800582536862560870
+--- !u!114 &1590151329502954364
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -222,18 +223,21 @@ MonoBehaviour:
   m_GameObject: {fileID: 8514441806224832320}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe97218ab1cb2f34ab28205ff659525f, type: 3}
+  m_Script: {fileID: 11500000, guid: 5e66081bb2794c64d86c7c5c924e5dda, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.SanguineLunge
-  cooldown: 6
-  dashDistance: 4
-  dashDuration: 0.16
-  damage: 10
-  range: 2.4
-  arcDegrees: 60
-  allyHeal: 12
-  allyHealRadius: 4
-  energyPerHit: 8
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.BloodTransfusion
+  cooldown: 4
+  cost: 12
+  heal: 22
+  range: 12
+  projectileSpeed: 20
+  projectileRadius: 0.45
+  muzzleHeight: 1.4
+  muzzleForward: 0.6
+  windup: 0.3
+  enemyHitDamage: 1
+  bleedPerSecond: 3
+  bleedSeconds: 3
 --- !u!114 &2817982307309857896
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247,17 +251,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.JumpPackDescent
   cooldown: 10
-  range: 8
-  flightDuration: 0.45
-  apexHeight: 2.2
-  landingRadius: 2.5
-  damage: 10
-  knockbackDistance: 2
-  knockbackDuration: 0.25
-  allyHeal: 12
-  barrier: 10
-  barrierSeconds: 2
+  range: 12
+  spoolDuration: 0.55
+  flightDuration: 0.7
+  apexHeight: 4
+  landingRadius: 2.8
+  damage: 12
+  slow: 0.4
+  slowDuration: 1.5
+  crackSeconds: 3
   energyPerHit: 8
+  landingArmor: 0.3
+  landingArmorSeconds: 1.5
 --- !u!114 &1138671391898980804
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -270,15 +275,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 887da16876edf734e986f35adc806238, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.ChaliceOffering
-  cooldown: 12
+  cooldown: 1
   radius: 4
-  heal: 16
+  cost: 15
+  heal: 20
   bonusPerEnemy: 0.5
   maxBonusEnemies: 2
+  bonusRadius: 5
   exEnergyCost: 35
-  exHeal: 30
-  exRange: 10
-  exPickRadius: 4
+  exRadius: 4
+  exDamage: 18
+  exMinDamage: 6
+  exLifesteal: 0.8
+  rechargeTime: 12
 --- !u!114 &7688133109226877958
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -299,11 +308,36 @@ MonoBehaviour:
   poseBlendTime: 0.1
   glowScale: 1.06
   glowColor: {r: 0.3, g: 0.6, b: 1, a: 0.4}
-  riposteDamage: 8
-  riposteRange: 3.5
-  heal: 15
-  healRange: 8
   energyGain: 10
+  chaliceRefund: 0.5
+--- !u!114 &5813421106447044391
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8514441806224832320}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccc62808dbd30084fb37ce4a5c0571de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.CrimsonRush
+  cooldown: 13
+  windup: 0.2
+  distance: 6
+  duration: 0.22
+  hitRadius: 1.1
+  damage: 14
+  stun: 1.2
+  energyPerHit: 10
+  exEnergyCost: 50
+  exWindup: 0.25
+  exRange: 10
+  exSpeed: 24
+  exRadius: 0.5
+  exDamage: 10
+  exStun: 1.5
+  exReturnTime: 0.6
 --- !u!114 &3798672095062849671
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,6 +362,9 @@ MonoBehaviour:
   knockbackDistance: 2
   knockbackDuration: 0.3
   ascendDuration: 5
+  wingSpread: 28
+  wingBeat: 8
+  motesPerSecond: 14
 --- !u!114 &854745230867917883
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -343,9 +380,30 @@ MonoBehaviour:
   maxVitae: 100
   frontlineRadius: 3
   frontlineBonus: 1.5
-  drainDelay: 3
-  drainPerSecond: 6
+  drainDelay: 5
+  drainPerSecond: 4
   fullExposure: 0.1
+  perHealthPaid: 1
+  spilledPerDamage: 0.5
+  spilledRadius: 4
+--- !u!114 &1717275057727649140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8514441806224832320}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4989d8ddb420ecc4ab52f00a3d4fca56, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.RedThirst
+  threshold: 0.2
+  moveSpeedBonus: 0.2
+  attackSpeedBonus: 0.3
+  slamDamageBonus: 0.5
+  vitaePerDamage: 2
+  vapourPerSecond: 10
 --- !u!114 &5416047828095913967
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -444,47 +502,47 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8769941093405437848}
     m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalRotation.w
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalRotation.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - target: {fileID: 919132149155446097, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
@@ -492,13 +550,13 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
       insertIndex: -1
       addedObject: {fileID: 43932300489628417}
-  m_SourcePrefab: {fileID: 100100000, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+  m_SourcePrefab: {fileID: 100100000, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
 --- !u!1 &7186380681301083174 stripped
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
   m_PrefabInstance: {fileID: 8032819705811270007}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &43932300489628417
@@ -529,6 +587,6 @@ MonoBehaviour:
   coatSway: 14
 --- !u!4 &7561815950914100892 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 95f109ea98aa9b34f93754752aad2fef, type: 3}
   m_PrefabInstance: {fileID: 8032819705811270007}
   m_PrefabAsset: {fileID: 0}

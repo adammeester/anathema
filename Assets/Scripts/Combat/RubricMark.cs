@@ -4,7 +4,7 @@ namespace Anathema.Combat
 {
     // Status effect: the Thousand Sons Sorcerer's Curse of the Rubricae, an echo of the Rubric of Ahriman: a time bomb that crumbles its victim toward dust. After `seconds` it bursts for `damage`,
     // credited to whoever laid it. Some of the Sorcerer's abilities set it off early (Detonate): the burst then lands at
-    // once. Re-applying refreshes the timer and keeps the larger burst; it does not stack.
+    // once. Re-applying does not reset the timer (it keeps the larger burst); it does not stack.
     // Like Balefire it lives on the server's copy of the victim (it deals the damage there); everyone else draws a
     // visual-only copy from the server's published state (NetPlayer.SyncServerFx), and every machine plays the burst
     // (NetPlayer.ServerRubricBurst).
@@ -23,6 +23,16 @@ namespace Anathema.Combat
         GameObject source;
         Health health;
         bool visualOnly;
+        bool replicaTimed; // drawn copy that has received the server's countdown
+
+        // Timer bar over the victim's head, built only on the screen of whoever laid the curse.
+        const float BarWidth = 1.2f;
+        const float BarThickness = 0.08f;
+        static readonly Color BarBorder = new Color(0.86f, 0.70f, 0.30f);
+        static readonly Color BarBack = new Color(0.05f, 0.05f, 0.05f, 0.9f);
+        Transform bar, barFill;
+        Material barFillMaterial;
+        Camera cam;
 
         Transform ring;
         Transform timer;
@@ -43,9 +53,15 @@ namespace Anathema.Combat
 
             var curse = target.GetComponent<RubricMark>();
             if (curse == null) curse = target.AddComponent<RubricMark>();
+            // A curse already ticking keeps its countdown (and who laid it): another hit only raises the burst if larger.
+            if (!curse.visualOnly && Time.time < curse.endTime)
+            {
+                curse.damage = Mathf.Max(curse.damage, damage);
+                return;
+            }
             curse.visualOnly = false;
             curse.source = damageSource;
-            curse.damage = Mathf.Max(Time.time < curse.endTime ? curse.damage : 0f, damage);
+            curse.damage = damage;
             curse.duration = seconds;
             curse.endTime = Time.time + seconds;
         }
@@ -73,6 +89,29 @@ namespace Anathema.Combat
             c.visualOnly = true;
             c.duration = 3.5f;
             c.endTime = float.MaxValue;
+        }
+
+        // Authority: the real curse's countdown and who laid it, for NetPlayer to publish.
+        public static bool TryGetTimer(GameObject target, out float secondsLeft, out float totalSeconds, out GameObject laidBy)
+        {
+            secondsLeft = totalSeconds = 0f;
+            laidBy = null;
+            if (target == null || !target.TryGetComponent(out RubricMark c) || c.visualOnly) return false;
+            secondsLeft = Mathf.Max(0f, c.endTime - Time.time);
+            totalSeconds = c.duration;
+            laidBy = c.source;
+            return true;
+        }
+
+        // Drawn copy: the countdown the server published, so the one who laid it can see it on their timer bar.
+        // It never bursts here (the server does that).
+        public void SetReplicaTimer(float secondsLeft, float totalSeconds, GameObject laidBy)
+        {
+            if (!visualOnly) return;
+            replicaTimed = totalSeconds > 0f;
+            endTime = Time.time + secondsLeft;
+            duration = totalSeconds;
+            source = laidBy;
         }
 
         // Authority only: a curse has just burst. Receives (victim, the one who laid it), after the burst damage landed
@@ -167,8 +206,74 @@ namespace Anathema.Combat
             }
         }
 
+        // True when this machine's player laid the curse (online: the local player; offline: the team-1 player).
+        bool LaidByViewer()
+        {
+            if (source == null || !source.TryGetComponent(out Health h)) return false;
+            if (h.Net != null && h.Net.IsSpawned) return h.Net.IsOwner;
+            return h.Team == 1;
+        }
+
+        void LateUpdate()
+        {
+            bool timed = !visualOnly || replicaTimed;
+            bool show = timed && health != null && !health.IsDead && LaidByViewer();
+            if (!show)
+            {
+                if (bar != null && bar.gameObject.activeSelf) bar.gameObject.SetActive(false);
+                return;
+            }
+            if (bar == null) BuildBar();
+            if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
+
+            if (cam == null) cam = Camera.main;
+            if (cam != null) bar.rotation = cam.transform.rotation;
+
+            float left = Mathf.Clamp01((endTime - Time.time) / Mathf.Max(0.01f, duration));
+            barFill.localScale = new Vector3(BarWidth * left, BarThickness, 1f);
+            barFill.localPosition = new Vector3(-BarWidth * 0.5f * (1f - left), 0f, -0.01f);
+            // Sand drains toward the burst; the last stretch flickers warp-blue.
+            bool warn = left < 0.3f && Mathf.Repeat(Time.time * 6f, 1f) < 0.5f;
+            barFillMaterial.color = warn ? GlyphColor : Sand;
+        }
+
+        void BuildBar()
+        {
+            // Just above the victim's health bar (and above the Bullgryn's shield bar, which sits right over it).
+            float height = TryGetComponent(out HealthBar hb) ? hb.Height : 2.6f;
+            height += TryGetComponent(out Anathema.Abilities.Bullgryn.ShieldBar _) ? 0.36f : 0.2f;
+
+            bar = new GameObject("Curse of the Rubricae Timer Bar").transform;
+            bar.SetParent(transform, false);
+            bar.localPosition = new Vector3(0f, height, 0f);
+            BarQuad("Border", BarBorder, 3000, 0.005f, BarWidth + 0.05f, BarThickness + 0.05f);
+            BarQuad("Background", BarBack, 3001, 0f, BarWidth, BarThickness);
+            barFill = BarQuad("Fill", Sand, 3002, -0.01f, BarWidth, BarThickness);
+            barFillMaterial = barFill.GetComponent<Renderer>().material;
+        }
+
+        Transform BarQuad(string quadName, Color color, int renderQueue, float z, float w, float h)
+        {
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = quadName;
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(bar, false);
+            quad.transform.localPosition = new Vector3(0f, 0f, z);
+            quad.transform.localScale = new Vector3(w, h, 1f);
+            Renderer r = quad.GetComponent<Renderer>();
+            r.material = VisualUtil.UnlitMaterial(color, renderQueue);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return quad.transform;
+        }
+
         void OnDestroy()
         {
+            if (bar != null)
+            {
+                foreach (Renderer r in bar.GetComponentsInChildren<Renderer>(true)) Destroy(r.material);
+                Destroy(bar.gameObject);
+            }
             if (ring != null) Destroy(ring.gameObject);
             if (timer != null) Destroy(timer.gameObject);
             if (grains != null) foreach (Transform g in grains) if (g != null) Destroy(g.gameObject);

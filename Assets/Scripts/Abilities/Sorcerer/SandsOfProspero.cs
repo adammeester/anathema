@@ -80,6 +80,11 @@ namespace Anathema.Abilities.Sorcerer
             SorcererPose pose = SorcererPose.For(gameObject);
             // Thrown from the free hand's side, flinging it out along the aim.
             Vector3 origin = transform.position + Vector3.up * MuzzleHeight + dir * MuzzleForward + pose.SideOffset(SorcererPose.Hand.Free);
+            // The hand is off the body's centre line: aim from it at the cursor (flat) so the bolt lands on the reticle
+            // rather than flying parallel to it, unless the cursor is too close for that to be sensible.
+            Vector3 toAim = Aim.AimPoint - origin;
+            toAim.y = 0f;
+            if (toAim.sqrMagnitude > 1f) dir = toAim.normalized;
             pose.Strike(SorcererPose.Hand.Free, transform.position + dir * 5f, 0.05f);
 
             if (ExActivation)

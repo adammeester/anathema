@@ -107,6 +107,32 @@ namespace Anathema.Net
         readonly NetworkVariable<int> netServerFx = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         int appliedServerFx;
 
+        // The Curse of the Rubricae's countdown (server time it bursts, its full length, who laid it), so the Sorcerer
+        // who laid it can draw its timer bar on their own screen (see RubricMark).
+        readonly NetworkVariable<double> netRubricBurstAt = new NetworkVariable<double>(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<float> netRubricDuration = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<ulong> netRubricSource = new NetworkVariable<ulong>(0UL, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        void PublishRubricTimer()
+        {
+            if (!RubricMark.TryGetTimer(gameObject, out float left, out float total, out GameObject laidBy)) return;
+            double burstAt = NetworkManager.ServerTime.Time + left;
+            if (System.Math.Abs(netRubricBurstAt.Value - burstAt) > 0.05d) netRubricBurstAt.Value = burstAt;
+            if (!Mathf.Approximately(netRubricDuration.Value, total)) netRubricDuration.Value = total;
+            ulong id = laidBy != null && laidBy.TryGetComponent(out NetworkObject no) && no.IsSpawned ? no.NetworkObjectId : 0UL;
+            if (netRubricSource.Value != id) netRubricSource.Value = id;
+        }
+
+        void FollowRubricTimer()
+        {
+            if (!TryGetComponent(out RubricMark mark) || netRubricDuration.Value <= 0f) return;
+            GameObject laidBy = null;
+            if (netRubricSource.Value != 0UL && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(netRubricSource.Value, out NetworkObject no))
+                laidBy = no.gameObject;
+            float left = Mathf.Max(0f, (float)(netRubricBurstAt.Value - NetworkManager.ServerTime.Time));
+            mark.SetReplicaTimer(left, netRubricDuration.Value, laidBy);
+        }
+
         int ReadServerFx()
         {
             if (health.IsDead) return 0;
@@ -416,12 +442,14 @@ namespace Anathema.Net
                 if (!Mathf.Approximately(netHealed.Value, health.RoundHealed)) netHealed.Value = health.RoundHealed;
                 int serverFx = ReadServerFx();
                 if (netServerFx.Value != serverFx) netServerFx.Value = serverFx;
+                PublishRubricTimer();
                 if ((netPosition.Value - transform.position).sqrMagnitude > 0.0004f) netPosition.Value = transform.position;
             }
             else
             {
                 health.SyncFromNetwork(netHealth.Value, netRecoverable.Value, netDamageTaken.Value, netHealed.Value);
                 SyncServerFx();
+                FollowRubricTimer();
             }
 
             if (IsOwner)

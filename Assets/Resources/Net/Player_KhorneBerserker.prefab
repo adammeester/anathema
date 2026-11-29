@@ -29,6 +29,7 @@ GameObject:
   - component: {fileID: 5164444713246224028}
   - component: {fileID: 6631186490526910239}
   - component: {fileID: 6796837807747819809}
+  - component: {fileID: 4718296305517830641}
   m_Layer: 0
   m_Name: Player_KhorneBerserker
   m_TagString: Untagged
@@ -91,8 +92,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 215
   team: 1
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!114 &3374963156331847867
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -590,3 +589,28 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 05fc68dc2ef3c9944b84bfcf78e136b2, type: 3}
   m_PrefabInstance: {fileID: 2109195707148562090}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4718296305517830641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3751768510584977478}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5dc2fee91194f0c87bd8a701000e766, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.KhorneBerserker.KhornesContempt
+  cooldown: 12
+  windup: 0.25
+  damage: 6
+  range: 5
+  arcDegrees: 60
+  silenceDuration: 1.25
+  energyPerHit: 8
+  roarColor: {r: 0.75, g: 0.05, b: 0.03, a: 0.85}
+  roarCoreColor: {r: 0.95, g: 0.65, b: 0.25, a: 0.8}
+  leanBack: 16
+  armsSpread: 55
+  holdDuration: 0.25
+  recoverDuration: 0.25

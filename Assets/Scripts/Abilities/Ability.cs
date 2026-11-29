@@ -25,6 +25,8 @@ namespace Anathema.Abilities
         // Shown on the HUD ability bar.
         public virtual string DisplayName => GetType().Name;
         public virtual string KeyLabel => "";
+        // Ultimates sit on F; the HUD always puts them at the end of the bar.
+        public virtual bool IsUltimate => KeyLabel == "F";
 
         // EX version info for the HUD's EX menu (shown while Shift is held). ExCost <= 0 means no EX version.
         public virtual float ExCost => 0f;

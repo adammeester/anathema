@@ -79,6 +79,7 @@ namespace Anathema.Upgrades
                 gameObject.AddComponent<Anathema.Abilities.SanguinaryGuard.GuardWeaponVisual>();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!NetGame.Online && GetComponent<UpgradeTestPanel>() == null) gameObject.AddComponent<UpgradeTestPanel>();
+            if (!NetGame.Online && GetComponent<Anathema.Arena.DpsMeter>() == null) gameObject.AddComponent<Anathema.Arena.DpsMeter>();
 #endif
         }
 
