@@ -11,7 +11,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Arenas/Open Training Arena (Arena)")]
         static void OpenTraining() => Open("Assets/Scenes/Arena.unity");
 
-        [MenuItem("Anathema/Arenas/Open Online Arena - Colosseum (Versus)")]
+        [MenuItem("Anathema/Arenas/Open Online Arena - The Fighting Pits (Versus)")]
         static void OpenColosseum() => Open("Assets/Scenes/Versus.unity");
 
         [MenuItem("Anathema/Arenas/Open Online Arena - Shrine (Versus_Shrine)")]

@@ -839,6 +839,24 @@ namespace Anathema.Net
             if (counter != null) counter.ResolveFromServer(Resolve(attacker, hasAttacker), IsOwner);
         }
 
+        // Server: this character's Kine Shield caught `shot` on the server's copy, so it is his to throw back. Every
+        // machine (a dedicated server too, which runs no ClientRpcs) holds the same shot, so the owner's throw and every
+        // replay of it fire the same thing.
+        public void ServerKineCapture(ShotSpec shot)
+        {
+            if (!IsClient) ApplyKineCapture(shot);
+            KineCaptureClientRpc(shot);
+        }
+
+        [ClientRpc]
+        void KineCaptureClientRpc(ShotSpec shot) => ApplyKineCapture(shot);
+
+        void ApplyKineCapture(ShotSpec shot)
+        {
+            if (!shot.Plausible) return;
+            if (TryGetComponent(out Anathema.Abilities.Sorcerer.KineShield shield)) shield.ConfirmCapture(shot);
+        }
+
         public enum ShieldKind { Kine, WarpWard }
 
         // Server: a shield on this character ran out of strength. Every machine removes its copy with the break effect.

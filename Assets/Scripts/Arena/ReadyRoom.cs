@@ -75,7 +75,7 @@ namespace Anathema.Arena
             gateCollider = gate.GetComponent<Collider>();
             gateRenderers = gate.GetComponentsInChildren<Renderer>(true);
             gateClosedLocal = gate.localPosition;
-            open = NetGame.InPrep ? 0f : 1f;
+            open = NetGame.InPrep || NetGame.MatchStarting ? 0f : 1f;
             ApplyGate();
         }
 
@@ -86,7 +86,7 @@ namespace Anathema.Arena
         {
             if (dummies.Count > 0) ShowDummies(NetGame.InPrep);
             if (gate == null) return;
-            open = Mathf.MoveTowards(open, NetGame.InPrep ? 0f : 1f, GateSpeed * Time.deltaTime);
+            open = Mathf.MoveTowards(open, NetGame.InPrep || NetGame.MatchStarting ? 0f : 1f, GateSpeed * Time.deltaTime);
             ApplyGate();
         }
 

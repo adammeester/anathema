@@ -52,7 +52,23 @@ namespace Anathema.Net
         public const float PrepWindow = 20f;    // longest it waits for slow pickers (then a random upgrade is taken)
         public const float PrepCountdown = 3f;  // picks are locked and the barrier drops after this
         public const float PrepRadius = 4.5f;   // small ready area at the edge of the arena; players run to the middle to meet
-        public const float RoundIntro = 1.8f; // how long the "ROUND N" banner shows when a round begins
+        public const float RoundIntro = 1.8f; // how long the "FIGHT!" banner shows when a round begins
+        // Match start (and rematch): everyone is held at their spawn as in a locked prep, the arena's name shows alone
+        // for ArenaTitleTime, then the PrepCountdown runs and round 1 begins.
+        public const float ArenaTitleTime = 2.5f;
+
+        // The name shown on the loading-in title card for each online arena scene.
+        public static string ArenaDisplayName(string sceneName)
+        {
+            switch (sceneName)
+            {
+                case "Versus": return "The Fighting Pits";
+                case "Versus_Shrine": return "The Shrine";
+                case "Versus_Crucible": return "The Crucible";
+                case "Versus_Hoarfrost": return "Hoarfrost Basilica";
+                default: return sceneName;
+            }
+        }
 
         public enum Phase
         {
@@ -93,6 +109,8 @@ namespace Anathema.Net
         // The between-rounds prep area: movement is allowed (inside PrepRadius), fighting is not.
         public static bool RoundLive => Instance != null && Instance.phase == Phase.Playing;
         public static bool InPrep =>(Instance != null && Instance.phase == Phase.Prep) || OfflinePrep.Active;
+        // Online, the arena is loading in and the match intro hasn't started yet (ready-room gates start shut).
+        public static bool MatchStarting => Online && (Instance.phase == Phase.Loading || Instance.phase == Phase.Lobby);
         public static bool IsHost => Online && Instance.manager.IsServer;
         // A headless server with no player of its own (see StartDedicated); every fighter is a remote client.
         public static bool IsDedicated => Instance != null && Instance.dedicated;
@@ -122,6 +140,7 @@ namespace Anathema.Net
         float earliestNextRound;  // both sides: the prep menu stays open at least until this
         bool prepLocked;          // both sides: picks are locked in and the round-start countdown is running
         float prepGoTime;         // both sides: when the locked countdown ends
+        bool matchIntro;          // both sides: this locked prep is the match start (arena title card + countdown)
         int roundsCompleted;      // rounds finished this match; upgrade picks are numbered by it
         readonly UpgradePickerView upgradePicker = new UpgradePickerView();
         float roundElapsed;       // seconds into the current round (shown by the HUD timer)
@@ -316,6 +335,11 @@ namespace Anathema.Net
             }
             try { PlayerPrefs.SetString(ServerAddressPref, joinAddress.Trim()); } catch { }
             playerName = SanitizeName(playerName);
+            if (playerName.Length == 0)
+            {
+                notice = "Enter a player name first.";
+                return;
+            }
             try { PlayerPrefs.SetString(PlayerNamePref, playerName); } catch { }
 
             // Payload: [intent byte][UTF-8 display name].
@@ -478,6 +502,7 @@ namespace Anathema.Net
             msg.RegisterNamedMessageHandler("surrender", OnSurrenderMessage);
             msg.RegisterNamedMessageHandler("surrenderVote", OnSurrenderVoteMessage);
             msg.RegisterNamedMessageHandler("elim", OnEliminatedMessage);
+            msg.RegisterNamedMessageHandler("matchIntro", OnMatchIntroMessage);
         }
 
         // --- Surrender votes ----------------------------------------------------------------------------------------
@@ -1106,6 +1131,7 @@ namespace Anathema.Net
         void ApplyReady(int seat, bool ready)
         {
             if (seat < 0 || !seats[seat].used) return;
+            if (ready && string.IsNullOrEmpty(seats[seat].name)) ready = false; // no name, no ready-up
             seats[seat].ready = ready;
             BroadcastLobby();
         }
@@ -1179,11 +1205,10 @@ namespace Anathema.Net
 
             if (phase == Phase.Lobby && !dedicated) select.Show(); else select.Hide();
 
+            // Client: the arena has loaded; stay on the loading screen until the server starts the match intro
+            // (it does once every client has loaded and been spawned).
             if (!manager.IsServer && phase == Phase.Lobby && IsArenaScene(SceneManager.GetActiveScene().name))
-            {
-                phase = Phase.Playing;
-                introUntil = Time.time + RoundIntro;
-            }
+                phase = Phase.Loading;
 
             // Client: the host sent everyone back to character select; the Menu scene has finished loading.
             if (!manager.IsServer && phase == Phase.Loading && SceneManager.GetActiveScene().name == MenuScene)
@@ -1312,8 +1337,7 @@ namespace Anathema.Net
             frozen = false;
             surrenderedTeam = -1;
             ClearSurrender();
-            phase = Phase.Playing;
-            introUntil = Time.time + RoundIntro;
+            ServerBeginMatchIntro();
         }
 
         const float SpawnRadius = 23f; // arena radius is 28; prep ring (PrepRadius) must stay inside it
@@ -1553,6 +1577,7 @@ namespace Anathema.Net
             phase = Phase.Prep;
             frozen = false;
             prepLocked = false;
+            matchIntro = false;
             earliestNextRound = Time.time + PrepMin;
             countdownEnd = Time.time + PrepWindow;
 
@@ -1608,6 +1633,34 @@ namespace Anathema.Net
 
         PrepArea prepArea;
 
+        // ---- Match intro: arena title card, then the round-1 countdown -----------------------------------------------
+
+        void ServerBeginMatchIntro()
+        {
+            if (!manager.IsServer) return;
+
+            using var writer = new FastBufferWriter(8, Allocator.Temp);
+            writer.WriteValueSafe(true);
+            manager.CustomMessagingManager.SendNamedMessageToAll("matchIntro", writer);
+            BeginMatchIntro();
+        }
+
+        void OnMatchIntroMessage(ulong sender, FastBufferReader reader)
+        {
+            if (manager.IsServer) return;
+            BeginMatchIntro();
+        }
+
+        // A prep that is locked from the start (nothing to pick before round 1): everyone held at their spawn, unable to
+        // fight, while the title card and countdown play. The server's prep tick starts the round at prepGoTime.
+        void BeginMatchIntro()
+        {
+            BeginPrep();
+            matchIntro = true;
+            prepLocked = true;
+            prepGoTime = Time.time + ArenaTitleTime + PrepCountdown;
+        }
+
         void StartNextRound()
         {
             if (!manager.IsServer) return;
@@ -1636,7 +1689,7 @@ namespace Anathema.Net
             using var writer = new FastBufferWriter(8, Allocator.Temp);
             writer.WriteValueSafe(true);
             manager.CustomMessagingManager.SendNamedMessageToAll("rematch", writer);
-            ApplyRoundReset();
+            BeginMatchIntro();
         }
 
         // Host sends everyone back to character select without tearing down the connection.
@@ -1666,7 +1719,7 @@ namespace Anathema.Net
             surrenderedTeam = -1;
             ClearSurrender();
             if (NetPlayer.Local != null) NetPlayer.Local.ResetUpgrades();
-            ApplyRoundReset();
+            BeginMatchIntro();
         }
 
         // Fresh round (or fresh match after a rematch): everyone back at their spawn, arena reset.
@@ -1676,6 +1729,7 @@ namespace Anathema.Net
             lastDeadTeam = -1;
             frozen = false;
             prepLocked = false;
+            matchIntro = false;
             phase = Phase.Playing;
             introUntil = Time.time + RoundIntro;
             if (prepArea != null) Destroy(prepArea.gameObject);
@@ -2063,7 +2117,7 @@ namespace Anathema.Net
                     new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter, fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = seats[s].ready ? Color.white : tint } });
             }
 
-            bool canReady = players >= 2;
+            bool canReady = players >= 2 && mine >= 0 && !string.IsNullOrEmpty(seats[mine].name);
             GUI.enabled = canReady && !modal;
             string readyText = myReady ? "READY!  (cancel)" : "READY";
             if (GUI.Button(new Rect(w * 0.5f - 220, 954, 440, 80), readyText, buttonBig)) SetMyReady(!myReady);
@@ -2250,7 +2304,8 @@ namespace Anathema.Net
             {
                 foreach (NetPlayer player in NetPlayer.All)
                 {
-                    if (player == null || player.Health.IsDead || Stealthed.HiddenHere(player.gameObject)) continue;
+                    if (player == null || player.Health.IsDead || Stealthed.HiddenHere(player.gameObject)
+                        || FogOfWar.HiddenHere(player.gameObject)) continue;
                     Vector3 screen = cam.WorldToScreenPoint(player.transform.position + Vector3.up * 3.15f);
                     if (screen.z <= 0f) continue;
 
@@ -2313,12 +2368,14 @@ namespace Anathema.Net
 
             if (phase == Phase.Playing)
             {
-                // "ROUND N" banner as a round begins.
+                // "FIGHT!" banner as the countdown ends and the round begins.
                 if (Time.time < introUntil)
                 {
                     Rect(new Rect(0, h * 0.36f, w, 170), new Color(0f, 0f, 0f, 0.55f));
-                    GUI.Label(new Rect(0, h * 0.36f + 8, w, 110), $"ROUND {roundNumber}", new GUIStyle(title) { fontSize = 90 });
-                    GUI.Label(new Rect(0, h * 0.36f + 108, w, 50), $"{scoreLine}      ·      BEST OF {bestOf}", subtitle);
+                    var fight = new GUIStyle(title) { fontSize = 100 };
+                    fight.normal.textColor = Ember;
+                    GUI.Label(new Rect(0, h * 0.36f + 8, w, 110), "FIGHT!", fight);
+                    GUI.Label(new Rect(0, h * 0.36f + 108, w, 50), $"ROUND {roundNumber}      ·      {scoreLine}      ·      BEST OF {bestOf}", subtitle);
                 }
                 DrawEliminationBanner(w, h);
                 return;
@@ -2386,6 +2443,12 @@ namespace Anathema.Net
         {
             UpgradeState mine = NetPlayer.Local != null ? NetPlayer.Local.Upgrades : null;
 
+            if (matchIntro)
+            {
+                DrawMatchIntro(w, h);
+                return;
+            }
+
             if (prepLocked)
             {
                 int go = Mathf.Max(1, Mathf.CeilToInt(prepGoTime - Time.time));
@@ -2412,6 +2475,32 @@ namespace Anathema.Net
             if (mine != null && mine.Mask != 0)
                 GUI.Label(new Rect(w * 0.5f - 700f, h - 250, 1400f, 50f), "UPGRADES:  " + UpgradePickerView.OwnedSummary(mine),
                     new GUIStyle(labelCentered) { fontSize = 22 });
+        }
+
+        // Match start: the arena's name fades in on its own, then the round-1 countdown appears under it.
+        void DrawMatchIntro(float w, float h)
+        {
+            float remaining = prepGoTime - Time.time;
+            float shown = ArenaTitleTime + PrepCountdown - remaining;
+            float fade = Mathf.Clamp01(shown / 0.5f);
+            Color old = GUI.color;
+
+            float top = h * 0.20f;
+            Rect(new Rect(0, top, w, 230), new Color(0f, 0f, 0f, 0.6f * fade));
+            GUI.color = new Color(old.r, old.g, old.b, old.a * fade);
+            var arenaName = new GUIStyle(title) { fontSize = 110 };
+            arenaName.normal.textColor = Gold;
+            GUI.Label(new Rect(0, top + 10, w, 140), ArenaDisplayName(SceneManager.GetActiveScene().name).ToUpperInvariant(), arenaName);
+            string modeText = mode == GameMode.Teams ? "TEAMS" : "FREE FOR ALL";
+            GUI.Label(new Rect(0, top + 160, w, 50), $"{modeText}      ·      BEST OF {bestOf}", subtitle);
+            GUI.color = old;
+
+            if (remaining > PrepCountdown) return;
+            int go = Mathf.Max(1, Mathf.CeilToInt(remaining));
+            float y = h * 0.52f;
+            Rect(new Rect(0, y, w, 260), new Color(0f, 0f, 0f, 0.55f));
+            GUI.Label(new Rect(0, y + 6, w, 50), "ROUND 1 BEGINS IN", subtitle);
+            GUI.Label(new Rect(0, y + 50, w, 200), go.ToString(), new GUIStyle(title) { fontSize = 170 });
         }
 
         // --- In-game menu (Esc): volume, surrender, leave ---------------------------------------------------------------

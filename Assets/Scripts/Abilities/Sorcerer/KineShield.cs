@@ -7,15 +7,20 @@ using UnityEngine;
 namespace Anathema.Abilities.Sorcerer
 {
     // Q: Kine Shield. The Sorcerer throws up a half-circle of telekinetic force in front of him for a moment. Attacks and
-    // projectiles from the front are negated; melee attackers are hurled back. The first enemy bolt it stops is held
-    // spinning in the shield: press Q again within a few seconds to fling it back along your aim, now his.
+    // projectiles from the front are negated; melee attackers are hurled back. The first enemy shot it stops is held
+    // spinning in the shield: press Q again within a few seconds to relaunch that same shot along your aim, now his (its
+    // damage and carried effects come back; the shooter's own on-hit payoffs don't).
     //
     // EX (Shift+Q): Warp Rift. Tear open a rift at the cursor instead: enemies inside are slowed and enemy projectiles
     // that enter it are turned back (a ReflectDome).
     //
-    // Online: projectiles fly on every machine, so each copy of the shield snatches its own copy of the bolt (like the
-    // reflect dome), and a bolt caught on the shooter's machine never sends a hit. Direct hits are judged on the server's
-    // copy (DamageModifier), which also hurls melee attackers back.
+    // Online: projectiles fly on every machine, so each copy of the shield stops its own copy of the shot (like the
+    // reflect dome), and a shot stopped on the shooter's machine never sends a hit. Direct hits are judged on the
+    // server's copy (DamageModifier), which also hurls melee attackers back. What he holds is the server's call: its
+    // copy of the shield catches the shot and sends what it was (a ShotSpec) to every machine (ConfirmCapture), and only
+    // then can he throw it. It only grants a capture from a shooter it would also block a hit from, so a shot is never
+    // both held and landed. Each machine shows the catch at once with its own copy of the shot's look; that copy is
+    // dropped if the server's word doesn't come, or names a different shot.
     public class KineShield : Ability, IProjectileCatcher, IMoveSpeedModifier
     {
         [SerializeField] float shieldDuration = 1.2f;
@@ -40,6 +45,9 @@ namespace Anathema.Abilities.Sorcerer
 
         static readonly Color ShieldColor = new Color(0.35f, 0.8f, 1f, 0.85f);
 
+        // How long after the shield drops a shown catch waits for the server's word before it is let go.
+        const float ConfirmGrace = 1.5f;
+
         Energy energy;
         BlockArc arc;
         bool shieldUp;
@@ -47,14 +55,21 @@ namespace Anathema.Abilities.Sorcerer
         float lastRaise = float.NegativeInfinity;
         float raiseCooldownEnd;
         int negated; // attacks negated since the shield went up (Kinetic Ward)
+        bool grantedThisRaise; // server: this raise has already given its one capture
 
-        // The caught bolt: held until thrown or until the window closes.
+        // This machine's own catch, shown at once: the first shot its copy of the shield stopped this raise.
+        bool seenCatch;
+        ShotSpec seenSpec;
+        GameObject seenVisual;
+
+        // The capture the server confirmed: held until thrown or until the window closes.
         bool holding;
         float holdingUntil;
-        float caughtDamage;
-        float caughtSpeed;
-        Transform heldOrb;
-        Material heldMaterial;
+        ShotSpec heldSpec;
+        GameObject heldVisual; // this machine's copy of the held shot's look (null: a plain warp orb stands in)
+
+        Transform shownOrb; // what spins in the hourglass: a shot's copy, or the warp orb
+        Material orbMaterial;
 
         public override string DisplayName => holding ? "Kine Shield (throw)" : "Kine Shield";
         public override string KeyLabel => "Q";
@@ -63,7 +78,7 @@ namespace Anathema.Abilities.Sorcerer
         public override string ExDescription => "Warp Rift";
         public float MoveSpeedMultiplier => shieldUp ? moveSpeedScale : 1f;
 
-        // A held bolt can be thrown whatever the cooldown says.
+        // A held shot can be thrown whatever the cooldown says.
         protected override bool HasSpareCharge => holding;
 
         void Reset()
@@ -83,7 +98,9 @@ namespace Anathema.Abilities.Sorcerer
         void OnDestroy()
         {
             Projectile.Catchers.Remove(this);
-            if (heldMaterial != null) Destroy(heldMaterial);
+            DropHeld();
+            ForgetSeen();
+            if (orbMaterial != null) Destroy(orbMaterial);
         }
 
         protected override bool IsTriggered() => Input.GetKeyDown(KeyCode.Q);
@@ -104,7 +121,7 @@ namespace Anathema.Abilities.Sorcerer
             }
 
             // Replica: the owner can't raise again before the cooldown, so a cue soon after a raise is the throw (even if
-            // this copy happened to miss the catch).
+            // the server's word about the catch hasn't reached this machine).
             if (ExActivation) Rift();
             else if (holding || Time.time - lastRaise < shieldDuration + recastWindow + 0.3f) Throw();
             else Raise();
@@ -114,6 +131,8 @@ namespace Anathema.Abilities.Sorcerer
         {
             shieldUp = true;
             negated = 0;
+            grantedThisRaise = false;
+            ForgetSeen();
             lastRaise = Time.time;
             shieldEnd = Time.time + shieldDuration;
             raiseCooldownEnd = Time.time + cooldown * CooldownScale;
@@ -143,40 +162,78 @@ namespace Anathema.Abilities.Sorcerer
             Sfx.Play(Sfx.ElectricShock, 0.35f, 0.7f, 0.8f, 0.6f);
         }
 
-        // Every machine, for its own copy of each enemy projectile.
-        public bool TryCatch(Projectile projectile)
+        bool InFront(Vector3 point)
         {
-            if (!shieldUp || Health.IsDead || projectile.OwnerTeam == Health.Team) return false;
-            Vector3 to = projectile.transform.position - transform.position;
+            Vector3 to = point - transform.position;
             to.y = 0f;
-            if (to.magnitude > catchRadius || Vector3.Angle(transform.forward, to) > arcDegrees * 0.5f) return false;
+            return to.sqrMagnitude >= 0.0001f && Vector3.Angle(transform.forward, to) <= arcDegrees * 0.5f;
+        }
+
+        // Every machine, for its own copy of each enemy shot: it is stopped here either way. The server's copy also
+        // decides whether it is his to hold.
+        public bool TryCatch(ICatchableShot shot)
+        {
+            if (!shieldUp || Health.IsDead || shot.OwnerTeam == Health.Team) return false;
+            Vector3 to = shot.Position - transform.position;
+            to.y = 0f;
+            if (to.magnitude > catchRadius || !InFront(shot.Position)) return false;
 
             arc.Flash();
             Sfx.Play(Sfx.MagicImpact, 0.35f, 1.4f, 1.6f, 0.4f);
             if (!IsReplica) Ward();
-            if (!holding)
+
+            ShotSpec spec = shot.Describe();
+            if (!seenCatch && !holding)
             {
-                holding = true;
-                holdingUntil = Time.time + recastWindow;
-                caughtDamage = projectile.Damage;
-                caughtSpeed = projectile.Speed;
-                ShowHeld(true);
+                // Shown at once; it becomes the held shot when the server confirms it.
+                seenCatch = true;
+                seenSpec = spec;
+                Component body = shot as Component;
+                if (body != null) seenVisual = ShotVisual.Copy(body.gameObject);
+                ShowOrb(seenVisual);
+            }
+
+            // The server's call (or this machine's, offline). It only grants a shot from a shooter it would also block a
+            // direct hit from (the same test as OnIncomingDamage), so the shot can't land on him and be held as well.
+            if (Health.IsAuthority && !grantedThisRaise && !holding && (shot.Shooter == null || InFront(shot.Shooter.transform.position)))
+            {
+                grantedThisRaise = true;
+                if (Health.Net != null && Health.Net.IsSpawned) Health.Net.ServerKineCapture(spec);
+                else ConfirmCapture(spec);
             }
             return true;
+        }
+
+        // Every machine: the server says his shield caught `spec`. It is his to throw until the window closes.
+        public void ConfirmCapture(ShotSpec spec)
+        {
+            if (holding || Health.IsDead) return;
+            holding = true;
+            holdingUntil = Time.time + recastWindow;
+            heldSpec = spec;
+
+            // This machine's own copy of the catch shows it, if it saw the same shot; otherwise a plain orb stands in.
+            if (seenCatch && seenVisual != null && seenSpec.SameShot(spec))
+            {
+                heldVisual = seenVisual;
+                seenVisual = null;
+            }
+            seenCatch = false;
+            ForgetSeen();
+            ShowOrb(heldVisual);
         }
 
         // Where damage is resolved (the server's copy online). Direct hits from the front are negated; a melee attacker
         // close enough is hurled back.
         float OnIncomingDamage(float amount, GameObject source)
         {
-            if (!shieldUp || source == null || source == gameObject) return amount;
-            Vector3 to = source.transform.position - transform.position;
-            to.y = 0f;
-            if (to.sqrMagnitude < 0.0001f || Vector3.Angle(transform.forward, to) > arcDegrees * 0.5f) return amount;
+            if (!shieldUp || source == null || source == gameObject || !InFront(source.transform.position)) return amount;
 
             arc.Flash();
             // Projectiles are rewarded where they are caught (the owner); direct hits here, where they are judged.
             if (Health.IsAuthority) Ward();
+            Vector3 to = source.transform.position - transform.position;
+            to.y = 0f;
             if (to.magnitude <= meleeRange && source.TryGetComponent(out Health attacker) && attacker.Team != Health.Team)
                 Knockback.Apply(source, to.normalized, meleeKnockback, meleeKnockbackDuration);
             return 0f;
@@ -201,15 +258,29 @@ namespace Anathema.Abilities.Sorcerer
             SorcererPose pose = SorcererPose.For(gameObject);
             Vector3 origin = transform.position + Vector3.up * 1.5f + dir * 0.9f + pose.SideOffset(SorcererPose.Hand.Free);
             pose.Strike(SorcererPose.Hand.Free, transform.position + dir * 5f, 0.05f);
-            float damage = caughtDamage;
-            float speed = Mathf.Max(throwMinSpeed, caughtSpeed);
+
+            bool had = holding;
+            ShotSpec spec = heldSpec;
+            GameObject visual = heldVisual;
+            if (visual != null && shownOrb == visual.transform) shownOrb = null; // leaves the hourglass intact, to fly
+            heldVisual = null; // it flies now; no longer ours to drop
             holding = false;
-            ShowHeld(false);
+            ShowOrb(null);
+            ForgetSeen();
             Lower();
 
-            GameObject bolt = SorcererFx.Bolt("Kine Throw", origin, throwRadius, SorcererFx.Warp, SorcererFx.Sand);
             Sfx.Play(Sfx.PsycannonShot, 0.4f, 0.9f, 1f, 0.5f);
-            bolt.AddComponent<Projectile>().Init(gameObject, Health.Team, Mathf.Max(1f, damage), speed, throwRange, throwRadius, dir, OnThrowHit);
+            if (had)
+            {
+                spec.Launch(visual, gameObject, Health.Team, origin, dir, OnThrowHit);
+            }
+            else
+            {
+                // Only a replica whose word of the catch hasn't arrived gets here: it draws a stand-in (replicas deal no hits).
+                if (visual != null) Destroy(visual);
+                GameObject bolt = SorcererFx.Bolt("Kine Throw", origin, throwRadius, SorcererFx.Warp, SorcererFx.Sand);
+                bolt.AddComponent<Projectile>().Init(gameObject, Health.Team, 1f, throwMinSpeed, throwRange, throwRadius, dir, OnThrowHit);
+            }
 
             // The throw doesn't restart the shield's cooldown.
             if (!IsReplica) SetCooldownRemaining(raiseCooldownEnd - Time.time);
@@ -221,24 +292,60 @@ namespace Anathema.Abilities.Sorcerer
             if (energy != null) energy.Gain(throwEnergyPerHit);
         }
 
-        void ShowHeld(bool on)
+        // Puts `shot` (a copy of a shot's look) in the hourglass, or the plain warp orb when it is null. Taking it out
+        // again never destroys a shot's copy: its owner (seenVisual / heldVisual) does that.
+        void ShowOrb(GameObject shot)
         {
-            if (on && heldOrb == null)
+            if (shownOrb != null)
             {
-                GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                orb.name = "Held Bolt";
-                Destroy(orb.GetComponent<Collider>());
-                heldMaterial = VisualUtil.UnlitMaterial(SorcererFx.Warp, 3003);
-                orb.GetComponent<Renderer>().sharedMaterial = heldMaterial;
-                orb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                orb.transform.SetParent(transform, false);
-                heldOrb = orb.transform;
+                if (IsOwnOrb(shownOrb)) Destroy(shownOrb.gameObject);
+                shownOrb = null;
             }
-            else if (!on && heldOrb != null)
+            if (shot == null && !holding && !seenCatch) return; // nothing to show
+
+            if (shot != null)
             {
-                Destroy(heldOrb.gameObject);
-                heldOrb = null;
+                shownOrb = shot.transform;
+                shownOrb.SetParent(transform, true);
+                shownOrb.localRotation = Quaternion.identity;
+                return;
             }
+            GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "Held Bolt";
+            Destroy(orb.GetComponent<Collider>());
+            if (orbMaterial == null) orbMaterial = VisualUtil.UnlitMaterial(SorcererFx.Warp, 3003);
+            orb.GetComponent<Renderer>().sharedMaterial = orbMaterial;
+            orb.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            orb.transform.SetParent(transform, false);
+            shownOrb = orb.transform;
+        }
+
+        bool IsOwnOrb(Transform t) =>
+            t != null && (heldVisual == null || t != heldVisual.transform) && (seenVisual == null || t != seenVisual.transform);
+
+        // This machine's shown catch, never confirmed (or replaced by the server's word).
+        void ForgetSeen()
+        {
+            if (seenVisual != null)
+            {
+                if (shownOrb == seenVisual.transform) shownOrb = null;
+                Destroy(seenVisual);
+            }
+            seenVisual = null;
+            seenCatch = false;
+        }
+
+        // The window closed (or he died) with the shot still held: it fizzles.
+        void DropHeld()
+        {
+            holding = false;
+            if (heldVisual != null)
+            {
+                if (shownOrb == heldVisual.transform) shownOrb = null;
+                Destroy(heldVisual);
+            }
+            heldVisual = null;
+            ShowOrb(null);
         }
 
         protected override void Update()
@@ -247,16 +354,21 @@ namespace Anathema.Abilities.Sorcerer
             if (shieldUp && (Time.time >= shieldEnd || Health.IsDead)) Lower();
             if (holding && (Time.time >= holdingUntil || Health.IsDead))
             {
-                holding = false;
-                ShowHeld(false);
+                DropHeld();
                 Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 1.4f + transform.forward * 0.8f, 0.4f, 0.05f, 0.25f, SorcererFx.Warp, 0.08f);
             }
-            if (heldOrb != null)
+            // A catch this machine showed that the server never confirmed: let it go.
+            if (seenCatch && !holding && !shieldUp && (Time.time >= shieldEnd + ConfirmGrace || Health.IsDead))
             {
-                // The bolt spins in the crook of the staff, in front of him.
-                float pulse = 0.32f + 0.05f * Mathf.Sin(Time.time * 16f);
-                heldOrb.localScale = Vector3.one * pulse;
-                heldOrb.localPosition = new Vector3(0.45f + 0.1f * Mathf.Cos(Time.time * 7f), 1.7f, 0.75f + 0.1f * Mathf.Sin(Time.time * 7f));
+                ForgetSeen();
+                ShowOrb(null);
+            }
+            if (shownOrb != null)
+            {
+                // The shot spins in the crook of the staff, in front of him.
+                if (IsOwnOrb(shownOrb)) shownOrb.localScale = Vector3.one * (0.32f + 0.05f * Mathf.Sin(Time.time * 16f));
+                else shownOrb.Rotate(Vector3.up, 360f * Time.deltaTime, Space.Self);
+                shownOrb.localPosition = new Vector3(0.45f + 0.1f * Mathf.Cos(Time.time * 7f), 1.7f, 0.75f + 0.1f * Mathf.Sin(Time.time * 7f));
             }
         }
 
@@ -265,8 +377,9 @@ namespace Anathema.Abilities.Sorcerer
             Lower();
             if (Health != null && Health.IsDead)
             {
-                holding = false;
-                ShowHeld(false);
+                DropHeld();
+                ForgetSeen();
+                ShowOrb(null);
             }
         }
     }

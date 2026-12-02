@@ -113,6 +113,21 @@ namespace Anathema.Combat
         public Hit WithIrradiate(float extraFraction, float seconds) => With(HitRider.Irradiate(extraFraction, seconds));
         public Hit WithPoison(int stacks, float damagePerSecondPerStack, float seconds) => With(HitRider.Poison(stacks, damagePerSecondPerStack, seconds));
 
+        // The same hit fired the other way (a caught shot thrown back): knockbacks now push along `direction`.
+        public Hit Redirected(Vector3 direction)
+        {
+            Rider0 = Redirect(Rider0, direction);
+            Rider1 = Redirect(Rider1, direction);
+            Rider2 = Redirect(Rider2, direction);
+            return this;
+        }
+
+        static HitRider Redirect(HitRider r, Vector3 direction)
+        {
+            if (!r.IsNone && r.Kind == (int)NetPlayer.StatusKind.Knockback) r.Direction = direction;
+            return r;
+        }
+
         // Runs on the machine that owns `victim`, after the damage landed.
         public void ApplyRiders(GameObject victim, GameObject attacker)
         {

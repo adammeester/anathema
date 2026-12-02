@@ -185,12 +185,6 @@ namespace Anathema.Abilities.SkitariiRanger
         void Fire(bool real, Vector3 dir, float t, bool startsCooldown)
         {
             Vector3 start = Muzzle(dir);
-            // The line only finds where walls stop the shot; the damage comes from the bolt flying down it.
-            Vector3 end = RangerFx.Trace(transform, Health.Team, start, dir, range, shotRadius, null);
-            float flight = Vector3.Distance(start, end) / boltSpeed;
-
-            // A faint beam marks the path (a warning to dodge across); the bolt itself is the threat.
-            RangerFx.Tracer(start, end, Mathf.Lerp(0.18f, 0.6f, t), RangerFx.Cyan, flight + 0.15f, 0.3f);
             PsykerFx.Ring(transform.position + dir * muzzleForward, 0.2f, Mathf.Lerp(0.8f, 2.4f, t), 0.25f, RangerFx.Cyan);
 
             RangerPose.For(gameObject).Aim(0.3f, false); // hold the aim through the recoil
@@ -204,8 +198,7 @@ namespace Anathema.Abilities.SkitariiRanger
             bool irradiate = full && RangerUpgrade.Has(gameObject, RangerUpgrade.RadSaturation);
             bool overpenetrate = RangerUpgrade.Has(gameObject, RangerUpgrade.Overpenetration);
             int pierced = 0; // enemies this bolt has already gone through
-            var bolt = new GameObject("Transuranic Bolt").AddComponent<TransuranicBolt>();
-            bolt.Init(real ? gameObject : null, Health.Team, start, end, boltSpeed, shotRadius, t,
+            LaunchBolt(gameObject, Health.Team, start, dir, range, boltSpeed, shotRadius, t, damage, root,
                 real ? (System.Action<Health>)(target =>
                 {
                     float scale = 1f;
@@ -228,18 +221,83 @@ namespace Anathema.Abilities.SkitariiRanger
             if (real && startsCooldown) StartCooldown();
         }
 
-        // The travelling piercing bolt. It sweeps a capsule along its path each frame and hits every enemy once.
-        // `onHit` is null on replicas, which only draw it.
-        sealed class TransuranicBolt : MonoBehaviour
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void RegisterCatchable() => ShotSpec.Register(ShotKind.Transuranic, Relaunch);
+
+        // A caught Transuranic bolt thrown back (on every machine; only the thrower's own machine's strikes count, see
+        // Health.Strike). A fresh bolt, with its own trail and tracer, takes over from the held copy.
+        static void Relaunch(ShotSpec spec, GameObject heldVisual, GameObject thrower, int team, Vector3 origin, Vector3 dir,
+            System.Action<Health> onLanded)
         {
+            if (heldVisual != null) Destroy(heldVisual);
+            float c = spec.Charge;
+            Sfx.Play(Sfx.Longrifle, Mathf.Lerp(0.45f, 0.65f, c), Mathf.Lerp(0.95f, 0.72f, c), Mathf.Lerp(1f, 0.78f, c));
+            Hit carried = spec.Carried;
+            carried.Damage = spec.Damage;
+            float root = 0f; // only for a re-catch of the throw-back: it describes itself with the same root
+            if (!carried.Rider0.IsNone && carried.Rider0.Kind == (int)Anathema.Net.NetPlayer.StatusKind.Root) root = carried.Rider0.A;
+            LaunchBolt(thrower, team, origin, dir, spec.Range, spec.Speed, spec.Radius, c, spec.Damage, root, target =>
+                target.Strike(carried, thrower, landed =>
+                {
+                    if (landed) onLanded?.Invoke(target);
+                }));
+        }
+
+        // Fires a Transuranic bolt for `shooter` (the Ranger, or a Kine Shield throwing a caught one back) from `start`
+        // along `dir`. `damage` and `root` are what the shot carries if it is caught; `onHit` (null on replicas, which
+        // only draw it) deals the hit to each enemy it passes through.
+        static void LaunchBolt(GameObject shooter, int team, Vector3 start, Vector3 dir, float range, float speed, float radius,
+            float charge01, float damage, float root, System.Action<Health> onHit)
+        {
+            // The line only finds where walls stop the shot; the damage comes from the bolt flying down it.
+            Vector3 end = RangerFx.Trace(shooter.transform, team, start, dir, range, radius, null);
+            float flight = Vector3.Distance(start, end) / speed;
+
+            // A faint beam marks the path (a warning to dodge across); the bolt itself is the threat.
+            RangerFx.Tracer(start, end, Mathf.Lerp(0.18f, 0.6f, charge01), RangerFx.Cyan, flight + 0.15f, 0.3f);
+
+            var bolt = new GameObject("Transuranic Bolt").AddComponent<TransuranicBolt>();
+            bolt.Init(team, start, end, speed, radius, charge01, onHit);
+            bolt.range = range;
+            bolt.damage = damage;
+            bolt.root = root;
+            bolt.shooter = shooter;
+        }
+
+        // The travelling piercing bolt. It sweeps a capsule along its path each frame and hits every enemy once.
+        // `onHit` is null on replicas, which only draw it. A Kine Shield in its path catches it (on every machine, like a
+        // projectile), stopping it there.
+        sealed class TransuranicBolt : MonoBehaviour, ICatchableShot
+        {
+            const float CatchStep = 0.4f; // the bolt is fast: ask catchers along its path, not only where each frame lands
+
             Vector3 pos, dir, end;
-            float speed, radius;
+            float speed, radius, charge;
+            internal float range, damage, root;
+            internal GameObject shooter;
             int team;
             System.Action<Health> onHit;
             readonly HashSet<Health> struck = new HashSet<Health>();
             Material coreMaterial, haloMaterial;
 
-            public void Init(GameObject owner, int ownerTeam, Vector3 from, Vector3 to, float s, float r, float charge01, System.Action<Health> hit)
+            public int OwnerTeam => team;
+            public Vector3 Position => transform.position;
+            public GameObject Shooter => shooter;
+
+            // Caught, it is thrown back as the same shot (its look, speed, range, damage and root). Like any caught shot,
+            // the Ranger's own bonuses (Executioner's Round, Rad-Saturation, Overpenetration) and her energy stay behind.
+            public ShotSpec Describe() => new ShotSpec
+            {
+                Kind = ShotKind.Transuranic,
+                Damage = damage,
+                Speed = speed,
+                Range = range,
+                Radius = radius,
+                Charge = charge,
+                Carried = Hit.Direct(0f).WithRoot(root),
+            };
+
+            public void Init(int ownerTeam, Vector3 from, Vector3 to, float s, float r, float charge01, System.Action<Health> hit)
             {
                 team = ownerTeam;
                 pos = from;
@@ -247,6 +305,7 @@ namespace Anathema.Abilities.SkitariiRanger
                 dir = (to - from).normalized;
                 speed = s;
                 radius = r;
+                charge = charge01;
                 onHit = hit;
                 transform.position = from;
 
@@ -280,6 +339,21 @@ namespace Anathema.Abilities.SkitariiRanger
                 float step = Mathf.Min(speed * Time.deltaTime, Vector3.Distance(pos, end));
                 Vector3 next = pos + dir * step;
 
+                // Caught: it only reaches (and hits along the way to) the point where the shield took it.
+                bool caught = false;
+                int checks = Mathf.Max(1, Mathf.CeilToInt(step / CatchStep));
+                for (int i = 0; i <= checks && !caught; i++)
+                {
+                    Vector3 at = Vector3.Lerp(pos, next, (float)i / checks);
+                    transform.position = at;
+                    for (int c = 0; c < Projectile.Catchers.Count && !caught; c++)
+                    {
+                        if (!Projectile.Catchers[c].TryCatch(this)) continue;
+                        caught = true;
+                        next = at;
+                    }
+                }
+
                 if (onHit != null)
                 {
                     foreach (Collider c in Physics.OverlapCapsule(pos, next, radius, ~0, QueryTriggerInteraction.Ignore))
@@ -292,7 +366,13 @@ namespace Anathema.Abilities.SkitariiRanger
 
                 pos = next;
                 transform.position = pos;
-                if ((end - pos).sqrMagnitude < 0.0001f) Destroy(gameObject, 0.25f); // let the trail finish
+                if (caught)
+                {
+                    onHit = null;
+                    enabled = false;
+                    Destroy(gameObject);
+                }
+                else if ((end - pos).sqrMagnitude < 0.0001f) Destroy(gameObject, 0.25f); // let the trail finish
             }
 
             void OnDestroy()
