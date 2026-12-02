@@ -137,7 +137,7 @@ namespace Anathema.Abilities.Psyker
             foreach (Health h in FindObjectsByType<Health>())
             {
                 if (h.IsDead || h.Team == Health.Team || !Charged.IsCharged(h.gameObject)) continue;
-                if (Stealthed.HiddenFrom(h.gameObject, Health.Team)) continue;
+                if (FogOfWar.HiddenFrom(h.gameObject, Health.Team)) continue;
                 Vector3 to = h.transform.position - here;
                 to.y = 0f;
                 if (to.magnitude <= range) targets.Add(h);

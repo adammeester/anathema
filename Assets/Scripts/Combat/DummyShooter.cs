@@ -15,6 +15,16 @@ namespace Anathema.Combat
         [SerializeField] float muzzleHeight = 0.6f;
         [SerializeField] Color projectileColor = new Color(1f, 0.2f, 0.2f);
 
+        // Fires the Skitarii Ranger's fully charged Transuranic Shot instead (a fast piercing bolt that roots), e.g. to
+        // test the Kine Shield catching and throwing it back. Fired through ShotSpec, the same way a caught one is.
+        [Header("Transuranic Shot")]
+        [SerializeField] bool transuranic;
+        [SerializeField] float transuranicDamage = 40f;
+        [SerializeField] float transuranicRoot = 1.5f;
+        [SerializeField] float transuranicSpeed = 54f;
+        [SerializeField] float transuranicRange = 34f;
+        [SerializeField] float transuranicRadius = 0.45f;
+
         Health health;
         Material projectileMaterial;
         float nextShot;
@@ -23,6 +33,12 @@ namespace Anathema.Combat
         {
             interval = shotInterval;
             damage = shotDamage;
+        }
+
+        public void ConfigureTransuranic(float shotInterval)
+        {
+            transuranic = true;
+            interval = shotInterval;
         }
 
         void Awake()
@@ -49,7 +65,7 @@ namespace Anathema.Combat
 
             foreach (Health h in FindObjectsByType<Health>())
             {
-                if (h.Team == health.Team || h.IsDead || h.Structure || Stealthed.HiddenFrom(h.gameObject, health.Team)) continue;
+                if (h.Team == health.Team || h.IsDead || h.Structure || FogOfWar.HiddenFrom(h.gameObject, health.Team)) continue;
                 float d = (h.transform.position - transform.position).sqrMagnitude;
                 if (d < bestDistance)
                 {
@@ -72,6 +88,21 @@ namespace Anathema.Combat
 
             transform.rotation = Quaternion.LookRotation(dir);
             origin += dir * 0.7f;
+
+            if (transuranic)
+            {
+                new ShotSpec
+                {
+                    Kind = ShotKind.Transuranic,
+                    Damage = transuranicDamage,
+                    Speed = transuranicSpeed,
+                    Range = transuranicRange,
+                    Radius = transuranicRadius,
+                    Charge = 1f,
+                    Carried = Hit.Direct(0f).WithRoot(transuranicRoot),
+                }.Launch(null, gameObject, health.Team, origin, dir, null);
+                return;
+            }
 
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "Dummy Projectile";

@@ -148,6 +148,10 @@ namespace Anathema.EditorTools
             GameObject shooter = CreateDummy(new Vector3(10f, 1f, 8f));
             shooter.name = "Training Dummy (Shooter)";
             shooter.AddComponent<DummyShooter>();
+            // Fires the Ranger's fully charged Transuranic Shot (e.g. for the Sorcerer's Kine Shield to catch).
+            GameObject sniper = CreateDummy(new Vector3(-14f, 1f, -6f));
+            sniper.name = "Training Dummy (Transuranic)";
+            sniper.AddComponent<DummyShooter>().ConfigureTransuranic(4f);
             CreateDummy(new Vector3(-10f, 1f, 8f));
             CreateDummy(new Vector3(0f, 1f, 16f));
             // Chain-lightning test cluster: within the 5m jump range of each other.

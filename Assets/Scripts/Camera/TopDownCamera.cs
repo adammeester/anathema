@@ -7,6 +7,9 @@ namespace Anathema.CameraRig
     public class TopDownCamera : MonoBehaviour
     {
         [SerializeField] Transform target;
+
+        public Transform Target => target;
+
         [SerializeField] float pitch = 55f;
         [SerializeField] float yaw = 0f;
         [SerializeField] float distance = 29f;

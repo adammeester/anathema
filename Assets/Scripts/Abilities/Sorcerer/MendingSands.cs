@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Anathema.Abilities.Sorcerer
 {
     // RMB: Mending Sands. The Sorcerer winds up the cast (cancellable like any wind-up: C, a stun, silence or knockback
-    // stops it and no charge is spent), then healing dust bursts on the ground at the cursor (held within range) at
-    // once: every teammate inside the circle, the Sorcerer included, is healed. Three charges, each recharging on its own.
+    // stops it and no charge is spent), then healing dust bursts on the ground where the cursor was (held within range)
+    // as the cast began: every teammate inside the circle, the Sorcerer included, is healed. The circle shows on the
+    // ground through the wind-up, filling as the cast completes. Three charges, each recharging on its own.
     // Rejuvenate (upgrade): everyone healed is also left with Mending, a second, smaller heal a few seconds later (Dust
     // Form sets it off at once). Shifting Dunes (upgrade): Sinking Sands hits add bonus charges that don't recharge.
     public class MendingSands : Ability
@@ -83,10 +84,45 @@ namespace Anathema.Abilities.Sorcerer
 
         protected override bool IsTriggered() => Input.GetMouseButtonDown(1) && ReadyCharges > 0;
 
-        // The wind-up is the cast animation: the staff rises gradually overhead (owner and replicas alike).
-        protected override void OnWindupStart() => SorcererPose.For(gameObject).Raise(SorcererPose.Hand.Staff, windup);
+        // The wind-up is the cast animation: the staff rises gradually overhead (owner and replicas alike). The spot is
+        // chosen as the cast starts, and the circle shows on the ground there (filling as the cast completes) on every
+        // screen, so allies can step in and enemies can see it coming.
+        protected override void OnWindupStart()
+        {
+            SorcererPose.For(gameObject).Raise(SorcererPose.Hand.Staff, windup);
+            castSpot = TargetSpot();
+            hasCastSpot = true;
+            ClearTemplate();
+            template = Anathema.Abilities.Bullgryn.BullgrynKit.GroundCircle(castSpot, radius, windup, Mending.Glow);
+        }
 
-        protected override void OnWindupCancel() => SorcererPose.For(gameObject).Drop(SorcererPose.Hand.Staff);
+        protected override void OnWindupCancel()
+        {
+            SorcererPose.For(gameObject).Drop(SorcererPose.Hand.Staff);
+            hasCastSpot = false;
+            ClearTemplate();
+        }
+
+        Vector3 castSpot;
+        bool hasCastSpot;
+        GameObject template;
+
+        void ClearTemplate()
+        {
+            if (template != null) Destroy(template);
+            template = null;
+        }
+
+        void OnDestroy() => ClearTemplate();
+
+        // The cursor, held within range. Every machine works it out the same way from the cast cue's aim point.
+        Vector3 TargetSpot()
+        {
+            Vector3 offset = Aim.AimPoint - transform.position;
+            offset.y = 0f;
+            if (offset.magnitude > range) offset = offset.normalized * range;
+            return transform.position + offset;
+        }
 
         protected override void Activate()
         {
@@ -102,11 +138,10 @@ namespace Anathema.Abilities.Sorcerer
                 chargeReady[used] = Time.time + Recharge;
             }
 
-            // Every machine works out the same landing spot from the cast cue's aim point.
-            Vector3 offset = Aim.AimPoint - transform.position;
-            offset.y = 0f;
-            if (offset.magnitude > range) offset = offset.normalized * range;
-            Vector3 spot = transform.position + offset;
+            // Where the template was shown (chosen as the cast started), or the cursor now if there was no wind-up.
+            Vector3 spot = hasCastSpot ? castSpot : TargetSpot();
+            hasCastSpot = false;
+            ClearTemplate();
 
             SorcererPose.For(gameObject).Strike(SorcererPose.Hand.Staff, spot);
             Sfx.Play(Sfx.MagicAttack2, 0.3f, 1.25f, 1.4f, 0.6f);

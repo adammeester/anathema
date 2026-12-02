@@ -324,6 +324,10 @@ namespace Anathema.Player
             appliedOffset = Vector3.zero;
         }
 
+        // Where the model is drawn this frame (the latest step plus the smoothing), valid after this LateUpdate. Use it for
+        // anything drawn that follows the character every frame (the fog of war), or it steps at the tick rate.
+        public Vector3 SmoothedPosition => transform.position + appliedOffset;
+
         void ApplySmoothing()
         {
             if (model == null) return;
