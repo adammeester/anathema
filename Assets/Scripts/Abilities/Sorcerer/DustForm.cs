@@ -33,6 +33,9 @@ namespace Anathema.Abilities.Sorcerer
         public override float MovementRange => range;
         public override float MovementWindow => maxTravelTime + 1f;
         public override bool RootsMovement => travelling;
+        // The sand pours straight through walls: no walking step while it travels (on the owner, in its replays, and on
+        // the server's copy), or the character controller shoves him out of a wall he is passing through.
+        public override bool CarriesCharacter => travelling;
 
         void Reset()
         {
