@@ -43,6 +43,9 @@ namespace Anathema.Abilities.SanguinaryGuard
         [SerializeField] float arcHealRadius = 6f;
         [SerializeField] float arcEnergyPerHit = 10f;
         [SerializeField] float arcSpinDegrees = 450f;
+        [SerializeField] float arcWhiffRefund = 0.6f;       // an Arc that cuts nobody gives back this share of the chalice it spent
+        [SerializeField] float landingArcWindow = 1f;       // an Arc started this soon after a Jump Pack landing...
+        [SerializeField] float landingArcWindup = 0.1f;     // ...winds up this fast instead (jump, slam, spin)
         [SerializeField] float ascendedCooldown = 0.9f;
         [SerializeField] float ascendedChaliceRefund = 0.25f; // during Wings of the Angel, each landed Arc brings the next Chalice charge forward by this much of its recharge
 
@@ -58,6 +61,9 @@ namespace Anathema.Abilities.SanguinaryGuard
         WingsOfTheAngel wings;
         ChaliceOffering chalice;
         CrimsonRush rush;   // Blade Hurl takes the sword out of his hand
+        JumpPackDescent jump;
+        bool chaliceSpent;  // this Arc emptied a full chalice (not a free Wings of the Angel Arc)
+        bool arcConnected;  // this Arc found someone to cut
         BloodBladeEffect blade;
         LimbPose pose;
         Transform model;
@@ -102,6 +108,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             wings = GetComponent<WingsOfTheAngel>();
             chalice = GetComponent<ChaliceOffering>();
             rush = GetComponent<CrimsonRush>();
+            jump = GetComponent<JumpPackDescent>();
             model = transform.Find("Model");
             pose = new LimbPose(model, BoneNames);
         }
@@ -132,10 +139,14 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (!IsReplica) ExActivation = vitae != null && (vitae.Full || Ascended);
             arc = ExActivation;
             // A full chalice is spent by the Arc; Wings of the Angel's free Arcs leave it alone.
-            if (arc && !IsReplica && vitae != null && vitae.Full && !Ascended) vitae.Spend();
+            chaliceSpent = arc && !IsReplica && vitae != null && vitae.Full && !Ascended;
+            if (chaliceSpent) vitae.Spend();
+            arcConnected = false;
 
             side = -side;
-            curWindup = arc ? arcWindup : windupDuration;
+            // Straight out of a Jump Pack landing the Arc comes out almost at once: the slam's slow sets up the spin.
+            bool justLanded = jump != null && Time.time - jump.LandedAt <= landingArcWindow;
+            curWindup = arc ? (justLanded ? landingArcWindup : arcWindup) : windupDuration;
             curSwing = arc ? arcSpinDuration + (Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.CrescentGap : 0f) : swingDuration;
             curRecover = arc ? arcRecover : recoverDuration;
             strikeAt = Time.time + curWindup;
@@ -165,7 +176,9 @@ namespace Anathema.Abilities.SanguinaryGuard
                 RefundCooldown();
                 // A cancelled Arc gives the chalice back (it was spent as the wind-up began).
                 if (arc && !IsReplica && vitae != null && !Ascended) vitae.Add(vitae.Max);
+                chaliceSpent = false;
             }
+            else if (secondSpinAt > 0f) ResolveWhiff();   // Twin Crescent cut short after its first spin
             if (telegraph != null) Destroy(telegraph);
             strikePending = false;
             secondSpinAt = -1f;
@@ -191,7 +204,17 @@ namespace Anathema.Abilities.SanguinaryGuard
             {
                 secondSpinAt = -1f;
                 SpinStrike(GuardUpgrade.CrescentShare, false, null, firstSpinHits);
+                ResolveWhiff();
             }
+        }
+
+        // After an Arc's last blow: if it cut nobody, part of the chalice it spent comes back, so a dodged Arc is a
+        // setback rather than a death sentence. Owner only (the chalice lives there).
+        void ResolveWhiff()
+        {
+            if (IsReplica || !chaliceSpent) return;
+            chaliceSpent = false;
+            if (!arcConnected && vitae != null) vitae.Add(vitae.Max * arcWhiffRefund);
         }
 
         void Swing()
@@ -228,6 +251,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             {
                 case GuardWeapon.EncarmineAxe:
                     CleaveStrike();
+                    ResolveWhiff();
                     break;
                 case GuardWeapon.GlaiveEncarmine:
                     // Twin Crescent: this spin now, the second one a moment later (Update).
@@ -237,6 +261,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                     break;
                 default:
                     SpinStrike(1f, true, null, null);
+                    ResolveWhiff();
                     break;
             }
         }
@@ -307,6 +332,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                 return;
             }
 
+            if (hits > 0) arcConnected = true;
             if (first) TopDownCamera.Shake(0.18f, 0.25f);
             bool marked = false, danced = false;
             bool dancingBlade = dancing != null && GuardUpgrade.Has(gameObject, GuardUpgrade.DancingBlade);

@@ -232,6 +232,32 @@ namespace Anathema.Combat
             return this;
         }
 
+        // Optional light homing. It leaves straight along the aim for `straightDistance`; from then on, wherever it is
+        // along its flight, it watches the stretch `lookahead` ahead of it, and the first target whose centre comes within
+        // `homingRadius` of its current line there (the one nearest that line) becomes its target. It then curves toward
+        // it, its turning easing in over `rampDistance` up to `homingTurnRate` degrees a second: a near miss still lands,
+        // a wide one doesn't. Enemies always count; allies only with WithAllyHit. Enemies the shooter's team can't see
+        // (stealth, fog) are skipped. Once the target is beside or behind it (or dies), it flies straight on. Every
+        // machine steers its own copy.
+        float homingRadius;
+        float homingTurnRate;
+        float homingStraight;
+        float homingLookahead;
+        float homingRamp;
+        float homingLockedAt;
+        Health homingTarget;
+        bool homingDone;
+
+        public Projectile WithHoming(float catchRadius, float turnDegreesPerSecond, float straightDistance = 0f, float lookahead = 6f, float rampDistance = 0f)
+        {
+            homingRadius = Mathf.Max(0f, catchRadius);
+            homingTurnRate = Mathf.Max(0f, turnDegreesPerSecond);
+            homingStraight = Mathf.Max(0f, straightDistance);
+            homingLookahead = Mathf.Max(0f, lookahead);
+            homingRamp = Mathf.Max(0f, rampDistance);
+            return this;
+        }
+
         public GameObject Shooter => owner;
 
         public ShotSpec Describe() => new ShotSpec
@@ -275,6 +301,7 @@ namespace Anathema.Combat
                 onAllyHit = null;
                 damageScale = null;
                 hasRiders = false; // the shooter's effects don't come back at them
+                homingDone = true; // and it no longer seeks anyone
                 return;
             }
         }
@@ -288,6 +315,7 @@ namespace Anathema.Combat
                 return;
             }
             TryReflect();
+            Steer();
             float step = Mathf.Min(speed * Time.deltaTime, remainingRange);
 
             if (TryFindHit(step, out RaycastHit hit))
@@ -316,6 +344,70 @@ namespace Anathema.Combat
             transform.position += direction * step;
             remainingRange -= step;
             if (remainingRange <= 0f) Destroy(gameObject);
+        }
+
+        // Light homing (WithHoming): straight out of the hand, then it keeps looking ahead of itself as it flies and bends
+        // in on the first target near its line.
+        void Steer()
+        {
+            if (homingDone || homingRadius <= 0f || homingTurnRate <= 0f) return;
+            float travelled = fullRange - remainingRange;
+            if (travelled < homingStraight) return;
+
+            if (homingTarget == null)
+            {
+                homingTarget = FindHomingTarget();
+                if (homingTarget == null) return;   // nobody near its line yet: keep flying and keep looking
+                homingLockedAt = travelled;
+            }
+            if (homingTarget.IsDead)
+            {
+                homingDone = true;
+                return;
+            }
+            float ease = homingRamp > 0f ? Mathf.Clamp01((travelled - homingLockedAt) / homingRamp) : 1f;
+
+            Vector3 to = homingTarget.transform.position - transform.position;
+            to.y = 0f;
+            Vector3 flat = new Vector3(direction.x, 0f, direction.z);
+            // Beside or behind it now: stop seeking and fly straight on (no boomerang loops).
+            if (to.sqrMagnitude < 0.01f || flat.sqrMagnitude < 0.0001f || Vector3.Dot(to, flat) <= 0f)
+            {
+                homingDone = true;
+                return;
+            }
+
+            Vector3 turned = Vector3.RotateTowards(flat.normalized, to.normalized, homingTurnRate * ease * Mathf.Deg2Rad * Time.deltaTime, 0f);
+            direction = new Vector3(turned.x, direction.y, turned.z).normalized;
+            transform.rotation = Quaternion.LookRotation(direction);
+        }
+
+        Health FindHomingTarget()
+        {
+            Vector3 here = transform.position;
+            Vector3 dir = new Vector3(direction.x, 0f, direction.z);
+            if (dir.sqrMagnitude < 0.0001f) return null;
+            dir.Normalize();
+
+            Health best = null;
+            float bestLateral = homingRadius;
+            foreach (Health h in Object.FindObjectsByType<Health>())
+            {
+                if (h == null || h.IsDead || h.Structure || h.gameObject == owner) continue;
+                bool ally = h.Team == ownerTeam;
+                if (ally && onAllyHit == null) continue;
+                if (!ally && FogOfWar.HiddenFrom(h.gameObject, ownerTeam)) continue;
+
+                Vector3 to = h.transform.position - here;
+                to.y = 0f;
+                float along = Vector3.Dot(to, dir);
+                if (along <= 0f || along > Mathf.Min(homingLookahead, remainingRange)) continue;
+                float lateral = (to - dir * along).magnitude;
+                if (lateral > bestLateral) continue;
+                bestLateral = lateral;
+                best = h;
+            }
+            return best;
         }
 
         // Nearest solid hit along this frame's step. Allies (including the shooter) and the dead are skipped;

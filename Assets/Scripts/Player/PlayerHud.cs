@@ -71,6 +71,7 @@ namespace Anathema.Player
 
         void OnGUI()
         {
+            GUI.depth = -10; // above NetGame's screens (lower draws on top), so tooltips aren't buried under the upgrade menu
             scale = Screen.height / 1080f;
             EnsureArt();
 
@@ -344,7 +345,7 @@ namespace Anathema.Player
         static readonly Color DeadGrey = new Color(0.32f, 0.32f, 0.34f);
 
         // Battlerite-style frame: a head-shot portrait with the health bar (and, for allies, energy) under it, and the
-        // fighter's upgrades in a grid beside the portrait (hover one for its name). Enemy frames are mirrored on the
+        // fighter's upgrades in a grid beside the portrait (hover one for what it does). Enemy frames are mirrored on the
         // right edge. An eliminated fighter's frame is greyed out with a big cross over it.
         void DrawAllyFrame(ref float y, string name, string key, float current, float max, float energyNow, float energyMax,
             List<UpgradeDef> owned, bool dead, bool enemy)
@@ -422,7 +423,7 @@ namespace Anathema.Player
                 string nm = owned[n].Name;
                 DrawText(r, string.IsNullOrEmpty(nm) ? "?" : nm.Substring(0, 1), Mathf.RoundToInt(14f * scale), FontStyle.Bold,
                     dead ? new Color(0.65f, 0.65f, 0.65f) : Color.white);
-                if (r.Contains(mouse)) { hoverTip = nm; hoverRect = r; hoverColor = owned[n].Accent; hoverLeft = enemy; }
+                if (Cursor.visible && r.Contains(mouse)) { hoverUpgrade = owned[n]; hoverRect = r; hoverLeft = enemy; }
             }
 
             int pipRows = owned.Count > 0 ? Mathf.CeilToInt(owned.Count / (float)PerRow) : 0;
@@ -456,20 +457,53 @@ namespace Anathema.Player
             GUI.matrix = saved;
         }
 
-        string hoverTip;
+        UpgradeDef hoverUpgrade;
         Rect hoverRect;
-        Color hoverColor;
         bool hoverLeft; // enemy frames are on the right edge, so their tooltips open to the left
 
+        // An ally's or enemy's upgrade, hovered on their nameplate (hold Alt mid-fight to free the cursor): the same
+        // panel as the ability tooltip, with the upgrade's name, its category and what it does.
         void DrawHoverTip()
         {
-            if (string.IsNullOrEmpty(hoverTip)) return;
-            float w = Mathf.Max(120f, hoverTip.Length * 9.5f) * scale, h = 26f * scale;
-            var r = new Rect(hoverLeft ? hoverRect.x - 8f * scale - w : hoverRect.xMax + 8f * scale, hoverRect.center.y - h * 0.5f, w, h);
-            DrawRect(new Rect(r.x - 2f * scale, r.y - 2f * scale, r.width + 4f * scale, r.height + 4f * scale), hoverColor);
-            DrawRect(r, new Color(0.04f, 0.05f, 0.08f, 0.96f));
-            DrawText(r, hoverTip, Mathf.RoundToInt(15f * scale), FontStyle.Bold, Color.white);
-            hoverTip = null;
+            UpgradeDef u = hoverUpgrade;
+            hoverUpgrade = null;
+            if (u == null) return;
+
+            Color accent = u.Accent;
+            string description = u.Description ?? "";
+            float ts = scale * TooltipScale;
+            float tipW = 400f * ts, pad = 14f * ts, textW = tipW - pad * 2f;
+            var nameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(22f * ts), fontStyle = FontStyle.Bold, wordWrap = true };
+            nameStyle.normal.textColor = accent;
+            var tagStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15f * ts), fontStyle = FontStyle.Bold, wordWrap = false };
+            tagStyle.normal.textColor = new Color(0.6f, 0.58f, 0.55f);
+            var descStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18f * ts), wordWrap = true };
+            descStyle.normal.textColor = new Color(0.9f, 0.88f, 0.85f);
+
+            float nameH = nameStyle.CalcHeight(new GUIContent(u.Name), textW);
+            float descH = string.IsNullOrEmpty(description) ? 0f : descStyle.CalcHeight(new GUIContent(description), textW);
+            float tagH = 22f * ts;
+            float tipH = 8f * ts + nameH + tagH + (descH > 0f ? 8f * ts + descH : 0f) + 12f * ts;
+
+            // Beside the pip (towards the middle of the screen), level with it, kept on screen.
+            float off = 10f * scale;
+            var tip = new Rect(hoverLeft ? hoverRect.x - off - tipW : hoverRect.xMax + off, hoverRect.y - 8f * ts, tipW, tipH);
+            tip.x = Mathf.Clamp(tip.x, 10f * ts, Screen.width - tipW - 10f * ts);
+            tip.y = Mathf.Clamp(tip.y, 10f * ts, Screen.height - tipH - 10f * ts);
+
+            DrawRect(new Rect(tip.x - 2f * ts, tip.y - 2f * ts, tip.width + 4f * ts, tip.height + 4f * ts), accent);
+            DrawRect(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f));
+            float y = tip.y + 8f * ts;
+            GUI.Label(new Rect(tip.x + pad, y, textW, nameH), u.Name, nameStyle);
+            y += nameH;
+            GUI.Label(new Rect(tip.x + pad, y, textW, tagH), "UPGRADE  ·  " + u.CategoryName.ToUpperInvariant(), tagStyle);
+            y += tagH;
+            if (descH > 0f)
+            {
+                y += 4f * ts;
+                DrawRect(new Rect(tip.x + pad, y, textW, Mathf.Max(1f, ts)), DarkGold);
+                GUI.Label(new Rect(tip.x + pad, y + 4f * ts, textW, descH), description, descStyle);
+            }
         }
 
         // ---------- Passives and upgrades ----------

@@ -22,19 +22,29 @@
       "arcHealRadius": 6,
       "arcEnergyPerHit": 10,
       "ascendedCooldown": 0.9,
-      "ascendedChaliceRefund": 0.25
+      "ascendedChaliceRefund": 0.25,
+      "arcWhiffRefund": 0.6,
+      "landingArcWindow": 1,
+      "landingArcWindup": 0.1
     },
     "BloodTransfusion": {
       "cooldown": 4,
       "cost": 12,
       "heal": 22,
-      "range": 12,
+      "range": 14,
       "projectileSpeed": 20,
       "projectileRadius": 0.45,
       "windup": 0.3,
       "enemyHitDamage": 1,
       "bleedPerSecond": 3,
-      "bleedSeconds": 3
+      "bleedSeconds": 3,
+      "homingStraight": 2,
+      "homingLookahead": 6,
+      "homingRadius": 2,
+      "homingRamp": 1,
+      "homingTurnRate": 220,
+      "selfShield": 18,
+      "selfShieldSeconds": 5
     },
     "JumpPackDescent": {
       "cooldown": 10,

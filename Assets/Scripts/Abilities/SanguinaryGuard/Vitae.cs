@@ -9,11 +9,10 @@ namespace Anathema.Abilities.SanguinaryGuard
     // Chalice Offering) fills it too, `perHealthPaid` per point. Damage he deals only fills it under Red Thirst (RedThirst.
     // OnDamageDealt); damage he takes only from enemies right beside him (Spilled Blood, half rate: OnDamageTaken).
     // After `drainDelay` seconds without healing anyone it drains, unless it is full. Full, his next Chainsword swing is
-    // the Exsanguinating Arc, which empties it; while it is full he takes `fullExposure` more damage.
+    // the Exsanguinating Arc, which empties it (an Arc that cuts nobody gives part of it back: Chainsword.arcWhiffRefund).
     //
     // The chalice lives on the owner's machine (heals are given there, through SanguinaryKit.Heal). Every other copy
-    // only knows whether it is full, from the published "empowered" flag (Chainsword.ShowReplicaEmpowered); the server's
-    // copy uses that for the extra damage taken.
+    // only knows whether it is full, from the published "empowered" flag (Chainsword.ShowReplicaEmpowered).
     public class Vitae : MonoBehaviour, IPassiveStacks
     {
         [SerializeField] float maxVitae = 100f;
@@ -21,7 +20,6 @@ namespace Anathema.Abilities.SanguinaryGuard
         [SerializeField] float frontlineBonus = 1.5f;
         [SerializeField] float drainDelay = 5f;
         [SerializeField] float drainPerSecond = 4f;
-        [SerializeField] float fullExposure = 0.1f;
         [SerializeField] float perHealthPaid = 1f;   // Vitae per point of health he sacrifices
         [SerializeField] float spilledPerDamage = 0.5f;   // Spilled Blood: Vitae per point of health lost to an enemy close to him
         [SerializeField] float spilledRadius = 4f;
@@ -156,9 +154,6 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (!health.IsReplica && Current > 0f && Current < Max - 0.01f && Time.time - lastGain >= drainDelay
                 && !GuardUpgrade.Has(gameObject, GuardUpgrade.SanctifiedBlood))
                 Current = Mathf.Max(0f, Current - drainPerSecond * Time.deltaTime);
-
-            // A full chalice makes him a target: extra damage, resolved where damage is.
-            if (fullExposure > 0f && health.IsAuthority && Full) health.Expose(fullExposure, 0.2f);
         }
     }
 }

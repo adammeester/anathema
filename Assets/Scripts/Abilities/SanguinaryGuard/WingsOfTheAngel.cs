@@ -375,6 +375,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             flightStart = Time.time;
             flightEnd = flightStart + flightDuration;
             flying = true;
+            SetAirborne(true);   // untouchable in the air
 
             if (telegraph != null) Destroy(telegraph);
             telegraph = Bullgryn.BullgrynKit.GroundCircle(origin + direction * distance, radius, flightDuration, SanguinaryKit.Gold);
@@ -386,6 +387,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (flying)
             {
                 flying = false;
+                SetAirborne(false);
                 SetLift(0f);
                 if (telegraph != null) Destroy(telegraph);
             }
@@ -419,6 +421,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         void Crash()
         {
             flying = false;
+            SetAirborne(false);
             SetLift(0f);
             if (telegraph != null) Destroy(telegraph);
             if (Health.IsDead) return;

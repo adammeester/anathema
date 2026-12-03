@@ -125,7 +125,8 @@ namespace Anathema.Abilities.SkitariiRanger
             if (TwoCharges && !IsReplica) SpendCharge();
 
             Vector3 from = transform.position;
-            Vector3 away = from - Aim.AimPoint;
+            Vector3 aim = IsReplica && Health.Net != null ? Health.Net.ReplicaAimPoint : Aim.AimPoint;
+            Vector3 away = from - aim;
             away.y = 0f;
             away = away.sqrMagnitude < 0.0001f ? -transform.forward : away.normalized;
 
@@ -153,6 +154,14 @@ namespace Anathema.Abilities.SkitariiRanger
             {
                 PsykerFx.Ring(from, 0.3f, caltropRadius, 0.4f, RangerFx.Ember, 0.25f);
                 ShrapnelPool.Spawn(gameObject, Health.Team, from, caltropRadius, caltropDuration, caltropDamagePerSecond, caltropSlow, !IsReplica);
+            }
+
+            // Untouchable while airborne. Every machine runs this (the server's copy is the one that counts online), on a
+            // timer since only the owner flies the dash itself.
+            if (travel >= 0.5f)
+            {
+                SetAirborne(true);
+                airborneUntil = Time.time + duration;
             }
 
             if (IsReplica) return;
@@ -184,6 +193,11 @@ namespace Anathema.Abilities.SkitariiRanger
         protected override void Update()
         {
             base.Update();
+            if (airborneUntil > 0f && Time.time >= airborneUntil)
+            {
+                airborneUntil = -1f;
+                SetAirborne(false);
+            }
             if (!dashing) return;
 
             if (Health.IsDead || Time.time >= dashEnd)
@@ -224,6 +238,10 @@ namespace Anathema.Abilities.SkitariiRanger
         protected override void Cancel()
         {
             dashing = false;
+            airborneUntil = -1f;
+            SetAirborne(false);
         }
+
+        float airborneUntil = -1f;
     }
 }

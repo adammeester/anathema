@@ -1832,6 +1832,7 @@ namespace Anathema.Net
         void OnGUI()
         {
             if (Instance != this || dedicated) return;
+            GUI.depth = 0; // PlayerHud draws at -10, on top of these screens
             BuildStyles();
 
             uiScale = Screen.height / 1080f;

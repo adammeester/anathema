@@ -175,8 +175,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             PlagueSurgeonPose.For(gameObject).Wings(flightDuration + 0.15f);
             flying = true;
 
-            // Damage is resolved where Health is the authority (the server online), so that copy is the one made untouchable.
-            if (Health.IsAuthority) Health.Invulnerable = true;
+            SetAirborne(true);   // untouchable in the air (only the authority's copy, where damage is resolved)
             wingLeft.gameObject.SetActive(true);
             wingRight.gameObject.SetActive(true);
         }
@@ -189,7 +188,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         void EndFlight()
         {
             flying = false;
-            Health.Invulnerable = false;
+            SetAirborne(false);
             wingLeft.gameObject.SetActive(false);
             wingRight.gameObject.SetActive(false);
 

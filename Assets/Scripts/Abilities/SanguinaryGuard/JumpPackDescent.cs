@@ -40,6 +40,9 @@ namespace Anathema.Abilities.SanguinaryGuard
         Vector3 landing;
         GameObject telegraph;
 
+        // When he last slammed down (the Exsanguinating Arc winds up faster just after: Chainsword.landingArcWindow).
+        public float LandedAt { get; private set; } = float.NegativeInfinity;
+
         static readonly Color JetBlue = new Color(0.35f, 0.65f, 1f, 0.9f);
 
         protected override float WindupDuration => spoolDuration;
@@ -95,6 +98,8 @@ namespace Anathema.Abilities.SanguinaryGuard
             landing = origin + direction * distance;
             flying = true;
 
+            SetAirborne(true);   // untouchable in the air
+
             if (telegraph != null) Destroy(telegraph);
             telegraph = Bullgryn.BullgrynKit.GroundCircle(landing, landingRadius, flightDuration, SanguinaryKit.Gold);
             // Full burn: the flames roar out, a blast of smoke kicks off the ground where he stood.
@@ -148,11 +153,13 @@ namespace Anathema.Abilities.SanguinaryGuard
         void Land(bool strike)
         {
             flying = false;
+            SetAirborne(false);
             SetLift(0f);
             if (telegraph != null) Destroy(telegraph);
             var jets = JetPackFx.For(gameObject);
             jets.SetThrust(0f, 0.25f);
             if (!strike || Health.IsDead) return;
+            LandedAt = Time.time;
             jets.Puff(5, 1f);
 
             Vector3 here = transform.position;

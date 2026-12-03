@@ -18,7 +18,7 @@ namespace Anathema.Abilities.SanguinaryGuard
     {
         [SerializeField] float cost = 12f;
         [SerializeField] float heal = 22f;
-        [SerializeField] float range = 12f;
+        [SerializeField] float range = 14f;
         [SerializeField] float projectileSpeed = 20f;
         [SerializeField] float projectileRadius = 0.45f;
         [SerializeField] float muzzleHeight = 1.4f;
@@ -28,6 +28,13 @@ namespace Anathema.Abilities.SanguinaryGuard
         [SerializeField] float enemyHitDamage = 1f;    // an enemy who blocks it takes a token hit (so counters can catch it)...
         [SerializeField] float bleedPerSecond = 3f;    // ...and bleeds
         [SerializeField] float bleedSeconds = 3f;
+        [SerializeField] float homingStraight = 2f;    // the bolt leaves straight along the aim for this far; from then on, wherever it is,
+        [SerializeField] float homingLookahead = 6f;   // it watches this far ahead of itself, and a teammate or enemy whose centre comes
+        [SerializeField] float homingRadius = 2f;      // within this of its line becomes its target...
+        [SerializeField] float homingRamp = 1f;        // ...and it curves in, its turning easing in over this distance...
+        [SerializeField] float homingTurnRate = 220f;  // ...up to this many degrees a second (near misses land, wide ones don't)
+        [SerializeField] float selfShield = 18f;       // a bolt that lands (on a teammate or a blocking enemy) shields him...
+        [SerializeField] float selfShieldSeconds = 5f; // ...for this long: throw one, then dive behind the shield
 
         Material boltMaterial;
         Material haloMaterial;
@@ -39,6 +46,9 @@ namespace Anathema.Abilities.SanguinaryGuard
         float throwPoseEnd = -1f;
         Vector3 lockedAim;
         bool posed;
+
+        // The most shield he can hold from his own blood (a landed bolt fills it; Blood Ward tops it up).
+        public float SelfShield => selfShield;
 
         protected override float WindupDuration => windup;
         protected override Color WindupColor => SanguinaryKit.Blood;
@@ -173,11 +183,12 @@ namespace Anathema.Abilities.SanguinaryGuard
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             // An enemy in the way stops the bolt: a token hit (so their counter can catch it, like any attack) that leaves
-            // them bleeding. Teammates stop it and are healed.
+            // them bleeding. Teammates stop it and are healed. Either way a bolt that lands shields him (a caught one doesn't).
             go.AddComponent<Projectile>()
-              .Init(gameObject, Health.Team, enemyHitDamage, projectileSpeed, range, projectileRadius, dir)
+              .Init(gameObject, Health.Team, enemyHitDamage, projectileSpeed, range, projectileRadius, dir, _ => GrantShield())
               .WithRiders(Hit.Direct(0f).WithBleed(bleedPerSecond, bleedSeconds))
-              .WithAllyHit(OnAllyHit);
+              .WithAllyHit(OnAllyHit)
+              .WithHoming(homingRadius, homingTurnRate, homingStraight, homingLookahead, homingRamp);
         }
 
         // Every machine's bolt stops on the teammate; only the owner's heals. With the Glaive the blood leaps on to the
@@ -190,9 +201,18 @@ namespace Anathema.Abilities.SanguinaryGuard
             Health next = glaive ? NextAlly(ally) : null;
             if (next != null) SanguinaryKit.BloodStream(ally.transform.position, next.transform);
             if (IsReplica) return;
+            GrantShield();
             SanguinaryKit.Heal(gameObject, ally, glaive ? GuardUpgrade.GlaiveBoltHeal : heal);
             if (next != null)
                 SanguinaryKit.Heal(gameObject, next, GuardUpgrade.Has(gameObject, GuardUpgrade.BloodRicochet) ? GuardUpgrade.GlaiveBoltHeal : GuardUpgrade.BounceHeal);
+        }
+
+        // Owner: a landed bolt hardens into a shield on him. It doesn't stack (one throw's worth at most), so he readies
+        // it with the throw right before he dives rather than banking it.
+        void GrantShield()
+        {
+            if (IsReplica || this == null || Health == null || Health.IsDead) return;
+            Barrier.Grant(gameObject, selfShield, selfShieldSeconds, selfShield, gameObject);
         }
 
         Health NextAlly(Health from)

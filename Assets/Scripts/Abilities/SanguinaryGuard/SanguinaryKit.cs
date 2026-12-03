@@ -102,11 +102,13 @@ namespace Anathema.Abilities.SanguinaryGuard
             float paid = Mathf.Min(cost, guard.Current - 1f);
             guard.Sacrifice(cost);
             if (paid > 0f && guard.TryGetComponent(out Vitae vitae)) vitae.OnSacrifice(paid);
-            // Blood Ward: what he bleeds hardens into a short shield (handed to the server online).
+            // Blood Ward: what he bleeds hardens into a short shield (handed to the server online). It tops up whatever
+            // shield he already has (Blood Transfusion's included) up to that shield's cap, never shrinking it.
             if (paid > 0f && GuardUpgrade.Has(guard.gameObject, GuardUpgrade.BloodWard))
             {
                 float ward = paid * GuardUpgrade.BloodWardShare;
-                Barrier.Grant(guard.gameObject, ward, GuardUpgrade.BloodWardSeconds, ward, guard.gameObject);
+                float cap = guard.TryGetComponent(out BloodTransfusion transfusion) ? Mathf.Max(ward, transfusion.SelfShield) : ward;
+                Barrier.Grant(guard.gameObject, ward, GuardUpgrade.BloodWardSeconds, cap, guard.gameObject);
             }
             Mist(guard.transform.position, 0.6f, 0.35f);
         }

@@ -21,11 +21,12 @@ its base. The Blood Chalice hangs at his hip and a narthecium sits on his left f
 - **Front-line bonus:** healing given while an enemy is within 3 m of him is x1.5.
 - **Cap 100.** After 5s without gaining any, it drains 4/s (a full chalice never drains).
 - **At full** the next LMB is **Exsanguinating Arc** and spends the chalice:
-  - 0.25s wind-up with a filling ground ring around him.
+  - 0.25s wind-up with a filling ground ring around him; only 0.1s within 1s of a Jump Pack landing (jump, slam, spin).
   - Signature combo: Crimson Rush's 1.2s stun is the window to land the Arc on the stunned enemy.
   - A **360 degree** spin slash, 3.3 m radius, 28 damage, 30% slow for 1s.
   - Lifesteal: each landed hit heals him for 80% of its damage (22 per enemy). This is his only self-heal.
-  - Blood Returns: a landed Arc also heals him half of the health he has paid since his last landed Arc (pay 40, hit one: 20 + 22 back). A whiff returns nothing; the debt carries over to the next Arc.
+  - Blood Returns: a landed Arc also heals him half of the health he has paid since his last landed Arc (pay 40, hit one: 20 + 22 back). A whiff returns no health; the debt carries over to the next Arc.
+  - Whiff refund: an Arc that cuts nobody gives back 60% of the chalice it spent (not for Wings of the Angel's free Arcs). A parried Arc counts as a hit: no refund.
   - Every other ally within 6 m heals for 40% of each hit.
   - Only during Wings of the Angel: each landed Arc brings his next Chalice charge forward by 25% of its recharge.
   - Nothing from the Arc refills Vitae.
@@ -49,12 +50,12 @@ its base. The Blood Chalice hangs at his hip and a narthecium sits on his left f
 | Slot | Ability | Spec |
 | --- | --- | --- |
 | LMB | Power Sword | 2-hit chain, 100 degrees, 2.6 m, 9 damage, 0.7s cadence. No lifesteal: his blood comes back on the Arc. |
-| RMB | Blood Transfusion | 0.3s wind-up (cancellable): his free arm draws back, blood gathers in his palm and the locked aim shows as a lane on the ground, so enemies can read it and step in to block. Skillshot: a blood bolt along his aim (12 m, 20 m/s). He pays 12 health as he throws it; the first teammate it touches (never himself) heals 22. Enemies in the way soak it up: a 1-damage hit their counter can catch, then a bleed of 3/s for 3s (the heal is lost); a miss is wasted blood. What he pays fills Vitae and stays healable, so the Arc's lifesteal wins it back. Locked only while Red Thirst has him; usable at any other health (it can carry him into the thirst). 4s cooldown. |
-| Q | Jump Pack Descent | Rooted 0.55s spool-up (twin engines light with blue flame and smoke; cancellable), then launch high toward the cursor (up to 12 m, over walls), then slam down: 12 damage and a 40% slow for 1.5s in 2.8 m, with ground cracks that fade over 3s. Nothing for allies. He lands braced: 30% less damage taken for 1.5s, so diving out of a focus is a real escape. 10s cooldown, his only mobility. |
+| RMB | Blood Transfusion | 0.3s wind-up (cancellable): his free arm draws back, blood gathers in his palm and the locked aim shows as a lane on the ground, so enemies can read it and step in to block. Skillshot: a blood bolt along his aim (14 m, 20 m/s). He pays 12 health as he throws it; the first teammate it touches (never himself) heals 22. Enemies in the way soak it up: a 1-damage hit their counter can catch, then a bleed of 3/s for 3s (the heal is lost); a miss is wasted blood. Light homing: the bolt flies straight for its first 2 m; from then on, wherever it is along its flight, it watches 6 m ahead of itself, and the first teammate or visible enemy whose centre comes within 2 m of its line becomes its target. It curves toward them, its turning easing in over 1 m up to 220°/s. A near miss lands, a wide one doesn't; once they're beside or behind it, it flies straight. What he pays fills Vitae and stays healable, so the Arc's lifesteal wins it back. A bolt that lands (teammate or blocking enemy, not caught by a counter) shields him for 18 for 5s; it doesn't stack, so it's readied right before a dive. Locked only while Red Thirst has him; usable at any other health (it can carry him into the thirst). 4s cooldown. |
+| Q | Jump Pack Descent | Rooted 0.55s spool-up (twin engines light with blue flame and smoke; cancellable), then launch high toward the cursor (up to 12 m, over walls; invulnerable in the air: no damage, no hit effects), then slam down: 12 damage and a 40% slow for 1.5s in 2.8 m, with ground cracks that fade over 3s. Nothing for allies. He lands braced: 30% less damage taken for 1.5s, so diving out of a focus is a real escape. 10s cooldown, his only mobility. |
 | E | Chalice Offering | Wind-up shows a gold template: a soft gold pool and rim with turning spokes over the heal reach, and a dashed red ring at the enemy-bonus range (Chalice of Wrath shows a dark-red filling ring instead). He pays 15 health; teammates within 4 m (not himself) heal 20, +50% per enemy within 5 m of him (max +100%). 3 charges, each recharging over 12s. **EX Chalice of Wrath** (35 energy, uses a charge, no health): every enemy within 4 m takes 6 (empty chalice) to 18 (full), scaling with Vitae without spending it; each landed hit heals him 80% of it (no Vitae). Castable with nobody in reach; a whiff still spends the charge and energy. A ground ring marks its reach during the wind-up and a blood splash bursts across the ground on landing. |
 | Space | Sanguine Parry | Counter (1.2s guard): the hit is negated and +10 energy. No automatic riposte: instead Vitae fills to the brim, so his next swing is the Exsanguinating Arc and he retaliates himself. His next Chalice charge comes 50% of its recharge sooner. The parry heals no one itself: the Arc it sets up does. 4s cooldown. |
 | R | Crimson Rush | 0.2s wind-up with a lane telegraph, then a 6 m jump-pack dash; the first enemy reached stops it and takes 14 and a 1.2s stun. Only that enemy is hit. 13s cooldown. Set-up for the Arc: the stun outlasts its wind-up. **EX Blade Hurl** (50 energy, shares the cooldown): 0.25s wind-up, then he hurls his sword (skillshot, 10 m at 24 m/s): the first enemy hit takes 10 and a 1.5s stun. It flies back to his hand over 0.6s; until then he is disarmed (no Power Sword or Arc; heals, Jump Pack, Chalice and the counter still work). A ranged peel and a set-up for Jump Pack (spool-up plus flight is 1.25s). |
-| F | Wings of the Angel | Full energy bar: 0.6s gather while his own wings spread and blaze gold (they stay lit, beating slowly, while he is ascended), leap-slam at the cursor; 6 m ring heals allies 30 and deals 20 to enemies. For 5s every LMB is an Exsanguinating Arc, on a 0.9s cadence. |
+| F | Wings of the Angel | Full energy bar: 0.6s gather while his own wings spread and blaze gold (they stay lit, beating slowly, while he is ascended), leap-slam at the cursor (invulnerable in the air); 6 m ring heals allies 30 and deals 20 to enemies. For 5s every LMB is an Exsanguinating Arc, on a 0.9s cadence. |
 
 ## Visuals
 
@@ -87,7 +88,7 @@ Weapons keep Vitae and Red Thirst; they replace the cuts, the Arc and Blood Tran
 - Sanctified Blood: Vitae never drains.
 - Deep Veins: +25 max health, and Red Thirst no longer locks Transfusion and Offering.
 - Iron Halo: once per round, at 20% health or less, a 40 shield for 3s.
-- Blood Ward: paying health gives a shield of half the amount for 2s.
+- Blood Ward: paying health gives a shield of half the amount for 2s. It tops up an existing shield (Blood Transfusion's included) to at most 18, and never shrinks it.
 
 **Ferocity**
 - Brimming Chalice: Vitae cap 130; Arc damage +20%.
@@ -112,7 +113,7 @@ Offers (`GuardUpgrade.Sets`, each slot shows a random still-available alternativ
 - **Sanguine Parry** no longer heals or ripostes: it fills Vitae to the brim so his next swing is the Arc, which does the healing.
 - **Chalice Offering** heals instantly rather than over 2s.
 - **Jump Pack** is pure offence: the ally heal and protection were removed.
-- The +10% damage taken while full also applies during Wings of the Angel's 5s (both publish the same "empowered" flag).
+- The +10% damage taken while the chalice is full was removed (Dec 2026 playtest): diving in already hurt made him the obvious focus.
 - Other players see only the full-chalice glow stage; the 33% and 66% stages show on his own screen.
 
 ## Open questions

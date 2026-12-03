@@ -76,6 +76,29 @@ namespace Anathema.Abilities
         // they are passing over.
         public virtual bool CarriesCharacter => false;
 
+        // Leaps (anything that carries the character through the air) make them untouchable while airborne: no damage
+        // and nothing riding on a hit (stuns, slows, bleeds), since Health.Invulnerable fails the hit outright. Call
+        // SetAirborne(true) on take-off and SetAirborne(false) on landing or cancel, on every machine: only the copy where
+        // Health is the authority (the server online) is changed, and landing only clears invulnerability this leap
+        // gave (never round prep's or another ability's).
+        bool airborneInvulnerable;
+
+        protected void SetAirborne(bool on)
+        {
+            if (Health == null) return;
+            if (on)
+            {
+                if (!Health.IsAuthority || Health.Invulnerable || Health.IsDead) return;
+                Health.Invulnerable = true;
+                airborneInvulnerable = true;
+            }
+            else if (airborneInvulnerable)
+            {
+                airborneInvulnerable = false;
+                Health.Invulnerable = false;
+            }
+        }
+
         // Upgrades shorten (or lengthen) this ability's cooldown by setting this; 1 = as authored.
         public float CooldownScale { get; set; } = 1f;
         float EffectiveCooldown => cooldown * CooldownScale;

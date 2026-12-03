@@ -152,7 +152,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             new UpgradeDef(IronHalo, UpgradeCategory.Endurance, "Iron Halo",
                 "Once per round, the first time you drop to 20% health you gain a 40 shield for 3s."),
             new UpgradeDef(BloodWard, UpgradeCategory.Endurance, "Blood Ward",
-                "Whenever you pay health for an ability, you gain a shield worth half of it for 2s."),
+                "Whenever you pay health for an ability, you gain a shield worth half of it for 2s, topping up any shield you already have (up to 18)."),
 
             new UpgradeDef(BrimmingChalice, UpgradeCategory.Ferocity, "Brimming Chalice",
                 "Vitae holds 130 instead of 100, and the Exsanguinating Arc deals 20% more damage."),

@@ -140,6 +140,7 @@ namespace Anathema.Net
         void OnGUI()
         {
             if (!Active) return;
+            GUI.depth = 0; // PlayerHud draws at -10, on top of the upgrade picker
 
             float scale = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
