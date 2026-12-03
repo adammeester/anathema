@@ -177,6 +177,19 @@ namespace Anathema.Abilities
             return 0f;
         }
 
+        // Defender's grace: a guard is up the moment it is pressed. It only ever catches single-target hits (area damage
+        // skips Health.DamageModifier), so only those are taken back.
+        protected override bool DefensiveGrace => true;
+        public override bool GraceCovers(Hit hit) => !hit.Dot && !hit.Aoe;
+        public override int GraceMaxHits => 1;
+
+        // Online, on the server's copy: the guard went up a moment after a hit the server has just taken back
+        // (NetPlayer's defender's grace). The guard catches that hit now, as if it had been up in time.
+        public void CatchLate(GameObject attacker)
+        {
+            if (IsGuarding) OnIncomingDamage(0f, attacker);
+        }
+
         // Online: the server's copy caught a hit with this counter. Every machine drops the guard and shows the burst;
         // the owner's machine runs the payoff (its riposte and other hits go back through the server as usual).
         public void ResolveFromServer(GameObject attacker, bool isOwner)
