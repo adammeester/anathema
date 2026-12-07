@@ -147,27 +147,36 @@ namespace Anathema.Abilities
         // pre-set from the owner's cue before Activate() runs, so visuals can match.
         protected bool ExActivation { get; set; }
 
-        // Called on a replica when the owner activated this ability.
-        public void ReplayActivate(bool ex = false)
-        {
-            ExActivation = ex;
-            if (!Health.IsDead) BeginCast();
-        }
-
         // ---- Wind-up -------------------------------------------------------------------------------------------------
-        // An ability with WindupDuration > 0 doesn't fire when the key is pressed: it winds up first (a charging orb and
-        // a collapsing ring show it), then Activate() runs as the strike. C, death, a stun, silence, panic or knockback
-        // during the wind-up cancels it: OnWindupCancel() is called, the cooldown is refunded and nothing fires.
-        // The cooldown still starts at the press, so the fire rate of a wound-up ability is unchanged.
-        // Energy for an EX version is spent in OnWindupStart() (owner only) and given back in OnWindupCancel().
+        // Every wind-up in the game runs through BeginWindup: the time between pressing an attack and its strike, be it
+        // a melee swing, a gather, a channel or a fuse. The ability passes its length and what to do at the end; the base
+        // owns the timer, the timing for other players' copies, interrupts and the refund. Each ability still draws its
+        // own wind-up (poses, telegraphs, sights) from WindupProgress / WindupRemaining.
+        //
+        // The simple form: an ability with WindupDuration > 0 doesn't fire when the key is pressed. It winds up first (a
+        // charging orb and a collapsing ring show it), then Activate() runs as the strike. OnWindupStart() and
+        // OnWindupCancel() bracket it; energy for an EX version is spent in the first (owner only) and given back in the
+        // second. The cooldown still starts at the press, so the fire rate of a wound-up ability is unchanged.
+
+        // How a wind-up may be cut short. By default C, death, a stun, silence, panic, knockback or the Counter's guard
+        // cancels it, the cooldown comes back and nothing strikes.
+        [System.Flags]
+        protected enum WindupRules
+        {
+            Default = 0,
+            // Only C and death stop it: a stun, silence, panic or knockback lets it carry on.
+            Uninterruptible = 1,
+            // Cancelling it leaves the cooldown alone: the ability's Cancel() settles what an unfinished wind-up costs.
+            KeepCooldown = 2,
+        }
 
         protected virtual float WindupDuration => 0f;
         protected virtual Color WindupColor => new Color(0.6f, 1f, 0.6f, 1f);
 
-        // Called when the wind-up begins, on the owner and on replicas. The owner decides ExActivation here.
+        // Called when the WindupDuration wind-up begins, on the owner and on replicas. The owner decides ExActivation here.
         protected virtual void OnWindupStart() { }
 
-        // Called when a wind-up is cancelled before it strikes. Undo anything OnWindupStart() spent or posed.
+        // Called when the WindupDuration wind-up is cancelled before it strikes. Undo anything OnWindupStart() spent or posed.
         protected virtual void OnWindupCancel() { }
 
         public bool IsWindingUp => windingUp;
@@ -175,24 +184,50 @@ namespace Anathema.Abilities
         // Seconds left in the wind-up in progress (0 when not winding up), for poses that follow it.
         protected float WindupRemaining => windingUp ? Mathf.Max(0f, windupEnd - Time.time) : 0f;
 
+        // How far through its wind-up this ability is, 0 to 1, measured against the length it was given (so another
+        // player's copy, which starts part-way, starts part-filled). 1 when not winding up.
+        protected float WindupProgress => windingUp && windupLength > 0f ? Mathf.Clamp01(1f - WindupRemaining / windupLength) : 1f;
+
         bool windingUp;
         float windupEnd;
+        float windupLength;
+        WindupRules windupRules;
+        System.Action windupStrike;
+        bool sharedWindup; // the WindupDuration one, which has the ring and OnWindupCancel()
+        WindupFx windupFx;
 
         // The least of a wind-up another player's copy still shows, however late its cue arrived.
         const float MinReplayWindup = 0.05f;
 
-        // Every wind-up starts through this: the shared one above, and an ability's own (a swing's windupDuration, a
-        // gather, a fuse). On another player's character the wind-up began on their machine before its cue got here,
-        // so it skips that much (always leaving MinReplayWindup) and strikes when it really does: defenders see it on
-        // time. The lag it uses up no longer applies to what the strike fires (a shot then starts from the hand: see
-        // NetPlayer.ReplayLagOf). Returns the seconds to skip: 0 on your own character and offline. Call it once, as
-        // the wind-up starts, and take the result off its length (or put its start that much earlier).
-        protected float ReplayHeadStart(float windup)
+        // Starts a wind-up of `seconds`; `strike` runs when it ends, unless it was cancelled first. Call it once per use,
+        // on the owner and on replicas alike (usually from Activate()). Starting one while another runs replaces it.
+        //
+        // On another player's character the wind-up began on their machine before its cue got here, so it skips that
+        // much (always leaving MinReplayWindup) and strikes when it really does: defenders see it on time. The lag it
+        // uses up no longer applies to what the strike fires (a shot then starts from the hand: see
+        // NetPlayer.ReplayLagOf). Returns the time the strike lands, for anything timed after it (a recovery).
+        protected float BeginWindup(float seconds, System.Action strike, WindupRules rules = WindupRules.Default)
         {
-            if (!IsReplica || Health.Net == null) return 0f;
-            return Health.Net.TakeReplayLag(windup - MinReplayWindup);
+            EndWindup();
+            windupLength = Mathf.Max(0f, seconds);
+            float skip = 0f;
+            if (IsReplica && Health.Net != null && windupLength > MinReplayWindup)
+                skip = Health.Net.TakeReplayLag(windupLength - MinReplayWindup);
+
+            windingUp = true;
+            windupEnd = Time.time + windupLength - skip;
+            windupRules = rules;
+            windupStrike = strike;
+            sharedWindup = false;
+            return windupEnd;
         }
-        WindupFx windupFx;
+
+        // Called on a replica when the owner activated this ability.
+        public void ReplayActivate(bool ex = false)
+        {
+            ExActivation = ex;
+            if (!Health.IsDead) BeginCast();
+        }
 
         void BeginCast()
         {
@@ -203,30 +238,31 @@ namespace Anathema.Abilities
                 return;
             }
 
-            wind -= ReplayHeadStart(wind);
-
-            windingUp = true;
-            windupEnd = Time.time + wind;
+            BeginWindup(wind, Activate);
+            sharedWindup = true;
             OnWindupStart();
-            if (windupFx != null) Destroy(windupFx.gameObject);
-            windupFx = WindupFx.Spawn(transform, WindupColor, wind);
+            windupFx = WindupFx.Spawn(transform, WindupColor, WindupRemaining);
         }
 
         void EndWindup()
         {
             windingUp = false;
+            windupStrike = null;
             if (windupFx != null) Destroy(windupFx.gameObject);
             windupFx = null;
         }
 
-        // Stops a wind-up in progress (refunding it), then whatever the ability itself has running.
+        // Stops a wind-up in progress (refunding it unless its rules say otherwise), then whatever the ability itself has
+        // running.
         void CancelCast()
         {
             if (windingUp)
             {
+                bool shared = sharedWindup;
+                bool refund = (windupRules & WindupRules.KeepCooldown) == 0;
                 EndWindup();
-                OnWindupCancel();
-                if (!IsReplica) RefundCooldown();
+                if (shared) OnWindupCancel();
+                if (refund && !IsReplica) RefundCooldown();
             }
             Cancel();
         }
@@ -264,15 +300,16 @@ namespace Anathema.Abilities
         {
             if (!windingUp) return;
 
-            if (!IsReplica && IsDisabled)
+            if (!IsReplica && IsDisabled && (windupRules & WindupRules.Uninterruptible) == 0)
             {
                 InterruptSelf();
                 return;
             }
 
             if (Time.time < windupEnd) return;
+            System.Action strike = windupStrike;
             EndWindup();
-            Activate();
+            strike?.Invoke();
         }
 
         Energy exEnergy;
@@ -364,6 +401,9 @@ namespace Anathema.Abilities
                 if (GrantsDefenderGrace) Health.Net.NoteDefensivePress();
                 Health.Net.SendCue(abilityIndex + (ExActivation ? ExCueOffset : 0), Aim.AimPoint);
             }
+
+            // A wind-up of no length strikes on the press's own frame, after its cue has gone out.
+            TickWindup();
         }
 
         // True for basic attacks: their cooldown (and swing timings) speed up with attack speed bonuses such as Enraged.
@@ -413,8 +453,8 @@ namespace Anathema.Abilities
         protected abstract bool IsTriggered();
         protected abstract void Activate();
 
-        // Stop any animation, effect or window this ability has running. The cooldown is not refunded by default;
-        // abilities with a wind-up call RefundCooldown() when cancelled before the effect lands.
+        // Stop any animation, effect or window this ability has running. The cooldown is not refunded here: a wind-up
+        // started with BeginWindup refunds it itself when cancelled before the strike (unless its rules keep it).
         protected abstract void Cancel();
 
         // Cuts off every ability this character is casting or channelling (a silence with the interrupt flag does this),

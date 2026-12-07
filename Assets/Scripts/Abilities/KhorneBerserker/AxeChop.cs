@@ -174,8 +174,6 @@ namespace Anathema.Abilities.KhorneBerserker
             CooldownScale = cooldown > 0f ? WeaponCooldown() / cooldown : 1f;
             base.Update();
 
-            if (strikePending && !IsReplica && IsDisabled) InterruptSelf();
-
             if (IsReplica && empowered && Time.time >= replicaChargeExpiry)
             {
                 empowered = false;
@@ -188,18 +186,19 @@ namespace Anathema.Abilities.KhorneBerserker
                 c.a = empoweredColor.a * (0.45f + 0.35f * Mathf.Sin(Time.time * 10f));
                 auraMaterial.color = c;
             }
+        }
 
-            if (strikePending && Time.time >= windupEndTime)
-            {
-                strikePending = false;
-                DealDamage();
-                bool heavy = weapon != BerserkerWeapon.DualChainaxes;
-                MeleeSound.ChainSwing(heavy ? 0.5f : 0.42f, heavy ? 0.82f : 0.98f, heavy ? 0.92f : 1.1f, heavy ? 1.2f : 0.8f);
-                float reach = strikeEmpowered ? curRange * empoweredRangeMultiplier : curRange;
-                SlashEffect.Spawn(transform.position, Aim.AimDirection, reach, curArc, curSwing * 2f,
-                    strikeEmpowered ? empoweredColor : slashColor);
-                strikeEmpowered = false;
-            }
+        // The end of the wind-up.
+        void Strike()
+        {
+            strikePending = false;
+            DealDamage();
+            bool heavy = weapon != BerserkerWeapon.DualChainaxes;
+            MeleeSound.ChainSwing(heavy ? 0.5f : 0.42f, heavy ? 0.82f : 0.98f, heavy ? 0.92f : 1.1f, heavy ? 1.2f : 0.8f);
+            float reach = strikeEmpowered ? curRange * empoweredRangeMultiplier : curRange;
+            SlashEffect.Spawn(transform.position, Aim.AimDirection, reach, curArc, curSwing * 2f,
+                strikeEmpowered ? empoweredColor : slashColor);
+            strikeEmpowered = false;
         }
 
         void LateUpdate()
@@ -227,7 +226,7 @@ namespace Anathema.Abilities.KhorneBerserker
             active = true;
             // Enraged swings faster: every phase of the chop shrinks with attack speed.
             chopSpeed = Enraged.AttackSpeedMultiplier(gameObject);
-            windupEndTime = Time.time + curWindup / chopSpeed - ReplayHeadStart(curWindup / chopSpeed);
+            windupEndTime = BeginWindup(curWindup / chopSpeed, Strike);
             swingEndTime = windupEndTime + curSwing / chopSpeed;
             recoverEndTime = swingEndTime + curRecover / chopSpeed;
             recoverFromTwist = SwingTwist();
@@ -266,7 +265,6 @@ namespace Anathema.Abilities.KhorneBerserker
             // A chop cancelled before it lands gives its empowerment back.
             if (strikePending && strikeEmpowered) Empower();
             strikeEmpowered = false;
-            if (strikePending) RefundCooldown();
 
             active = false;
             strikePending = false;

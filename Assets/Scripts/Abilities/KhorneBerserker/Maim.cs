@@ -69,16 +69,15 @@ namespace Anathema.Abilities.KhorneBerserker
         protected override void Update()
         {
             base.Update();
+        }
 
-            if (strikePending && !IsReplica && IsDisabled) InterruptSelf();
-
-            if (strikePending && Time.time >= windupEndTime)
-            {
-                strikePending = false;
-                DealDamage();
-                MeleeSound.ChainSwing();
-                SlashEffect.Spawn(transform.position, Aim.AimDirection, range, arcDegrees, swingDuration * 2f, slashColor);
-            }
+        // The end of the wind-up.
+        void Strike()
+        {
+            strikePending = false;
+            DealDamage();
+            MeleeSound.ChainSwing();
+            SlashEffect.Spawn(transform.position, Aim.AimDirection, range, arcDegrees, swingDuration * 2f, slashColor);
         }
 
         void LateUpdate()
@@ -104,7 +103,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
             active = true;
             strikePending = true;
-            windupEndTime = Time.time + windupDuration - ReplayHeadStart(windupDuration);
+            windupEndTime = BeginWindup(windupDuration, Strike);
             swingEndTime = windupEndTime + swingDuration;
             recoverEndTime = swingEndTime + recoverDuration;
             recoverFromLean = crouchLean;
@@ -115,7 +114,6 @@ namespace Anathema.Abilities.KhorneBerserker
         {
             if (!active) return;
 
-            if (strikePending) RefundCooldown();
             active = false;
             strikePending = false;
             recoverFromLean = lastLean;

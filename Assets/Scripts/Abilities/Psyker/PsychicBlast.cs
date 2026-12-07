@@ -122,7 +122,8 @@ namespace Anathema.Abilities.Psyker
             }
 
             phase = Phase.Gather;
-            phaseStart = Time.time - ReplayHeadStart(gatherDuration);
+            // The usual interrupts stop the gather; Cancel() decides whether the energy and cooldown come back.
+            BeginWindup(gatherDuration, StartChannel, WindupRules.KeepCooldown);
             nextRing = Time.time;
             beamDir = FlatAim();
             BuildBeam();
@@ -147,7 +148,7 @@ namespace Anathema.Abilities.Psyker
 
             if (!IsReplica && IsInterrupted())
             {
-                Interrupt();
+                InterruptSelf(); // and tell the other machine to stop drawing the beam too
                 return;
             }
 
@@ -161,7 +162,7 @@ namespace Anathema.Abilities.Psyker
 
             if (phase == Phase.Gather)
             {
-                float t = Mathf.Clamp01((Time.time - phaseStart) / gatherDuration);
+                float t = WindupProgress;
                 DrawBeam(start, end, 0.1f + 0.25f * t, true);
 
                 // Rings of power closing in on her, tighter and brighter as the gather completes.
@@ -171,17 +172,6 @@ namespace Anathema.Abilities.Psyker
                     Color c = Color.Lerp(PsykerFx.Cyan, Color.white, t);
                     c.a = 0.35f + 0.5f * t;
                     PsykerFx.Ring(transform.position, 2.6f - 0.8f * t, 0.35f, RingInterval * 2f, c, 0.08f + 0.1f * t);
-                }
-
-                if (t >= 1f)
-                {
-                    phase = Phase.Channel;
-                    phaseStart = Time.time;
-                    nextTick = Time.time;
-                    struck.Clear();
-                    fromLean = lastLean; fromHead = lastHead; fromStaff = lastStaff; fromReach = lastReach;
-                    DestroyOrb();
-                    PsykerFx.Ring(transform.position, 0.4f, 3.2f, 0.35f, Color.white, 0.3f);
                 }
                 return;
             }
@@ -196,17 +186,22 @@ namespace Anathema.Abilities.Psyker
             if (Time.time - phaseStart >= channelDuration) End();
         }
 
+        // The end of the gather: the beam fires.
+        void StartChannel()
+        {
+            phase = Phase.Channel;
+            phaseStart = Time.time;
+            nextTick = Time.time;
+            struck.Clear();
+            fromLean = lastLean; fromHead = lastHead; fromStaff = lastStaff; fromReach = lastReach;
+            DestroyOrb();
+            PsykerFx.Ring(transform.position, 0.4f, 3.2f, 0.35f, Color.white, 0.3f);
+        }
+
         bool IsInterrupted()
         {
             return Stunned.IsStunned(gameObject) || Panicked.IsPanicked(gameObject) || Silenced.IsSilenced(gameObject)
                    || GetComponent<Knockback>() != null;
-        }
-
-        // Owner only: stop, and tell the other machine to stop drawing the beam too (a -1 cue cancels abilities).
-        void Interrupt()
-        {
-            Cancel();
-            if (Health.Net != null && Health.Net.IsSpawned) Health.Net.SendCue(-1, Aim.AimPoint);
         }
 
         void End()
@@ -299,7 +294,7 @@ namespace Anathema.Abilities.Psyker
 
             if (phase == Phase.Gather)
             {
-                float raw = Mathf.Clamp01((Time.time - phaseStart) / gatherDuration);
+                float raw = WindupProgress;
                 float t = Mathf.SmoothStep(0f, 1f, raw);
                 lean = gatherLean * t;
                 head = gatherHead * t;
@@ -377,7 +372,7 @@ namespace Anathema.Abilities.Psyker
         {
             if (orb == null || phase != Phase.Gather) return;
 
-            float t = Mathf.Clamp01((Time.time - phaseStart) / gatherDuration);
+            float t = WindupProgress;
             Transform hand = pose.Get("Hand_L") ?? pose.Get("UpperArm_L");
             orb.position = hand != null ? hand.position : transform.position + Vector3.up * originHeight + transform.forward * 0.4f;
             // Swells over the gather and pulses faster as it nears release.
