@@ -71,7 +71,6 @@ namespace Anathema.Abilities.Bullgryn
             }
 
             Hit hit = Hit.Direct(damage).WithKnockback(dir, pull, seconds);
-            hit.Shot = true; // the hook flew there: timed by when it really landed (Net.DefenderGrace)
             target.Strike(hit, gameObject, landed =>
             {
                 if (!landed) return;

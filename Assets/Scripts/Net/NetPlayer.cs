@@ -586,6 +586,15 @@ namespace Anathema.Net
             return np.replayLag;
         }
 
+        // A wind-up on this (replica) character makes up up to `max` seconds of the lag itself (Ability.BeginCast);
+        // returns how much, which no longer applies to what the strike then fires.
+        public float TakeReplayLag(float max)
+        {
+            float taken = Mathf.Clamp(replayLag, 0f, Mathf.Max(0f, max));
+            replayLag -= taken;
+            return taken;
+        }
+
         // Server: one-way trip from `clientId`'s machine (half its round trip); 0 for the host's own.
         float ServerOneWay(ulong clientId)
         {
@@ -620,7 +629,7 @@ namespace Anathema.Net
             if (IsServer && !IsOwner && ability.GrantsDefenderGrace)
             {
                 // When the owner really pressed it, on the server's clock. Shots that land before this get through the
-                // guard or i-frames this press raises (Health.ShotBeatsProtection); hits judged to come after it are
+                // guard or i-frames this press raises (Health.HitBeatsProtection); hits judged to come after it are
                 // taken back.
                 float pressTime = Time.time - DefenderGrace.Backdate(lag);
                 health.ProtectedSince = pressTime;
@@ -901,14 +910,14 @@ namespace Anathema.Net
                          && !NetGame.Frozen
                          && hit.Damage > 0f && hit.Damage <= MaxHitDamage;
 
-            // A shot is timed by when it really landed: when the attacker's machine saw it land, on the server's clock
-            // (its message spent the attacker's one-way trip getting here). Other hits are timed by their arrival.
-            health.IncomingShotImpact = legal && hit.Shot ? Time.time - DefenderGrace.Backdate(ServerOneWay(sender)) : float.NaN;
+            // Timed by when it really landed: when the attacker's machine saw it land, on the server's clock (its message
+            // spent the attacker's one-way trip getting here).
+            health.IncomingImpact = legal ? Time.time - DefenderGrace.Backdate(ServerOneWay(sender)) : float.NaN;
 
             // Resolved here, on the server's own copy of the victim.
             bool landed;
             try { landed = legal && health.ApplyHitLocal(hit, attacker.gameObject); }
-            finally { health.IncomingShotImpact = float.NaN; }
+            finally { health.IncomingImpact = float.NaN; }
             if (hitId != 0) HitResultClientRpc(hitId, landed, ToClient(sender));
         }
 

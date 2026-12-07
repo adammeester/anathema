@@ -356,26 +356,26 @@ namespace Anathema.Combat
         // The server's copy of a remote player keeps the hits it resolved for a moment, so a counter or escape whose
         // press arrives just after one can take it back.
 
-        // Server, while a shot's hit is being resolved: when it really landed, on the server's clock (NaN for any other
-        // hit). Set by NetPlayer around ApplyHitLocal.
-        public float IncomingShotImpact { get; set; } = float.NaN;
+        // Server, while another player's hit is being resolved: when it really landed, on the server's clock (NaN for
+        // anything else, which is treated as landing now). Set by NetPlayer around ApplyHitLocal.
+        public float IncomingImpact { get; set; } = float.NaN;
 
         // Server: when this character's owner really pressed their latest defensive ability (counter, escape), on the
         // server's clock.
         public float ProtectedSince { get; set; } = float.NegativeInfinity;
 
-        // True while resolving a shot that landed before the defensive press that raised this character's guard or
-        // i-frames: that defence wasn't up yet, so the shot gets through it.
-        public bool ShotBeatsProtection =>
-            !float.IsNaN(IncomingShotImpact)
+        // True while resolving a hit that landed before the defensive press that raised this character's guard or
+        // i-frames: that defence wasn't up yet, so the hit gets through it.
+        public bool HitBeatsProtection =>
+            !float.IsNaN(IncomingImpact)
             && Time.time - ProtectedSince <= DefenderGrace.RaceSeconds
-            && IncomingShotImpact < ProtectedSince - DefenderGrace.Slack;
+            && IncomingImpact < ProtectedSince - DefenderGrace.Slack;
 
         struct GraceHit
         {
             public float Time;
-            // The latest press time (server clock) that still beats this hit: a shot's real landing time, or an instant
-            // hit's arrival, plus the jitter slack.
+            // The latest press time (server clock) that still beats this hit: when it really landed, plus the jitter
+            // slack.
             public float Deadline;
             public Hit Hit;
             public GameObject Source;
@@ -391,7 +391,7 @@ namespace Anathema.Combat
         {
             if (hit.Dot || !LogsGraceHits) return;
             graceLog.RemoveAll(g => Time.time - g.Time > DefenderGrace.LogSeconds);
-            float landed = float.IsNaN(IncomingShotImpact) ? Time.time : IncomingShotImpact;
+            float landed = float.IsNaN(IncomingImpact) ? Time.time : IncomingImpact;
             graceLog.Add(new GraceHit
             {
                 Time = Time.time, Deadline = landed + DefenderGrace.Slack, Hit = hit, Source = source,
@@ -444,8 +444,8 @@ namespace Anathema.Combat
         // Applies damage to this machine's copy (counters and other modifiers run here). Authority only.
         public bool ApplyDamageLocal(float amount, GameObject source, bool aoe = false, float pierce = 0f, float shieldBreak = 1f, bool dot = false)
         {
-            // I-frames stop everything except a shot that really landed before the press that raised them.
-            if (IsDead || (Invulnerable && !ShotBeatsProtection) || Time.time < lastStandUntil || amount <= 0f || NetGame.Frozen) return false;
+            // I-frames stop everything except a hit that really landed before the press that raised them.
+            if (IsDead || (Invulnerable && !HitBeatsProtection) || Time.time < lastStandUntil || amount <= 0f || NetGame.Frozen) return false;
             if (Structure && (dot || source == null || !source.TryGetComponent(out Health _))) return false;
 
             if (Structure && FixedHitDamage > 0f)

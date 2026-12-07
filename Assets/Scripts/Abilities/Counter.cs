@@ -164,8 +164,8 @@ namespace Anathema.Abilities
         // locally offline. The hit is negated there; online, every machine is then told (ResolveFromServer).
         float OnIncomingDamage(float amount, GameObject source)
         {
-            // A shot that really landed before the guard was raised gets through, and the guard stays up for the next.
-            if (Health.ShotBeatsProtection) return amount;
+            // A hit that really landed before the guard was raised gets through, and the guard stays up for the next.
+            if (Health.HitBeatsProtection) return amount;
             Cancel();
             if (Health.Net != null && Health.Net.IsSpawned)
             {

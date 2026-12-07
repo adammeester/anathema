@@ -177,6 +177,9 @@ namespace Anathema.Abilities
 
         bool windingUp;
         float windupEnd;
+
+        // The least of a wind-up another player's copy still shows, however late its cue arrived.
+        const float MinReplayWindup = 0.05f;
         WindupFx windupFx;
 
         void BeginCast()
@@ -187,6 +190,11 @@ namespace Anathema.Abilities
                 Activate();
                 return;
             }
+
+            // Another player's wind-up started on their machine before its cue got here: it is that much shorter here,
+            // so it strikes when it really does and defenders see it on time. The lag it uses up no longer applies to
+            // what the strike fires (a shot then starts from the hand: see NetPlayer.ReplayLagOf).
+            if (IsReplica && Health.Net != null) wind -= Health.Net.TakeReplayLag(wind - MinReplayWindup);
 
             windingUp = true;
             windupEnd = Time.time + wind;

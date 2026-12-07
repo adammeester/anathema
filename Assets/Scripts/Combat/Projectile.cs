@@ -372,7 +372,6 @@ namespace Anathema.Combat
                     System.Action<Health> hitCallback = onHit; // the reflect branch above may clear it later
                     Hit strike = hasRiders ? riders : Hit.Direct(0f);
                     strike.Damage = damage * scale;
-                    strike.Shot = true;
                     target.Strike(strike, owner, landed => { if (landed) hitCallback?.Invoke(target); });
                 }
                 else

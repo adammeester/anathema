@@ -3,17 +3,27 @@ using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Defender's grace: a counter or escape pressed just before a hit reached the server still counts.
+    // Defender's grace: a counter or escape against a hit is decided by which really happened first, not by which
+    // message reached the server first.
     //
-    // Online, the defender's press (its cue) and the attacker's hit travel to the server separately, and the server
-    // handles whichever arrives first. A defender with any ping loses that race even when they pressed first: the hit
-    // lands on the server's copy (no guard, no i-frames yet), the stun goes back to them, and their dash is refused.
+    // Online, the defender's press (its cue) and the attacker's hit travel to the server separately. The server dates
+    // both on its own clock: the hit by when the attacker's machine saw it land (its arrival, backdated by the
+    // attacker's one-way trip), the press by when the defender pressed (its cue's arrival, backdated by theirs). Each
+    // trip is half that player's round trip, counted up to MaxBackdate, and every comparison allows Slack for jitter.
+    // Whoever was first wins, whichever message arrived first:
+    //   - pressed first, hit reached the server first: the hit is taken back (below);
+    //   - hit landed first, press reached the server first: the hit gets through the guard or i-frames that press
+    //     raised (Health.HitBeatsProtection) instead of being caught by a defence that wasn't up yet.
     //
-    // So the server keeps a short log of the hits it resolved on each remote player (Health.LogGraceHit). When the
-    // cue for a defensive ability arrives (Ability.GrantsDefenderGrace), every logged hit that came in within the
-    // defender's one-way lag (half their round trip, plus a little slack, capped) is taken back: health and damage
-    // credit returned, its control effects (stun, root, slow, knockback...) removed on the server's copy and on the
-    // owner's. A counter then catches that hit, as if its guard had been up in time.
+    // Taking a hit back: the server keeps a short log of the hits it resolved on each remote player
+    // (Health.LogGraceHit). When the cue for a defensive ability arrives (Ability.GrantsDefenderGrace), every logged hit
+    // that landed after the press is taken back: health and damage credit returned, its control effects (stun, root,
+    // slow, knockback...) removed on the server's copy and on the owner's. A counter then catches that hit, as if its
+    // guard had been up in time.
+    //
+    // So that defenders react to the real timeline, every machine shows other players' actions as far along as they
+    // really are: shots start partway along their flight (Projectile's catch-up, and the other flying shots) and
+    // wind-ups are shortened by the same lag (Ability.BeginCast). Only swings with no wind-up still show up late.
     //
     // The owner meanwhile holds any control effect that arrives just after they pressed a defensive ability for a
     // moment instead of applying it, so their escape isn't cut short by a stun the server is about to take back. If the
@@ -21,18 +31,6 @@ namespace Anathema.Net
     //
     // Not taken back: damage over time, marks and debuffs the hit carried (burn, bleed, poison, curses), a shield the hit
     // used up, the attacker's energy for landing it, and any hit that killed or triggered a last stand.
-    //
-    // Shots (projectiles) are judged by exact times instead. A shot's path is known from the moment it is fired, so
-    // every machine starts other players' shots as far along as they really are (Projectile's catch-up) and the
-    // defender sees each one where it is. The server then compares two times on its own clock: when the shot really
-    // landed (when the attacker's machine saw it land, backdated by the attacker's one-way trip) and when the defender
-    // really pressed (their cue's arrival, backdated by their one-way trip). Whoever was first wins, whichever message
-    // arrived first:
-    //   - pressed first, shot arrived at the server first: the shot is taken back, as above;
-    //   - shot landed first, press arrived at the server first: the shot gets through the guard or i-frames that press
-    //     raised (Health.ShotBeatsProtection) instead of being caught by a defence that wasn't up yet.
-    // Instant hits (melee, area) keep the arrival-order rule plus the defender's lag: the defender only sees those
-    // swings late, so they keep the benefit of the doubt.
     public static class DefenderGrace
     {
         // Tolerance on every comparison, for jitter.

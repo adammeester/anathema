@@ -210,7 +210,6 @@ namespace Anathema.Abilities.SkitariiRanger
                     // The root rides on the hit: if a counter (or anything else) negates the shot, there is no root.
                     Hit hit = Hit.Direct(damage * scale).WithRoot(root);
                     if (irradiate) hit = hit.WithIrradiate(RangerUpgrade.RadSaturationBonus, RangerUpgrade.RadSaturationSeconds);
-                    hit.Shot = true; // timed by when it really landed (Net.DefenderGrace)
                     target.Strike(hit, gameObject, landed =>
                     {
                         if (!landed) return;
@@ -235,7 +234,6 @@ namespace Anathema.Abilities.SkitariiRanger
             Sfx.Play(Sfx.Longrifle, Mathf.Lerp(0.45f, 0.65f, c), Mathf.Lerp(0.95f, 0.72f, c), Mathf.Lerp(1f, 0.78f, c));
             Hit carried = spec.Carried;
             carried.Damage = spec.Damage;
-            carried.Shot = true;
             float root = 0f; // only for a re-catch of the throw-back: it describes itself with the same root
             if (!carried.Rider0.IsNone && carried.Rider0.Kind == (int)Anathema.Net.NetPlayer.StatusKind.Root) root = carried.Rider0.A;
             // No catch-up: a throw-back is timed by the server's word that it was caught, not by a cue.

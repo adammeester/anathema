@@ -190,7 +190,6 @@ namespace Anathema.Abilities.Hospitaller
                 }
             }
 
-            hit.Shot = true; // the dove flew there: timed by when it really landed (Net.DefenderGrace)
             target.Strike(hit, gameObject, landed =>
             {
                 if (!landed) return;

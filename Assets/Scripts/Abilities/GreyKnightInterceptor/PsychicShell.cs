@@ -153,7 +153,6 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     float falloff = Mathf.Lerp(1f, MinFalloff, distance / BlastSize);
                     Hit blast = GreyKnightUpgrade.Ignited(owner, Hit.Direct(Damage * damageScale * falloff).AsAoe());
                     if (panicSeconds > 0f) blast = blast.WithPanic(panicSeconds);
-                    blast.Shot = true; // the shell flew there: timed by when it really landed (Net.DefenderGrace)
                     hits++; // counted when sent, for the impact sound
                     Action<int> reportLanded = onHits;
                     target.Strike(blast, owner, landed => { if (landed) reportLanded?.Invoke(1); });
