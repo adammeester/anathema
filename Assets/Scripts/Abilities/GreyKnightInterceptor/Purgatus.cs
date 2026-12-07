@@ -120,7 +120,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             channeling = true;
-            channelStart = Time.time;
+            channelStart = Time.time - ReplayHeadStart(channelDuration);
             telegraphDisc.gameObject.SetActive(true);
             chargeDisc.gameObject.SetActive(true);
             channelFire = PsychicFireRing.CreateChannel();

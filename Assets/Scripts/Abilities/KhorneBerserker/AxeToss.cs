@@ -218,7 +218,7 @@ namespace Anathema.Abilities.KhorneBerserker
             ResolveWeapon();
             active = true;
             throwPending = true;
-            startTime = Time.time;
+            startTime = Time.time - ReplayHeadStart(curWindup);
 
             usedCharge = -1;
             if (TwoCharges)

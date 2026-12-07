@@ -553,21 +553,61 @@ namespace Anathema.Net
         [ServerRpc]
         void CueServerRpc(int abilityIndex, Vector3 aimPoint)
         {
+            // How long ago the owner pressed it: the trip from their machine to here.
+            float age = ServerOneWay(OwnerClientId);
             // A dedicated server runs no ClientRpcs, so it replays the cue on its own copy here: that copy needs the
             // guard, shields and wind-ups to resolve hits and to move the character correctly.
-            if (!IsClient) ReplayCue(abilityIndex, aimPoint);
-            CueClientRpc(abilityIndex, aimPoint);
+            if (!IsClient) ReplayCue(abilityIndex, aimPoint, age);
+            CueClientRpc(abilityIndex, aimPoint, age);
         }
 
         [ClientRpc]
-        void CueClientRpc(int abilityIndex, Vector3 aimPoint)
+        void CueClientRpc(int abilityIndex, Vector3 aimPoint, float ageAtServer)
         {
             if (IsOwner) return;
-            ReplayCue(abilityIndex, aimPoint);
+            // Plus the trip from the server to this machine (none on the host).
+            ReplayCue(abilityIndex, aimPoint, ageAtServer + (IsServer ? 0f : OwnOneWay()));
         }
 
-        void ReplayCue(int abilityIndex, Vector3 aimPoint)
+        // --- Replay lag --------------------------------------------------------------------------------------------
+        // How far behind the owner this machine replays this character: the time between the owner pressing an ability
+        // and its cue arriving here. Shots this character fires on this machine start that far along their flight
+        // (Projectile), so every machine sees them where they really are.
+
+        public const float MaxReplayLag = 0.25f;
+
+        float replayLag;
+
+        // Seconds a shot from `shooter` should catch up on this machine: 0 for this machine's own character, offline,
+        // and for anything that isn't a player.
+        public static float ReplayLagOf(GameObject shooter)
         {
+            if (shooter == null || !shooter.TryGetComponent(out NetPlayer np) || !np.IsSpawned || np.IsOwner) return 0f;
+            return np.replayLag;
+        }
+
+        // A wind-up on this (replica) character makes up up to `max` seconds of the lag itself (Ability.BeginCast);
+        // returns how much, which no longer applies to what the strike then fires.
+        public float TakeReplayLag(float max)
+        {
+            float taken = Mathf.Clamp(replayLag, 0f, Mathf.Max(0f, max));
+            replayLag -= taken;
+            return taken;
+        }
+
+        // Server: one-way trip from `clientId`'s machine (half its round trip); 0 for the host's own.
+        float ServerOneWay(ulong clientId)
+        {
+            if (clientId == NetworkManager.ServerClientId) return 0f;
+            return NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(clientId) * 0.0005f;
+        }
+
+        // Client: one-way trip from this machine to the server.
+        float OwnOneWay() => NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId) * 0.0005f;
+
+        void ReplayCue(int abilityIndex, Vector3 aimPoint, float lag)
+        {
+            replayLag = Mathf.Clamp(lag, 0f, MaxReplayLag);
             smoothedAim = aimPoint;
             netAimReceived = aimPoint;
 
@@ -586,7 +626,15 @@ namespace Anathema.Net
             // so the ability starts on a character that was never stunned; a counter then catches the hit.
             int undone = 0;
             GameObject lateAttacker = null;
-            if (IsServer && !IsOwner && ability.GrantsDefenderGrace) undone = ServerDefenderGrace(ability, out lateAttacker);
+            if (IsServer && !IsOwner && ability.GrantsDefenderGrace)
+            {
+                // When the owner really pressed it, on the server's clock. Shots that land before this get through the
+                // guard or i-frames this press raises (Health.HitBeatsProtection); hits judged to come after it are
+                // taken back.
+                float pressTime = Time.time - DefenderGrace.Backdate(lag);
+                health.ProtectedSince = pressTime;
+                undone = ServerDefenderGrace(ability, pressTime, out lateAttacker);
+            }
 
             ability.ReplayActivate(ex);
             if (undone > 0 && ability is Counter counter) counter.CatchLate(lateAttacker);
@@ -599,18 +647,16 @@ namespace Anathema.Net
 
         // --- Defender's grace (see DefenderGrace) -------------------------------------------------------------------
 
-        // Server: takes back the hits on this (remote) character that arrived within its owner's one-way lag before
-        // `ability`'s press, strips their control effects here and tells the owner to do the same.
-        int ServerDefenderGrace(Ability ability, out GameObject lastAttacker)
+        // Server: takes back the hits on this (remote) character judged to have landed after `pressTime` (when its owner
+        // really pressed `ability`), strips their control effects here and tells the owner to do the same.
+        int ServerDefenderGrace(Ability ability, float pressTime, out GameObject lastAttacker)
         {
-            ulong rtt = NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(OwnerClientId);
-            float window = DefenderGrace.WindowFor(rtt);
-            int undone = health.UndoGraceHits(Time.time - window, ability.GraceCovers, ability.GraceMaxHits,
+            int undone = health.UndoGraceHits(pressTime, ability.GraceCovers, ability.GraceMaxHits,
                                               (source, dealt) => ServerCredit(source, gameObject, -dealt, 0f),
                                               out int controlMask, out lastAttacker);
             if (undone == 0) return 0;
 
-            Debug.Log($"[DefenderGrace] {name}: {ability.DisplayName} took back {undone} hit(s) (rtt {rtt} ms, window {window * 1000f:0} ms)");
+            Debug.Log($"[DefenderGrace] {name}: {ability.DisplayName} took back {undone} hit(s) (pressed {(Time.time - pressTime) * 1000f:0} ms before its cue arrived)");
             netHealth.Value = health.Current;
             netRecoverable.Value = health.Recoverable;
             DefenderGrace.StripControl(gameObject, controlMask);
@@ -631,7 +677,10 @@ namespace Anathema.Net
 
         public void NoteDefensivePress()
         {
-            if (IsOwner) lastDefensivePress = Time.time;
+            if (!IsOwner) return;
+            lastDefensivePress = Time.time;
+            // The host's own character: this copy is the one that resolves hits, and the press is happening right now.
+            if (IsServer) health.ProtectedSince = Time.time;
         }
 
         // Owner: control effects from the server that arrived just after a defensive press, held for a moment in case
@@ -861,8 +910,14 @@ namespace Anathema.Net
                          && !NetGame.Frozen
                          && hit.Damage > 0f && hit.Damage <= MaxHitDamage;
 
+            // Timed by when it really landed: when the attacker's machine saw it land, on the server's clock (its message
+            // spent the attacker's one-way trip getting here).
+            health.IncomingImpact = legal ? Time.time - DefenderGrace.Backdate(ServerOneWay(sender)) : float.NaN;
+
             // Resolved here, on the server's own copy of the victim.
-            bool landed = legal && health.ApplyHitLocal(hit, attacker.gameObject);
+            bool landed;
+            try { landed = legal && health.ApplyHitLocal(hit, attacker.gameObject); }
+            finally { health.IncomingImpact = float.NaN; }
             if (hitId != 0) HitResultClientRpc(hitId, landed, ToClient(sender));
         }
 

@@ -229,6 +229,8 @@ namespace Anathema.Abilities.Hospitaller
             float remaining;
             float start;
             float giveUpAt;
+            // Another player's dove starts as far along as it really is on this machine (see Projectile's catch-up).
+            float catchUp;
 
             Transform fallback;
             Material fallbackMaterial;
@@ -241,8 +243,9 @@ namespace Anathema.Abilities.Hospitaller
                 birdId = id;
                 golden = gold;
                 visualOnly = visual;
-                start = Time.time;
-                giveUpAt = Time.time + 3f;
+                catchUp = Anathema.Net.NetPlayer.ReplayLagOf(source.gameObject);
+                start = Time.time - catchUp;
+                giveUpAt = start + 3f;
 
                 if (bird == null)
                 {
@@ -280,11 +283,13 @@ namespace Anathema.Abilities.Hospitaller
                     return;
                 }
 
-                if (straight) FlyStraight(body);
-                else FlyHoming(body);
+                float dt = Time.deltaTime + catchUp;
+                catchUp = 0f;
+                if (straight) FlyStraight(body, dt);
+                else FlyHoming(body, dt);
             }
 
-            void FlyHoming(Transform body)
+            void FlyHoming(Transform body, float dt)
             {
                 if (target == null || target.IsDead)
                 {
@@ -294,7 +299,7 @@ namespace Anathema.Abilities.Hospitaller
 
                 Vector3 aimAt = target.transform.position + Vector3.up * LineHeight;
                 Vector3 to = aimAt - body.position;
-                float step = owner.flightSpeed * Time.deltaTime;
+                float step = owner.flightSpeed * dt;
                 if (to.magnitude <= Mathf.Max(0.5f, step))
                 {
                     Strike(target);
@@ -305,9 +310,9 @@ namespace Anathema.Abilities.Hospitaller
                 body.rotation = Quaternion.Slerp(body.rotation, Quaternion.LookRotation(to.normalized), 12f * Time.deltaTime);
             }
 
-            void FlyStraight(Transform body)
+            void FlyStraight(Transform body, float dt)
             {
-                float step = Mathf.Min(owner.flightSpeed * Time.deltaTime, remaining);
+                float step = Mathf.Min(owner.flightSpeed * dt, remaining);
                 if (TryHit(step, out Health hitHealth, out float distance))
                 {
                     linePosition += direction * distance;

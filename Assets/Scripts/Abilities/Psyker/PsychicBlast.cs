@@ -122,7 +122,7 @@ namespace Anathema.Abilities.Psyker
             }
 
             phase = Phase.Gather;
-            phaseStart = Time.time;
+            phaseStart = Time.time - ReplayHeadStart(gatherDuration);
             nextRing = Time.time;
             beamDir = FlatAim();
             BuildBeam();

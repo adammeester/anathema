@@ -3,17 +3,27 @@ using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Defender's grace: a counter or escape pressed just before a hit reached the server still counts.
+    // Defender's grace: a counter or escape against a hit is decided by which really happened first, not by which
+    // message reached the server first.
     //
-    // Online, the defender's press (its cue) and the attacker's hit travel to the server separately, and the server
-    // handles whichever arrives first. A defender with any ping loses that race even when they pressed first: the hit
-    // lands on the server's copy (no guard, no i-frames yet), the stun goes back to them, and their dash is refused.
+    // Online, the defender's press (its cue) and the attacker's hit travel to the server separately. The server dates
+    // both on its own clock: the hit by when the attacker's machine saw it land (its arrival, backdated by the
+    // attacker's one-way trip), the press by when the defender pressed (its cue's arrival, backdated by theirs). Each
+    // trip is half that player's round trip, counted up to MaxBackdate, and every comparison allows Slack for jitter.
+    // Whoever was first wins, whichever message arrived first:
+    //   - pressed first, hit reached the server first: the hit is taken back (below);
+    //   - hit landed first, press reached the server first: the hit gets through the guard or i-frames that press
+    //     raised (Health.HitBeatsProtection) instead of being caught by a defence that wasn't up yet.
     //
-    // So the server keeps a short log of the hits it resolved on each remote player (Health.LogGraceHit). When the
-    // cue for a defensive ability arrives (Ability.GrantsDefenderGrace), every logged hit that came in within the
-    // defender's one-way lag (half their round trip, plus a little slack, capped) is taken back: health and damage
-    // credit returned, its control effects (stun, root, slow, knockback...) removed on the server's copy and on the
-    // owner's. A counter then catches that hit, as if its guard had been up in time.
+    // Taking a hit back: the server keeps a short log of the hits it resolved on each remote player
+    // (Health.LogGraceHit). When the cue for a defensive ability arrives (Ability.GrantsDefenderGrace), every logged hit
+    // that landed after the press is taken back: health and damage credit returned, its control effects (stun, root,
+    // slow, knockback...) removed on the server's copy and on the owner's. A counter then catches that hit, as if its
+    // guard had been up in time.
+    //
+    // So that defenders react to the real timeline, every machine shows other players' actions as far along as they
+    // really are: shots start partway along their flight (Projectile's catch-up, and the other flying shots) and
+    // wind-ups are shortened by the same lag (Ability.BeginCast). Only swings with no wind-up still show up late.
     //
     // The owner meanwhile holds any control effect that arrives just after they pressed a defensive ability for a
     // moment instead of applying it, so their escape isn't cut short by a stun the server is about to take back. If the
@@ -23,18 +33,25 @@ namespace Anathema.Net
     // used up, the attacker's energy for landing it, and any hit that killed or triggered a last stand.
     public static class DefenderGrace
     {
-        // How far back a press can reach: half the defender's round trip plus this slack (for jitter), at most Cap.
+        // Tolerance on every comparison, for jitter.
         public const float Slack = 0.03f;
-        public const float Cap = 0.15f;
 
-        // How long the server keeps hits in the log (comfortably past Cap).
+        // The furthest back a one-way trip is counted (players on a worse connection get no more than this).
+        public const float MaxBackdate = 0.12f;
+
+        // How long the server keeps hits in the log (comfortably past MaxBackdate + Slack).
         public const float LogSeconds = 0.4f;
+
+        // A guard or i-frames raised longer ago than this is simply up: only a press this recent can lose to a shot that
+        // landed before it.
+        public const float RaceSeconds = 0.4f;
 
         // The owner holds control effects arriving this soon after a defensive press, for at most HoldSeconds.
         public const float HoldAfterPress = 0.4f;
         public const float HoldSeconds = 0.2f;
 
-        public static float WindowFor(ulong roundTripMs) => Mathf.Clamp(roundTripMs * 0.0005f + Slack, Slack, Cap);
+        // How far to backdate an event that took `oneWaySeconds` to reach the server.
+        public static float Backdate(float oneWaySeconds) => Mathf.Clamp(oneWaySeconds, 0f, MaxBackdate);
 
         public static bool IsControl(NetPlayer.StatusKind kind)
         {

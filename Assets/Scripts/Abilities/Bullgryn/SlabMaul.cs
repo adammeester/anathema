@@ -116,7 +116,7 @@ namespace Anathema.Abilities.Bullgryn
             if (empowered && grit != null) grit.Spend();
 
             curWindup = firingGauntlet ? gauntletWindup : windupDuration;
-            strikeAt = Time.time + curWindup;
+            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
             swingEnd = strikeAt + swingDuration;
             recoverEnd = swingEnd + recoverDuration;
             strikePending = true;
