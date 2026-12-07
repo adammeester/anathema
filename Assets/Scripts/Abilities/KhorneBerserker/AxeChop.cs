@@ -227,7 +227,7 @@ namespace Anathema.Abilities.KhorneBerserker
             active = true;
             // Enraged swings faster: every phase of the chop shrinks with attack speed.
             chopSpeed = Enraged.AttackSpeedMultiplier(gameObject);
-            windupEndTime = Time.time + curWindup / chopSpeed;
+            windupEndTime = Time.time + curWindup / chopSpeed - ReplayHeadStart(curWindup / chopSpeed);
             swingEndTime = windupEndTime + curSwing / chopSpeed;
             recoverEndTime = swingEndTime + curRecover / chopSpeed;
             recoverFromTwist = SwingTwist();

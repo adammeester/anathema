@@ -119,7 +119,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             pending = true;
-            detonateTime = Time.time + delay;
+            detonateTime = Time.time + delay - ReplayHeadStart(delay);
             armSound = GreyKnightSound.ConsecrateArm();
 
             SetDisc(telegraphDisc, center, radius, GroundOffset);
