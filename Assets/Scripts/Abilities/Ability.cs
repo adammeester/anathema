@@ -354,12 +354,19 @@ namespace Anathema.Abilities
 
         protected virtual void Update()
         {
+            // A wind-up still running when the round ends is cancelled as if C were pressed (refunded, nothing fires),
+            // rather than waiting out the freeze and striking in the next round. Replicas drop theirs too, so the
+            // other screens don't show it firing during the round-end pause.
+            bool roundOver = windingUp && Anathema.Net.NetGame.Frozen;
+
             if (IsReplica)
             {
-                if (Health.IsDead) CancelCast();
+                if (Health.IsDead || roundOver) CancelCast();
                 else TickWindup();
                 return;
             }
+
+            if (roundOver && !Health.IsDead) InterruptSelf();
 
             bool cancelPressed = Input.GetKeyDown(CancelKey);
             if (Health.IsDead || cancelPressed) CancelCast();
