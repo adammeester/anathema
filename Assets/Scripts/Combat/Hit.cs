@@ -78,6 +78,9 @@ namespace Anathema.Combat
         public bool Dot;
         public float Pierce;
         public float ShieldBreak;
+        // Delivered by a projectile (set by Projectile on impact). Online, the server times such a hit by when it really
+        // landed rather than when its message arrived (see Net.DefenderGrace).
+        public bool Shot;
         public HitRider Rider0, Rider1, Rider2;
 
         public static Hit Direct(float damage)
@@ -170,6 +173,7 @@ namespace Anathema.Combat
             serializer.SerializeValue(ref Dot);
             serializer.SerializeValue(ref Pierce);
             serializer.SerializeValue(ref ShieldBreak);
+            serializer.SerializeValue(ref Shot);
             serializer.SerializeNetworkSerializable(ref Rider0);
             serializer.SerializeNetworkSerializable(ref Rider1);
             serializer.SerializeNetworkSerializable(ref Rider2);

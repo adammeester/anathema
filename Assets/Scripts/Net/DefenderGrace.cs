@@ -21,20 +21,39 @@ namespace Anathema.Net
     //
     // Not taken back: damage over time, marks and debuffs the hit carried (burn, bleed, poison, curses), a shield the hit
     // used up, the attacker's energy for landing it, and any hit that killed or triggered a last stand.
+    //
+    // Shots (projectiles) are judged by exact times instead. A shot's path is known from the moment it is fired, so
+    // every machine starts other players' shots as far along as they really are (Projectile's catch-up) and the
+    // defender sees each one where it is. The server then compares two times on its own clock: when the shot really
+    // landed (when the attacker's machine saw it land, backdated by the attacker's one-way trip) and when the defender
+    // really pressed (their cue's arrival, backdated by their one-way trip). Whoever was first wins, whichever message
+    // arrived first:
+    //   - pressed first, shot arrived at the server first: the shot is taken back, as above;
+    //   - shot landed first, press arrived at the server first: the shot gets through the guard or i-frames that press
+    //     raised (Health.ShotBeatsProtection) instead of being caught by a defence that wasn't up yet.
+    // Instant hits (melee, area) keep the arrival-order rule plus the defender's lag: the defender only sees those
+    // swings late, so they keep the benefit of the doubt.
     public static class DefenderGrace
     {
-        // How far back a press can reach: half the defender's round trip plus this slack (for jitter), at most Cap.
+        // Tolerance on every comparison, for jitter.
         public const float Slack = 0.03f;
-        public const float Cap = 0.15f;
 
-        // How long the server keeps hits in the log (comfortably past Cap).
+        // The furthest back a one-way trip is counted (players on a worse connection get no more than this).
+        public const float MaxBackdate = 0.12f;
+
+        // How long the server keeps hits in the log (comfortably past MaxBackdate + Slack).
         public const float LogSeconds = 0.4f;
+
+        // A guard or i-frames raised longer ago than this is simply up: only a press this recent can lose to a shot that
+        // landed before it.
+        public const float RaceSeconds = 0.4f;
 
         // The owner holds control effects arriving this soon after a defensive press, for at most HoldSeconds.
         public const float HoldAfterPress = 0.4f;
         public const float HoldSeconds = 0.2f;
 
-        public static float WindowFor(ulong roundTripMs) => Mathf.Clamp(roundTripMs * 0.0005f + Slack, Slack, Cap);
+        // How far to backdate an event that took `oneWaySeconds` to reach the server.
+        public static float Backdate(float oneWaySeconds) => Mathf.Clamp(oneWaySeconds, 0f, MaxBackdate);
 
         public static bool IsControl(NetPlayer.StatusKind kind)
         {

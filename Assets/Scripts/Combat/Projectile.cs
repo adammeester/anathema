@@ -205,10 +205,24 @@ namespace Anathema.Combat
             direction = moveDirection.normalized;
             transform.rotation = Quaternion.LookRotation(direction);
             spawnPoint = transform.position;
+            // Another player's shot reaches this machine late (their cue travels through the server), so it starts out
+            // that far along its flight: everyone sees it where it really is, and dodges and counters line up with it.
+            catchUp = Anathema.Net.NetPlayer.ReplayLagOf(ownerObject);
             return this;
         }
 
         Vector3 spawnPoint;
+
+        // Seconds of flight still to catch up on (another player's shot), run on its first frame once it is fully set up.
+        float catchUp;
+        const float CatchUpStep = 1f / 60f;
+
+        // This shot starts where it was launched, with no catch-up (a caught shot thrown back is timed by its own event).
+        public Projectile WithoutCatchUp()
+        {
+            catchUp = 0f;
+            return this;
+        }
 
         // Status effects the projectile carries (stun, bleed...). They travel with its damage as one Hit, so they only
         // land if the damage does. Build with Hit.Direct(0).With...(); the damage is filled in on impact.
@@ -280,6 +294,7 @@ namespace Anathema.Combat
             Hit carried = spec.Carried;
             visual.AddComponent<Projectile>()
                   .Init(thrower, team, spec.Damage, spec.Speed, spec.Range, spec.Radius, dir, onLanded)
+                  .WithoutCatchUp()
                   .WithRiders(carried.Redirected(dir));
         }
 
@@ -308,15 +323,41 @@ namespace Anathema.Combat
 
         void Update()
         {
+            if (catchUp > 0f)
+            {
+                // Fly the missed time in small steps, so walls, shields, domes and characters on the way still count.
+                float left = catchUp;
+                catchUp = 0f;
+                while (left > 0f && !done)
+                {
+                    float dt = Mathf.Min(CatchUpStep, left);
+                    left -= dt;
+                    Step(dt);
+                }
+                if (done) return;
+            }
+            Step(Time.deltaTime);
+        }
+
+        bool done;
+
+        void Finish()
+        {
+            done = true;
+            Destroy(gameObject);
+        }
+
+        void Step(float dt)
+        {
             for (int i = 0; i < Catchers.Count; i++)
             {
                 if (!Catchers[i].TryCatch(this)) continue;
-                Destroy(gameObject);
+                Finish();
                 return;
             }
             TryReflect();
-            Steer();
-            float step = Mathf.Min(speed * Time.deltaTime, remainingRange);
+            Steer(dt);
+            float step = Mathf.Min(speed * dt, remainingRange);
 
             if (TryFindHit(step, out RaycastHit hit))
             {
@@ -331,24 +372,25 @@ namespace Anathema.Combat
                     System.Action<Health> hitCallback = onHit; // the reflect branch above may clear it later
                     Hit strike = hasRiders ? riders : Hit.Direct(0f);
                     strike.Damage = damage * scale;
+                    strike.Shot = true;
                     target.Strike(strike, owner, landed => { if (landed) hitCallback?.Invoke(target); });
                 }
                 else
                 {
                     Sfx.Play(Sfx.Impact, 0.25f, 0.9f, 1.15f, 0.6f); // spent against a wall or pillar
                 }
-                Destroy(gameObject);
+                Finish();
                 return;
             }
 
             transform.position += direction * step;
             remainingRange -= step;
-            if (remainingRange <= 0f) Destroy(gameObject);
+            if (remainingRange <= 0f) Finish();
         }
 
         // Light homing (WithHoming): straight out of the hand, then it keeps looking ahead of itself as it flies and bends
         // in on the first target near its line.
-        void Steer()
+        void Steer(float dt)
         {
             if (homingDone || homingRadius <= 0f || homingTurnRate <= 0f) return;
             float travelled = fullRange - remainingRange;
@@ -377,7 +419,7 @@ namespace Anathema.Combat
                 return;
             }
 
-            Vector3 turned = Vector3.RotateTowards(flat.normalized, to.normalized, homingTurnRate * ease * Mathf.Deg2Rad * Time.deltaTime, 0f);
+            Vector3 turned = Vector3.RotateTowards(flat.normalized, to.normalized, homingTurnRate * ease * Mathf.Deg2Rad * dt, 0f);
             direction = new Vector3(turned.x, direction.y, turned.z).normalized;
             transform.rotation = Quaternion.LookRotation(direction);
         }
