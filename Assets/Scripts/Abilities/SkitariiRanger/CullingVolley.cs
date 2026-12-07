@@ -32,7 +32,6 @@ namespace Anathema.Abilities.SkitariiRanger
 
         Energy energy;
         Phase phase;
-        float phaseStart;
         float nextShot;
         int fired;
         readonly List<Health> hits = new List<Health>();
@@ -82,9 +81,23 @@ namespace Anathema.Abilities.SkitariiRanger
             }
 
             phase = Phase.Gather;
-            phaseStart = Time.time - ReplayHeadStart(gatherDuration);
+            // The usual interrupts stop the gather; Cancel() decides whether the energy and cooldown come back.
+            BeginWindup(gatherDuration, StartVolley, WindupRules.KeepCooldown);
             fired = 0;
             BuildSight();
+        }
+
+        // The end of the gather: the volley starts, and its first shot goes out on this same frame, with the line.
+        void StartVolley()
+        {
+            phase = Phase.Fire;
+            Voice.Shout(Voice.SkitariiUltimate); // spoken as the volley starts: the gather before it can still be cancelled
+            Vector3 dir = FlatAim();
+            Vector3 start = transform.position + Vector3.up * muzzleHeight + dir * muzzleForward;
+            if (RangerPose.For(gameObject).TryGetDeployedMuzzle(out Vector3 tip)) start = tip;
+            FireShot(dir, start);
+            fired = 1;
+            nextShot = Time.time + (fired >= shotCount ? recoverTime : shotInterval);
         }
 
         Vector3 FlatAim()
@@ -103,8 +116,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
             if (!IsReplica && IsInterrupted())
             {
-                Cancel();
-                if (Health.Net != null && Health.Net.IsSpawned) Health.Net.SendCue(-1, Aim.AimPoint);
+                InterruptSelf();
                 return;
             }
 
@@ -118,17 +130,8 @@ namespace Anathema.Abilities.SkitariiRanger
 
             if (phase == Phase.Gather)
             {
-                float t = Mathf.Clamp01((Time.time - phaseStart) / gatherDuration);
+                float t = WindupProgress;
                 DrawSight(start, end, 0.03f + 0.05f * t, 0.15f + 0.3f * t);
-                if (t >= 1f)
-                {
-                    phase = Phase.Fire;
-                    Voice.Shout(Voice.SkitariiUltimate); // spoken as the volley starts: the gather before it can still be cancelled
-                    // The first shot goes out on this same frame, with the line, rather than the next.
-                    FireShot(dir, start);
-                    fired = 1;
-                    nextShot = Time.time + (fired >= shotCount ? recoverTime : shotInterval);
-                }
                 return;
             }
 

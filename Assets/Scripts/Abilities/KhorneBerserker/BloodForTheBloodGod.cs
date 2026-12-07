@@ -48,7 +48,6 @@ namespace Anathema.Abilities.KhorneBerserker
         bool winding;
         bool charging;
         bool posed;
-        float windupStart;
         float startTime;
         float travelled;
         Vector3 direction;
@@ -134,13 +133,11 @@ namespace Anathema.Abilities.KhorneBerserker
 
         void UpdateWindup()
         {
-            float t = Mathf.Clamp01((Time.time - windupStart) / windupDuration);
+            float t = WindupProgress;
             Vector3 dir = Aim.AimDirection;
             float width = hitRadius * 2f;
             SetStrip(telegraph, dir, chargeDistance, width, 0f);
             SetStrip(telegraphFill, dir, chargeDistance * t, width, 0.005f);
-
-            if (t >= 1f) Release();
         }
 
         void UpdateCharge()
@@ -185,7 +182,8 @@ namespace Anathema.Abilities.KhorneBerserker
             }
 
             winding = true;
-            windupStart = Time.time - ReplayHeadStart(windupDuration);
+            // Only C and death stop the brace.
+            BeginWindup(windupDuration, Release, WindupRules.Uninterruptible);
             telegraph.gameObject.SetActive(true);
             telegraphFill.gameObject.SetActive(true);
         }
@@ -200,8 +198,7 @@ namespace Anathema.Abilities.KhorneBerserker
                 recoverFromLean = lastLean;
                 recoverFromArms = lastArms;
                 recoverEndTime = Time.time + RecoverDuration;
-                if (energy != null) energy.Gain(Cost);
-                RefundCooldown();
+                if (energy != null) energy.Gain(Cost); // the wind-up refunded the cooldown
             }
             else if (charging)
             {
@@ -273,7 +270,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
             if (winding)
             {
-                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Time.time - windupStart) / windupDuration));
+                float t = Mathf.SmoothStep(0f, 1f, WindupProgress);
                 lean = braceLean * t;
                 arms = braceArms * t;
             }

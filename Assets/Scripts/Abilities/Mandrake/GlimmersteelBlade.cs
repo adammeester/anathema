@@ -85,7 +85,7 @@ namespace Anathema.Abilities.Mandrake
 
             float speed = Enraged.AttackSpeedMultiplier(gameObject);
             curWindup = (currentStep == 2 ? finisherWindupDuration : windupDuration) / speed;
-            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
+            strikeAt = BeginWindup(curWindup, () => { strikePending = false; Strike(); });
             swingEnd = strikeAt + swingDuration / speed;
             recoverEnd = swingEnd + recoverDuration / speed;
             strikePending = true;
@@ -97,8 +97,7 @@ namespace Anathema.Abilities.Mandrake
             if (!active) return;
             if (strikePending)
             {
-                RefundCooldown();
-                // A cancelled strike doesn't advance the chain.
+                // The wind-up refunded the cooldown. A cancelled strike doesn't advance the chain.
                 comboStep = currentStep;
             }
             strikePending = false;
@@ -112,13 +111,6 @@ namespace Anathema.Abilities.Mandrake
             // (Only changed while ready, so the HUD's cooldown sweep stays consistent.)
             if (CooldownRemaining <= 0f && cooldown > 0f) CooldownScale = NextStep == 2 ? finisherCooldown / cooldown : 1f;
             base.Update();
-            if (strikePending && !IsReplica && IsDisabled) InterruptSelf();
-
-            if (strikePending && Time.time >= strikeAt)
-            {
-                strikePending = false;
-                Strike();
-            }
         }
 
         void Strike()
