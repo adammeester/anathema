@@ -30,6 +30,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         Action<int> onHits;
         float damageScale = 1f, radiusScale = 1f, panicSeconds;
         float BlastSize => BlastRadius * radiusScale;
+        // Another player's shell starts as far along as it really is on this machine (see Projectile's catch-up).
+        float catchUp;
         Material coreMaterial, glowMaterial;
 
         // `fire`: the Purifier Order. The blast ignites what it hits and leaves burning ground.
@@ -49,6 +51,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             shell.damageScale = damageScale;
             shell.radiusScale = radiusScale;
             shell.panicSeconds = panicSeconds;
+            shell.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner);
             shell.Build();
         }
 
@@ -92,7 +95,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         void Update()
         {
-            float step = Mathf.Min(Speed * Time.deltaTime, remaining);
+            float step = Mathf.Min(Speed * (Time.deltaTime + catchUp), remaining);
+            catchUp = 0f;
             if (TryFindHit(step, out Vector3 point))
             {
                 Explode(point);
@@ -149,6 +153,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     float falloff = Mathf.Lerp(1f, MinFalloff, distance / BlastSize);
                     Hit blast = GreyKnightUpgrade.Ignited(owner, Hit.Direct(Damage * damageScale * falloff).AsAoe());
                     if (panicSeconds > 0f) blast = blast.WithPanic(panicSeconds);
+                    blast.Shot = true; // the shell flew there: timed by when it really landed (Net.DefenderGrace)
                     hits++; // counted when sent, for the impact sound
                     Action<int> reportLanded = onHits;
                     target.Strike(blast, owner, landed => { if (landed) reportLanded?.Invoke(1); });

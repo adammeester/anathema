@@ -198,7 +198,7 @@ namespace Anathema.Abilities.SkitariiRanger
             bool irradiate = full && RangerUpgrade.Has(gameObject, RangerUpgrade.RadSaturation);
             bool overpenetrate = RangerUpgrade.Has(gameObject, RangerUpgrade.Overpenetration);
             int pierced = 0; // enemies this bolt has already gone through
-            LaunchBolt(gameObject, Health.Team, start, dir, range, boltSpeed, shotRadius, t, damage, root,
+            LaunchBolt(gameObject, Health.Team, start, dir, range, boltSpeed, shotRadius, t, damage, root, true,
                 real ? (System.Action<Health>)(target =>
                 {
                     float scale = 1f;
@@ -210,6 +210,7 @@ namespace Anathema.Abilities.SkitariiRanger
                     // The root rides on the hit: if a counter (or anything else) negates the shot, there is no root.
                     Hit hit = Hit.Direct(damage * scale).WithRoot(root);
                     if (irradiate) hit = hit.WithIrradiate(RangerUpgrade.RadSaturationBonus, RangerUpgrade.RadSaturationSeconds);
+                    hit.Shot = true; // timed by when it really landed (Net.DefenderGrace)
                     target.Strike(hit, gameObject, landed =>
                     {
                         if (!landed) return;
@@ -234,9 +235,11 @@ namespace Anathema.Abilities.SkitariiRanger
             Sfx.Play(Sfx.Longrifle, Mathf.Lerp(0.45f, 0.65f, c), Mathf.Lerp(0.95f, 0.72f, c), Mathf.Lerp(1f, 0.78f, c));
             Hit carried = spec.Carried;
             carried.Damage = spec.Damage;
+            carried.Shot = true;
             float root = 0f; // only for a re-catch of the throw-back: it describes itself with the same root
             if (!carried.Rider0.IsNone && carried.Rider0.Kind == (int)Anathema.Net.NetPlayer.StatusKind.Root) root = carried.Rider0.A;
-            LaunchBolt(thrower, team, origin, dir, spec.Range, spec.Speed, spec.Radius, c, spec.Damage, root, target =>
+            // No catch-up: a throw-back is timed by the server's word that it was caught, not by a cue.
+            LaunchBolt(thrower, team, origin, dir, spec.Range, spec.Speed, spec.Radius, c, spec.Damage, root, false, target =>
                 target.Strike(carried, thrower, landed =>
                 {
                     if (landed) onLanded?.Invoke(target);
@@ -246,8 +249,10 @@ namespace Anathema.Abilities.SkitariiRanger
         // Fires a Transuranic bolt for `shooter` (the Ranger, or a Kine Shield throwing a caught one back) from `start`
         // along `dir`. `damage` and `root` are what the shot carries if it is caught; `onHit` (null on replicas, which
         // only draw it) deals the hit to each enemy it passes through.
+        // `catchUp`: another player's bolt starts as far along its flight as it really is on this machine (Projectile's
+        // catch-up), so everyone sees it where it is.
         static void LaunchBolt(GameObject shooter, int team, Vector3 start, Vector3 dir, float range, float speed, float radius,
-            float charge01, float damage, float root, System.Action<Health> onHit)
+            float charge01, float damage, float root, bool catchUp, System.Action<Health> onHit)
         {
             // The line only finds where walls stop the shot; the damage comes from the bolt flying down it.
             Vector3 end = RangerFx.Trace(shooter.transform, team, start, dir, range, radius, null);
@@ -262,6 +267,7 @@ namespace Anathema.Abilities.SkitariiRanger
             bolt.damage = damage;
             bolt.root = root;
             bolt.shooter = shooter;
+            if (catchUp) bolt.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(shooter);
         }
 
         // The travelling piercing bolt. It sweeps a capsule along its path each frame and hits every enemy once.
@@ -275,6 +281,9 @@ namespace Anathema.Abilities.SkitariiRanger
             float speed, radius, charge;
             internal float range, damage, root;
             internal GameObject shooter;
+            // Seconds of flight to make up on its first frame (another player's bolt); the catch checks and the hit sweep
+            // below cover the longer step the same way.
+            internal float catchUp;
             int team;
             System.Action<Health> onHit;
             readonly HashSet<Health> struck = new HashSet<Health>();
@@ -336,7 +345,8 @@ namespace Anathema.Abilities.SkitariiRanger
 
             void Update()
             {
-                float step = Mathf.Min(speed * Time.deltaTime, Vector3.Distance(pos, end));
+                float step = Mathf.Min(speed * (Time.deltaTime + catchUp), Vector3.Distance(pos, end));
+                catchUp = 0f;
                 Vector3 next = pos + dir * step;
 
                 // Caught: it only reaches (and hits along the way to) the point where the shield took it.
