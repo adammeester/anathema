@@ -104,7 +104,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
             active = true;
             strikePending = true;
-            windupEndTime = Time.time + windupDuration;
+            windupEndTime = Time.time + windupDuration - ReplayHeadStart(windupDuration);
             swingEndTime = windupEndTime + swingDuration;
             recoverEndTime = swingEndTime + recoverDuration;
             recoverFromLean = crouchLean;

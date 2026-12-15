@@ -149,7 +149,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             curWindup = arc ? (justLanded ? landingArcWindup : arcWindup) : windupDuration;
             curSwing = arc ? arcSpinDuration + (Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.CrescentGap : 0f) : swingDuration;
             curRecover = arc ? arcRecover : recoverDuration;
-            strikeAt = Time.time + curWindup;
+            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
             swingEnd = strikeAt + curSwing;
             recoverEnd = swingEnd + curRecover;
             strikePending = true;

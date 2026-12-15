@@ -185,7 +185,7 @@ namespace Anathema.Abilities.KhorneBerserker
             }
 
             winding = true;
-            windupStart = Time.time;
+            windupStart = Time.time - ReplayHeadStart(windupDuration);
             telegraph.gameObject.SetActive(true);
             telegraphFill.gameObject.SetActive(true);
         }

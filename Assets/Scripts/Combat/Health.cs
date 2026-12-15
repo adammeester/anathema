@@ -356,9 +356,27 @@ namespace Anathema.Combat
         // The server's copy of a remote player keeps the hits it resolved for a moment, so a counter or escape whose
         // press arrives just after one can take it back.
 
+        // Server, while another player's hit is being resolved: when it really landed, on the server's clock (NaN for
+        // anything else, which is treated as landing now). Set by NetPlayer around ApplyHitLocal.
+        public float IncomingImpact { get; set; } = float.NaN;
+
+        // Server: when this character's owner really pressed their latest defensive ability (counter, escape), on the
+        // server's clock.
+        public float ProtectedSince { get; set; } = float.NegativeInfinity;
+
+        // True while resolving a hit that landed before the defensive press that raised this character's guard or
+        // i-frames: that defence wasn't up yet, so the hit gets through it.
+        public bool HitBeatsProtection =>
+            !float.IsNaN(IncomingImpact)
+            && Time.time - ProtectedSince <= DefenderGrace.RaceSeconds
+            && IncomingImpact < ProtectedSince - DefenderGrace.Slack;
+
         struct GraceHit
         {
             public float Time;
+            // The latest press time (server clock) that still beats this hit: when it really landed, plus the jitter
+            // slack.
+            public float Deadline;
             public Hit Hit;
             public GameObject Source;
             public float Dealt;
@@ -373,18 +391,20 @@ namespace Anathema.Combat
         {
             if (hit.Dot || !LogsGraceHits) return;
             graceLog.RemoveAll(g => Time.time - g.Time > DefenderGrace.LogSeconds);
+            float landed = float.IsNaN(IncomingImpact) ? Time.time : IncomingImpact;
             graceLog.Add(new GraceHit
             {
-                Time = Time.time, Hit = hit, Source = source,
+                Time = Time.time, Deadline = landed + DefenderGrace.Slack, Hit = hit, Source = source,
                 Dealt = Mathf.Max(0f, dealt), RecoverableGain = Mathf.Max(0f, recoverableGain)
             });
         }
 
-        // Server: takes back logged hits resolved at or after `since` that `covers` accepts, oldest first, at most
-        // `maxHits` of them. Health and the recoverable (white) health they added are returned, `refunded` is told each
-        // hit's source and damage (for the damage credit), and the hits' control effects are returned as a mask for the
-        // caller to strip. Returns how many hits were taken back; `lastAttacker` is the source of the last one.
-        public int UndoGraceHits(float since, Func<Hit, bool> covers, int maxHits, Action<GameObject, float> refunded,
+        // Server: takes back logged hits that `pressTime` (when the defender really pressed, server clock) beat and that
+        // `covers` accepts, oldest first, at most `maxHits` of them. Health and the recoverable (white) health they added
+        // are returned, `refunded` is told each hit's source and damage (for the damage credit), and the hits' control
+        // effects are returned as a mask for the caller to strip. Returns how many hits were taken back; `lastAttacker`
+        // is the source of the last one.
+        public int UndoGraceHits(float pressTime, Func<Hit, bool> covers, int maxHits, Action<GameObject, float> refunded,
                                  out int controlMask, out GameObject lastAttacker)
         {
             controlMask = 0;
@@ -399,7 +419,7 @@ namespace Anathema.Combat
             for (int i = 0; i < graceLog.Count && undone < maxHits; i++)
             {
                 GraceHit g = graceLog[i];
-                if (g.Time < since || !covers(g.Hit)) continue;
+                if (g.Deadline < pressTime || !covers(g.Hit)) continue;
                 graceLog.RemoveAt(i--);
 
                 Current = Mathf.Min(maxHealth, Current + g.Dealt);
@@ -414,7 +434,7 @@ namespace Anathema.Combat
 
             // A control effect also carried by a hit that stands (a counter takes back only one) stays.
             foreach (GraceHit kept in graceLog)
-                if (kept.Time >= since) controlMask &= ~DefenderGrace.ControlMask(kept.Hit);
+                if (kept.Deadline >= pressTime) controlMask &= ~DefenderGrace.ControlMask(kept.Hit);
             return undone;
         }
 
@@ -424,7 +444,8 @@ namespace Anathema.Combat
         // Applies damage to this machine's copy (counters and other modifiers run here). Authority only.
         public bool ApplyDamageLocal(float amount, GameObject source, bool aoe = false, float pierce = 0f, float shieldBreak = 1f, bool dot = false)
         {
-            if (IsDead || Invulnerable || Time.time < lastStandUntil || amount <= 0f || NetGame.Frozen) return false;
+            // I-frames stop everything except a hit that really landed before the press that raised them.
+            if (IsDead || (Invulnerable && !HitBeatsProtection) || Time.time < lastStandUntil || amount <= 0f || NetGame.Frozen) return false;
             if (Structure && (dot || source == null || !source.TryGetComponent(out Health _))) return false;
 
             if (Structure && FixedHitDamage > 0f)

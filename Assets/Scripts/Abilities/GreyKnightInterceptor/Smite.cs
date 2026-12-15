@@ -127,7 +127,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 return;
             }
             charging = true;
-            fireTime = Time.time + chargeDuration;
+            fireTime = Time.time + chargeDuration - ReplayHeadStart(chargeDuration);
             telegraph.enabled = true;
             chargeSound = GreyKnightSound.SmiteCharge();
         }

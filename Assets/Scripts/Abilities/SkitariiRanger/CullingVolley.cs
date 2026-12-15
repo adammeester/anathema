@@ -82,7 +82,7 @@ namespace Anathema.Abilities.SkitariiRanger
             }
 
             phase = Phase.Gather;
-            phaseStart = Time.time;
+            phaseStart = Time.time - ReplayHeadStart(gatherDuration);
             fired = 0;
             BuildSight();
         }

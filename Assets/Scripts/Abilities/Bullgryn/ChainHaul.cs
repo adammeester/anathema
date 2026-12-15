@@ -70,7 +70,8 @@ namespace Anathema.Abilities.Bullgryn
                 return seconds;
             }
 
-            target.Strike(Hit.Direct(damage).WithKnockback(dir, pull, seconds), gameObject, landed =>
+            Hit hit = Hit.Direct(damage).WithKnockback(dir, pull, seconds);
+            target.Strike(hit, gameObject, landed =>
             {
                 if (!landed) return;
                 if (energy != null) energy.Gain(energyPerHit);
@@ -87,6 +88,8 @@ namespace Anathema.Abilities.Bullgryn
         ChainHaul owner;
         Vector3 dir;
         float remaining, speed, radius;
+        // Another player's hook starts as far along as it really is on this machine (see Projectile's catch-up).
+        float catchUp;
         Health caught;
         float reelEnd, reelStart;
         bool reeling;
@@ -108,6 +111,7 @@ namespace Anathema.Abilities.Bullgryn
             h.remaining = range;
             h.speed = speed;
             h.radius = radius;
+            h.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner.gameObject);
             h.hookMaterial = VisualUtil.UnlitMaterial(new Color(0.55f, 0.57f, 0.6f, 1f));
             hook.GetComponent<Renderer>().sharedMaterial = h.hookMaterial;
             h.chain = BullgrynKit.NewLine(hook.transform, new Color(0.45f, 0.47f, 0.5f, 1f), 0.07f, 2, false);
@@ -137,7 +141,8 @@ namespace Anathema.Abilities.Bullgryn
 
         void Fly()
         {
-            float step = Mathf.Min(speed * Time.deltaTime, remaining);
+            float step = Mathf.Min(speed * (Time.deltaTime + catchUp), remaining);
+            catchUp = 0f;
             if (FindHit(step, out RaycastHit hit, out Health target))
             {
                 transform.position = hit.point;

@@ -85,7 +85,7 @@ namespace Anathema.Abilities.Mandrake
 
             float speed = Enraged.AttackSpeedMultiplier(gameObject);
             curWindup = (currentStep == 2 ? finisherWindupDuration : windupDuration) / speed;
-            strikeAt = Time.time + curWindup;
+            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
             swingEnd = strikeAt + swingDuration / speed;
             recoverEnd = swingEnd + recoverDuration / speed;
             strikePending = true;
