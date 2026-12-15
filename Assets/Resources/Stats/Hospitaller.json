@@ -10,7 +10,7 @@
       "range": 10,
       "leashRange": 12,
       "tickInterval": 0.25,
-      "tickDamage": 2,
+      "tickDamage": 3,
       "energyPerTick": 1,
       "shareFraction": 0.35,
       "exEnergyCost": 30,

@@ -34,7 +34,7 @@ namespace Anathema.Abilities.Hospitaller
         [SerializeField] float leashRange = 11f;
         [SerializeField] float aimRadius = 0.6f;
         [SerializeField] float tickInterval = 0.25f;
-        [SerializeField] float tickDamage = 1.5f;
+        [SerializeField] float tickDamage = 3f;
         [SerializeField] float energyPerTick = 2f;
         [SerializeField] float shareFraction = 0.35f;
         [SerializeField] float muzzleHeight = 1.4f;

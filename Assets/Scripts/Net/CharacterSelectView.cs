@@ -37,11 +37,11 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Storm Bolter", "Hold to fire bolter rounds along your aim. Each hit builds energy.",
-                        "Damage 8  |  Cooldown 0.85s  |  Range 14  |  +8 energy per hit"),
+                        "Damage 11  |  Cooldown 0.85s  |  Range 14  |  +8 energy per hit"),
                     A("RMB", "Smite", "You focus for a moment while a crackling line tracks your cursor, then a psychic lance fires along it, piercing every enemy in its path until it hits a wall. C during the focus cancels it and refunds the cooldown.",
                         "Damage 24  |  Cooldown 4s  |  Range 16  |  0.35s focus  |  +10 energy per hit"),
                     A("Q", "Halberd Sweep", "Hold to sweep your halberd across a wide frontal arc. The damage lands when the wind-up ends; C during the wind-up cancels it.",
-                        "Damage 14  |  Cooldown 0.9s  |  Range 2.5  |  120 degree arc  |  +8 energy per hit"),
+                        "Damage 20  |  Cooldown 0.9s  |  Range 2.5  |  120 degree arc  |  +8 energy per hit"),
                     A("E", "Teleport Strike", "Your teleporter flares: vanish and reappear at the cursor (stopping short of walls) in a crack of psychic force that damages every enemy around where you land.",
                         "Damage 12  |  Range 8  |  Radius 2.5  |  Cooldown 10s  |  +8 energy per hit"),
                     A("Space", "Counter", "Raise a psychic guard. A hit it catches is negated and answered with a halberd riposte. Afterwards, left-clicking teleports you to the aimed point and empowers your next halberd sweep.",
@@ -65,7 +65,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Chain-Axe Chops", "Hold to hack with the chain axes, left and right in turn. C during the wind-up cancels a chop. After a counter, the next chop hits twice as hard and reaches further.",
-                        "Damage 9  |  Cooldown 0.75s  |  Range 2.4  |  100 degree arc  |  +8 energy per hit"),
+                        "Damage 13  |  Cooldown 0.75s  |  Range 2.4  |  100 degree arc  |  +8 energy per hit"),
                     A("RMB", "Axe Toss", "Hurl a spinning chain axe along your aim. The first enemy it hits takes damage and starts bleeding. Walls stop it. C before the throw leaves your hand cancels it.",
                         "Damage 12  |  Bleed 3/s for 5s  |  Cooldown 6s  |  Range 12  |  +8 energy per hit"),
                     A("Q", "Axe Rush", "Charge forward along your aim with both axes dragged back, then whip them through a wide frontal arc as the dash ends. C during the dash cancels the sweep.",
@@ -93,7 +93,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Plague Spit", "Hold to spit globs of plague along your aim. Each adds a stack of Festering to the target: a weak damage over time. Stacks last only 2.5 attack intervals, so the rot builds only while your hits keep landing.",
-                        "Damage 5 + 1.5/s per stack  |  Cooldown 0.7s  |  Range 13  |  +6 energy per hit"),
+                        "Damage 6 + 2.5/s per stack  |  Cooldown 0.9s  |  Range 13  |  +6 energy per hit"),
                     A("RMB", "Pestilent Fly", "Loose a plague fly along your aim. It latches onto the first character it meets: an enemy is fed on and damaged (its bite also adds a stack of Festering), an ally is tended and healed. Walls stop it.",
                         "Enemy 6/s  |  Ally heal 7/s  |  Lasts 4s  |  Cooldown 6s  |  Range 13"),
                     A("Q", "Pox Flask", "Lob a flask of concentrated rot to the cursor. It shatters in a splash: every enemy inside takes a little damage, gains two stacks of Festering, and has all its Festering held, refreshed and lasting longer than usual, so the rot stays on while you heal or reposition.",
@@ -123,7 +123,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Warp Bolt", "Hold to hurl crackling bolts of warp energy along your aim. Fast and accurate. Each hit builds energy. Deals 40% more damage to Charged enemies.",
-                        "Damage 9 (12.6 vs Charged)  |  Cooldown 0.55s  |  Range 14  |  +8 energy per hit"),
+                        "Damage 13 (18.2 vs Charged)  |  Cooldown 0.8s  |  Range 14  |  +8 energy per hit"),
                     A("RMB", "Chain Lightning", "An instant bolt of white lightning strikes the first enemy along your aim, then leaps to the nearest other enemies, each jump weaker than the last. Everything it strikes is left Charged for 6s, and enemies that are already Charged take 40% more damage.",
                         "Damage 16 (22.4 vs Charged, x0.7 per jump)  |  Cooldown 5s  |  Range 12  |  2 jumps  |  +6 energy per hit"),
                     A("Q", "Discharge", "Snap your fingers: every Charged enemy within range is struck by an arc of lightning from your hand, taking damage and losing its Charge. Only usable while something Charged is in range. A wind-up comes first, and everyone sees it coming: a crackling line runs from your hand to each target. Getting out of range or losing the Charge in time dodges it; C cancels, and if nothing is left to strike the cooldown is refunded.",
@@ -151,7 +151,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Galvanic Shot", "Hold to fire fast galvanic rounds from the arquebus. Modest damage, long reach. Each hit builds energy.",
-                        "Damage 14  |  Cooldown 0.75s  |  Range 22  |  +9 energy per hit"),
+                        "Damage 15 (3 rounds of 5)  |  Cooldown 0.75s  |  Range 22  |  +9 energy per hit"),
                     A("RMB", "Transuranic Shot", "Hold to charge the arquebus (you are planted while it builds), release to fire one huge piercing shot. The longer the charge, the harder it hits and the longer it roots everything in the line. Stuns, silence, panic and knockback break the charge; C cancels it.",
                         "Damage 30-95  |  Root 0.5-1.5s  |  Charge 1.6s  |  Cooldown 6s  |  Range 34  |  +25 energy per hit"),
                     A("Q", "Shrapnel Canister", "Lob a canister to the cursor. It bursts into a field of whirling metal that damages enemies over time and slows anyone standing in it. C during the wind-up cancels it.",
@@ -181,7 +181,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Sanctified Tether", "Click to cast a beam of light that latches onto the first character along your aim and stays on by itself while you move and cast. An enemy is burned every quarter second. An ally has part of every hit they take dealt to you instead. Two charges, so you can hold two characters at once, such as shielding an ally while burning an enemy; each beam has its own timer. Ends when its time runs out, if the target gets out of range, or if you press C (releases both). A click that hits nothing costs no charge.",
-                        "Lasts 4s  |  2 charges, 4s recharge each  |  Enemy 2 per 0.25s  |  Ally: you take 35% of their damage  |  Range 10  |  Leash 12"),
+                        "Lasts 4s  |  2 charges, 4s recharge each  |  Enemy 3 per 0.25s  |  Ally: you take 35% of their damage  |  Range 10  |  Leash 12"),
                     A("RMB", "Sanctus Pulse", "Bless the ground at the cursor. After a short delay it pulses once, and its healing is split evenly between every ally inside, you included. One ally alone receives it all. Holds three charges that recharge separately, so you can place them back to back.",
                         "Heal 36 shared  |  Delay 0.5s  |  Radius 2.2  |  Range 10  |  3 charges, 9s recharge each"),
                     A("Q", "Blinding Radiance", "Thrust the icon forward: it flares, burning every enemy in a short frontal cone and hurling them back. C during the wind-up cancels it.",
@@ -211,7 +211,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Glimmersteel Blade", "Click or hold to cut in a three-strike chain: a forehand, a backhand, then a wide spinning cleave that hits harder, reaches further and poisons everything it cuts. The first two strikes come quickly; after the cleave there is a longer pause before the chain starts again. Each strike is its own attack, and a click made just before the next strike is ready is remembered. A strike thrown from Shadow Veil also briefly stuns.",
-                        "Damage 8 / 8 / 16 cleave  |  0.5s between strikes, 1.1s after the cleave  |  Cleave 200 degrees, range 3.2  |  +1 poison stack  |  Stun 0.5s from stealth  |  +7 energy per hit"),
+                        "Damage 9 / 9 / 18 cleave  |  0.5s between strikes, 0.8s after the cleave  |  Cleave 200 degrees, range 3.2  |  +1 poison stack  |  Stun 0.5s from stealth  |  +7 energy per hit"),
                     A("RMB", "Balefire", "Hurl a bolt of green witch-fire along your aim. The first enemy it strikes is set alight and burns over time. Land any hit of your own on them while it burns and the balefire bursts, dealing all of its remaining burn damage at once and cutting the healing they receive for a few seconds. C during the wind-up cancels it.",
                         "Damage 6  |  Burn 5/s for 6s (30 total)  |  Range 13  |  Bursts on your next hit  |  Burst: -30% healing received for 4s  |  Cooldown 8s"),
                     A("Q", "Shadow Jump", "Step into one shadow and out of another at the cursor, passing over walls. Arriving charges your blade: your next strike within a few seconds deals bonus damage. Doesn't break Shadow Veil.",
@@ -241,7 +241,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Slab Maul", "Click or hold to swing the maul in a wide arc in front of you. Every third swing in a row that connects also shoves. At full Grit the swing becomes a Slab Slam: much harder, and it stuns. Taking the Grenadier Gauntlet (an Armament pick after round 1) turns this into a lobbed grenade that bursts at the cursor; at full Grit it fires a wider Krak Shell that slows.",
-                        "Maul: Damage 13  |  Every 1s  |  Range 2.6, 110 degrees  |  Slam +60% and 0.75s stun  |  Gauntlet: Damage 11 in 2.2 radius  |  Range 4-11  |  Every 1.1s"),
+                        "Maul: Damage 16  |  Every 1s  |  Range 2.6, 110 degrees  |  Slam +60% and 0.75s stun  |  Gauntlet: Damage 13 in 2.2 radius  |  Range 4-11  |  Every 1.1s"),
                     A("RMB", "Shield Bash", "Slam the shield's rim into everything just in front of you: it interrupts casts and channels, knocks back and slows. Can't be used while Living Wall stands. C during the wind-up cancels it.",
                         "Damage 8  |  Knockback 2  |  30% slow for 2s  |  Range 3, 90 degrees  |  Cooldown 7s"),
                     A("Q", "Bull Charge", "After a short wind-up, barrel forward. Nothing can stop you while you charge. The first enemy you hit is carried along; drive them into a wall (your Living Wall counts) and they are stunned, otherwise they are dropped with a brief stun.",
@@ -267,7 +267,7 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Sands of Prospero", "Hold to hurl bolts of enchanted sand. Every hit lays the Curse of the Rubricae.",
-                        "Damage 10 (+10 curse)  |  Range 13  |  0.3s cast  |  +7 energy per hit"),
+                        "Damage 10 (+10 curse)  |  Range 13  |  0.4s cast  |  +7 energy per hit"),
                     A("RMB", "Mending Sands", "Channel a short cast, then healing dust bursts on the ground at the cursor. Every teammate inside the circle, you included, is healed. The Rejuvenate upgrade also leaves a second, delayed heal on them.",
                         "Heal 12  |  Radius 2.2  |  Range 11  |  3 charges, 6s recharge each  |  Rejuvenate: +6 after 3.5s"),
                     A("Space", "Dust Form", "Come apart into sand and pour to the cursor, through walls and characters, untouchable on the way. Teammates you pass through are healed (and a Rejuvenate heal on them lands at once); enemies you pass through have their curse set off.",
@@ -279,9 +279,9 @@ namespace Anathema.Net
                     A("R", "Dustglass Touch", "Sweep your staff in front of you: enemies are hurled back and, a second later, encased in dust-glass. They can't move or act until the shell is broken or the effect ends.",
                         "Damage 4  |  Knockback 2.5  |  Encased after 1s for 2.7s  |  Shell 20  |  Range 3.2, 140 degrees  |  Cooldown 15s"),
                     A("F", "Weaver of Fates", "Costs a full energy bar. Pull the teammate nearest the cursor (or yourself) out of time. They vanish, untouchable, and their cooldowns are cut; then they step back in wherever they are aiming, stunning every enemy around the spot.",
-                        "Gone for 2s  |  -25% cooldowns  |  Cast range 18  |  Return within 13, over walls  |  Stun 1.75s in 2.5 radius  |  Costs 100 energy", true),
+                        "Gone for 2s  |  -25% cooldowns  |  Cast range 18  |  Return within 13, over walls  |  Stun 2s in 2.5 radius  |  Costs 100 energy", true),
                     EX("Shift+LMB", "Bolt of Change", "A faster, longer bolt that hits harder, knocks back and sets off the Curse of the Rubricae at once.",
-                        "Damage 18  |  Range 17  |  Knockback 2.5  |  Cooldown 5s  |  Costs 25 energy"),
+                        "Damage 18  |  Range 17  |  Knockback 2.5  |  Cooldown 0.6s  |  Costs 25 energy"),
                     EX("Shift+Q", "Warp Rift", "Instead of the shield, tear open a rift at the cursor: enemies inside are slowed and enemy projectiles that enter are turned back.",
                         "Radius 2.6  |  Lasts 2s  |  40% slow  |  Range 9  |  Costs 25 energy")
                 }
@@ -299,7 +299,7 @@ namespace Anathema.Net
                     P("Red Thirst", "The curse in your blood. At 20% health or less the thirst takes you: your eyes, blade and wing tips burn red, you move and swing faster, and your Jump Pack slam hits much harder. Your Power Sword cuts and Crimson Rush also fill the chalice with the damage they deal, so you can fight your way to an Exsanguinating Arc. Your lifesteal is unchanged. It lifts as soon as you climb back above 20%. Your own health costs can push you into it, but while it has you Blood Transfusion and Chalice Offering are locked.",
                         "At 20% health or less  |  +20% move speed  |  +30% attack speed  |  Jump Pack slam +50% damage (18)  |  2 Vitae per point of damage from Power Sword and Crimson Rush"),
                     A("LMB", "Power Sword", "Click or hold to cut in alternating arcs in front of you with your crackling power sword. Plain cuts don't heal: your blood comes back on the Exsanguinating Arc.",
-                        "Damage 9  |  Every 0.7s  |  Range 2.6, 100 degrees"),
+                        "Damage 12  |  Every 0.7s  |  Range 2.6, 100 degrees"),
                     A("RMB", "Blood Transfusion", "Draw your arm back as blood wells in your palm (a short wind-up with your aim marked on the ground; C cancels it), then hurl the bolt along that aim: the first teammate it touches is healed for more than you paid. Enemies in the way soak it up: they take a token hit their counter can catch and bleed for a few seconds, but the heal is lost; the bolt leaves along your aim, then curves in toward whoever is nearest its path, so a near miss still lands, but a wide one is blood wasted: lead your allies and throw around the melee. A bolt that lands, on a teammate or a blocking enemy, shields you for a few seconds: throw one, then dive. The health you spend fills the chalice and is won back by the Exsanguinating Arc's lifesteal. Locked while Red Thirst has you; otherwise usable at any health.",
                         "Wind-up 0.3s  |  Costs 12 health (paid on throw)  |  Heals 22  |  Blocking enemy bleeds 3/s for 3s  |  Landed bolt shields you for 18 for 5s (doesn't stack)  |  Curves in on anyone within 2 of its path  |  Range 14  |  Cooldown 4s"),
                     A("Q", "Jump Pack", "Plant your feet while the twin engines spool up, then launch high into the air toward the cursor on blue flame, over walls and cover, and slam down. Nothing can hit you while you're in the air. Enemies around the impact take damage and are slowed, and the ground cracks. You land braced, taking less damage for a moment, so it doubles as your escape. C during the spool-up cancels it.",

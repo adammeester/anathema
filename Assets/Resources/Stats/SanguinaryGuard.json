@@ -5,7 +5,7 @@
   "abilities": {
     "Chainsword": {
       "cooldown": 0.7,
-      "damage": 9,
+      "damage": 12,
       "range": 2.6,
       "arcDegrees": 100,
       "windupDuration": 0.12,

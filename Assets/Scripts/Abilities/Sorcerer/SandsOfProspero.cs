@@ -14,14 +14,14 @@ namespace Anathema.Abilities.Sorcerer
         [SerializeField] float range = 13f;
         [SerializeField] float projectileSpeed = 22f;
         [SerializeField] float projectileRadius = 0.3f;
-        [SerializeField] float windup = 0.3f;
+        [SerializeField] float windup = 0.4f;
         [SerializeField] float energyPerHit = 7f;
         [SerializeField] float markDamage = 10f;
         [SerializeField] float markSeconds = 3.5f;
 
         [Header("EX: Bolt of Change")]
         [SerializeField] float exEnergyCost = 25f;
-        [SerializeField] float exCooldown = 5f;
+        [SerializeField] float exCooldown = 0.6f;
         [SerializeField] float exDamage = 18f;
         [SerializeField] float exRange = 17f;
         [SerializeField] float exProjectileSpeed = 34f;

@@ -15,7 +15,7 @@ namespace Anathema.Player
     public class BasicAttack : Ability
     {
         [SerializeField] AttackKind kind = AttackKind.Ranged;
-        [SerializeField] float damage = 8f;
+        [SerializeField] float damage = 11f;
 
         [Header("Ranged")]
         [SerializeField] float range = 14f;

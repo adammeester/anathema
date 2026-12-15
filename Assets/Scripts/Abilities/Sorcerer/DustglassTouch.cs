@@ -12,7 +12,7 @@ namespace Anathema.Abilities.Sorcerer
         [SerializeField] float damage = 4f;
         [SerializeField] float range = 3.2f;
         [SerializeField] float arcDegrees = 140f;
-        [SerializeField] float windup = 0.3f;
+        [SerializeField] float windup = 0.4f;
         [SerializeField] float knockback = 2.5f;
         [SerializeField] float knockbackDuration = 0.25f;
         [SerializeField] float petrifyDelay = 1f;

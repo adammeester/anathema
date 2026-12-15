@@ -21,7 +21,7 @@ namespace Anathema.Abilities.SanguinaryGuard
     public class Chainsword : Ability
     {
         [Header("Chainsword")]
-        [SerializeField] float damage = 9f;
+        [SerializeField] float damage = 12f;
         [SerializeField] float range = 2.6f;
         [SerializeField] float arcDegrees = 100f;
         [SerializeField] float windupDuration = 0.12f;

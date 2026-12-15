@@ -4,7 +4,7 @@
   "maxEnergy": 100,
   "abilities": {
     "GreyKnightArmament": {
-      "SweepDamage": 14,
+      "SweepDamage": 16,
       "SweepRange": 3.0,
       "SweepArc": 130,
       "SweepWindup": 0.42,
@@ -52,7 +52,7 @@
     },
     "HalberdSweep": {
       "cooldown": 0.9,
-      "damage": 14,
+      "damage": 20,
       "range": 2.5,
       "arcDegrees": 120,
       "windupDuration": 0.3,
@@ -116,7 +116,7 @@
     },
     "BasicAttack": {
       "cooldown": 0.85,
-      "damage": 8,
+      "damage": 11,
       "range": 14,
       "projectileSpeed": 23.4,
       "projectileRadius": 0.25,

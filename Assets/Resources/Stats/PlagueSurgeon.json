@@ -49,8 +49,8 @@
     },
     "PlagueSpit": {
       "cooldown": 0.9,
-      "damage": 5,
-      "rotDamagePerSecond": 2,
+      "damage": 6,
+      "rotDamagePerSecond": 2.5,
       "range": 13,
       "projectileSpeed": 19.8,
       "projectileRadius": 0.3,

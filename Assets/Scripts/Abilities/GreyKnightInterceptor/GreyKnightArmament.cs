@@ -22,7 +22,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
     public class GreyKnightArmament : MonoBehaviour, IPrimaryAttackOverride
     {
         // ---- Daemonhammer: LMB sweep ---------------------------------------------------------------------------------
-        float SweepDamage = 14f;
+        float SweepDamage = 16f;
         float SweepRange = 3.0f;
         float SweepArc = 130f;
         float SweepWindup = 0.42f, SweepStrike = 0.16f, SweepRecover = 0.26f;

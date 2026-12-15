@@ -15,7 +15,7 @@ namespace Anathema.Abilities.Sorcerer
         [SerializeField] float slipSeconds = 2f;
         [SerializeField] float returnRange = 13f;
         [SerializeField] float cooldownCut = 0.25f;
-        [SerializeField] float arrivalStun = 1.75f;
+        [SerializeField] float arrivalStun = 2f;
         [SerializeField] float arrivalRadius = 2.5f;
 
         Energy energy;

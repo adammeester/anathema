@@ -19,7 +19,7 @@ namespace Anathema.Abilities.Bullgryn
     public class SlabMaul : Ability
     {
         [Header("Slab Maul")]
-        [SerializeField] float damage = 13f;
+        [SerializeField] float damage = 16f;
         [SerializeField] float range = 2.6f;
         [SerializeField] float arcDegrees = 110f;
         [SerializeField] float windupDuration = 0.3f;
@@ -39,7 +39,7 @@ namespace Anathema.Abilities.Bullgryn
         [SerializeField] float maxRange = 11f;
         [SerializeField] float flightTime = 0.6f;
         [SerializeField] float blastRadius = 2.2f;
-        [SerializeField] float grenadeDamage = 11f;
+        [SerializeField] float grenadeDamage = 13f;
         [SerializeField] float krakRadius = 3.2f;           // Krak Shell (full Grit)
         [SerializeField] float krakSlow = 0.4f;
         [SerializeField] float krakSlowDuration = 1.5f;

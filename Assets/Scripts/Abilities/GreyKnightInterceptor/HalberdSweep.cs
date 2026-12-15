@@ -15,7 +15,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
     [DefaultExecutionOrder(50)] // after ProceduralWalk, which also writes Spine and both arms every LateUpdate
     public class HalberdSweep : Ability
     {
-        [SerializeField] float damage = 14f;
+        [SerializeField] float damage = 20f;
         [SerializeField] float range = 2.5f;
         [SerializeField] float arcDegrees = 120f;
         [SerializeField] float windupDuration = 0.3f;

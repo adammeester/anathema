@@ -14,10 +14,10 @@ namespace Anathema.Abilities.Mandrake
     [DefaultExecutionOrder(50)] // after ProceduralWalk, which also writes the spine and arms every LateUpdate
     public class GlimmersteelBlade : Ability
     {
-        [SerializeField] float damage = 6f;
+        [SerializeField] float damage = 9f;
         [SerializeField] float range = 2.5f;
         [SerializeField] float arcDegrees = 90f;
-        [SerializeField] float finisherDamage = 12f;
+        [SerializeField] float finisherDamage = 18f;
         [SerializeField] float finisherRange = 3.2f;
         [SerializeField] float finisherArcDegrees = 200f;   // the cleave
         [SerializeField] float windupDuration = 0.12f;
@@ -25,7 +25,7 @@ namespace Anathema.Abilities.Mandrake
         [SerializeField] float swingDuration = 0.1f;
         [SerializeField] float recoverDuration = 0.22f;
         [SerializeField] float comboWindow = 1.2f;
-        [SerializeField] float finisherCooldown = 1.1f;    // the pause after the cleave, before the chain starts again
+        [SerializeField] float finisherCooldown = 0.8f;    // the pause after the cleave, before the chain starts again
         [SerializeField] float inputBuffer = 0.25f;
         [SerializeField] float energyPerHit = 7f;
         [SerializeField] int finisherPoisonStacks = 1;

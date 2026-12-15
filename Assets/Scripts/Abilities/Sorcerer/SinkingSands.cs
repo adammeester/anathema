@@ -19,9 +19,9 @@ namespace Anathema.Abilities.Sorcerer
         [SerializeField] float minRange = 2f;
         [SerializeField] float maxRange = 10f;
         [SerializeField] float flightTime = 0.95f;
-        [SerializeField] float windup = 0.25f;
+        [SerializeField] float windup = 0.3f;
         [SerializeField] float snareSeconds = 1f;
-        [SerializeField] float energyPerHit = 6f;
+        [SerializeField] float energyPerHit = 5f;
         [SerializeField] float markDamage = 10f;
         [SerializeField] float markSeconds = 3.5f;
 

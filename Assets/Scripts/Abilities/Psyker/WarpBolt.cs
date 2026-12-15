@@ -12,7 +12,7 @@ namespace Anathema.Abilities.Psyker
     // still applies. Hold to keep swinging.
     public class WarpBolt : Ability
     {
-        [SerializeField] float damage = 9f;
+        [SerializeField] float damage = 13f;
         [SerializeField] float range = 14f;
         [SerializeField] float projectileSpeed = 26f;
         [SerializeField] float projectileRadius = 0.28f;
@@ -23,7 +23,7 @@ namespace Anathema.Abilities.Psyker
         [SerializeField] Color boltColor = new Color(0.45f, 0.95f, 1f);
 
         [Header("Stave Sweep (Force Stave)")]
-        [SerializeField] float staveDamage = 12f;
+        [SerializeField] float staveDamage = 16f;
         [SerializeField] float staveRange = 3.4f;
         [SerializeField] float staveArc = 110f;
         [SerializeField] float staveWindup = 0.2f;

@@ -13,14 +13,14 @@ namespace Anathema.Abilities.Sorcerer
     {
         const int MaxCharges = 3;
 
-        [SerializeField] float heal = 18f;
+        [SerializeField] float heal = 12f;
         [SerializeField] float mendHeal = 6f;
         [SerializeField] float mendSeconds = 3.5f;
         [SerializeField] float range = 11f;
         [SerializeField] float radius = 2.2f;
-        [SerializeField] float windup = 0.65f;
+        [SerializeField] float windup = 0.5f;
         [SerializeField] float rechargeTime = 6f;
-        [SerializeField] float energyPerHeal = 5f;
+        [SerializeField] float energyPerHeal = 6f;
 
         readonly float[] chargeReady = new float[MaxCharges];
         int bonusCharges; // Shifting Dunes: spent first, never recharge

@@ -12,7 +12,7 @@ namespace Anathema.Abilities.KhorneBerserker
     [DefaultExecutionOrder(50)] // after ProceduralWalk, which also writes Spine and the arms every LateUpdate
     public class AxeChop : Ability
     {
-        [SerializeField] float damage = 9f;
+        [SerializeField] float damage = 13f;
         [SerializeField] float range = 2.4f;
         [SerializeField] float arcDegrees = 100f;
         [SerializeField] float windupDuration = 0.1f;
@@ -22,7 +22,7 @@ namespace Anathema.Abilities.KhorneBerserker
         [SerializeField] Color slashColor = new Color(1f, 0.25f, 0.15f, 0.8f);
 
         [Header("Heavy Chainaxe - The Reaver (Armament upgrade)")]
-        [SerializeField] float heavyDamage = 16f;
+        [SerializeField] float heavyDamage = 22f;
         [SerializeField] float heavyRange = 3.5f;
         [SerializeField] float heavyArcDegrees = 150f;
         [SerializeField] float heavyWindupDuration = 0.22f;
@@ -35,7 +35,7 @@ namespace Anathema.Abilities.KhorneBerserker
         [SerializeField] float heavyArmRaise = 85f;
 
         [Header("Eviscerator - The Executioner (Armament upgrade)")]
-        [SerializeField] float eviscDamage = 30f;
+        [SerializeField] float eviscDamage = 38f;
         [SerializeField] float eviscRange = 2.8f;
         [SerializeField] float eviscArcDegrees = 70f;
         [SerializeField] float eviscWindupDuration = 0.55f;        // the pronounced wind-up is the risk

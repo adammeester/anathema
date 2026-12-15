@@ -46,7 +46,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         // ---- Tunables shared with the code that applies them -------------------------------------------------------
 
         // Encarmine Axe: heavy chops; the Arc becomes Executioner's Cleave; RMB becomes Sanguine Font.
-        public const float AxeDamage = 15f;
+        public const float AxeDamage = 20f;
         public const float AxeRange = 2.8f;
         public const float AxeDegrees = 110f;
         public const float AxeCooldown = 1f;
@@ -64,7 +64,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         public const float WellspringLinger = 2f;        // allies who step out keep healing this long
 
         // Glaive Encarmine: long narrow thrusts; the Arc becomes Twin Crescent; Transfusion bounces once.
-        public const float GlaiveDamage = 10f;
+        public const float GlaiveDamage = 13f;
         public const float GlaiveRange = 3.4f;
         public const float GlaiveDegrees = 70f;
         public const float CrescentShare = 0.7f;         // each of the two spins, of the Arc's damage
@@ -126,10 +126,10 @@ namespace Anathema.Abilities.SanguinaryGuard
         public static readonly UpgradeDef[] All =
         {
             new UpgradeDef(EncarmineAxe, UpgradeCategory.Armament, "Encarmine Axe - The Butcher",
-                "Your cuts become slow, heavy chops (15 damage, every 1s). The Exsanguinating Arc becomes Executioner's Cleave: a 4.5m line in front of you for 40. Blood Transfusion becomes Sanguine Font: pay 12 health to pour a pool up to 8m away that heals allies in it 7/s for 3s.")
+                "Your cuts become slow, heavy chops (20 damage, every 1s). The Exsanguinating Arc becomes Executioner's Cleave: a 4.5m line in front of you for 40. Blood Transfusion becomes Sanguine Font: pay 12 health to pour a pool up to 8m away that heals allies in it 7/s for 3s.")
                 .InGroup(WeaponGroup),
             new UpgradeDef(GlaiveEncarmine, UpgradeCategory.Armament, "Glaive Encarmine - The Duellist",
-                "Your cuts become long, narrow thrusts (10 damage, 3.4m reach). The Exsanguinating Arc becomes Twin Crescent: two spins at 70% damage each, so its lifesteal lands twice. Blood Transfusion heals 18, then bounces to the nearest other ally within 6m for 10.")
+                "Your cuts become long, narrow thrusts (13 damage, 3.4m reach). The Exsanguinating Arc becomes Twin Crescent: two spins at 70% damage each, so its lifesteal lands twice. Blood Transfusion heals 18, then bounces to the nearest other ally within 6m for 10.")
                 .InGroup(WeaponGroup),
             new UpgradeDef(HeadsmansDue, UpgradeCategory.Armament, "Headsman's Due",
                 "Encarmine Axe only. Executioner's Cleave slows by 50% instead of 30%.")

@@ -13,8 +13,8 @@ namespace Anathema.Abilities.PlagueSurgeon
         // Flat extra seconds added to each stack's duration.
         const float RotBonusSeconds = 1f;
 
-        [SerializeField] float damage = 5f;
-        [SerializeField] float rotDamagePerSecond = 2f;
+        [SerializeField] float damage = 6f;
+        [SerializeField] float rotDamagePerSecond = 2.5f;
         [SerializeField] float range = 13f;
         [SerializeField] float projectileSpeed = 22f;
         [SerializeField] float projectileRadius = 0.3f;

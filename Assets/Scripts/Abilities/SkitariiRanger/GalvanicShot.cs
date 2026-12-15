@@ -7,7 +7,7 @@ namespace Anathema.Abilities.SkitariiRanger
     // every hit feeds the energy bar that powers the EX shotgun blast and the ultimate.
     public class GalvanicShot : Ability
     {
-        [SerializeField] float damage = 3.67f;        // per round
+        [SerializeField] float damage = 5f;        // per round
         [SerializeField] int burstCount = 3;
         [SerializeField] float burstInterval = 0.08f; // seconds between rounds in a burst
         [SerializeField] float range = 22f;
