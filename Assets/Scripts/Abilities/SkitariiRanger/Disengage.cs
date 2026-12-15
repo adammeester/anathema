@@ -29,6 +29,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
         public override string DisplayName => "Disengage";
         public override float MovementRange => distance;
+        protected override bool DefensiveGrace => true; // airborne from the press (defender's grace)
         public override string KeyLabel => "E";
         public override bool RootsMovement => dashing;
         public override float ExCost => CaltropsOn ? exEnergyCost : 0f;

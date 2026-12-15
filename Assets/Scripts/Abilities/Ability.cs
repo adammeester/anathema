@@ -99,6 +99,18 @@ namespace Anathema.Abilities
             }
         }
 
+        // Defender's grace (Net.DefenderGrace): true for a defensive ability whose protection starts the instant it is
+        // pressed (a counter's guard, an escape's i-frames). Online, hits the server took just before its press arrived
+        // are taken back. Abilities with a wind-up never qualify: a hit during the wind-up would have stopped them anyway.
+        protected virtual bool DefensiveGrace => false;
+        public bool GrantsDefenderGrace => DefensiveGrace && WindupDuration <= 0f;
+
+        // Which hits this ability's grace takes back (never damage-over-time ticks).
+        public virtual bool GraceCovers(Hit hit) => !hit.Dot;
+
+        // How many of those hits it takes back (oldest first): a guard only ever catches one.
+        public virtual int GraceMaxHits => int.MaxValue;
+
         // Upgrades shorten (or lengthen) this ability's cooldown by setting this; 1 = as authored.
         public float CooldownScale { get; set; } = 1f;
         float EffectiveCooldown => cooldown * CooldownScale;
@@ -332,6 +344,7 @@ namespace Anathema.Abilities
             if (Health.Net != null && Health.Net.IsSpawned)
             {
                 if (abilityIndex < 0) abilityIndex = System.Array.IndexOf(GetComponents<Ability>(), this);
+                if (GrantsDefenderGrace) Health.Net.NoteDefensivePress();
                 Health.Net.SendCue(abilityIndex + (ExActivation ? ExCueOffset : 0), Aim.AimPoint);
             }
         }

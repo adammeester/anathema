@@ -32,6 +32,7 @@ namespace Anathema.Abilities.Sorcerer
         public override string KeyLabel => "Space";
         public override float MovementRange => range;
         public override float MovementWindow => maxTravelTime + 1f;
+        protected override bool DefensiveGrace => true; // untouchable from the press (defender's grace)
         public override bool RootsMovement => travelling;
         // The sand pours straight through walls: no walking step while it travels (on the owner, in its replays, and on
         // the server's copy), or the character controller shoves him out of a wall he is passing through.

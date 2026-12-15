@@ -467,6 +467,7 @@ namespace Anathema.Net
                 if (netRageState.Value != rageState) netRageState.Value = rageState;
                 int statusFx = ReadStatusFx();
                 if (netStatusFx.Value != statusFx) netStatusFx.Value = statusFx;
+                if (heldStatuses.Count > 0) ReleaseHeldStatuses();
                 return;
             }
 
@@ -580,12 +581,98 @@ namespace Anathema.Net
             if (ex) abilityIndex -= Ability.ExCueOffset;
             if (abilityIndex >= abilities.Length) return;
             Ability ability = abilities[abilityIndex];
+
+            // Server: defender's grace. Hits this press beat to the server (it just arrived later) are taken back first,
+            // so the ability starts on a character that was never stunned; a counter then catches the hit.
+            int undone = 0;
+            GameObject lateAttacker = null;
+            if (IsServer && !IsOwner && ability.GrantsDefenderGrace) undone = ServerDefenderGrace(ability, out lateAttacker);
+
             ability.ReplayActivate(ex);
+            if (undone > 0 && ability is Counter counter) counter.CatchLate(lateAttacker);
 
             // Server: an ability that moves its caster (dash, leap, teleport) lets the owner report that movement
             // for a moment, up to the ability's range (see PlayerMovement's ability moves).
             if (IsServer && ability.MovementRange > 0f && movement != null)
                 movement.GrantAbilityMove(ability.MovementRange, ability.MovementWindow);
+        }
+
+        // --- Defender's grace (see DefenderGrace) -------------------------------------------------------------------
+
+        // Server: takes back the hits on this (remote) character that arrived within its owner's one-way lag before
+        // `ability`'s press, strips their control effects here and tells the owner to do the same.
+        int ServerDefenderGrace(Ability ability, out GameObject lastAttacker)
+        {
+            ulong rtt = NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(OwnerClientId);
+            float window = DefenderGrace.WindowFor(rtt);
+            int undone = health.UndoGraceHits(Time.time - window, ability.GraceCovers, ability.GraceMaxHits,
+                                              (source, dealt) => ServerCredit(source, gameObject, -dealt, 0f),
+                                              out int controlMask, out lastAttacker);
+            if (undone == 0) return 0;
+
+            Debug.Log($"[DefenderGrace] {name}: {ability.DisplayName} took back {undone} hit(s) (rtt {rtt} ms, window {window * 1000f:0} ms)");
+            netHealth.Value = health.Current;
+            netRecoverable.Value = health.Recoverable;
+            DefenderGrace.StripControl(gameObject, controlMask);
+            if (controlMask != 0) GraceUndoClientRpc(controlMask, ToOwner);
+            return undone;
+        }
+
+        [ClientRpc]
+        void GraceUndoClientRpc(int controlMask, ClientRpcParams rpcParams = default)
+        {
+            if (!IsOwner || IsServer) return;
+            heldStatuses.RemoveAll(h => DefenderGrace.Has(controlMask, h.Kind));
+            DefenderGrace.StripControl(gameObject, controlMask);
+        }
+
+        // Owner: when this machine last pressed an ability with defender's grace.
+        float lastDefensivePress = float.NegativeInfinity;
+
+        public void NoteDefensivePress()
+        {
+            if (IsOwner) lastDefensivePress = Time.time;
+        }
+
+        // Owner: control effects from the server that arrived just after a defensive press, held for a moment in case
+        // the server takes them back.
+        struct HeldStatus
+        {
+            public StatusKind Kind;
+            public float A, B;
+            public Vector3 Direction;
+            public GameObject Source;
+            public float Arrived;
+        }
+
+        readonly List<HeldStatus> heldStatuses = new List<HeldStatus>();
+
+        bool HoldForGrace(StatusKind kind, float a, float b, Vector3 direction, GameObject source)
+        {
+            if (IsServer || !DefenderGrace.IsControl(kind) || Time.time - lastDefensivePress > DefenderGrace.HoldAfterPress) return false;
+            heldStatuses.Add(new HeldStatus { Kind = kind, A = a, B = b, Direction = direction, Source = source, Arrived = Time.time });
+            return true;
+        }
+
+        // Owner: the server kept these, so apply them now, shortened by however long they waited.
+        void ReleaseHeldStatuses()
+        {
+            for (int i = 0; i < heldStatuses.Count; i++)
+            {
+                HeldStatus h = heldStatuses[i];
+                float waited = Time.time - h.Arrived;
+                if (waited < DefenderGrace.HoldSeconds && !health.IsDead) continue;
+                heldStatuses.RemoveAt(i--);
+                if (health.IsDead) continue;
+
+                float a = h.A;
+                if (DefenderGrace.IsTimed(h.Kind))
+                {
+                    a -= waited;
+                    if (a <= 0f) continue;
+                }
+                ApplyStatusHere(h.Kind, a, h.B, h.Direction, h.Source);
+            }
         }
 
         // --- Breakable floor (owner -> server -> everyone) ------------------------------------------------------------
@@ -1066,7 +1153,9 @@ namespace Anathema.Net
         void StatusClientRpc(int kind, float a, float b, Vector3 direction, NetworkObjectReference source, bool hasSource, ClientRpcParams rpcParams = default)
         {
             if (!IsOwner || health.IsDead) return;
-            ApplyStatusHere((StatusKind)kind, a, b, direction, Resolve(source, hasSource));
+            GameObject attacker = Resolve(source, hasSource);
+            if (HoldForGrace((StatusKind)kind, a, b, direction, attacker)) return;
+            ApplyStatusHere((StatusKind)kind, a, b, direction, attacker);
         }
 
         void ApplyStatusHere(StatusKind kind, float a, float b, Vector3 direction, GameObject attacker)

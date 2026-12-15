@@ -336,12 +336,86 @@ namespace Anathema.Combat
         // left the victim standing.
         public bool ApplyHitLocal(Hit hit, GameObject source)
         {
+            float currentBefore = Current;
+            float recoverableBefore = Recoverable;
+            bool savesBefore = lastStandUsed || lethalSaveUsed;
+
             if (!ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot)) return false;
             // A landed hit from whoever lit this character's balefire sets it off (before this hit's own riders, so the
             // hit that lights it doesn't burst it).
             if (!IsDead && !hit.Dot) Balefire.OnStruck(gameObject, source);
             if (!IsDead && !Structure) hit.ApplyRiders(gameObject, source);
+
+            // A hit that killed or spent a last stand is final; anything else can still be taken back for a moment.
+            if (!IsDead && (lastStandUsed || lethalSaveUsed) == savesBefore)
+                LogGraceHit(hit, source, currentBefore - Current, Recoverable - recoverableBefore);
             return true;
+        }
+
+        // --- Defender's grace (Net.DefenderGrace) -----------------------------------------------------------------
+        // The server's copy of a remote player keeps the hits it resolved for a moment, so a counter or escape whose
+        // press arrives just after one can take it back.
+
+        struct GraceHit
+        {
+            public float Time;
+            public Hit Hit;
+            public GameObject Source;
+            public float Dealt;
+            public float RecoverableGain;
+        }
+
+        readonly System.Collections.Generic.List<GraceHit> graceLog = new System.Collections.Generic.List<GraceHit>();
+
+        bool LogsGraceHits => net != null && net.IsSpawned && net.IsServer && !net.IsOwner && !Structure;
+
+        void LogGraceHit(Hit hit, GameObject source, float dealt, float recoverableGain)
+        {
+            if (hit.Dot || !LogsGraceHits) return;
+            graceLog.RemoveAll(g => Time.time - g.Time > DefenderGrace.LogSeconds);
+            graceLog.Add(new GraceHit
+            {
+                Time = Time.time, Hit = hit, Source = source,
+                Dealt = Mathf.Max(0f, dealt), RecoverableGain = Mathf.Max(0f, recoverableGain)
+            });
+        }
+
+        // Server: takes back logged hits resolved at or after `since` that `covers` accepts, oldest first, at most
+        // `maxHits` of them. Health and the recoverable (white) health they added are returned, `refunded` is told each
+        // hit's source and damage (for the damage credit), and the hits' control effects are returned as a mask for the
+        // caller to strip. Returns how many hits were taken back; `lastAttacker` is the source of the last one.
+        public int UndoGraceHits(float since, Func<Hit, bool> covers, int maxHits, Action<GameObject, float> refunded,
+                                 out int controlMask, out GameObject lastAttacker)
+        {
+            controlMask = 0;
+            lastAttacker = null;
+            if (IsDead)
+            {
+                graceLog.Clear();
+                return 0;
+            }
+
+            int undone = 0;
+            for (int i = 0; i < graceLog.Count && undone < maxHits; i++)
+            {
+                GraceHit g = graceLog[i];
+                if (g.Time < since || !covers(g.Hit)) continue;
+                graceLog.RemoveAt(i--);
+
+                Current = Mathf.Min(maxHealth, Current + g.Dealt);
+                RoundDamageTaken = Mathf.Max(0f, RoundDamageTaken - g.Dealt);
+                Recoverable = Mathf.Clamp(Recoverable - g.RecoverableGain, 0f, maxHealth - Current);
+                if (g.Dealt > 0f) refunded?.Invoke(g.Source, g.Dealt);
+
+                controlMask |= DefenderGrace.ControlMask(g.Hit);
+                lastAttacker = g.Source;
+                undone++;
+            }
+
+            // A control effect also carried by a hit that stands (a counter takes back only one) stays.
+            foreach (GraceHit kept in graceLog)
+                if (kept.Time >= since) controlMask &= ~DefenderGrace.ControlMask(kept.Hit);
+            return undone;
         }
 
         // A single non-DoT hit that costs at least this share of max health snaps the victim out of panic.
@@ -526,6 +600,7 @@ namespace Anathema.Combat
             lethalSaveUsed = false;
             healCutEnd = float.NegativeInfinity;
             lastStandUntil = float.NegativeInfinity;
+            graceLog.Clear();
         }
     }
 }
