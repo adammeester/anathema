@@ -185,18 +185,17 @@ namespace Anathema.Abilities.KhorneBerserker
         {
             CooldownScale = WeaponCooldownScale();
             base.Update();
+        }
 
-            if (throwPending && !IsReplica && IsDisabled) InterruptSelf();
-
-            if (throwPending && Time.time >= startTime + curWindup)
+        // The end of the wind-up.
+        void Strike()
+        {
+            throwPending = false;
+            switch (weapon)
             {
-                throwPending = false;
-                switch (weapon)
-                {
-                    case BerserkerWeapon.HeavyChainaxe: Cleave(); break;
-                    case BerserkerWeapon.Eviscerator: Descent(); break;
-                    default: Throw(); break;
-                }
+                case BerserkerWeapon.HeavyChainaxe: Cleave(); break;
+                case BerserkerWeapon.Eviscerator: Descent(); break;
+                default: Throw(); break;
             }
         }
 
@@ -218,7 +217,7 @@ namespace Anathema.Abilities.KhorneBerserker
             ResolveWeapon();
             active = true;
             throwPending = true;
-            startTime = Time.time - ReplayHeadStart(curWindup);
+            startTime = BeginWindup(curWindup, Strike) - curWindup;
 
             usedCharge = -1;
             if (TwoCharges)
@@ -257,7 +256,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
             if (throwPending)
             {
-                RefundCooldown();
+                // The wind-up refunded the cooldown; the charge it used comes back too.
                 if (usedCharge >= 0) chargeReady[usedCharge] = 0f;
             }
             usedCharge = -1;

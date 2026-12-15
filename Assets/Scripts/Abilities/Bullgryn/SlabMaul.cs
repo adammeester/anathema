@@ -116,7 +116,7 @@ namespace Anathema.Abilities.Bullgryn
             if (empowered && grit != null) grit.Spend();
 
             curWindup = firingGauntlet ? gauntletWindup : windupDuration;
-            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
+            strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + swingDuration;
             recoverEnd = swingEnd + recoverDuration;
             strikePending = true;
@@ -145,7 +145,6 @@ namespace Anathema.Abilities.Bullgryn
         protected override void Cancel()
         {
             if (!active) return;
-            if (strikePending) RefundCooldown();
             strikePending = false;
             active = false;
             recoverEnd = Time.time + recoverDuration;
@@ -156,14 +155,14 @@ namespace Anathema.Abilities.Bullgryn
             // The gauntlet fires at its own rate (only changed while ready, so the HUD's cooldown sweep stays consistent).
             if (CooldownRemaining <= 0f && cooldown > 0f) CooldownScale = Gauntlet ? gauntletCooldown / cooldown : 1f;
             base.Update();
-            if (strikePending && !IsReplica && IsDisabled) InterruptSelf();
+        }
 
-            if (strikePending && Time.time >= strikeAt)
-            {
-                strikePending = false;
-                if (firingGauntlet) Fire();
-                else Swing();
-            }
+        // The end of the wind-up.
+        void Strike()
+        {
+            strikePending = false;
+            if (firingGauntlet) Fire();
+            else Swing();
         }
 
         void Swing()

@@ -33,7 +33,6 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         Transform fillDisc;
         bool pending;
         AudioSource armSound;
-        float detonateTime;
         Vector3 center;
         readonly HashSet<Health> struck = new HashSet<Health>();
 
@@ -89,9 +88,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             base.Update();
             if (!pending) return;
 
-            float t = Mathf.Clamp01(1f - (detonateTime - Time.time) / delay);
+            float t = WindupProgress;
             SetDisc(fillDisc, center, Mathf.Max(0.01f, radius * t), GroundOffset + 0.01f);
-            if (Time.time >= detonateTime) Detonate();
         }
 
         protected override bool IsTriggered()
@@ -119,7 +117,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             pending = true;
-            detonateTime = Time.time + delay - ReplayHeadStart(delay);
+            // The fuse burns on whatever happens to him: only C and death put it out.
+            BeginWindup(delay, Detonate, WindupRules.Uninterruptible);
             armSound = GreyKnightSound.ConsecrateArm();
 
             SetDisc(telegraphDisc, center, radius, GroundOffset);
@@ -133,8 +132,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             if (!pending) return;
 
             GreyKnightSound.Stop(armSound);
-            Hide();
-            RefundCooldown();
+            Hide(); // the wind-up refunded the cooldown
         }
 
         void Hide()

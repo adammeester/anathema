@@ -42,7 +42,6 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         Material telegraphMaterial;
         bool charging;
         AudioSource chargeSound;
-        float fireTime;
         readonly HashSet<Health> struck = new HashSet<Health>();
 
         protected override bool CooldownStartsOnStrike => true;
@@ -92,7 +91,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             FindBeam(out Vector3 start, out Vector3 end);
 
             // The telegraph crackles with growing violence as the charge builds.
-            float build = Mathf.Clamp01(1f - (fireTime - Time.time) / chargeDuration);
+            float build = WindupProgress;
             Vector3 right = Vector3.Cross(Vector3.up, Aim.AimDirection).normalized;
             for (int i = 0; i < TelegraphPoints; i++)
             {
@@ -106,8 +105,6 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             Color tc = telegraphColor;
             tc.a = Mathf.Lerp(telegraphColor.a, 0.9f, build);
             telegraphMaterial.color = tc;
-
-            if (Time.time >= fireTime) Fire(start, end);
         }
 
         protected override bool IsTriggered()
@@ -127,7 +124,12 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 return;
             }
             charging = true;
-            fireTime = Time.time + chargeDuration - ReplayHeadStart(chargeDuration);
+            // Only C and death stop the charge.
+            BeginWindup(chargeDuration, () =>
+            {
+                FindBeam(out Vector3 start, out Vector3 end);
+                Fire(start, end);
+            }, WindupRules.Uninterruptible);
             telegraph.enabled = true;
             chargeSound = GreyKnightSound.SmiteCharge();
         }
@@ -144,8 +146,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
             GreyKnightSound.Stop(chargeSound);
             charging = false;
-            telegraph.enabled = false;
-            RefundCooldown();
+            telegraph.enabled = false; // the wind-up refunded the cooldown
         }
 
         void UpdateChannel()

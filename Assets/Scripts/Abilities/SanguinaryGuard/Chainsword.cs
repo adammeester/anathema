@@ -149,7 +149,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             curWindup = arc ? (justLanded ? landingArcWindup : arcWindup) : windupDuration;
             curSwing = arc ? arcSpinDuration + (Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.CrescentGap : 0f) : swingDuration;
             curRecover = arc ? arcRecover : recoverDuration;
-            strikeAt = Time.time + curWindup - ReplayHeadStart(curWindup);
+            strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + curSwing;
             recoverEnd = swingEnd + curRecover;
             strikePending = true;
@@ -173,8 +173,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (!active) return;
             if (strikePending)
             {
-                RefundCooldown();
-                // A cancelled Arc gives the chalice back (it was spent as the wind-up began).
+                // The wind-up refunded the cooldown. A cancelled Arc gives the chalice back (it was spent as the wind-up began).
                 if (arc && !IsReplica && vitae != null && !Ascended) vitae.Add(vitae.Max);
                 chaliceSpent = false;
             }
@@ -192,20 +191,20 @@ namespace Anathema.Abilities.SanguinaryGuard
             // cooldown sweep stays consistent).
             if (CooldownRemaining <= 0f && cooldown > 0f) CooldownScale = (Ascended ? ascendedCooldown : SwingCooldown) / cooldown;
             base.Update();
-            if (strikePending && !IsReplica && IsDisabled) InterruptSelf();
-
-            if (strikePending && Time.time >= strikeAt)
-            {
-                strikePending = false;
-                if (arc) ArcStrike();
-                else Swing();
-            }
             if (secondSpinAt > 0f && Time.time >= secondSpinAt)
             {
                 secondSpinAt = -1f;
                 SpinStrike(GuardUpgrade.CrescentShare, false, null, firstSpinHits);
                 ResolveWhiff();
             }
+        }
+
+        // The end of the wind-up.
+        void Strike()
+        {
+            strikePending = false;
+            if (arc) ArcStrike();
+            else Swing();
         }
 
         // After an Arc's last blow: if it cut nobody, part of the chalice it spent comes back, so a dodged Arc is a

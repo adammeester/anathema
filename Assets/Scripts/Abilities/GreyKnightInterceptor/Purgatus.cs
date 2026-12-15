@@ -28,7 +28,6 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         AudioSource channelSound;
         bool channeling;
         bool expanding;
-        float channelStart;
         float expandStart;
         Vector3 center;
         readonly HashSet<Health> struck = new HashSet<Health>();
@@ -93,12 +92,11 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             if (channeling)
             {
                 center = transform.position;
-                float t = Mathf.Clamp01((Time.time - channelStart) / channelDuration);
+                float t = WindupProgress;
                 SetDisc(telegraphDisc, center, radius, 0.05f);
                 SetDisc(chargeDisc, center, Mathf.Max(0.01f, radius * t), 0.06f);
                 if (channelFire != null) channelFire.UpdateChannel(center, radius, t);
                 if (channelSound != null) channelSound.pitch = Mathf.Lerp(0.8f, 1.6f, t);
-                if (t >= 1f) Release();
             }
             else if (expanding)
             {
@@ -120,7 +118,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             channeling = true;
-            channelStart = Time.time - ReplayHeadStart(channelDuration);
+            // Only C and death stop the channel.
+            BeginWindup(channelDuration, Release, WindupRules.Uninterruptible);
             telegraphDisc.gameObject.SetActive(true);
             chargeDisc.gameObject.SetActive(true);
             channelFire = PsychicFireRing.CreateChannel();
@@ -143,8 +142,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             telegraphDisc.gameObject.SetActive(false);
             chargeDisc.gameObject.SetActive(false);
             EndChannelFire();
-            if (energy != null) energy.Gain(energyCost);
-            RefundCooldown();
+            if (energy != null) energy.Gain(energyCost); // the wind-up refunded the cooldown
         }
 
         void Release()
