@@ -1,5 +1,5 @@
 {
-  "health": 240,
+  "health": 260,
   "moveSpeed": 4.8,
   "maxEnergy": 100,
   "abilities": {
@@ -65,7 +65,7 @@
       "guardBreakLockout": 3,
       "exEnergyCost": 50,
       "eatDuration": 0.5,
-      "healFraction": 0.2,
+      "healFraction": 0.15,
       "rationCooldown": 15,
       "rationCharges": 2
     },

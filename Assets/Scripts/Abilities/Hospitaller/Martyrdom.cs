@@ -34,7 +34,7 @@ namespace Anathema.Abilities.Hospitaller
         [SerializeField] float burstExpandTime = 0.55f;
         [SerializeField] float burstBaseDamage = 10f;
         [SerializeField] float burstPerAbsorbed = 0.8f;
-        [SerializeField] float burstMaxDamage = 80f;
+        [SerializeField] float burstMaxDamage = 60f;
         [SerializeField] float burstKnockback = 3f;
 
         public static readonly PsychicFireRing.Palette HolyFire = PsychicFireRing.Palette.Make(

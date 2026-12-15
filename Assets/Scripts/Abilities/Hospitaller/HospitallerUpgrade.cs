@@ -58,7 +58,7 @@ namespace Anathema.Abilities.Hospitaller
         public const float DamnationFraction = 0.25f;        // of the damage taken during Penance, dealt when it ends
         public const float DamnationMax = 40f;
         public const float MartyrsDueFraction = 0.1f;        // of an ally's direct damage on a Penance target, healed back
-        public const float HolyPyreMaxDamage = 120f;
+        public const float HolyPyreMaxDamage = 90f;
         public const float HolyPyreHealCut = 0.4f;
         public const float HolyPyreHealCutSeconds = 3f;
 
@@ -113,7 +113,7 @@ namespace Anathema.Abilities.Hospitaller
             new UpgradeDef(MartyrsDue, UpgradeCategory.Ferocity, "Martyr's Due",
                 "While Penance holds, allies who hit its target are healed for 10% of the damage they deal."),
             new UpgradeDef(HolyPyre, UpgradeCategory.Ferocity, "Holy Pyre",
-                "Martyrdom's burst can deal up to 120 instead of 80, and cuts the healing of everyone it hits by 40% for 3s."),
+                "Martyrdom's burst can deal up to 90 instead of 60, and cuts the healing of everyone it hits by 40% for 3s."),
 
             new UpgradeDef(OverflowingGrace, UpgradeCategory.Remedy, "Overflowing Grace",
                 "Healing you give beyond what someone can recover becomes a barrier on them (up to 15, for 3s)."),

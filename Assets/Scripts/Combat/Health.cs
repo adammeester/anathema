@@ -21,7 +21,7 @@ namespace Anathema.Combat
         // Health bars are split into chunks of this much health (display only).
         public const float ChunkSize = 10f;
         // Share of max health (bonus max health included) that can be healable at once, so tanky characters get a
-        // proportionally larger pool: 145 hp -> 43, 215 hp -> 64. Large enough that a healer's burst can undo a few
+        // proportionally larger pool: 175 hp -> 52, 260 hp -> 78. Large enough that a healer's burst can undo a few
         // seconds of one attacker's damage; anything beyond it is still lost for good. One value for every character
         // (a constant, not a serialized field, so no prefab or scene holds a stale copy).
         public const float MaxRecoverableFraction = 0.3f;

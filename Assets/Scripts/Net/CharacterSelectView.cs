@@ -39,9 +39,9 @@ namespace Anathema.Net
                     A("LMB", "Storm Bolter", "Hold to fire bolter rounds along your aim. Each hit builds energy.",
                         "Damage 8  |  Cooldown 0.85s  |  Range 14  |  +8 energy per hit"),
                     A("RMB", "Smite", "You focus for a moment while a crackling line tracks your cursor, then a psychic lance fires along it, piercing every enemy in its path until it hits a wall. C during the focus cancels it and refunds the cooldown.",
-                        "Damage 30  |  Cooldown 4s  |  Range 16  |  0.35s focus  |  +10 energy per hit"),
+                        "Damage 24  |  Cooldown 4s  |  Range 16  |  0.35s focus  |  +10 energy per hit"),
                     A("Q", "Halberd Sweep", "Hold to sweep your halberd across a wide frontal arc. The damage lands when the wind-up ends; C during the wind-up cancels it.",
-                        "Damage 20  |  Cooldown 0.9s  |  Range 2.5  |  120 degree arc  |  +8 energy per hit"),
+                        "Damage 14  |  Cooldown 0.9s  |  Range 2.5  |  120 degree arc  |  +8 energy per hit"),
                     A("E", "Teleport Strike", "Your teleporter flares: vanish and reappear at the cursor (stopping short of walls) in a crack of psychic force that damages every enemy around where you land.",
                         "Damage 12  |  Range 8  |  Radius 2.5  |  Cooldown 10s  |  +8 energy per hit"),
                     A("Space", "Counter", "Raise a psychic guard. A hit it catches is negated and answered with a halberd riposte. Afterwards, left-clicking teleports you to the aimed point and empowers your next halberd sweep.",
@@ -193,7 +193,7 @@ namespace Anathema.Net
                     A("R", "Absolution", "Raise the icon and a wave of light washes over you and every ally near you, stripping off every stun, root, silence, panic, slow, petrify, bleed, burn, poison and mark, and lifting any healing cut or extra damage taken. Instant. Like any ability, it can't be cast while you yourself are stunned or silenced.",
                         "Radius 7  |  Cooldown 16s"),
                     A("F", "Martyrdom", "Costs a full energy bar. Holy fire gathers around you (rooted), then for 5s every ally near you is bound to you by a burning thread: half of every hit they take is dealt to you instead, and you take 40% less damage. Shared damage can't kill you. When it ends, the pain you bore bursts out as a ring of holy fire that burns and pushes back nearby enemies; the more you absorbed, the harder it hits. Stuns, silence, panic and knockback during the gathering interrupt it; C cancels.",
-                        "Lasts 5s  |  Bind radius 10  |  Share 50%  |  -40% damage taken  |  Burst 10 + 80% of absorbed (max 80), radius 6  |  Costs 100 energy", true),
+                        "Lasts 5s  |  Bind radius 10  |  Share 50%  |  -40% damage taken  |  Burst 10 + 80% of absorbed (max 60), radius 6  |  Costs 100 energy", true),
                     EX("Shift+LMB", "Penance", "Tether an enemy with a darker beam of judgement. While it holds, they receive less healing and take more damage from everyone, so your team knows who to kill. Uses a tether charge. Shift+click on an ally is an ordinary tether and costs nothing.",
                         "-40% healing received  |  +10% damage taken  |  Lasts as long as the beam (4s)  |  Costs 30 energy"),
                     EX("Shift+E", "Golden Dove", "Your doves turn gold: they hit a little harder and panic their targets instead of rooting them. With two enemies tethered, both are sent running.",
@@ -253,7 +253,7 @@ namespace Anathema.Net
                     A("R", "Living Wall", "Costs a full energy bar. Slam the slabshield into the ground: a wall that blocks movement and projectiles from both sides. Press R or right-click again (from anywhere) to shove it the way it faces: enemies in its path are pushed along, and anyone pinned against terrain is stunned. You have no shield while it stands.",
                         "Wall 4 wide for 6s  |  Shove 3m after a 0.25s warning  |  Damage 10  |  Pin stun 1.5s  |  Costs 100 energy", true),
                     EX("Shift+Space", "Ration Break", "Wolf down a ration and recover a chunk of health on the spot. No cast time. Two charges, each recharging on its own; every use costs energy.",
-                        "Heals 20% of max health  |  Instant  |  2 charges, 15s recharge each  |  Costs 50 energy per use")
+                        "Heals 15% of max health  |  Instant  |  2 charges, 15s recharge each  |  Costs 50 energy per use")
                 }
             },
             new CharacterInfo

@@ -17,7 +17,7 @@ namespace Anathema.Arena
     {
         const int Team = 1;
         const string PrefabPath = "Net/Player_SanguinaryGuard";
-        const float MaxHealth = 170f;
+        const float MaxHealth = 205f;
         const float Height = 2f;
         const float Radius = 0.5f;
         const float BarHeight = 2.7f;

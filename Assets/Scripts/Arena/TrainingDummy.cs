@@ -14,7 +14,7 @@ namespace Anathema.Arena
     {
         // Matches no player's team (those start at 1), so everyone's attacks treat it as an enemy.
         public const int Team = -1;
-        const float MaxHealth = 200f;
+        const float MaxHealth = 240f;
         const float ReviveDelay = 2f;
 
         static Material material;

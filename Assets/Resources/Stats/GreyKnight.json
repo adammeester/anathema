@@ -1,10 +1,10 @@
 {
-  "health": 175,
+  "health": 210,
   "moveSpeed": 5.0,
   "maxEnergy": 100,
   "abilities": {
     "GreyKnightArmament": {
-      "SweepDamage": 20,
+      "SweepDamage": 14,
       "SweepRange": 3.0,
       "SweepArc": 130,
       "SweepWindup": 0.42,
@@ -52,7 +52,7 @@
     },
     "HalberdSweep": {
       "cooldown": 0.9,
-      "damage": 20,
+      "damage": 14,
       "range": 2.5,
       "arcDegrees": 120,
       "windupDuration": 0.3,
@@ -101,7 +101,7 @@
     },
     "Smite": {
       "cooldown": 4,
-      "damage": 30,
+      "damage": 24,
       "range": 16,
       "beamRadius": 0.35,
       "chargeDuration": 0.35,
@@ -110,7 +110,7 @@
       "flameDuration": 2,
       "flameRange": 7,
       "flameHalfAngle": 20,
-      "flameTotalDamage": 30,
+      "flameTotalDamage": 20,
       "flameBurnPerSecond": 6,
       "flameBurnSeconds": 4
     },

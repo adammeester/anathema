@@ -1,5 +1,5 @@
 {
-  "health": 145,
+  "health": 175,
   "moveSpeed": 5.0,
   "maxEnergy": 100,
   "abilities": {
@@ -39,8 +39,8 @@
       "leechRange": 11,
       "leechDuration": 2,
       "silenceDuration": 2,
-      "leechDamagePerSecond": 16,
-      "leechHealPerSecond": 16,
+      "leechDamagePerSecond": 13,
+      "leechHealPerSecond": 13,
       "leechEnergyPerSecond": 12
     },
     "Discharge": {

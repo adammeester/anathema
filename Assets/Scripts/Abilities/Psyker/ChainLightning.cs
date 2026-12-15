@@ -38,8 +38,8 @@ namespace Anathema.Abilities.Psyker
         [SerializeField] float leechRange = 11f;
         [SerializeField] float leechDuration = 2f;
         [SerializeField] float silenceDuration = 2f;
-        [SerializeField] float leechDamagePerSecond = 16f;
-        [SerializeField] float leechHealPerSecond = 16f;
+        [SerializeField] float leechDamagePerSecond = 13f;
+        [SerializeField] float leechHealPerSecond = 13f;
         [SerializeField] float leechEnergyPerSecond = 12f;
 
         Energy energy;

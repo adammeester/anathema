@@ -1,5 +1,5 @@
 {
-  "health": 160,
+  "health": 190,
   "moveSpeed": 5.0,
   "maxEnergy": 100,
   "abilities": {
@@ -70,7 +70,7 @@
       "burstRadius": 6,
       "burstBaseDamage": 10,
       "burstPerAbsorbed": 0.8,
-      "burstMaxDamage": 80,
+      "burstMaxDamage": 60,
       "burstKnockback": 3
     }
   }

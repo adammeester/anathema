@@ -11,7 +11,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
     {
         const int TelegraphPoints = 12;
 
-        [SerializeField] float damage = 30f;
+        [SerializeField] float damage = 24f;
         [SerializeField] float range = 16f;
         [SerializeField] float beamRadius = 0.35f;
         [SerializeField] float chargeDuration = 0.35f;
@@ -25,7 +25,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         [SerializeField] float flameDuration = 2f;
         [SerializeField] float flameRange = 7f;
         [SerializeField] float flameHalfAngle = 20f;
-        [SerializeField] float flameTotalDamage = 30f;
+        [SerializeField] float flameTotalDamage = 20f;
         [SerializeField] float flameBurnPerSecond = GreyKnightUpgrade.BurnPerSecond;
         [SerializeField] float flameBurnSeconds = GreyKnightUpgrade.BurnSeconds;
         const float FlameTick = 0.25f;

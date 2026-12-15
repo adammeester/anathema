@@ -39,7 +39,7 @@ namespace Anathema.Abilities.Bullgryn
         [Header("EX: Ration Break")]
         [SerializeField] float exEnergyCost = 50f;           // per use
         [SerializeField] float eatDuration = 0.5f;           // how long the hand-to-mouth pose shows (no cast time)
-        [SerializeField] float healFraction = 0.2f;          // of max health
+        [SerializeField] float healFraction = 0.15f;         // of max health
         [SerializeField] float rationCooldown = 15f;         // per charge
         [SerializeField] int rationCharges = 2;
 
