@@ -188,10 +188,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.Mandrake.GlimmersteelBlade
   cooldown: 0.5
-  damage: 6
+  damage: 9
   range: 2.5
   arcDegrees: 90
-  finisherDamage: 12
+  finisherDamage: 18
   finisherRange: 3.2
   finisherArcDegrees: 200
   windupDuration: 0.12
@@ -199,7 +199,7 @@ MonoBehaviour:
   swingDuration: 0.1
   recoverDuration: 0.22
   comboWindow: 1.2
-  finisherCooldown: 1.1
+  finisherCooldown: 0.8
   inputBuffer: 0.25
   energyPerHit: 7
   finisherPoisonStacks: 1

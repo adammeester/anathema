@@ -150,8 +150,8 @@ namespace Anathema.Abilities.Mandrake
                     });
                 }
             }
-            MeleeSound.Slash(finisher ? 0.55f : 0.45f, finisher ? 0.8f : 1.05f, finisher ? 0.9f : 1.2f);
-            if (hits > 0) MeleeSound.Impact(hits);
+            MeleeSound.Slash(finisher ? 0.55f : 0.45f, finisher ? 0.8f : 1.05f, finisher ? 0.9f : 1.2f, at: transform.position);
+            if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
         }
 
         bool ShowingShadowBonus()

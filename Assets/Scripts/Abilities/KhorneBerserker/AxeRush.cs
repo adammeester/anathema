@@ -89,7 +89,7 @@ namespace Anathema.Abilities.KhorneBerserker
             {
                 strikePending = false;
                 DealDamage();
-                MeleeSound.ChainSwing();
+                MeleeSound.ChainSwing(at: transform.position);
                 SlashEffect.Spawn(transform.position, dashDirection, range, arcDegrees, sweepDuration * 2f, slashColor);
             }
         }

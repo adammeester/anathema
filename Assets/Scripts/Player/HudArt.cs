@@ -10,7 +10,7 @@ namespace Anathema.Player
     // signed distances, scaled to screen pixels. PlayerHud rebuilds the textures whenever its scale changes.
     public sealed class HudArt : IDisposable
     {
-        public enum Emblem { PuritySeal, Aquila, Khorne, Nurgle, Tzeentch, Drukhari }
+        public enum Emblem { PuritySeal, Aquila, Khorne, Nurgle, Tzeentch, Drukhari, OrkGlyph }
 
         // Design-space layout the HUD lines its drawing up against.
         public const float SlotRadius = 55f;     // the round slot's interior
@@ -66,6 +66,7 @@ namespace Anathema.Player
                 case "PlagueSurgeon": return Emblem.Nurgle;
                 case "Sorcerer": return Emblem.Tzeentch;
                 case "Mandrake": return Emblem.Drukhari;
+                case "OrkNob": return Emblem.OrkGlyph;
                 default: return Emblem.PuritySeal; // the Imperium
             }
         }
@@ -341,6 +342,20 @@ namespace Anathema.Player
                     var faint = new Color(edge.r, edge.g, edge.b, 0.7f);
                     c.Line(V(-7, -7), V(-3.6f, -2.4f), 1f, faint);
                     c.Line(V(7, -7), V(3.6f, -2.4f), 1f, faint);
+                    break;
+                }
+                case Emblem.OrkGlyph:
+                {
+                    // A crude jawed skull glyph daubed in black on a red-painted iron disc, tusks jutting up from the jaw.
+                    Color ink = Hex(0x141210), red = Hex(0xb8261a), tusk = Hex(0xe6dcc0);
+                    c.Circle(V(0, 0), 17f, red, Hex(0x3a3634), 2.5f);
+                    c.Poly(new[] { V(-10, -1), V(-10, -7), V(-6, -12), V(0, -13), V(6, -12), V(10, -7), V(10, -1) }, ink); // dome
+                    c.Poly(new[] { V(-7.5f, -8), V(-2, -5.5f), V(-3, -3), V(-7, -4) }, red);  // angry eyes
+                    c.Poly(new[] { V(7.5f, -8), V(2, -5.5f), V(3, -3), V(7, -4) }, red);
+                    c.Poly(new[] { V(-11, 2), V(11, 2), V(9, 10), V(-9, 10) }, ink);          // jaw
+                    for (int i = -2; i <= 2; i++) c.Line(V(i * 3.4f, 3.5f), V(i * 3.4f, 8.5f), 1.2f, red); // teef gaps
+                    c.Poly(new[] { V(-10, 3), V(-12.5f, -4), V(-8, 2) }, tusk, ink, 0.6f);    // tusks
+                    c.Poly(new[] { V(10, 3), V(12.5f, -4), V(8, 2) }, tusk, ink, 0.6f);
                     break;
                 }
             }

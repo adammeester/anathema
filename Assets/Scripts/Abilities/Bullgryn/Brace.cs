@@ -215,11 +215,11 @@ namespace Anathema.Abilities.Bullgryn
         void Eat()
         {
             eatPoseUntil = Time.time + eatDuration;
-            Sfx.Play(Sfx.MeleeImpact, 0.25f, 0.55f, 0.65f, 0.3f); // tearing into the ration
+            Sfx.PlayAt(Sfx.MeleeImpact, transform.position, 0.25f, 0.55f, 0.65f, 0.3f); // tearing into the ration
             // The heal is sent once, by the owner (it goes to the server when that is not this machine).
             if (!IsReplica) Health.Heal(Health.Max * healFraction, gameObject);
             Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.4f, 2.2f, 0.45f, BullgrynKit.Ration, 0.2f);
-            Sfx.Play(Sfx.MagicImpact, 0.4f, 0.8f, 0.9f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 0.8f, 0.9f);
         }
 
         void Raise()
@@ -235,7 +235,7 @@ namespace Anathema.Abilities.Bullgryn
             shieldGuard.SetActive(true);
             arc.gameObject.SetActive(true);
             Health.DamageModifier = OnIncomingDamage;
-            Sfx.Play(Sfx.HammerSmash, 0.25f, 1.3f, 1.45f, 0.3f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.25f, 1.3f, 1.45f, 0.3f);
         }
 
         void Lower()
@@ -335,7 +335,7 @@ namespace Anathema.Abilities.Bullgryn
                 arc.Flash();
                 Vector3 spark = transform.position + Vector3.up * 1.4f + guardFacing * shieldForward;
                 Anathema.Abilities.SkitariiRanger.RangerFx.Tracer(spark - transform.right * 0.5f, spark + transform.right * 0.5f, 0.1f, BullgrynKit.Hazard, 0.12f);
-                Sfx.Play(Sfx.ChainswordImpact, 0.35f, 1.3f, 1.5f, 0.25f);
+                Sfx.PlayAt(Sfx.ChainswordImpact, transform.position, 0.35f, 1.3f, 1.5f, 0.25f);
             }
 
             if (!guardBreak) return;
@@ -343,7 +343,7 @@ namespace Anathema.Abilities.Bullgryn
             stamina = 0f;
             lockedUntil = Time.time + guardBreakLockout;
             Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.3f, 1.8f, 0.3f, BullgrynKit.Hazard, 0.18f);
-            Sfx.Play(Sfx.SlamExplosion, 0.45f, 1.2f, 1.3f, 0.5f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.45f, 1.2f, 1.3f, 0.5f);
         }
 
         void LateUpdate()

@@ -6,7 +6,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 {
     // Every Grey Knight sound, synthesized in code like the roar and blood impacts (no audio assets). Armour and steel
     // are dull thumps and a faint ring; psychic power is shimmering sine partials and crackle; flame is low rushing noise.
-    // All cues are 2D because the camera is far above the action.
+    // All cues are 2D because the camera is far above the action; pass `at` to fade a cue with distance (Sfx.Level).
     public static class GreyKnightSound
     {
         const int SampleRate = 44100;
@@ -17,78 +17,78 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         // ---- Cues -------------------------------------------------------------------------------------------------
 
         // A blade cutting the air (the shared melee slash); the empowered swing is lower and carries an electric surge.
-        public static void Swing(bool empowered, bool connected = true)
+        public static void Swing(bool empowered, bool connected = true, Vector3? at = null)
         {
-            Anathema.Combat.MeleeSound.Swing(connected, 0.5f, empowered ? 0.8f : 0.92f, empowered ? 0.9f : 1.08f);
-            if (empowered) Play(Get("shimmer", BuildShimmer), 0.2f, 1.1f, 1.3f);
+            Anathema.Combat.MeleeSound.Swing(connected, 0.5f, empowered ? 0.8f : 0.92f, empowered ? 0.9f : 1.08f, at: at);
+            if (empowered) Play(at, Get("shimmer", BuildShimmer), 0.2f, 1.1f, 1.3f);
         }
 
         // The halberd taking a psychic charge.
-        public static void Empower()
+        public static void Empower(Vector3? at = null)
         {
-            Play(Get("shimmer", BuildShimmer), 0.3f, 0.95f, 1.05f);
+            Play(at, Get("shimmer", BuildShimmer), 0.3f, 0.95f, 1.05f);
         }
 
         // A subtle weighty hit: dull thump, short electric snap. Louder with more targets, but never harsh.
-        public static void Impact(int hits = 1)
+        public static void Impact(int hits = 1, Vector3? at = null)
         {
             if (hits <= 0) return;
-            Play(Get("impact", BuildImpact), Mathf.Min(0.18f + 0.06f * hits, 0.38f), 0.85f, 1.15f);
+            Play(at, Get("impact", BuildImpact), Mathf.Min(0.18f + 0.06f * hits, 0.38f), 0.85f, 1.15f);
         }
 
         // Psychic strike on a target: a thump with a crackle on top.
-        public static void PsychicImpact(int hits = 1)
+        public static void PsychicImpact(int hits = 1, Vector3? at = null)
         {
             if (hits <= 0) return;
-            Anathema.Combat.Sfx.Play(Anathema.Combat.Sfx.MagicImpact, Mathf.Min(0.3f + 0.05f * hits, 0.5f), 0.92f, 1.08f);
+            Anathema.Combat.Sfx.PlayAt(Anathema.Combat.Sfx.MagicImpact, at, Mathf.Min(0.3f + 0.05f * hits, 0.5f), 0.92f, 1.08f);
         }
 
         // The focus before Smite: a low buzzing hum with snapping arcs. Returns the source so a cancel can cut it.
-        public static AudioSource SmiteCharge()
+        public static AudioSource SmiteCharge(Vector3? at = null)
         {
-            return Play(Get("smiteCharge", BuildSmiteCharge), 0.3f, 0.98f, 1.02f);
+            return Play(at, Get("smiteCharge", BuildSmiteCharge), 0.3f, 0.98f, 1.02f);
         }
 
-        public static void SmiteFire(float volume = 0.5f)
+        public static void SmiteFire(float volume = 0.5f, Vector3? at = null)
         {
-            Play(Get("smiteFire", BuildSmiteFire), volume, 0.95f, 1.05f);
+            Play(at, Get("smiteFire", BuildSmiteFire), volume, 0.95f, 1.05f);
         }
 
         // The sigil igniting: a low rumbling flame with soft pops.
-        public static AudioSource ConsecrateArm()
+        public static AudioSource ConsecrateArm(Vector3? at = null)
         {
-            return Play(Get("consecrateArm", BuildConsecrateArm), 0.3f, 1f, 1f);
+            return Play(at, Get("consecrateArm", BuildConsecrateArm), 0.3f, 1f, 1f);
         }
 
         // The ground erupting: a heavy whoomph and a roar of flame.
-        public static void ConsecrateBoom(float volume = 0.55f)
+        public static void ConsecrateBoom(float volume = 0.55f, Vector3? at = null)
         {
-            Play(Get("consecrateBoom", BuildConsecrateBoom), volume, 0.95f, 1.05f);
+            Play(at, Get("consecrateBoom", BuildConsecrateBoom), volume, 0.95f, 1.05f);
         }
 
         // Gathering flame during the Purgatus channel; the caller raises the pitch as the charge builds.
-        public static AudioSource FireChannel()
+        public static AudioSource FireChannel(Vector3? at = null)
         {
-            AudioSource s = Play(Get("fireChannel", BuildFireChannel), 0.3f, 0.8f, 0.8f, loop: true);
+            AudioSource s = Play(at, Get("fireChannel", BuildFireChannel), 0.3f, 0.8f, 0.8f, loop: true);
             return s;
         }
 
         // The released ring of psychic fire.
-        public static void FireRelease()
+        public static void FireRelease(Vector3? at = null)
         {
-            Play(Get("fireRelease", BuildFireRelease), 0.6f, 0.95f, 1.05f);
+            Play(at, Get("fireRelease", BuildFireRelease), 0.6f, 0.95f, 1.05f);
         }
 
         // A violent electric snap.
-        public static void Parry()
+        public static void Parry(Vector3? at = null)
         {
-            Anathema.Combat.Sfx.Play(Anathema.Combat.Sfx.ElectricShock, 0.5f, 0.95f, 1.05f);
+            Anathema.Combat.Sfx.PlayAt(Anathema.Combat.Sfx.ElectricShock, at, 0.5f, 0.95f, 1.05f);
         }
 
         // A crackling blink.
-        public static void Blink()
+        public static void Blink(Vector3? at = null)
         {
-            Play(Get("blink", BuildBlink), 0.4f, 0.95f, 1.05f);
+            Play(at, Get("blink", BuildBlink), 0.4f, 0.95f, 1.05f);
         }
 
         public static void Stop(AudioSource source)
@@ -98,13 +98,13 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         // ---- Playback ---------------------------------------------------------------------------------------------
 
-        static AudioSource Play(AudioClip clip, float volume, float pitchMin, float pitchMax, bool loop = false)
+        static AudioSource Play(Vector3? at, AudioClip clip, float volume, float pitchMin, float pitchMax, bool loop = false)
         {
             var go = new GameObject("Grey Knight Sound");
             var source = go.AddComponent<AudioSource>();
             source.clip = clip;
             source.spatialBlend = 0f;
-            source.volume = volume;
+            source.volume = volume * Anathema.Combat.Sfx.Level(at);
             source.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
             source.loop = loop;
             source.Play();

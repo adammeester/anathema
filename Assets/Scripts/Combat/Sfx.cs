@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Anathema.Combat
 {
     // Plays the recorded sound effects in Resources/Audio/Sfx by file name. Everything is 2D because the camera is
-    // far above the action. One-shots get a little random pitch so repeats don't sound like a loop, can be cut short
+    // far above the action; PlayAt instead scales a one-shot by its flat distance from your character. One-shots get a little random pitch so repeats don't sound like a loop, can be cut short
     // with a fade (`maxSeconds`) when the recording is longer than the action, and the same clip is never started
     // twice within a few hundredths of a second (many targets hit on one frame would otherwise stack into a bang).
     // Loops fade in and out, and end by themselves when the object they were started for is destroyed.
@@ -76,7 +76,19 @@ namespace Anathema.Combat
 
         // A one-shot. `maxSeconds` > 0 fades it out after that long instead of letting the whole recording play.
         public static void Play(string name, float volume = 0.5f, float pitchMin = 0.95f, float pitchMax = 1.05f, float maxSeconds = 0f)
+            => PlayAt(name, null, volume, pitchMin, pitchMax, maxSeconds);
+
+        // A one-shot heard from where it happens: full volume within FalloffNear of the character the camera follows,
+        // fading to silence by FalloffFar (so a shot across the arena, or in the other ready room, is quiet or unheard).
+        // With no position it plays everywhere, like Play.
+        public static void PlayAt(string name, Vector3? at, float volume = 0.5f, float pitchMin = 0.95f, float pitchMax = 1.05f, float maxSeconds = 0f)
         {
+            if (at.HasValue)
+            {
+                volume *= DistanceLevel(at.Value);
+                if (volume <= 0.01f) return;
+            }
+
             AudioClip clip = Clip(name);
             if (clip == null) return;
 
@@ -92,7 +104,8 @@ namespace Anathema.Combat
         }
 
         // A one-shot that belongs to `anchor` (a status effect, say): it plays out in full, but fades out early if the
-        // anchor is destroyed first. `delay` holds it back that many seconds, e.g. to land just after another cue.
+        // anchor is destroyed first. Like Loop, it fades with the anchor's distance from you. `delay` holds it back that
+        // many seconds, e.g. to land just after another cue.
         public static AudioSource PlayFor(string name, Transform anchor, float volume = 0.5f, float delay = 0f)
         {
             AudioClip clip = Clip(name);
@@ -110,7 +123,8 @@ namespace Anathema.Combat
         }
 
         // A looping sound that lasts as long as `anchor` exists (the beam, cloud or effect it belongs to): it fades in,
-        // and fades out and removes itself once the anchor is destroyed. Stop() ends it sooner.
+        // and fades out and removes itself once the anchor is destroyed. Stop() ends it sooner. Its volume follows the
+        // anchor's distance from you.
         // `skipLeadIn` starts it where the sound actually begins, past any quiet run-in at the head of the recording.
         public static AudioSource Loop(string name, Transform anchor, float volume = 0.4f, float pitch = 1f, float fadeIn = 0.15f, bool skipLeadIn = false)
         {
@@ -151,6 +165,34 @@ namespace Anathema.Combat
             if (source == null) return;
             if (source.TryGetComponent(out SfxVoice voice)) voice.FadeOutAt(0f, fade);
             else Object.Destroy(source.gameObject);
+        }
+
+        const float FalloffNear = 15f;
+        const float FalloffFar = 40f;
+
+        // How loud a sound from `at` should be for this player, 0..1 (1 with no position). For the sound helpers that
+        // build their own AudioSources.
+        public static float Level(Vector3? at) => at.HasValue ? DistanceLevel(at.Value) : 1f;
+
+        // 1 near the listening point (the character the camera follows, else the camera's spot on the ground), easing
+        // down to 0 at FalloffFar. Measured flat, since the camera hangs far above the action.
+        static float DistanceLevel(Vector3 at)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return 1f;
+            Vector3 ear;
+            var rig = cam.GetComponent<Anathema.CameraRig.TopDownCamera>();
+            if (rig != null && rig.Target != null) ear = rig.Target.position;
+            else
+            {
+                Vector3 f = cam.transform.forward;
+                if (f.y > -0.01f) return 1f;
+                ear = cam.transform.position + f * (-cam.transform.position.y / f.y);
+            }
+            Vector3 d = at - ear;
+            d.y = 0f;
+            float t = Mathf.InverseLerp(FalloffNear, FalloffFar, d.magnitude);
+            return 1f - Mathf.SmoothStep(0f, 1f, t);
         }
 
         static AudioSource NewSource(string name, AudioClip clip, float volume, float pitch, bool loop)
@@ -249,6 +291,7 @@ namespace Anathema.Combat
             if (anchored && anchor == null && !ending) FadeOutAt(0f, 0.3f);
 
             float level = fadeInSeconds > 0f ? Mathf.Clamp01((now - startTime) / fadeInSeconds) : 1f;
+            if (anchor != null) level *= Sfx.Level(anchor.position); // heard from where its owner is, as it moves
             if (ending && now >= endStart)
             {
                 float t = (now - endStart) / endSeconds;

@@ -34,7 +34,7 @@ namespace Anathema.Combat
                 Ray(position + Vector3.up * chest, dir, radius * 0.5f, radius * UnityEngine.Random.Range(1.6f, 2.4f), 0.28f, i % 2 == 0 ? white : gold);
             }
 
-            Sfx.Play(Sfx.CounterHit, 0.65f, 0.97f, 1.03f);
+            Sfx.PlayAt(Sfx.CounterHit, position, 0.65f, 0.97f, 1.03f);
         }
 
         // A fighter was eliminated: a blood-red shockwave and burst of embers where they fell, and a low funeral knell
@@ -53,7 +53,7 @@ namespace Anathema.Combat
         public static void CorpseLanded(Vector3 position)
         {
             Ring(position, 0.4f, 1.8f, 0.4f, new Color(0.45f, 0.38f, 0.3f, 0.8f), 0.3f, 0.08f);
-            Play(Get("corpseThud", BuildThud), 0.55f, 0.92f, 1.04f);
+            Play(Get("corpseThud", BuildThud), 0.55f * Sfx.Level(position), 0.92f, 1.04f);
         }
 
         // A teleport from `from` to `to`: the origin collapses in a flash, a streak of energy links the two points, and the
@@ -79,7 +79,7 @@ namespace Anathema.Combat
             Beam(to, 6f, 0.5f, 0.35f, white);
             Sparks(to, 16, 0.6f, 3.0f, 0.55f, glow);
 
-            Sfx.Play(Sfx.TeleportCrackle, 0.6f, 0.97f, 1.03f);
+            Sfx.PlayAt(Sfx.TeleportCrackle, to, 0.6f, 0.97f, 1.03f);
         }
 
         // ---- Visual building blocks -------------------------------------------------------------------------------

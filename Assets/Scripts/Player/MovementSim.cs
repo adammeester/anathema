@@ -76,6 +76,7 @@ namespace Anathema.Player
             ctx.Speed *= Anathema.Arena.DestructibleFloor.SpeedMultiplierAt(character.transform.position);
 
             ctx.Fleeing = Panicked.TryGetFleeDirection(character, out ctx.FleeDirection);
+            if (ctx.Fleeing) ctx.FleeDirection *= Panicked.MoveScale(character); // a taunt stops at its source
             ctx.KnockedBack = Knockback.TryGetVelocity(character, out ctx.KnockbackVelocity);
 
             // Prep area between rounds: you can walk about, but not out of your spawn zone. (A ready room's own walls

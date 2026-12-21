@@ -144,7 +144,7 @@ namespace Anathema.Abilities.Sorcerer
             ClearTemplate();
 
             SorcererPose.For(gameObject).Strike(SorcererPose.Hand.Staff, spot);
-            Sfx.Play(Sfx.MagicAttack2, 0.3f, 1.25f, 1.4f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack2, transform.position, 0.3f, 1.25f, 1.4f, 0.6f);
             Land(spot);
         }
 
@@ -152,7 +152,7 @@ namespace Anathema.Abilities.Sorcerer
         {
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.2f, radius, 0.35f, Mending.Glow, 0.18f);
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.12f, radius, radius * 0.4f, 0.5f, SorcererFx.Sand, 0.12f);
-            Sfx.Play(Sfx.MagicImpact, 0.28f, 1.35f, 1.5f, 0.5f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.28f, 1.35f, 1.5f, 0.5f);
             if (IsReplica || Health.IsDead) return;
 
             bool any = false;

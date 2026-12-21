@@ -94,7 +94,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         protected override void OnCounterSuccess(GameObject attacker)
         {
             SlashEffect.Spawn(transform.position, Aim.AimDirection, riposteRadius, 360f, 0.4f, riposteColor);
-            GreyKnightSound.Parry();
+            GreyKnightSound.Parry(at: transform.position);
 
             if (attacker != null)
             {

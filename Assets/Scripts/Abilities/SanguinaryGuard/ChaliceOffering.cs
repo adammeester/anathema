@@ -157,7 +157,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         protected override void Activate()
         {
             Vector3 here = transform.position;
-            Sfx.Play(Sfx.MagicAttack2, 0.35f, 0.75f, 0.85f, 0.8f);
+            Sfx.PlayAt(Sfx.MagicAttack2, transform.position, 0.35f, 0.75f, 0.85f, 0.8f);
 
             if (ExActivation)
             {
@@ -167,7 +167,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                 SanguinaryKit.Mist(here, exRadius * 0.7f, 0.5f);
                 if (template != null) Destroy(template);
                 BloodSplatter.Spawn(here, exRadius);
-                Sfx.Play(Sfx.HammerSmash, 0.3f, 0.6f, 0.7f, 0.5f);
+                Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.3f, 0.6f, 0.7f, 0.5f);
                 foreach (Health victim in victims) SanguinaryKit.BloodStream(victim.transform.position, transform);
                 if (IsReplica) return;
                 SpendCharge();

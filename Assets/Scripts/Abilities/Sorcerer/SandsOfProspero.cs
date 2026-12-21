@@ -90,7 +90,7 @@ namespace Anathema.Abilities.Sorcerer
             if (ExActivation)
             {
                 GameObject bolt = SorcererFx.Bolt("Bolt of Change", origin, projectileRadius * 1.25f, SorcererFx.Warp, SorcererFx.Sand);
-                Sfx.Play(Sfx.PsycannonShot, 0.4f, 1.2f, 1.35f, 0.5f);
+                Sfx.PlayAt(Sfx.PsycannonShot, transform.position, 0.4f, 1.2f, 1.35f, 0.5f);
                 Hit riders = Hit.Direct(0f).With(HitRider.RubricBurst()).WithKnockback(dir, exKnockback, exKnockbackDuration);
                 bolt.AddComponent<Projectile>().Init(gameObject, Health.Team, exDamage, exProjectileSpeed, exRange, projectileRadius, dir, OnExHit)
                     .WithRiders(riders);
@@ -98,7 +98,7 @@ namespace Anathema.Abilities.Sorcerer
             }
 
             GameObject sand = SorcererFx.Bolt("Sands of Prospero", origin, projectileRadius, SorcererFx.Sand, SorcererFx.Warp);
-            Sfx.Play(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), 0.32f, 0.85f, 0.95f, 0.3f);
+            Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.32f, 0.85f, 0.95f, 0.3f);
             sand.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
                 .WithRiders(Hit.Direct(0f).With(HitRider.RubricCurse(markDamage, markSeconds)));
         }
@@ -106,14 +106,14 @@ namespace Anathema.Abilities.Sorcerer
         void OnHit(Health target)
         {
             HitMarkerSound.Play();
-            Sfx.Play(Sfx.MagicImpact, 0.28f, 1.1f, 1.25f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.28f, 1.1f, 1.25f, 0.6f);
             if (energy != null) energy.Gain(energyPerHit);
         }
 
         void OnExHit(Health target)
         {
             HitMarkerSound.Play();
-            Sfx.Play(Sfx.MagicImpact, 0.4f, 0.8f, 0.9f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 0.8f, 0.9f, 0.6f);
         }
 
         protected override void Cancel()

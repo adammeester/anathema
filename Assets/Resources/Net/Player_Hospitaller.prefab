@@ -194,7 +194,7 @@ MonoBehaviour:
   leashRange: 11
   aimRadius: 0.6
   tickInterval: 0.25
-  tickDamage: 1.5
+  tickDamage: 3
   energyPerTick: 2
   shareFraction: 0.35
   muzzleHeight: 1.4
@@ -326,7 +326,7 @@ MonoBehaviour:
   burstExpandTime: 0.55
   burstBaseDamage: 10
   burstPerAbsorbed: 0.8
-  burstMaxDamage: 80
+  burstMaxDamage: 60
   burstKnockback: 3
 --- !u!114 &6786198470343834369
 MonoBehaviour:

@@ -244,7 +244,7 @@ namespace Anathema.Abilities.Hospitaller
             held.Add(target);
             SendTargets(held);
             Attach(target, penance);
-            Sfx.Play(Sfx.MagicAttack1, 0.35f, penance ? 0.8f : 1.1f, penance ? 0.9f : 1.25f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.35f, penance ? 0.8f : 1.1f, penance ? 0.9f : 1.25f, 0.6f);
         }
 
         // A replica follows the list her machine sent just before this cue: links not in it have ended there, and any
@@ -268,7 +268,7 @@ namespace Anathema.Abilities.Hospitaller
             if (added == null || added.IsDead || added == Health || Holds(added) || links.Count >= MaxCharges) return;
             bool penance = ExActivation && added.Team != Health.Team; // the cue says whether this was the EX
             Attach(added, penance);
-            Sfx.Play(Sfx.MagicAttack1, 0.35f, penance ? 0.8f : 1.1f, penance ? 0.9f : 1.25f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.35f, penance ? 0.8f : 1.1f, penance ? 0.9f : 1.25f, 0.6f);
         }
 
         public override void ReceiveTargets(List<Health> targets)

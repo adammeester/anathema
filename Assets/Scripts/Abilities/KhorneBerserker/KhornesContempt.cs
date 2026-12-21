@@ -85,7 +85,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
             SlashEffect.Spawn(transform.position, dir, range, arcDegrees, 0.45f, roarColor);
             SlashEffect.Spawn(transform.position, dir, range * 0.6f, arcDegrees * 0.7f, 0.3f, roarCoreColor);
-            MeleeSound.PowerImpact(0.55f);
+            MeleeSound.PowerImpact(0.55f, at: transform.position);
             if (IsReplica) return;
 
             int hits = 0;
@@ -97,7 +97,7 @@ namespace Anathema.Abilities.KhorneBerserker
                     if (landed && energy != null) energy.Gain(energyPerHit);
                 });
             }
-            if (hits > 0) MeleeSound.Impact(hits);
+            if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
         }
 
         protected override void Cancel()

@@ -164,7 +164,7 @@ namespace Anathema.Abilities.SkitariiRanger
             Vector3 traceStart = transform.position + Vector3.up * muzzleHeight + dir * muzzleForward;
             Vector3 end = RangerFx.Trace(transform, Health.Team, traceStart, dir, range, shotRadius, hits);
             RangerFx.Tracer(start, end, 0.8f, Color.white, 0.5f);
-            Sfx.Play(Sfx.Longrifle, 0.65f, 0.6f, 0.68f);
+            Sfx.PlayAt(Sfx.Longrifle, transform.position, 0.65f, 0.6f, 0.68f);
             RangerFx.Tracer(start, end, 1.4f, RangerFx.Cyan, 0.35f);
             PsykerFx.Ring(new Vector3(start.x, transform.position.y, start.z), 0.2f, 3f, 0.3f, RangerFx.Cyan, 0.3f);
             PsykerFx.Ring(end, 0.2f, 2f, 0.3f, RangerFx.Cyan, 0.2f);

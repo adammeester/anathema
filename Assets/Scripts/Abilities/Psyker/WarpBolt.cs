@@ -86,7 +86,7 @@ namespace Anathema.Abilities.Psyker
             PsykerFx.Arc(origin, dir, staveArc * 0.5f, staveRange, 0.2f, PsykerFx.Cyan);
             if (IsReplica)
             {
-                MeleeSound.Slash();
+                MeleeSound.Slash(at: transform.position);
                 return;
             }
             int hits = 0;
@@ -114,8 +114,8 @@ namespace Anathema.Abilities.Psyker
                 hits++;
                 h.Strike(swing, gameObject, landed => { if (landed) OnHit(struckTarget); });
             }
-            MeleeSound.Swing(hits > 0);
-            MeleeSound.Impact(hits);
+            MeleeSound.Swing(hits > 0, at: transform.position);
+            MeleeSound.Impact(hits, at: transform.position);
         }
 
         protected override void Activate()
@@ -159,7 +159,7 @@ namespace Anathema.Abilities.Psyker
             trail.sharedMaterial = haloMaterial;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            Sfx.Play(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), 0.35f, 0.3f);
+            Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.35f, 0.3f);
             go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit, ChargedScale);
         }
 
@@ -172,7 +172,7 @@ namespace Anathema.Abilities.Psyker
         void OnHit(Health target)
         {
             if (!Stave) HitMarkerSound.Play(); // the stave is a melee weapon: its hits thud instead
-            if (!Stave) Sfx.Play(Sfx.MagicImpact, 0.3f, 1.05f, 1.2f, 0.8f);
+            if (!Stave) Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.3f, 1.05f, 1.2f, 0.8f);
             if (energy != null) energy.Gain(energyPerHit);
         }
 

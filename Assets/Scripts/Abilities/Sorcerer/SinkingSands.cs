@@ -96,7 +96,7 @@ namespace Anathema.Abilities.Sorcerer
             Vector3 hand = transform.position + Vector3.up * 1.7f + pose.SideOffset(SorcererPose.Hand.Free, 0.4f) + dir * 0.5f;
             pose.Strike(SorcererPose.Hand.Free, target, 0f);
             BullgrynKit.GroundCircle(target, area, flightTime, SorcererFx.Sand);
-            Sfx.Play(Sfx.MagicAttack2, 0.3f, 0.75f, 0.85f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack2, transform.position, 0.3f, 0.75f, 0.85f, 0.6f);
             bool owner = !IsReplica;
             var go = new GameObject(echo ? "Lesser Hourglass" : "Sinking Sands Hourglass");
             go.AddComponent<Hourglass>().Launch(hand, target, flightTime, echo ? 0.65f : 1f, () => Burst(target, area, echo, owner));
@@ -106,8 +106,8 @@ namespace Anathema.Abilities.Sorcerer
         {
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.3f, area, 0.3f, SorcererFx.Sand, 0.3f);
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.12f, area, 0.3f, 0.6f, new Color(0.6f, 0.45f, 0.2f, 0.8f), 0.2f);
-            Sfx.Play(Sfx.Impact, 0.45f, 0.75f, 0.85f, 0.5f);
-            Sfx.Play(Sfx.Fissure, 0.35f, 1.15f, 1.3f, 0.7f); // the ground cracking open and swallowing
+            Sfx.PlayAt(Sfx.Impact, transform.position, 0.45f, 0.75f, 0.85f, 0.5f);
+            Sfx.PlayAt(Sfx.Fissure, transform.position, 0.35f, 1.15f, 1.3f, 0.7f); // the ground cracking open and swallowing
             if (!owner || this == null || Health == null) return;
             // The hourglass breaks the floor where it lands, like a ground slam (the Crucible's plates, the Hoarfrost ice).
             Anathema.Arena.DestructibleFloor.Crack(gameObject, centre, centre, Mathf.Min(area, 4f));

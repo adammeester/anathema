@@ -187,7 +187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.Psyker.WarpBolt
   cooldown: 0.55
-  damage: 9
+  damage: 13
   range: 14
   projectileSpeed: 26
   projectileRadius: 0.28
@@ -196,7 +196,7 @@ MonoBehaviour:
   energyPerHit: 8
   chargedBonus: 0.4
   boltColor: {r: 0.45, g: 0.95, b: 1, a: 1}
-  staveDamage: 12
+  staveDamage: 16
   staveRange: 3.4
   staveArc: 110
   staveWindup: 0.2
@@ -240,8 +240,8 @@ MonoBehaviour:
   leechRange: 11
   leechDuration: 2
   silenceDuration: 2
-  leechDamagePerSecond: 16
-  leechHealPerSecond: 16
+  leechDamagePerSecond: 13
+  leechHealPerSecond: 13
   leechEnergyPerSecond: 12
 --- !u!114 &5508108538608404926
 MonoBehaviour:

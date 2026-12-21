@@ -225,7 +225,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             float damage, float heal, float panic, bool visualOnly)
         {
             BurstEffect.Spawn(center, radius);
-            Sfx.Play(Sfx.DiseaseBurst, 0.5f, 0.95f, 1.05f, 1.6f);
+            Sfx.PlayAt(Sfx.DiseaseBurst, center, 0.5f, 0.95f, 1.05f, 1.6f);
             if (visualOnly) return;
 
             // Parasitic Bond: the burst heals the surgeon once, on the first enemy it actually hurts.

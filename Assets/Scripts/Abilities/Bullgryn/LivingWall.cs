@@ -113,8 +113,8 @@ namespace Anathema.Abilities.Bullgryn
             ClearOutline();
             wall = WallBarrier.Spawn(this, plannedCentre, plannedFacing, width, arcDegrees, height, thickness, lifetime, shieldModel);
             Anathema.Abilities.Psyker.PsykerFx.Ring(plannedCentre + Vector3.up * 0.1f, 0.3f, 1.6f, 0.35f, BullgrynKit.Hazard, 0.25f);
-            Sfx.Play(Sfx.SlamExplosion, 0.6f, 0.7f, 0.8f, 0.8f);
-            Sfx.Play(Sfx.HammerSmash, 0.5f, 0.6f, 0.7f, 0.6f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.6f, 0.7f, 0.8f, 0.8f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.5f, 0.6f, 0.7f, 0.6f);
         }
 
         // A wind-up in progress is cancelled by the base class; a planted wall stays up.
@@ -165,7 +165,7 @@ namespace Anathema.Abilities.Bullgryn
                 {
                     if (!landed) return;
                     if (energy != null && energyPerHit > 0f) energy.Gain(energyPerHit);
-                    MeleeSound.Impact();
+                    MeleeSound.Impact(at: transform.position);
                     if (!pinned) return;
                     float reach = seconds * Mathf.Clamp01(wallDistance / push);
                     StartCoroutine(PinLater(target, Mathf.Max(0f, reach - (Time.time - firedAt)), impact));
@@ -179,7 +179,7 @@ namespace Anathema.Abilities.Bullgryn
             if (target == null || target.IsDead) yield break;
             Stunned.Apply(target.gameObject, pinStun);
             Anathema.Abilities.Psyker.PsykerFx.Ring(new Vector3(impact.x, target.transform.position.y, impact.z), 0.2f, 1.8f, 0.3f, BullgrynKit.Hazard, 0.3f);
-            Sfx.Play(Sfx.SlamExplosion, 0.55f, 0.75f, 0.85f, 0.6f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.55f, 0.75f, 0.85f, 0.6f);
         }
     }
 
@@ -323,7 +323,7 @@ namespace Anathema.Abilities.Bullgryn
             moveEnd = shoveStart + by.ShoveDuration;
             // The ground arrow: the strip the shield will sweep.
             BullgrynKit.GroundLane(moveFrom, Facing, by.ShoveDistance, Width, by.ShoveWarning + by.ShoveDuration, BullgrynKit.Hazard);
-            Sfx.Play(Sfx.HammerSmash, 0.4f, 0.8f, 0.9f, 0.4f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.4f, 0.8f, 0.9f, 0.4f);
             // A shove started just before the wall would expire still runs to the end.
             lifetimeEnd = Mathf.Max(lifetimeEnd, moveEnd + 0.2f);
         }
@@ -351,7 +351,7 @@ namespace Anathema.Abilities.Bullgryn
                 moveDone = true;
                 foreach (Renderer r in chevrons) if (r != null) r.enabled = true;
                 owner.ResolveShove(this);
-                Sfx.Play(Sfx.Fissure, 0.45f, 0.9f, 1f, 0.6f);
+                Sfx.PlayAt(Sfx.Fissure, transform.position, 0.45f, 0.9f, 1f, 0.6f);
             }
 
             if (moving)

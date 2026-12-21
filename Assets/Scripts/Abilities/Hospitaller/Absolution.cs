@@ -33,7 +33,7 @@ namespace Anathema.Abilities.Hospitaller
         {
             HospitallerPose.For(gameObject).Raise(0.45f);
             HospitallerFx.Burst(transform.position, radius, Light, 0.5f, 0.5f);
-            Sfx.Play(Sfx.MagicAttack3, 0.4f, 1.3f, 1.45f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack3, transform.position, 0.4f, 1.3f, 1.45f, 0.6f);
 
             foreach (Health h in FindObjectsByType<Health>())
             {

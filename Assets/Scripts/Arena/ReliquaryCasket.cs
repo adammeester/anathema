@@ -100,8 +100,8 @@ namespace Anathema.Arena
             UpdateTrail();
 
             PsykerFx.Ring(transform.position, 0.3f, 2.2f, 0.3f, Frost, 0.25f);
-            Sfx.Play(Sfx.HammerSmash, 0.55f, 0.7f, 0.8f, 0.6f);
-            Sfx.Play(Sfx.Fissure, 0.35f, 1.5f, 1.65f, 1.2f); // the scrape of stone on ice
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.55f, 0.7f, 0.8f, 0.6f);
+            Sfx.PlayAt(Sfx.Fissure, transform.position, 0.35f, 1.5f, 1.65f, 1.2f); // the scrape of stone on ice
         }
 
         // A new end point on the same line (a catch, a release after an escape).
@@ -139,8 +139,8 @@ namespace Anathema.Arena
             }
             PsykerFx.Ring(at, 0.4f, 3.2f, 0.4f, Frost, 0.35f);
             PsykerFx.Ring(at, 0.2f, 2f, 0.3f, new Color(1f, 1f, 1f, 0.9f), 0.2f);
-            Sfx.Play(Sfx.SlamExplosion, 0.6f, 1.15f, 1.3f, 0.8f);
-            Sfx.Play(Sfx.Impact, 0.6f, 0.8f, 0.9f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.6f, 1.15f, 1.3f, 0.8f);
+            Sfx.PlayAt(Sfx.Impact, transform.position, 0.6f, 0.8f, 0.9f);
         }
 
         // Back on the plinth (round reset, respawn).
@@ -165,7 +165,7 @@ namespace Anathema.Arena
             if (body != null) body.localScale = new Vector3(0.2f, 0.05f, 0.2f);
             PsykerFx.Ring(restPosition, 2.4f, 0.4f, RegrowTime, Frost, 0.25f);   // frost drawn in onto the plinth
             PsykerFx.Ring(restPosition, 0.3f, 2.6f, 0.45f, new Color(1f, 1f, 1f, 0.8f), 0.2f);
-            Sfx.Play(Sfx.MagicImpact, 0.4f, 1.3f, 1.45f, 0.8f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 1.3f, 1.45f, 0.8f);
         }
 
         const float RegrowTime = 0.9f;
@@ -210,7 +210,7 @@ namespace Anathema.Arena
                 Current = State.Stopped;
                 // The thud of hitting the wall; the shatter follows when the field resolves the impact.
                 PsykerFx.Ring(transform.position + Direction * HalfSize, 0.2f, 1.8f, 0.25f, Frost, 0.25f);
-                Sfx.Play(Sfx.MeleeImpact, 0.5f, 0.6f, 0.7f);
+                Sfx.PlayAt(Sfx.MeleeImpact, transform.position, 0.5f, 0.6f, 0.7f);
             }
             else transform.position += Direction * step;
 

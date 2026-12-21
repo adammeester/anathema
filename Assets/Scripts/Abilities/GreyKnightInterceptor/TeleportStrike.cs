@@ -56,7 +56,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             AbilityFx.Teleport(from, to, color);
-            GreyKnightSound.Blink();
+            GreyKnightSound.Blink(at: transform.position);
             PsychicFireRing.Spawn(to, burstRadius, 0.3f);
             if (IsReplica) return;
 
@@ -75,7 +75,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     if (energy != null) energy.Gain(energyPerHit);
                 });
             }
-            if (hits > 0) GreyKnightSound.PsychicImpact(hits);
+            if (hits > 0) GreyKnightSound.PsychicImpact(hits, at: transform.position);
         }
 
         // The aimed ground point, limited to range and stopped short of walls and other solid scenery.

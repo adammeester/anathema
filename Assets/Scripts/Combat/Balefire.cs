@@ -192,9 +192,9 @@ namespace Anathema.Combat
                     groundPhase[i] = Random.value * 10f;
                 }
 
-                Sfx.Play(Sfx.SlamExplosion, 0.55f, 1.15f, 1.3f, 0.8f);
-                Sfx.Play(Sfx.GroundFire, 0.45f, 1.1f, 1.25f, 0.8f);
-                Sfx.Play(Sfx.Flamethrower, 0.3f, 0.8f, 0.95f, 0.5f);
+                Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.55f, 1.15f, 1.3f, 0.8f);
+                Sfx.PlayAt(Sfx.GroundFire, transform.position, 0.45f, 1.1f, 1.25f, 0.8f);
+                Sfx.PlayAt(Sfx.Flamethrower, transform.position, 0.3f, 0.8f, 0.95f, 0.5f);
             }
 
             Transform Part(string partName, Material material, Vector3 localPosition)

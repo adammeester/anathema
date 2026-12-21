@@ -187,7 +187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.Bullgryn.SlabMaul
   cooldown: 1
-  damage: 13
+  damage: 16
   range: 2.6
   arcDegrees: 110
   windupDuration: 0.3
@@ -205,7 +205,7 @@ MonoBehaviour:
   maxRange: 11
   flightTime: 0.6
   blastRadius: 2.2
-  grenadeDamage: 11
+  grenadeDamage: 13
   krakRadius: 3.2
   krakSlow: 0.4
   krakSlowDuration: 1.5
@@ -310,7 +310,7 @@ MonoBehaviour:
   shieldForward: 1.05
   exEnergyCost: 50
   eatDuration: 0.5
-  healFraction: 0.2
+  healFraction: 0.15
   rationCooldown: 15
   rationCharges: 2
   arcRadius: 1.4

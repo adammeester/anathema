@@ -66,7 +66,7 @@ namespace Anathema.Abilities.Mandrake
 
             Vector3 from = transform.position;
             SlashEffect.Spawn(from, MandrakeKit.FlatAim(Aim.AimDirection, transform), 1.6f, 360f, 0.3f, MandrakeKit.Shadow);
-            MeleeSound.Slash(0.45f, 0.7f, 0.8f);
+            MeleeSound.Slash(0.45f, 0.7f, 0.8f, at: transform.position);
 
             // Vanish first so enemies never see where it steps to.
             Stealthed.Apply(gameObject, vanishDuration);

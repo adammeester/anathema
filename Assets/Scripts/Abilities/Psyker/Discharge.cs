@@ -43,7 +43,7 @@ namespace Anathema.Abilities.Psyker
         protected override void OnWindupStart()
         {
             windupStart = Time.time;
-            Sfx.Play(Sfx.ElectricBeam, 0.25f, 1.4f, 1.6f, windup);
+            Sfx.PlayAt(Sfx.ElectricBeam, transform.position, 0.25f, 1.4f, 1.6f, windup);
             ClearWarnings();
             if (warningMaterial == null) warningMaterial = VisualUtil.UnlitMaterial(WarningColor, 3004);
             foreach (Health target in FindTargets())
@@ -157,7 +157,7 @@ namespace Anathema.Abilities.Psyker
                 return;
             }
 
-            Sfx.Play(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2), 0.4f, 1.25f, 1.4f);
+            Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2), transform.position, 0.4f, 1.25f, 1.4f);
             PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.2f, 1.2f, 0.25f, PsykerFx.Cyan, 0.12f);
 
             foreach (Health target in struck)

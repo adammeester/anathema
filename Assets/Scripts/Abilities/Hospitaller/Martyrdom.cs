@@ -129,7 +129,7 @@ namespace Anathema.Abilities.Hospitaller
             until = Time.time + duration;
             absorbed = 0f;
             StartFire();
-            Sfx.Play(Sfx.MagicAttack3, 0.45f, 0.8f, 0.9f, 1.2f);
+            Sfx.PlayAt(Sfx.MagicAttack3, transform.position, 0.45f, 0.8f, 0.9f, 1.2f);
 
             // Where her health is decided (the server online), she hardens for the whole of it.
             if (Health.IsAuthority) Health.GrantTemporaryArmor(damageReduction, duration);
@@ -261,7 +261,7 @@ namespace Anathema.Abilities.Hospitaller
 
             Vector3 centre = transform.position;
             PsychicFireRing.Spawn(centre, burstRadius, burstExpandTime, HolyFire);
-            Sfx.Play(Sfx.SlamExplosion, 0.5f, 0.9f, 1f, 1.5f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.5f, 0.9f, 1f, 1.5f);
             if (IsReplica) return;
 
             Blessings(bound);

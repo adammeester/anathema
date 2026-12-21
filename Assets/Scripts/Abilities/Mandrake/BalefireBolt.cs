@@ -134,8 +134,8 @@ namespace Anathema.Abilities.Mandrake
             trail.sharedMaterial = haloMaterial;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            Sfx.Play(Sfx.Flamethrower, 0.35f, 1.3f, 1.5f, 0.35f);
-            Sfx.Play(Sfx.MagicAttack2, 0.3f, 0.85f, 0.95f);
+            Sfx.PlayAt(Sfx.Flamethrower, transform.position, 0.35f, 1.3f, 1.5f, 0.35f);
+            Sfx.PlayAt(Sfx.MagicAttack2, transform.position, 0.3f, 0.85f, 0.95f);
 
             go.AddComponent<Projectile>()
                 .Init(gameObject, Health.Team, boltDamage + bonus, boltSpeed, boltRange, boltRadius, dir, OnBoltHit, target => MandrakeKit.VenomScale(gameObject, target))
@@ -145,7 +145,7 @@ namespace Anathema.Abilities.Mandrake
         void OnBoltHit(Health target)
         {
             HitMarkerSound.Play();
-            Sfx.Play(Sfx.GroundFire, 0.3f, 1.2f, 1.35f, 0.5f);
+            Sfx.PlayAt(Sfx.GroundFire, transform.position, 0.3f, 1.2f, 1.35f, 0.5f);
         }
 
         protected override void Cancel()

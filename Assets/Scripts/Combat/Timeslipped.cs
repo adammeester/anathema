@@ -120,7 +120,7 @@ namespace Anathema.Combat
             Vector3 at = transform.position;
             Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 1.6f, 0.2f, 0.35f, Warp, 0.2f);
             Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 1.2f, 1.1f, 0.1f, 0.3f, Sand, 0.12f);
-            Sfx.Play(Sfx.TeleportCrackle, 0.45f, 0.75f, 0.85f, 0.8f);
+            Sfx.PlayAt(Sfx.TeleportCrackle, transform.position, 0.45f, 0.75f, 0.85f, 0.8f);
             foreach (Renderer r in GetComponentsInChildren<Renderer>())
             {
                 if (!r.enabled || r is LineRenderer) continue;
@@ -214,8 +214,8 @@ namespace Anathema.Combat
         {
             Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 0.2f, Mathf.Max(1f, radius), 0.35f, Warp, 0.3f);
             Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.15f, 0.2f, Mathf.Max(1f, radius) * 0.75f, 0.45f, Sand, 0.2f);
-            Sfx.Play(Sfx.SlamExplosion, 0.45f, 1.2f, 1.35f, 0.6f);
-            Sfx.Play(Sfx.TeleportCrackle, 0.4f, 1.1f, 1.2f, 0.6f);
+            Sfx.PlayAt(Sfx.SlamExplosion, at, 0.45f, 1.2f, 1.35f, 0.6f);
+            Sfx.PlayAt(Sfx.TeleportCrackle, at, 0.4f, 1.1f, 1.2f, 0.6f);
         }
 
         void OnDestroy()

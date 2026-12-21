@@ -60,7 +60,7 @@ namespace Anathema.Abilities.SkitariiRanger
         {
             RangerPose.For(gameObject).Aim(plantWindup + 0.1f, false);
             // Binharic cant: a short burst of machine chatter as the cog is sanctified.
-            Sfx.Play(Sfx.TeleportCrackle, 0.25f, 1.5f, 1.7f, 0.4f);
+            Sfx.PlayAt(Sfx.TeleportCrackle, transform.position, 0.25f, 1.5f, 1.7f, 0.4f);
         }
 
         protected override void OnWindupCancel() => RangerPose.For(gameObject).Release();
@@ -103,7 +103,7 @@ namespace Anathema.Abilities.SkitariiRanger
             }
 
             active.Add(Snare.Plant(this, at));
-            Sfx.Play(Sfx.HammerSmash, 0.2f, 1.6f, 1.8f, 0.3f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.2f, 1.6f, 1.8f, 0.3f);
         }
 
         // The planted snare closest to `point` on the ground, within `within`, or null.
@@ -361,7 +361,7 @@ namespace Anathema.Abilities.SkitariiRanger
                     Arc(centre, at + new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * radius);
                 }
                 RangerFx.Tracer(at + Vector3.up * 0.05f, at + Vector3.up * 1.6f, 0.5f, Core, 0.2f, 0.6f);
-                Sfx.Play(Sfx.ElectricShock, 0.55f, 0.95f, 1.1f, 1f);
+                Sfx.PlayAt(Sfx.ElectricShock, transform.position, 0.55f, 0.95f, 1.1f, 1f);
 
                 if (strike && owner != null && struck.Count > 0) owner.Strike(at, struck);
                 Destroy(gameObject);

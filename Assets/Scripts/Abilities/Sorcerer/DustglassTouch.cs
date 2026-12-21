@@ -47,7 +47,7 @@ namespace Anathema.Abilities.Sorcerer
             Vector3 origin = transform.position;
             Anathema.Abilities.Psyker.PsykerFx.Arc(origin, dir, arcDegrees * 0.5f, range, 0.3f, SorcererFx.Glass);
             Anathema.Abilities.Psyker.PsykerFx.Arc(origin, dir, arcDegrees * 0.5f, range * 0.7f, 0.25f, SorcererFx.Warp);
-            MeleeSound.Slash();
+            MeleeSound.Slash(at: transform.position);
             if (IsReplica) return;
 
             int hits = 0;
@@ -70,8 +70,8 @@ namespace Anathema.Abilities.Sorcerer
                     if (energy != null) energy.Gain(energyPerHit);
                 });
             }
-            MeleeSound.Swing(hits > 0);
-            MeleeSound.Impact(hits);
+            MeleeSound.Swing(hits > 0, at: transform.position);
+            MeleeSound.Impact(hits, at: transform.position);
         }
 
         protected override void Cancel()

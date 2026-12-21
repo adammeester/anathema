@@ -183,7 +183,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             {
                 // The thirst takes him: a gasp of blood mist and a low, wet heartbeat.
                 SanguinaryKit.Mist(transform.position, 1.6f, 0.5f);
-                Sfx.Play(Sfx.HammerSmash, 0.25f, 0.45f, 0.5f, 0.4f);
+                Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.25f, 0.45f, 0.5f, 0.4f);
             }
             wasActive = active;
 

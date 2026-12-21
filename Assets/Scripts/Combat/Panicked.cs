@@ -9,25 +9,36 @@ namespace Anathema.Combat
     // A solid hit (>= Health.PanicBreakFraction of max health, DoT ticks excluded) snaps them out of it.
     // The flight direction tracks the source's live position, so circling the victim turns them around.
     // Shows a bobbing yellow "!" above the head. Added to the victim at runtime; re-applying extends it.
+    //
+    // Taunt (the Ork Nob's Oi! Ova 'Ere!) is the same loss of control turned around: the victim walks toward the source
+    // instead of away, stops once they are at arm's length, and hits don't snap them out of it. It travels as the Panic
+    // status with b = 1, so routing, the owner's prediction and defender's grace all treat it like a panic.
     public class Panicked : MonoBehaviour
     {
         const float MarkHeight = 2.6f;
+        // A taunted victim stops walking once this close to the source (centre to centre).
+        const float TauntStopDistance = 1.7f;
 
         float endTime;
         Transform source;
         Vector3 lastSourcePosition;
         Transform mark;
         Material markMaterial;
+        bool taunt;
 
-        public static Panicked Apply(GameObject target, GameObject source, float duration)
+        public bool IsTaunt => taunt;
+
+        public static Panicked Apply(GameObject target, GameObject source, float duration, bool taunt = false)
         {
-            if (Anathema.Net.NetPlayer.RouteControl(target, Anathema.Net.NetPlayer.StatusKind.Panic, duration, 0f, Vector3.zero, source)) return null;
+            if (Anathema.Net.NetPlayer.RouteControl(target, Anathema.Net.NetPlayer.StatusKind.Panic, duration, taunt ? 1f : 0f, Vector3.zero, source)) return null;
 
             if (Enraged.IsEnraged(target) || Unstoppable.Is(target)) return null;
             duration *= Health.CrowdControlScaleOf(target);
 
             var panicked = target.GetComponent<Panicked>();
             if (panicked == null) panicked = target.AddComponent<Panicked>();
+            panicked.taunt = taunt;
+            if (taunt && panicked.markMaterial != null) panicked.markMaterial.color = TauntColor;
             panicked.endTime = Mathf.Max(panicked.endTime, Time.time + duration);
             if (source != null)
             {
@@ -48,6 +59,9 @@ namespace Anathema.Combat
         public static void Cancel(GameObject target)
         {
             // Online: only the server decides a hit broke the panic. It ends its own copy and tells the victim's machine.
+            // A taunt holds through hits.
+            if (target.TryGetComponent(out Panicked held) && held.taunt) return;
+
             if (Anathema.Net.NetPlayer.TryGetRemote(target, out var remote))
             {
                 if (!remote.IsServer) return;
@@ -72,15 +86,28 @@ namespace Anathema.Combat
             if (panicked.source != null) panicked.lastSourcePosition = panicked.source.position;
             Vector3 away = target.transform.position - panicked.lastSourcePosition;
             away.y = 0f;
-            // Standing right on top of the source: just bolt backwards.
+            // Standing right on top of the source: just bolt backwards (a taunted victim just faces forward).
             if (away.sqrMagnitude < 0.01f) away = -target.transform.forward;
-            direction = away.normalized;
+            direction = panicked.taunt ? -away.normalized : away.normalized;
             return true;
         }
 
+        // How fast a panicked character is driven along TryGetFleeDirection (1 = full walking speed). A taunted victim
+        // stops once they reach the source.
+        public static float MoveScale(GameObject target)
+        {
+            if (!target.TryGetComponent(out Panicked panicked) || !panicked.taunt) return 1f;
+            Vector3 to = panicked.lastSourcePosition - target.transform.position;
+            to.y = 0f;
+            return to.magnitude <= TauntStopDistance ? 0f : 1f;
+        }
+
+        static readonly Color PanicColor = new Color(1f, 0.9f, 0.2f);
+        static readonly Color TauntColor = new Color(1f, 0.25f, 0.1f);
+
         void Awake()
         {
-            markMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.9f, 0.2f));
+            markMaterial = VisualUtil.UnlitMaterial(PanicColor);
             // The hit lands, and the scream starts a beat later over the top of it. The scream belongs to the panic: if a
             // blow snaps the victim out of it early, the scream fades with it.
             HitMarkerSound.Play(0.45f);

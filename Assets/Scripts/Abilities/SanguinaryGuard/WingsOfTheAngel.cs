@@ -353,7 +353,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         {
             gathering = true;
             if (!IsReplica && energy != null) energy.TrySpend(energyCost);
-            Sfx.Play(Sfx.MagicAttack3, 0.4f, 0.7f, 0.8f, windup + 0.2f);
+            Sfx.PlayAt(Sfx.MagicAttack3, transform.position, 0.4f, 0.7f, 0.8f, windup + 0.2f);
         }
 
         protected override void OnWindupCancel()
@@ -432,7 +432,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             Psyker.PsykerFx.Ring(here + Vector3.up * 0.1f, 0.5f, radius, 0.45f, SanguinaryKit.Gold, 0.3f);
             Psyker.PsykerFx.Ring(here + Vector3.up * 0.15f, 0.3f, radius * 0.7f, 0.35f, SanguinaryKit.BrightBlood, 0.2f);
             Hospitaller.HospitallerFx.Burst(here, 2f, SanguinaryKit.Gold, 0.5f, 1.6f);
-            Sfx.Play(Sfx.SlamExplosion, 0.55f, 0.8f, 0.9f, 0.9f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.55f, 0.8f, 0.9f, 0.9f);
             if (IsReplica)
             {
                 foreach (Health ally in SanguinaryKit.AlliesNear(Health, here, radius, includeSelf: false).ToArray())

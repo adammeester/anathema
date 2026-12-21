@@ -89,7 +89,7 @@ namespace Anathema.Combat
         public static void PlayShatter(Vector3 at)
         {
             Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 0.3f, 1.6f, 0.3f, new Color(0.95f, 0.8f, 0.45f, 0.9f), 0.14f);
-            Sfx.Play(Sfx.Impact, 0.4f, 1.3f, 1.5f, 0.4f);
+            Sfx.PlayAt(Sfx.Impact, at, 0.4f, 1.3f, 1.5f, 0.4f);
         }
 
         void Awake()

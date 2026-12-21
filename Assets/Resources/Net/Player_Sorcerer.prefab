@@ -192,12 +192,12 @@ MonoBehaviour:
   range: 13
   projectileSpeed: 22
   projectileRadius: 0.3
-  windup: 0.3
+  windup: 0.4
   energyPerHit: 7
   markDamage: 10
   markSeconds: 3.5
   exEnergyCost: 25
-  exCooldown: 5
+  exCooldown: 0.6
   exDamage: 18
   exRange: 17
   exProjectileSpeed: 34
@@ -216,14 +216,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.Sorcerer.MendingSands
   cooldown: 0.4
-  heal: 18
+  heal: 12
   mendHeal: 6
   mendSeconds: 3.5
   range: 11
   radius: 2.2
-  windup: 0.65
+  windup: 0.5
   rechargeTime: 6
-  energyPerHeal: 5
+  energyPerHeal: 6
 --- !u!114 &6234592492340442563
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -272,9 +272,9 @@ MonoBehaviour:
   minRange: 2
   maxRange: 10
   flightTime: 0.95
-  windup: 0.25
+  windup: 0.3
   snareSeconds: 1
-  energyPerHit: 6
+  energyPerHit: 5
   markDamage: 10
   markSeconds: 3.5
 --- !u!114 &6360411861373990085
@@ -311,7 +311,7 @@ MonoBehaviour:
   damage: 4
   range: 3.2
   arcDegrees: 140
-  windup: 0.3
+  windup: 0.4
   knockback: 2.5
   knockbackDuration: 0.25
   petrifyDelay: 1
@@ -336,7 +336,7 @@ MonoBehaviour:
   slipSeconds: 2
   returnRange: 13
   cooldownCut: 0.25
-  arrivalStun: 1.75
+  arrivalStun: 2
   arrivalRadius: 2.5
 --- !u!114 &1122032998490035805
 MonoBehaviour:

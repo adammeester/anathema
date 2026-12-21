@@ -6,7 +6,7 @@ namespace Anathema.Abilities.Bullgryn
     // E: Chain Haul. After a short wind-up he hurls a hooked chain along his aim. The first character it reaches is
     // dragged to him: an enemy takes a little damage and is hauled in front of him; an ally takes none and is hauled to
     // him out of trouble. Walls stop the chain. C during the wind-up cancels it.
-    public class ChainHaul : Ability
+    public class ChainHaul : Ability, IChainHookOwner
     {
         [SerializeField] float windup = 0.3f;
         [SerializeField] float range = 9f;
@@ -46,16 +46,23 @@ namespace Anathema.Abilities.Bullgryn
         {
             Vector3 aim = IsReplica && Health.Net != null ? Health.Net.ReplicaAimPoint - transform.position : Aim.AimDirection;
             Vector3 dir = BullgrynKit.FlatAim(aim, transform);
-            Sfx.Play(Sfx.AxeToss, 0.4f, 0.7f, 0.8f, 0.5f);
-            ChainHook.Throw(this, transform.position + Vector3.up * 1.3f + dir * 0.8f, dir, range, speed, hookRadius);
+            Sfx.PlayAt(Sfx.AxeToss, transform.position, 0.4f, 0.7f, 0.8f, 0.5f);
+            ChainHook.Throw(this, transform.position + Vector3.up * 1.3f + dir * 0.8f, dir, range, speed, hookRadius, ChainHook.Look.Hook);
         }
 
         protected override void Cancel()
         {
         }
 
+        // Anyone stops the hook: enemies are hauled in, allies hauled out of trouble.
+        public bool Catches(Health target) => true;
+
+        public void OnMissed()
+        {
+        }
+
         // The hook reached a character. Every copy draws the haul; only the owner's machine acts on it.
-        internal float OnHooked(Health target)
+        public float OnHooked(Health target)
         {
             Vector3 to = transform.position - target.transform.position;
             to.y = 0f;
@@ -81,11 +88,28 @@ namespace Anathema.Abilities.Bullgryn
         }
     }
 
-    // The flying hook and its chain back to the Bullgryn's hand. Flies straight until it reaches a character (not him,
-    // not the dead) or solid scenery or runs out of range, then reels back in (with whoever it caught).
+    // Whatever throws a ChainHook: the Bullgryn's Chain Haul, the Ork Nob's Klaw.
+    public interface IChainHookOwner
+    {
+        Transform transform { get; }
+        GameObject gameObject { get; }
+        // Whether the hook stops on this character (anyone else it passes through).
+        bool Catches(Health target);
+        // The hook reached a character it catches; returns how long the reel back in takes. Called on every copy.
+        float OnHooked(Health target);
+        // The hook came back empty (scenery or out of range). Called on every copy.
+        void OnMissed();
+    }
+
+    // The flying hook and its chain back to the thrower's hand. Flies straight until it reaches a character the owner
+    // catches (never the thrower, never the dead) or solid scenery or runs out of range, then reels back in (with whoever
+    // it caught).
     public class ChainHook : MonoBehaviour
     {
-        ChainHaul owner;
+        public enum Look { Hook, Klaw }
+
+        IChainHookOwner owner;
+        MonoBehaviour ownerBehaviour; // for Unity's destroyed-object check, which an interface reference skips
         Vector3 dir;
         float remaining, speed, radius;
         // Another player's hook starts as far along as it really is on this machine (see Projectile's catch-up).
@@ -95,37 +119,66 @@ namespace Anathema.Abilities.Bullgryn
         bool reeling;
         LineRenderer chain;
         Transform hand;
-        Material hookMaterial;
+        readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
 
-        public static void Throw(ChainHaul owner, Vector3 from, Vector3 dir, float range, float speed, float radius)
+        public static ChainHook Throw(IChainHookOwner owner, Vector3 from, Vector3 dir, float range, float speed, float radius, Look look)
         {
-            GameObject hook = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hook.name = "Chain Hook";
-            Destroy(hook.GetComponent<Collider>());
+            var hook = new GameObject(look == Look.Klaw ? "Power Klaw" : "Chain Hook");
             hook.transform.position = from;
             hook.transform.rotation = Quaternion.LookRotation(dir);
-            hook.transform.localScale = new Vector3(0.3f, 0.12f, 0.4f);
             var h = hook.AddComponent<ChainHook>();
             h.owner = owner;
+            h.ownerBehaviour = owner as MonoBehaviour;
             h.dir = dir;
             h.remaining = range;
             h.speed = speed;
             h.radius = radius;
             h.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner.gameObject);
-            h.hookMaterial = VisualUtil.UnlitMaterial(new Color(0.55f, 0.57f, 0.6f, 1f));
-            hook.GetComponent<Renderer>().sharedMaterial = h.hookMaterial;
-            h.chain = BullgrynKit.NewLine(hook.transform, new Color(0.45f, 0.47f, 0.5f, 1f), 0.07f, 2, false);
+
+            string handBone;
+            if (look == Look.Klaw)
+            {
+                // A red-painted klaw housing with two iron jaws spread wide, and a power-field glow between them.
+                Color red = new Color(0.62f, 0.1f, 0.06f, 1f), iron = new Color(0.4f, 0.4f, 0.38f, 1f);
+                h.Part(PrimitiveType.Cube, red, new Vector3(0f, 0f, -0.05f), new Vector3(0.42f, 0.3f, 0.45f), Quaternion.identity);
+                h.Part(PrimitiveType.Cube, iron, new Vector3(-0.17f, 0f, 0.3f), new Vector3(0.09f, 0.14f, 0.5f), Quaternion.Euler(0f, -22f, 0f));
+                h.Part(PrimitiveType.Cube, iron, new Vector3(0.17f, 0f, 0.3f), new Vector3(0.09f, 0.14f, 0.5f), Quaternion.Euler(0f, 22f, 0f));
+                h.Part(PrimitiveType.Sphere, new Color(0.35f, 0.75f, 1f, 1f), new Vector3(0f, 0f, 0.25f), Vector3.one * 0.16f, Quaternion.identity);
+                h.chain = BullgrynKit.NewLine(hook.transform, new Color(0.35f, 0.34f, 0.32f, 1f), 0.09f, 2, false);
+                handBone = "Hand_L";
+            }
+            else
+            {
+                h.Part(PrimitiveType.Cube, new Color(0.55f, 0.57f, 0.6f, 1f), Vector3.zero, new Vector3(0.3f, 0.12f, 0.4f), Quaternion.identity);
+                h.chain = BullgrynKit.NewLine(hook.transform, new Color(0.45f, 0.47f, 0.5f, 1f), 0.07f, 2, false);
+                handBone = "Hand_R";
+            }
+
             Transform model = owner.transform.Find("Model");
             if (model != null)
                 foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
-                    if (t.name == "Hand_R") { h.hand = t; break; }
+                    if (t.name == handBone) { h.hand = t; break; }
+            return h;
+        }
+
+        void Part(PrimitiveType shape, Color color, Vector3 localPosition, Vector3 scale, Quaternion localRotation)
+        {
+            GameObject part = GameObject.CreatePrimitive(shape);
+            Destroy(part.GetComponent<Collider>());
+            part.transform.SetParent(transform, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localRotation = localRotation;
+            part.transform.localScale = scale;
+            Material material = VisualUtil.UnlitMaterial(color);
+            materials.Add(material);
+            part.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         Vector3 HandPosition => hand != null ? hand.position : owner.transform.position + Vector3.up * 1.3f;
 
         void Update()
         {
-            if (owner == null)
+            if (ownerBehaviour == null)
             {
                 Destroy(gameObject);
                 return;
@@ -150,14 +203,20 @@ namespace Anathema.Abilities.Bullgryn
                 {
                     caught = target;
                     StartReel(owner.OnHooked(target));
-                    Sfx.Play(Sfx.ChainswordImpact, 0.35f, 0.8f, 0.9f, 0.3f);
+                    Sfx.PlayAt(Sfx.ChainswordImpact, transform.position, 0.35f, 0.8f, 0.9f, 0.3f);
                 }
-                else StartReel(0.2f);
+                else Missed();
                 return;
             }
             transform.position += dir * step;
             remaining -= step;
-            if (remaining <= 0f) StartReel(0.2f);
+            if (remaining <= 0f) Missed();
+        }
+
+        void Missed()
+        {
+            owner.OnMissed();
+            StartReel(0.2f);
         }
 
         void StartReel(float seconds)
@@ -189,7 +248,7 @@ namespace Anathema.Abilities.Bullgryn
             {
                 if (h.transform.IsChildOf(owner.transform)) continue;
                 Health health = h.collider.GetComponentInParent<Health>();
-                if (health != null && (health.IsDead || health.Structure)) continue;
+                if (health != null && (health.IsDead || health.Structure || !owner.Catches(health))) continue;
                 if (h.distance >= bestDistance) continue;
                 bestDistance = h.distance;
                 best = h;
@@ -201,7 +260,7 @@ namespace Anathema.Abilities.Bullgryn
 
         void OnDestroy()
         {
-            if (hookMaterial != null) Destroy(hookMaterial);
+            foreach (Material m in materials) if (m != null) Destroy(m);
             if (chain != null) Destroy(chain.sharedMaterial);
         }
     }

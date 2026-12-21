@@ -62,7 +62,7 @@ namespace Anathema.Abilities.Bullgryn
         {
             Vector3 dir = BullgrynKit.FlatAim(Aim.AimDirection, transform);
             SlashEffect.Spawn(transform.position, dir, range, arcDegrees, 0.2f, BullgrynKit.Steel);
-            Sfx.Play(Sfx.HammerSmash, 0.45f, 1.05f, 1.2f, 0.5f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.45f, 1.05f, 1.2f, 0.5f);
 
             if (IsReplica) return;
             bool hard = UpgradeHasBonebreaker();
@@ -81,7 +81,7 @@ namespace Anathema.Abilities.Bullgryn
                     if (landed && energy != null) energy.Gain(energyPerHit);
                 });
             }
-            if (hits > 0) MeleeSound.Impact(hits);
+            if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
             Anathema.Arena.CasketField.Cone(gameObject, transform.position, dir, range, arcDegrees);
         }
 

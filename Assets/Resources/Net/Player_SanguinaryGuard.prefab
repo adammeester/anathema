@@ -189,7 +189,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.SanguinaryGuard.Chainsword
   cooldown: 0.7
-  damage: 9
+  damage: 12
   range: 2.6
   arcDegrees: 100
   windupDuration: 0.12
@@ -209,6 +209,9 @@ MonoBehaviour:
   arcHealRadius: 6
   arcEnergyPerHit: 10
   arcSpinDegrees: 450
+  arcWhiffRefund: 0.6
+  landingArcWindow: 1
+  landingArcWindup: 0.1
   ascendedCooldown: 0.9
   ascendedChaliceRefund: 0.25
   spineTwist: 35
@@ -229,7 +232,7 @@ MonoBehaviour:
   cooldown: 4
   cost: 12
   heal: 22
-  range: 12
+  range: 14
   projectileSpeed: 20
   projectileRadius: 0.45
   muzzleHeight: 1.4
@@ -238,6 +241,13 @@ MonoBehaviour:
   enemyHitDamage: 1
   bleedPerSecond: 3
   bleedSeconds: 3
+  homingStraight: 2
+  homingLookahead: 6
+  homingRadius: 2
+  homingRamp: 1
+  homingTurnRate: 220
+  selfShield: 18
+  selfShieldSeconds: 5
 --- !u!114 &2817982307309857896
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -382,7 +392,6 @@ MonoBehaviour:
   frontlineBonus: 1.5
   drainDelay: 5
   drainPerSecond: 4
-  fullExposure: 0.1
   perHealthPaid: 1
   spilledPerDamage: 0.5
   spilledRadius: 4

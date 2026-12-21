@@ -110,7 +110,7 @@ namespace Anathema.Abilities.Mandrake
             MoveTo(a1);
             if (!Stealthed.HiddenHere(gameObject)) AbilityFx.Teleport(from, a1, MandrakeKit.Baleflame);
             BeginPhase(Phase.Dash1, dashDuration);
-            MeleeSound.Slash(0.7f, 0.7f, 0.8f);
+            MeleeSound.Slash(0.7f, 0.7f, 0.8f, at: transform.position);
         }
 
         void BeginPhase(Phase next, float seconds)
@@ -145,7 +145,7 @@ namespace Anathema.Abilities.Mandrake
                     {
                         MoveTo(a2);
                         AbilityFx.Teleport(b1, a2, MandrakeKit.Baleflame);
-                        MeleeSound.Slash(0.7f, 0.75f, 0.85f);
+                        MeleeSound.Slash(0.7f, 0.75f, 0.85f, at: transform.position);
                         BeginPhase(Phase.Dash2, dashDuration);
                     }
                     break;
@@ -193,7 +193,7 @@ namespace Anathema.Abilities.Mandrake
                 Hit hit = Hit.Direct(dealt).WithPoison(poisonStacks, poisonDamagePerSecond, poisonDuration);
                 target.Strike(hit, gameObject, landed =>
                 {
-                    if (landed) MeleeSound.Impact(1);
+                    if (landed) MeleeSound.Impact(1, at: transform.position);
                 });
             }
         }

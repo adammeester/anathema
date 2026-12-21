@@ -111,7 +111,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             {
                 // Sanctum: no detonation, the dome goes up at once and the cooldown starts now.
                 ReflectDome.Spawn(gameObject, center, domeRadius, domeDuration, domeSlow, domeColor);
-                GreyKnightSound.ConsecrateBoom();
+                GreyKnightSound.ConsecrateBoom(at: transform.position);
                 if (!IsReplica) StartCooldown();
                 return;
             }
@@ -119,7 +119,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             pending = true;
             // The fuse burns on whatever happens to him: only C and death put it out.
             BeginWindup(delay, Detonate, WindupRules.Uninterruptible);
-            armSound = GreyKnightSound.ConsecrateArm();
+            armSound = GreyKnightSound.ConsecrateArm(at: transform.position);
 
             SetDisc(telegraphDisc, center, radius, GroundOffset);
             SetDisc(fillDisc, center, 0.01f, GroundOffset + 0.01f);
@@ -147,7 +147,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             Hide();
             CleansingFire.Spawn(center, radius, Mathf.Max(rootDuration, fireDuration), fillColor);
             GreyKnightSound.Stop(armSound);
-            GreyKnightSound.ConsecrateBoom();
+            GreyKnightSound.ConsecrateBoom(at: transform.position);
 
             // On another machine this only replays the visuals; the owner applies the damage and the root.
             if (IsReplica) return;

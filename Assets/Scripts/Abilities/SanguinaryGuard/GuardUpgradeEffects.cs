@@ -35,7 +35,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                 haloUsed = true;
                 Barrier.Grant(gameObject, GuardUpgrade.IronHaloShield, GuardUpgrade.IronHaloSeconds, GuardUpgrade.IronHaloShield, gameObject);
                 Hospitaller.HospitallerFx.Burst(transform.position, 1.6f, SanguinaryKit.Gold, 0.5f, 1f);
-                Sfx.Play(Sfx.MagicImpact, 0.35f, 1.1f, 1.2f, 0.6f);
+                Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.35f, 1.1f, 1.2f, 0.6f);
             }
         }
     }

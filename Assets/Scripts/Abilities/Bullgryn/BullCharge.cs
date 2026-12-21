@@ -78,7 +78,7 @@ namespace Anathema.Abilities.Bullgryn
             IsCharging = true;
             caught = false;
             endTime = Time.time + duration;
-            Sfx.Play(Sfx.Fissure, 0.35f, 1.3f, 1.4f, 0.5f);
+            Sfx.PlayAt(Sfx.Fissure, transform.position, 0.35f, 1.3f, 1.4f, 0.5f);
         }
 
         protected override void Cancel()
@@ -137,7 +137,7 @@ namespace Anathema.Abilities.Bullgryn
             {
                 if (!landed) return;
                 if (energy != null) energy.Gain(energyPerHit);
-                MeleeSound.Impact();
+                MeleeSound.Impact(at: transform.position);
                 float reach = slams ? remaining * Mathf.Clamp01(wallDistance / carry) : remaining;
                 StartCoroutine(StunLater(target, Mathf.Max(0f, reach - (Time.time - caughtAt)), slams ? wallStun : dropStun,
                     slams ? impact : target.transform.position, slams));
@@ -151,7 +151,7 @@ namespace Anathema.Abilities.Bullgryn
             Stunned.Apply(target.gameObject, stun); // hands the stun to the server online
             if (!slam) yield break;
             Anathema.Abilities.Psyker.PsykerFx.Ring(new Vector3(at.x, target.transform.position.y, at.z), 0.2f, 1.6f, 0.3f, BullgrynKit.Hazard, 0.3f);
-            Sfx.Play(Sfx.SlamExplosion, 0.5f, 0.8f, 0.9f, 0.6f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.5f, 0.8f, 0.9f, 0.6f);
         }
 
         void LateUpdate()

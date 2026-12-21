@@ -49,7 +49,7 @@ namespace Anathema.Abilities.Sorcerer
             Vector3 b = target.transform.position + Vector3.up * 1.2f;
             Anathema.Abilities.SkitariiRanger.RangerFx.Tracer(a, b, 0.12f, SorcererFx.Warp, 0.3f);
             Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.3f, 2f, 0.4f, SorcererFx.Warp, 0.2f);
-            Sfx.Play(Sfx.ElectricBeam, 0.35f, 0.7f, 0.8f, 0.8f);
+            Sfx.PlayAt(Sfx.ElectricBeam, transform.position, 0.35f, 0.7f, 0.8f, 0.8f);
             // Spoken on every machine; each one picked the same target, so they all choose the same line.
             Voice.Shout(target == Health ? Voice.SorcererUltimateSelf : Voice.SorcererUltimateTarget);
 

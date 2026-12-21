@@ -236,6 +236,9 @@ namespace Anathema.Combat
         public event Action<Health, GameObject> Died;
         // Raised on the victim's machine with the health actually lost (after modifiers/absorbs), for damage-report credit.
         public event Action<float, GameObject> DamageTaken;
+        // Raised on the authority for every victim, with the health actually lost and the source: lets an attacker's
+        // own passive react to the damage it deals where that damage is resolved (the Ork Nob's 'Ard as Nails).
+        public static event Action<Health, float, GameObject> DamageResolved;
 
         void Awake()
         {
@@ -504,6 +507,7 @@ namespace Anathema.Combat
             Current -= dealt;
             RoundDamageTaken += dealt;
             DamageTaken?.Invoke(dealt, source);
+            DamageResolved?.Invoke(this, dealt, source);
             // Only so much damage can ever be healed back; anything beyond that is lost for good (orbs only).
             Recoverable = Structure ? 0f : Mathf.Min(Recoverable + dealt, maxHealth - Current, MaxRecoverable);
             lastDamageTime = Time.time;

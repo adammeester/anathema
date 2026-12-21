@@ -317,6 +317,36 @@ namespace Anathema.Net
                     EX("Shift+R", "Blade Hurl", "Wind back and hurl your sword along your aim. It spins through the air and the first enemy it hits takes damage and is stunned; then it flies back to your hand. Until it returns you are disarmed: no Power Sword and no Exsanguinating Arc. You can still heal, counter, Jump Pack and use the chalice. A miss leaves you empty-handed for a moment.",
                         "Damage 10  |  Stun 1.5s  |  Range 10  |  Wind-up 0.25s  |  Sword back ~0.6s after it lands  |  Shares Crimson Rush's 13s cooldown  |  Costs 50 energy")
                 }
+            },
+            new CharacterInfo
+            {
+                name = "Ork Nob", epithet = "Da Biggest Boy", prefabPath = "Net/Player_OrkNob",
+                role = Role.Melee, accent = new Color(0.45f, 0.85f, 0.2f),
+                blurb = "Ork brawler. Less of a wall than the Bullgryn, more of a fist: he wades in, trades blows, and the more he hits, the less the hits coming back hurt.",
+                footnote = "Hold Shift in game to use EX abilities",
+                passive = P("'Ard as Nails", "Part of every hit you take doesn't land at once: it goes into a Pain pool (the red bar over your health) and ticks into you over the next few seconds; every new hit restarts the clock. Damage you deal with anything shakes Pain off the pool, and Pain you shake off is never taken. Keep hitting and you shrug it off; get kited and it all lands. It isn't healing.",
+                    "20% of damage taken is deferred over 3s  |  Shake off 60% of the damage you deal (100% during WAAAGH!)"),
+                abilities = new[]
+                {
+                    A("LMB", "Big Choppa", "Click or hold to cleave in front of you, forehand then backhand. Every third swing is a Krump: a slower overhead slam that hits harder and shoves. Stop swinging for a moment and the chain starts over.",
+                        "Damage 13  |  Every 0.75s  |  Range 2.6, 110 degrees  |  Krump: Damage 22, range 2.9, 90 degrees, shove 1.2"),
+                    A("RMB", "Kustom Shoota", "Spray a burst of dakka along your aim while you keep lumbering forward, slowed. The slugs scatter: up close most of them land, at range most of them miss.",
+                        "12 slugs x 3 damage over 1s  |  20 degree cone  |  Range 12  |  60% move speed while firing  |  Cooldown 5s"),
+                    A("Space", "'Ere We Go!", "Break into a sprint, steering as normal. The first enemy you run into is bowled over: knocked aside and briefly stunned. You aren't invulnerable while sprinting.",
+                        "+70% move speed for 1.5s  |  Bowl: Damage 12, knocked 2 aside, 0.3s stun  |  Cooldown 9s"),
+                    A("Q", "Klaw Grab", "Reach out and grab the nearest enemy in front of you. You hoist them up (they're stunned, you're planted), then hurl them the way you're aiming. Throw them into a wall for more damage and a stun. A whiff puts the grab on half its cooldown, and you're still planted for the moment. C during the reach cancels it.",
+                        "Reach 1.8, 70 degrees  |  Hold 0.6s  |  Throw 5: Damage 4 + 14  |  Into a wall: +10 and 1s stun  |  Cooldown 10s"),
+                    A("E", "Stikkbomb", "Lob a stick grenade to the cursor. It arcs over walls and bursts, hurting everyone inside and shoving them outward.",
+                        "Damage 18  |  Radius 2.4  |  Range 3-10  |  0.7s flight  |  Cooldown 7s"),
+                    A("R", "Oi! Ova 'Ere!", "Plant your feet and bellow. Every enemy around you is taunted: they walk straight at you and can't attack or use abilities, and hits don't break it. They also take more damage for a few seconds.",
+                        "Radius 4  |  Taunt 0.9s  |  +15% damage taken for 2.5s  |  Damage 4  |  Cooldown 12s"),
+                    A("F", "WAAAGH!", "Costs a full energy bar. Roar (nothing can stop you while you do): for a few seconds you swing faster, every second swing is a Krump, you move faster, and you shake off Pain at the full value of the damage you deal.",
+                        "Lasts 5s  |  +30% attack speed  |  Krump every 2nd swing  |  +20% move speed  |  Costs 100 energy", true),
+                    EX("Shift+Q", "Klaw Krush", "Klaw Grab, but instead of throwing them you crush them in the klaw: a longer hold, and the damage lands at the end. A whiff gives the energy back.",
+                        "Hold 1s  |  Damage 4 + 30  |  Costs 35 energy"),
+                    EX("Shift+E", "Stikkbomb Bundle", "Three stikkbombs in a short line along your aim, landing one after another.",
+                        "3 x Damage 14  |  1.8 apart, 0.2s apart  |  Costs 30 energy")
+                }
             }
         };
 

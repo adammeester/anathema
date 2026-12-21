@@ -114,7 +114,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             trail.sharedMaterial = haloMaterial;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            Sfx.Play(Sfx.PlagueWeaponShot, 0.4f, 0.95f, 1.1f, 0.8f);
+            Sfx.PlayAt(Sfx.PlagueWeaponShot, transform.position, 0.4f, 0.95f, 1.1f, 0.8f);
             var glob = go.AddComponent<Projectile>();
             glob.Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit);
             // Tonic Spit: globs stop on allies and heal them (a replica's glob stops there too, but only looks the part).
@@ -141,7 +141,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             {
                 int popped = rot.Consume();
                 Infestation.BurstEffect.Spawn(target.transform.position, PlagueSurgeonUpgrade.PustuleFlashRadius);
-                Sfx.Play(Sfx.DiseaseBurst, 0.35f, 1.15f, 1.3f, 1.2f);
+                Sfx.PlayAt(Sfx.DiseaseBurst, transform.position, 0.35f, 1.15f, 1.3f, 1.2f);
                 target.Strike(Hit.Direct(popped * PlagueSurgeonUpgrade.PustuleDamagePerStack), gameObject);
                 if (target.IsDead) return;
             }

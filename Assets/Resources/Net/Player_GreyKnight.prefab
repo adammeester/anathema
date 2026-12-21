@@ -188,7 +188,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.BasicAttack
   cooldown: 0.85
   kind: 0
-  damage: 8
+  damage: 11
   range: 14
   projectileSpeed: 26
   projectileRadius: 0.25
@@ -247,7 +247,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.GreyKnightInterceptor.Smite
   cooldown: 4
-  damage: 30
+  damage: 24
   range: 16
   beamRadius: 0.35
   chargeDuration: 0.35
@@ -257,7 +257,7 @@ MonoBehaviour:
   flameDuration: 2
   flameRange: 7
   flameHalfAngle: 20
-  flameTotalDamage: 30
+  flameTotalDamage: 20
   flameBurnPerSecond: 6
   flameBurnSeconds: 4
   beamColor: {r: 0.5, g: 0.8, b: 1, a: 0.95}

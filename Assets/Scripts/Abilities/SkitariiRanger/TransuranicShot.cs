@@ -189,7 +189,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
             RangerPose.For(gameObject).Aim(0.3f, false); // hold the aim through the recoil
             // A fuller charge is a heavier shot: louder and deeper.
-            Sfx.Play(Sfx.Longrifle, Mathf.Lerp(0.45f, 0.65f, t), Mathf.Lerp(0.95f, 0.72f, t), Mathf.Lerp(1f, 0.78f, t));
+            Sfx.PlayAt(Sfx.Longrifle, transform.position, Mathf.Lerp(0.45f, 0.65f, t), Mathf.Lerp(0.95f, 0.72f, t), Mathf.Lerp(1f, 0.78f, t));
 
             float damage = Mathf.Lerp(minDamage, maxDamage, t);
             float root = Mathf.Lerp(minRoot, maxRoot, t);
@@ -231,7 +231,7 @@ namespace Anathema.Abilities.SkitariiRanger
         {
             if (heldVisual != null) Destroy(heldVisual);
             float c = spec.Charge;
-            Sfx.Play(Sfx.Longrifle, Mathf.Lerp(0.45f, 0.65f, c), Mathf.Lerp(0.95f, 0.72f, c), Mathf.Lerp(1f, 0.78f, c));
+            Sfx.PlayAt(Sfx.Longrifle, origin, Mathf.Lerp(0.45f, 0.65f, c), Mathf.Lerp(0.95f, 0.72f, c), Mathf.Lerp(1f, 0.78f, c));
             Hit carried = spec.Carried;
             carried.Damage = spec.Damage;
             float root = 0f; // only for a re-catch of the throw-back: it describes itself with the same root

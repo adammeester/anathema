@@ -83,7 +83,7 @@ namespace Anathema.Abilities.Sorcerer
             stream = new GameObject("Dust Form").AddComponent<SandStream>();
             stream.transform.position = from + Vector3.up;
             Anathema.Abilities.Psyker.PsykerFx.Ring(from + Vector3.up * 0.1f, 1.2f, 0.2f, 0.3f, SorcererFx.Sand, 0.15f);
-            Sfx.Play(Sfx.DiseaseCloud, 0.35f, 1.4f, 1.6f, 0.7f);
+            Sfx.PlayAt(Sfx.DiseaseCloud, transform.position, 0.35f, 1.4f, 1.6f, 0.7f);
         }
 
         protected override void Update()

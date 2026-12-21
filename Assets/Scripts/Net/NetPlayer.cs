@@ -113,6 +113,20 @@ namespace Anathema.Net
         readonly NetworkVariable<float> netRubricDuration = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         readonly NetworkVariable<ulong> netRubricSource = new NetworkVariable<ulong>(0UL, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // The Ork Nob's Pain pool ('Ard as Nails), held where his damage is resolved, so every screen can draw it.
+        readonly NetworkVariable<float> netPain = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        Anathema.Abilities.OrkNob.ArdAsNails pain;
+        bool painLooked;
+
+        Anathema.Abilities.OrkNob.ArdAsNails Pain
+        {
+            get
+            {
+                if (!painLooked) { painLooked = true; pain = GetComponent<Anathema.Abilities.OrkNob.ArdAsNails>(); }
+                return pain;
+            }
+        }
+
         void PublishRubricTimer()
         {
             if (!RubricMark.TryGetTimer(gameObject, out float left, out float total, out GameObject laidBy)) return;
@@ -443,6 +457,7 @@ namespace Anathema.Net
                 int serverFx = ReadServerFx();
                 if (netServerFx.Value != serverFx) netServerFx.Value = serverFx;
                 PublishRubricTimer();
+                if (Pain != null && Mathf.Abs(netPain.Value - Pain.Pool) > 0.25f) netPain.Value = Pain.Pool;
                 if ((netPosition.Value - transform.position).sqrMagnitude > 0.0004f) netPosition.Value = transform.position;
             }
             else
@@ -450,6 +465,7 @@ namespace Anathema.Net
                 health.SyncFromNetwork(netHealth.Value, netRecoverable.Value, netDamageTaken.Value, netHealed.Value);
                 SyncServerFx();
                 FollowRubricTimer();
+                if (Pain != null) Pain.FollowPool(netPain.Value);
             }
 
             if (IsOwner)
@@ -1223,7 +1239,7 @@ namespace Anathema.Net
                 case StatusKind.Knockback: Knockback.Apply(gameObject, direction, a, b); break;
                 case StatusKind.Root: Rooted.Apply(gameObject, a); break;
                 case StatusKind.Bleed: Bleeding.Apply(gameObject, attacker, a, b); break;
-                case StatusKind.Panic: Panicked.Apply(gameObject, attacker, a); break;
+                case StatusKind.Panic: Panicked.Apply(gameObject, attacker, a, b > 0f); break;
                 case StatusKind.Ward: PlagueWard.Apply(gameObject, attacker, a, b); break;
                 case StatusKind.Slow: Slowed.Apply(gameObject, a, b, direction.x > 0f); break;
                 case StatusKind.Burn: Burning.Apply(gameObject, attacker, a, b); break;

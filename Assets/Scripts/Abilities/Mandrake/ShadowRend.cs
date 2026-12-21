@@ -58,7 +58,7 @@ namespace Anathema.Abilities.Mandrake
 
             SlashEffect.Spawn(transform.position, dir, range, arcDegrees, 0.25f, fromStealth ? MandrakeKit.BaleflameBright : MandrakeKit.Baleflame);
             if (fromStealth) SlashEffect.Spawn(transform.position, dir, range * 0.7f, arcDegrees * 0.6f, 0.35f, MandrakeKit.Shadow);
-            MeleeSound.Slash(0.6f, fromStealth ? 0.75f : 0.95f, fromStealth ? 0.85f : 1.05f);
+            MeleeSound.Slash(0.6f, fromStealth ? 0.75f : 0.95f, fromStealth ? 0.85f : 1.05f, at: transform.position);
             if (IsReplica) return;
 
             int hits = 0;
@@ -74,7 +74,7 @@ namespace Anathema.Abilities.Mandrake
                     if (landed && energy != null) energy.Gain(energyPerHit);
                 });
             }
-            if (hits > 0) MeleeSound.Impact(hits);
+            if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
         }
 
         protected override void Cancel()

@@ -10,6 +10,7 @@ using Anathema.Abilities.Psyker;
 using Anathema.Abilities.SkitariiRanger;
 using Anathema.Abilities.Sorcerer;
 using Anathema.Abilities.SanguinaryGuard;
+using Anathema.Abilities.OrkNob;
 using Anathema.Arena;
 using Anathema.CameraRig;
 using Anathema.Combat;
@@ -39,6 +40,8 @@ namespace Anathema.EditorTools
         const string SorcererModelPath = "Assets/Models/Sorcerer.fbx";
         // Built by Art/sanguinary_guard.py; the Grey Knight body stands in if it is missing.
         const string SanguinaryGuardModelPath = "Assets/Models/SanguinaryGuard.fbx";
+        // Built by Art/ork_nob.py; the Grey Knight body stands in if it is missing.
+        const string OrkNobModelPath = "Assets/Models/OrkNob.fbx";
         const string BullgrynShieldModelPath = "Assets/Models/BullgrynShield.fbx"; // planted by Living Wall
         // First model that exists is used for the player.
         static readonly string[] PlayerModelPaths =
@@ -66,7 +69,8 @@ namespace Anathema.EditorTools
             Mandrake,
             Bullgryn,
             Sorcerer,
-            SanguinaryGuard
+            SanguinaryGuard,
+            OrkNob
         }
 
         [MenuItem("Anathema/Rebuild Arena Scene")]
@@ -98,6 +102,9 @@ namespace Anathema.EditorTools
 
         [MenuItem("Anathema/Rebuild Arena Scene (Sanguinary Guard)")]
         static void BuildSanguinaryGuard() => Build(Character.SanguinaryGuard);
+
+        [MenuItem("Anathema/Rebuild Arena Scene (Ork Nob)")]
+        static void BuildOrkNob() => Build(Character.OrkNob);
 
         // The training ground on the Crucible map (breakable floor), in its own scene so Arena.unity stays as it is.
         // Slams that break the floor: the Berserker's R, and the Grey Knight's Q while the Daemonhammer is equipped (F1 panel).
@@ -1750,16 +1757,18 @@ namespace Anathema.EditorTools
             bool sorcerer = character == Character.Sorcerer;
             // The Sanguinary Guard is a Blood Angels marine: a marine-sized body.
             bool guard = character == Character.SanguinaryGuard;
+            // The Ork Nob is a hunched brute (~2.6m model), a little smaller than the Bullgryn.
+            bool nob = character == Character.OrkNob;
             bool small = psyker || ranger || hospitaller || mandrake;
-            controller.height = ranger ? 1.9f : psyker ? 1.8f : hospitaller ? 1.85f : mandrake ? 1.9f : bullgryn ? 2.6f : 2f;
+            controller.height = ranger ? 1.9f : psyker ? 1.8f : hospitaller ? 1.85f : mandrake ? 1.9f : bullgryn ? 2.6f : nob ? 2.4f : 2f;
             // The Bullgryn is the biggest body on the roster (~2.9m model), so he is also the widest target.
-            controller.radius = small ? 0.4f : bullgryn ? 0.6f : 0.5f;
+            controller.radius = small ? 0.4f : bullgryn ? 0.6f : nob ? 0.55f : 0.5f;
             controller.center = new Vector3(0f, controller.height * 0.5f, 0f);
 
-            root.AddComponent<Health>().Configure(character == Character.KhorneBerserker ? 215f : ranger ? 150f : psyker ? 145f : hospitaller ? 160f : mandrake ? 155f : bullgryn ? 240f : sorcerer ? 165f : guard ? 170f : 175f, 1);
-            root.AddComponent<HealthBar>().Configure(ranger ? 2.5f : psyker ? 2.3f : hospitaller ? 2.4f : mandrake ? 2.45f : bullgryn ? 3.2f : sorcerer ? 3.0f : 2.7f);
+            root.AddComponent<Health>().Configure(character == Character.KhorneBerserker ? 215f : ranger ? 150f : psyker ? 145f : hospitaller ? 160f : mandrake ? 155f : bullgryn ? 240f : sorcerer ? 165f : guard ? 170f : nob ? 225f : 175f, 1);
+            root.AddComponent<HealthBar>().Configure(ranger ? 2.5f : psyker ? 2.3f : hospitaller ? 2.4f : mandrake ? 2.45f : bullgryn ? 3.2f : nob ? 3.0f : sorcerer ? 3.0f : 2.7f);
             root.AddComponent<Energy>();
-            root.AddComponent<EnergyBar>().Configure(ranger ? 2.3f : psyker ? 2.1f : hospitaller ? 2.2f : mandrake ? 2.25f : bullgryn ? 3.0f : sorcerer ? 2.8f : 2.5f);
+            root.AddComponent<EnergyBar>().Configure(ranger ? 2.3f : psyker ? 2.1f : hospitaller ? 2.2f : mandrake ? 2.25f : bullgryn ? 3.0f : nob ? 2.8f : sorcerer ? 2.8f : 2.5f);
             root.AddComponent<Respawner>().Configure(3f);
             root.AddComponent<MouseAim>();
             root.AddComponent<PlayerMovement>();
@@ -1871,6 +1880,21 @@ namespace Anathema.EditorTools
                 root.AddComponent<Vitae>();
                 root.AddComponent<RedThirst>();
             }
+            else if (nob)
+            {
+                // Damage bruiser: a three-swing choppa chain ending in the Krump, a spraying shoota, a bowling sprint, a
+                // grab-and-throw (EX: crush), a lobbed stikkbomb (EX: a bundle of three), a taunting bellow and the WAAAGH!
+                // ultimate. 'Ard as Nails (the passive) defers part of the damage he takes; hitting shakes it off.
+                root.AddComponent<BigChoppa>();
+                root.AddComponent<KustomShoota>();
+                root.AddComponent<ErWeGo>();
+                root.AddComponent<KlawGrab>();
+                root.AddComponent<Stikkbomb>();
+                root.AddComponent<OiOvaEre>();
+                root.AddComponent<Waaagh>();
+                root.AddComponent<ArdAsNails>();
+                root.AddComponent<PainBar>();
+            }
             else if (psyker)
             {
                 // Glass-cannon caster: ranged bolts, chain lightning, a discharge that spends Charges, a damage-absorbing
@@ -1909,6 +1933,7 @@ namespace Anathema.EditorTools
                 : bullgryn ? new[] { BullgrynModelPath }.Concat(PlayerModelPaths).ToArray()
                 : sorcerer ? new[] { SorcererModelPath }.Concat(PlayerModelPaths).ToArray()
                 : guard ? new[] { SanguinaryGuardModelPath }.Concat(PlayerModelPaths).ToArray()
+                : nob ? new[] { OrkNobModelPath }.Concat(PlayerModelPaths).ToArray()
                 : PlayerModelPaths;
             foreach (string path in modelPaths)
             {

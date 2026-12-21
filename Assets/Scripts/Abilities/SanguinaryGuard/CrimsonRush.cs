@@ -144,7 +144,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             var jets = JetPackFx.For(gameObject);
             jets.SetThrust(1f, 0.05f);
             jets.Puff(3, 0.7f);
-            MeleeSound.PowerSwing(0.45f);
+            MeleeSound.PowerSwing(0.45f, at: transform.position);
         }
 
         protected override void Cancel()
@@ -198,7 +198,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                 if (energy != null) energy.Gain(energyPerHit);
                 SanguinaryKit.FeedThirst(gameObject, damage);
                 HitMarkerSound.Play();
-                MeleeSound.PowerImpact(0.45f);
+                MeleeSound.PowerImpact(0.45f, at: transform.position);
                 BloodImpact.Play(target.transform.position + Vector3.up, direction, 1.3f);
             });
         }
@@ -220,7 +220,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (lane != null) Destroy(lane);
             throwing = true;
             throwPoseEnd = Time.time + 0.2f;
-            MeleeSound.PowerSwing(0.5f, 0.75f, 0.85f);
+            MeleeSound.PowerSwing(0.5f, 0.75f, 0.85f, at: transform.position);
 
             // Blade of Sanguinius: it ricochets on from whoever it strikes.
             bouncesLeft = GuardUpgrade.Has(gameObject, GuardUpgrade.BladeOfSanguinius) ? GuardUpgrade.RicochetBounces : 0;
@@ -247,7 +247,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         {
             if (this == null || target == null) return;
             HitMarkerSound.Play();
-            MeleeSound.PowerImpact(0.5f);
+            MeleeSound.PowerImpact(0.5f, at: transform.position);
             BloodImpact.Play(target.transform.position + Vector3.up, flightDir, 1.2f);
         }
 
@@ -270,7 +270,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (returning == null)
             {
                 if (TryRicochet()) return;
-                Sfx.Play(Sfx.Impact, 0.2f, 0.8f, 0.9f, 0.4f);
+                Sfx.PlayAt(Sfx.Impact, transform.position, 0.2f, 0.8f, 0.9f, 0.4f);
                 returning = MakeWeapon("Returning Blade").transform;
                 returnFrom = lastThrownAt;
                 returnStart = Time.time;
@@ -288,7 +288,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             float longest = exRange / Mathf.Max(1f, exSpeed) * (1 + GuardUpgrade.RicochetBounces) + ReturnTime + 1.5f;
             if (t >= 1f || Time.time - disarmSince > longest)
             {
-                MeleeSound.PowerImpact(0.3f);
+                MeleeSound.PowerImpact(0.3f, at: transform.position);
                 SetDisarmed(false);
             }
         }
@@ -309,7 +309,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             Vector3 to = SanguinaryKit.Flat(next.transform.position - hit.transform.position);
             if (to.sqrMagnitude < 0.01f) return false;
             Vector3 dir = to.normalized;
-            Sfx.Play(Sfx.Impact, 0.25f, 1.1f, 1.25f, 0.4f);
+            Sfx.PlayAt(Sfx.Impact, transform.position, 0.25f, 1.1f, 1.25f, 0.4f);
             Throw(from + dir * 0.6f, dir, to.magnitude + 1.5f, exDamage * GuardUpgrade.RicochetDamageShare, exStun * GuardUpgrade.RicochetStunShare);
             return true;
         }

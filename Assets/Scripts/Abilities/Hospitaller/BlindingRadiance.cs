@@ -52,7 +52,7 @@ namespace Anathema.Abilities.Hospitaller
 
             HospitallerPose.For(gameObject).Point(transform.position + dir * 3f + Vector3.up * 1.4f, 0.35f);
             HospitallerFx.Burst(transform.position + dir * (range * 0.5f), range * 0.6f, Gold, 0.35f, 1.2f);
-            Sfx.Play(Sfx.MagicAttack3, 0.4f, 1.1f, 1.2f, 0.8f);
+            Sfx.PlayAt(Sfx.MagicAttack3, transform.position, 0.4f, 1.1f, 1.2f, 0.8f);
             if (IsReplica) return;
 
             foreach (Health h in FindObjectsByType<Health>())

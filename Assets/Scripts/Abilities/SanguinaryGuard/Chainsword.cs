@@ -164,7 +164,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                 else
                     telegraph = Bullgryn.BullgrynKit.GroundCircle(transform.position, arcRange, curWindup, SanguinaryKit.Blood);
                 telegraph.transform.SetParent(transform, true);
-                Sfx.Play(Sfx.TeleportCrackle, 0.3f, 0.7f, 0.8f, 0.5f); // the power field surging before the arc
+                Sfx.PlayAt(Sfx.TeleportCrackle, transform.position, 0.3f, 0.7f, 0.8f, 0.5f); // the power field surging before the arc
             }
         }
 
@@ -220,7 +220,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         {
             Vector3 dir = SanguinaryKit.FlatAim(Aim.AimDirection, transform);
             SlashEffect.Spawn(transform.position, dir, SwingRange, SwingDegrees, swingDuration * 2f, SanguinaryKit.Blood);
-            MeleeSound.PowerSwing(0.4f);
+            MeleeSound.PowerSwing(0.4f, at: transform.position);
 
             if (IsReplica) return;
 
@@ -236,7 +236,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                     if (!marked)
                     {
                         marked = true;
-                        MeleeSound.PowerImpact(0.35f);
+                        MeleeSound.PowerImpact(0.35f, at: transform.position);
                     }
                 });
             }
@@ -275,8 +275,8 @@ namespace Anathema.Abilities.SanguinaryGuard
             SlashEffect.Spawn(here, -dir, arcRange * 0.8f, 360f, arcSpinDuration + 0.2f, SanguinaryKit.BrightBlood);
             Psyker.PsykerFx.Ring(here + Vector3.up * 0.1f, 0.4f, arcRange + 0.4f, 0.3f, SanguinaryKit.BrightBlood, 0.25f);
             SanguinaryKit.Mist(here, arcRange * 0.9f, 0.6f);
-            MeleeSound.PowerSwing(0.55f, first ? 0.75f : 0.9f, first ? 0.85f : 1f);
-            if (first) Sfx.Play(Sfx.MagicImpact, 0.4f, 0.55f, 0.65f, 0.8f);
+            MeleeSound.PowerSwing(0.55f, first ? 0.75f : 0.9f, first ? 0.85f : 1f, at: transform.position);
+            if (first) Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 0.55f, 0.65f, 0.8f);
 
             List<Health> targets = Mandrake.MandrakeKit.EnemiesInCone(Health, here, dir, arcRange, 360f);
             ArcHits(targets, here, ArcDamage * share, arcSlow, first, record, dancing);
@@ -294,8 +294,8 @@ namespace Anathema.Abilities.SanguinaryGuard
             SlashEffect.Spawn(here, dir, length * 0.8f, 18f, 0.35f, SanguinaryKit.BrightBlood);
             for (int i = 1; i <= 3; i++) SanguinaryKit.Mist(here + dir * (length * i / 3.5f), 0.7f, 0.45f);
             BloodSplatter.Spawn(here + dir * (length * 0.6f), 1.2f);
-            MeleeSound.PowerSwing(0.6f, 0.6f, 0.7f);
-            Sfx.Play(Sfx.HammerSmash, 0.5f, 0.7f, 0.8f, 0.6f);
+            MeleeSound.PowerSwing(0.6f, 0.6f, 0.7f, at: transform.position);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.5f, 0.7f, 0.8f, 0.6f);
 
             var targets = new List<Health>();
             foreach (Health enemy in Mandrake.MandrakeKit.EnemiesInCone(Health, here, dir, length + half, 360f))
@@ -317,7 +317,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         void ArcHits(List<Health> targets, Vector3 here, float dealt, float slow, bool first, HashSet<Health> record, HashSet<Health> dancing)
         {
             int hits = targets.Count;
-            if (hits > 0) Sfx.Play(Sfx.HammerSmash, 0.45f, 0.8f, 0.9f, 0.6f);
+            if (hits > 0) Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.45f, 0.8f, 0.9f, 0.6f);
 
             if (IsReplica)
             {
@@ -360,7 +360,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                             float back = vitae.TakePaidSinceArc() * arcBloodReturn;
                             if (back > 0f) SanguinaryKit.Heal(gameObject, Health, back, feedsVitae: false);
                         }
-                        MeleeSound.Impact(hits);
+                        MeleeSound.Impact(hits, at: transform.position);
                     }
                     BloodImpact.Play(enemy.transform.position + Vector3.up, SanguinaryKit.Flat(enemy.transform.position - transform.position), 1.2f);
                     // Lifesteal: most of the cut's blood comes back into him...

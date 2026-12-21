@@ -1,0 +1,94 @@
+{
+  "health": 225,
+  "moveSpeed": 5.0,
+  "maxEnergy": 100,
+  "abilities": {
+    "BigChoppa": {
+      "cooldown": 0.75,
+      "damage": 13,
+      "range": 2.6,
+      "arcDegrees": 110,
+      "windupDuration": 0.15,
+      "energyPerHit": 6,
+      "krumpDamage": 22,
+      "krumpRange": 2.9,
+      "krumpArcDegrees": 90,
+      "krumpWindup": 0.3,
+      "krumpShove": 1.2,
+      "krumpEnergyPerHit": 10,
+      "comboWindow": 1.2,
+      "chainLength": 3,
+      "waaaghChainLength": 2
+    },
+    "KustomShoota": {
+      "cooldown": 5,
+      "channelDuration": 1,
+      "bullets": 12,
+      "spreadDegrees": 20,
+      "range": 12,
+      "damage": 3,
+      "projectileSpeed": 30,
+      "energyPerHit": 2,
+      "moveSpeedScale": 0.6
+    },
+    "ErWeGo": {
+      "cooldown": 9,
+      "duration": 1.5,
+      "speedBonus": 0.7,
+      "bowlDamage": 12,
+      "bowlDistance": 2,
+      "bowlStun": 0.3,
+      "energyPerHit": 8
+    },
+    "KlawGrab": {
+      "cooldown": 10,
+      "windup": 0.2,
+      "range": 6,
+      "speed": 26,
+      "hookRadius": 0.5,
+      "grabDamage": 10,
+      "stopDistance": 1.6,
+      "haulSpeed": 18,
+      "snareSeconds": 1.2,
+      "snare": 0.7,
+      "missCooldownScale": 0.5,
+      "energyPerHit": 10,
+      "exEnergyCost": 35,
+      "krushHold": 1,
+      "krushDamage": 30
+    },
+    "Stikkbomb": {
+      "cooldown": 7,
+      "windup": 0.25,
+      "minRange": 3,
+      "maxRange": 10,
+      "flightTime": 0.7,
+      "radius": 2.4,
+      "damage": 18,
+      "shove": 1,
+      "energyPerHit": 6,
+      "exEnergyCost": 30,
+      "exCount": 3,
+      "exSpacing": 1.8,
+      "exDelay": 0.2,
+      "exDamage": 14
+    },
+    "OiOvaEre": {
+      "cooldown": 12,
+      "windup": 0.3,
+      "radius": 4,
+      "damage": 4,
+      "tauntSeconds": 0.9,
+      "exposed": 0.15,
+      "exposedSeconds": 2.5,
+      "energyPerHit": 5
+    },
+    "Waaagh": {
+      "energyCost": 100,
+      "windup": 0.5,
+      "duration": 5,
+      "attackSpeedBonus": 0.3,
+      "moveSpeedBonus": 0.2
+    }
+  }
+}

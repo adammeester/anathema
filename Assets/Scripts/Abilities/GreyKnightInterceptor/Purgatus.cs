@@ -123,7 +123,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             telegraphDisc.gameObject.SetActive(true);
             chargeDisc.gameObject.SetActive(true);
             channelFire = PsychicFireRing.CreateChannel();
-            channelSound = GreyKnightSound.FireChannel();
+            channelSound = GreyKnightSound.FireChannel(at: transform.position);
         }
 
         void EndChannelFire()
@@ -157,7 +157,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             EndChannelFire();
             PsychicFireRing.Spawn(center, radius, expandDuration);
             Voice.Say(Voice.GreyKnightUltimate); // spoken as the wave is loosed: the channel before it can still be cancelled
-            GreyKnightSound.FireRelease();
+            GreyKnightSound.FireRelease(at: transform.position);
             StartCooldown();
         }
 
@@ -189,7 +189,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 Hit wave = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(damage).AsAoe()
                     .WithKnockback(away, knockbackDistance, knockbackDuration)
                     .WithSilence(silenceDuration));
-                target.Strike(wave, gameObject, landed => { if (landed) GreyKnightSound.Impact(); });
+                target.Strike(wave, gameObject, landed => { if (landed) GreyKnightSound.Impact(at: transform.position); });
             }
 
             if (t >= 1f) EndWave();

@@ -116,7 +116,7 @@ namespace Anathema.Abilities.Hospitaller
             Vector3 spot = transform.position + offset;
 
             HospitallerPose.For(gameObject).Raise(0.45f);
-            Sfx.Play(Sfx.MagicAttack2, 0.35f, 1.15f, 1.3f, 0.8f);
+            Sfx.PlayAt(Sfx.MagicAttack2, transform.position, 0.35f, 1.15f, 1.3f, 0.8f);
             Pulse.Spawn(this, spot, IsReplica);
         }
 
@@ -257,7 +257,7 @@ namespace Anathema.Abilities.Hospitaller
                         discMaterial.color = new Color(1f, 0.9f, 0.55f, 0.15f);
                     }
                     flash.gameObject.SetActive(true);
-                    Sfx.Play(Sfx.MagicImpact, 0.4f, 1.2f, 1.35f, 0.8f);
+                    Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 1.2f, 1.35f, 0.8f);
                     if (!visualOnly && owner != null) owner.Resolve(transform.position, 1f, free);
                 }
 
@@ -269,7 +269,7 @@ namespace Anathema.Abilities.Hospitaller
                     echoed = true;
                     lastFlash = Time.time;
                     flash.gameObject.SetActive(true);
-                    Sfx.Play(Sfx.MagicImpact, 0.3f, 1.3f, 1.45f, 0.6f);
+                    Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.3f, 1.3f, 1.45f, 0.6f);
                     if (!visualOnly && owner != null) owner.Resolve(transform.position, HospitallerUpgrade.LingeringScale, free);
                 }
 

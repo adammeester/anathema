@@ -307,8 +307,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             bool fire = Purifier(gameObject);
             int hits = Replica ? 0 : ArcHits(SweepRange, SweepArc, SweepDamage, 0f, 0f, SweepEnergy);
             SlashEffect.Spawn(transform.position, aim.AimDirection, SweepRange, SweepArc, SweepStrike * 2f + 0.1f, fire ? FireSlashColor : SlashColor);
-            GreyKnightSound.Swing(false, hits > 0 || Replica);
-            if (hits > 0) Sfx.Play(Sfx.HammerSmash, Mathf.Min(0.4f + 0.05f * hits, 0.55f), 0.95f, 1.08f, 1.2f);
+            GreyKnightSound.Swing(false, hits > 0 || Replica, at: transform.position);
+            if (hits > 0) Sfx.PlayAt(Sfx.HammerSmash, transform.position, Mathf.Min(0.4f + 0.05f * hits, 0.55f), 0.95f, 1.08f, 1.2f);
         }
 
         void HammerSlam(float damageScale)
@@ -341,8 +341,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             }
 
             BlastFx.Spawn(centre, SlamRadius, fire, true);
-            Sfx.Play(Sfx.HammerSmash, 0.55f, 0.82f, 0.92f);
-            Sfx.Play(Sfx.SlamExplosion, 0.5f, 0.95f, 1.05f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.55f, 0.82f, 0.92f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.5f, 0.95f, 1.05f);
             if (fire) GroundFire(centre, GreyKnightUpgrade.GroundFireRadius * 1.3f);
         }
 
@@ -373,9 +373,9 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 if (energy != null && hits > 0) energy.Gain(ShellEnergy * hits);
             }, damageScale, radiusScale, panicSeconds);
             kick = 1f;
-            // The Overcharged Round is a bigger shell: deeper and louder.
+            // The Overcharged Round is a bigger shell: deeper and louder. Heard from where it's fired, so it fades across the arena.
             bool big = radiusScale > 1f;
-            Sfx.Play(Sfx.PsycannonShot, big ? 0.6f : 0.45f, big ? 0.78f : 0.96f, big ? 0.86f : 1.06f, big ? 0f : 1.2f);
+            Sfx.PlayAt(Sfx.PsycannonShot, origin, big ? 0.42f : 0.3f, big ? 0.78f : 0.96f, big ? 0.86f : 1.06f, big ? 2.5f : 1.0f);
         }
 
         // ================================================================================================================

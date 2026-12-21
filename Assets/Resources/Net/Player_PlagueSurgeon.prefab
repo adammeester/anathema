@@ -187,8 +187,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.PlagueSurgeon.PlagueSpit
   cooldown: 0.7
-  damage: 5
-  rotDamagePerSecond: 2
+  damage: 6
+  rotDamagePerSecond: 2.5
   range: 13
   projectileSpeed: 22
   projectileRadius: 0.3

@@ -247,12 +247,12 @@ namespace Anathema.Arena
             Vector3 centre = sum / count;
             if (frozenWater)
             {
-                Sfx.Play(Sfx.Impact, 0.45f, 1.25f, 1.4f);
-                Sfx.Play(Sfx.Fissure, 0.25f, 1.5f, 1.7f, 0.9f); // the ice cracking
+                Sfx.PlayAt(Sfx.Impact, centre, 0.45f, 1.25f, 1.4f);
+                Sfx.PlayAt(Sfx.Fissure, centre, 0.25f, 1.5f, 1.7f, 0.9f); // the ice cracking
                 return;
             }
             AddLight(centre);
-            Sfx.Play(Sfx.Fissure, 0.35f, 0.8f, 0.9f, 1.2f);
+            Sfx.PlayAt(Sfx.Fissure, centre, 0.35f, 0.8f, 0.9f, 1.2f);
         }
 
         // Back to a whole floor (round start, rematch, offline T).

@@ -111,7 +111,7 @@ namespace Anathema.Abilities.Psyker
             float blast = radius * 0.7f;
             PsykerFx.Ring(center, 0.3f, blast, 0.3f, Color.white, 0.35f);
             PsykerFx.Ring(center, 0.3f, blast * 1.2f, 0.4f, Violet, 0.2f);
-            Sfx.Play(Sfx.MagicImpact, 0.5f, 0.78f, 0.88f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.5f, 0.78f, 0.88f);
             // The collapse breaks the floor under it, like a ground slam (owner's copy only; the server syncs the plates).
             if (pulls) Anathema.Arena.DestructibleFloor.Crack(owner, center, center, Mathf.Min(blast, 4f));
 

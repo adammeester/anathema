@@ -68,7 +68,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         public void Empower(float duration)
         {
             empoweredUntil = Time.time + duration;
-            GreyKnightSound.Empower();
+            GreyKnightSound.Empower(at: transform.position);
             if (psychicEffect != null && Halberd) psychicEffect.SetActive(true); // no halberd, no glowing blade
         }
 
@@ -192,8 +192,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 cooldownPending = true;
                 bool empowered = swingEmpowered;
                 int hits = DealDamage(empowered ? empoweredDamageMultiplier : 1f, empowered ? empoweredRangeBonus : 0f);
-                GreyKnightSound.Swing(empowered, hits > 0 || IsReplica);
-                MeleeSound.Impact(hits);
+                GreyKnightSound.Swing(empowered, hits > 0 || IsReplica, at: transform.position);
+                MeleeSound.Impact(hits, at: transform.position);
                 bool purifier = GreyKnightUpgrade.HasPurifier(gameObject);
                 float reach = range + (empowered ? empoweredRangeBonus : 0f);
                 SlashEffect.Spawn(transform.position, Aim.AimDirection, reach,

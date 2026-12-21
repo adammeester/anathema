@@ -7,6 +7,7 @@ using Anathema.Abilities.GreyKnightInterceptor;
 using Anathema.Abilities.Hospitaller;
 using Anathema.Abilities.KhorneBerserker;
 using Anathema.Abilities.Mandrake;
+using Anathema.Abilities.OrkNob;
 using Anathema.Abilities.PlagueSurgeon;
 using Anathema.Abilities.Psyker;
 using Anathema.Abilities.SkitariiRanger;
@@ -53,6 +54,7 @@ namespace Anathema.Player
             if (player.GetComponent<SlabMaul>() != null) return "Bullgryn";
             if (player.GetComponent<SandsOfProspero>() != null) return "Sorcerer";
             if (player.GetComponent<Chainsword>() != null) return "SanguinaryGuard";
+            if (player.GetComponent<BigChoppa>() != null) return "OrkNob";
             return null;
         }
 

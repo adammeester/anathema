@@ -58,7 +58,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         protected override void OnWindupStart()
         {
             JetPackFx.For(gameObject).SetThrust(0.45f, spoolDuration);
-            Sfx.Play(Sfx.Flamethrower, 0.2f, 0.7f, 0.8f, spoolDuration + 0.05f);
+            Sfx.PlayAt(Sfx.Flamethrower, transform.position, 0.2f, 0.7f, 0.8f, spoolDuration + 0.05f);
         }
 
         // Spool-up cancelled: the engines die with a cough of smoke.
@@ -106,7 +106,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             var jets = JetPackFx.For(gameObject);
             jets.SetThrust(1f, 0.08f);
             jets.Puff(6, 0.9f);
-            Sfx.Play(Sfx.Flamethrower, 0.4f, 1.1f, 1.2f, flightDuration + 0.1f);
+            Sfx.PlayAt(Sfx.Flamethrower, transform.position, 0.4f, 1.1f, 1.2f, flightDuration + 0.1f);
             Psyker.PsykerFx.Ring(origin + Vector3.up * 0.1f, 0.3f, 1.8f, 0.3f, JetBlue, 0.18f);
         }
 
@@ -167,8 +167,8 @@ namespace Anathema.Abilities.SanguinaryGuard
             Psyker.PsykerFx.Ring(here + Vector3.up * 0.1f, 0.3f, landingRadius, 0.3f, SanguinaryKit.Gold, 0.22f);
             SanguinaryKit.Mist(here, landingRadius * 0.7f, 0.45f);
             ImpactCracks.Spawn(here, landingRadius, crackSeconds);
-            Sfx.Play(Sfx.SlamExplosion, 0.45f, 0.95f, 1.05f, 0.7f);
-            Sfx.Play(Sfx.HammerSmash, 0.35f, 0.7f, 0.8f, 0.5f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.45f, 0.95f, 1.05f, 0.7f);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.35f, 0.7f, 0.8f, 0.5f);
             // He lands braced: a gold shimmer and a short damage reduction.
             Hospitaller.HospitallerFx.Burst(here, 1.4f, SanguinaryKit.Gold, 0.4f, landingArmorSeconds);
             if (IsReplica) return;

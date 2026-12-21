@@ -37,6 +37,8 @@ namespace Anathema.Combat
             new HitRider { Kind = (int)NetPlayer.StatusKind.Silence, A = seconds, B = interrupt ? 1f : 0f };
         // Panic runs from the attacker, so it needs the hit's source.
         public static HitRider Panic(float seconds) => new HitRider { Kind = (int)NetPlayer.StatusKind.Panic, A = seconds };
+        // Taunt: a panic that walks toward the source instead (see Panicked), and holds through hits.
+        public static HitRider Taunt(float seconds) => new HitRider { Kind = (int)NetPlayer.StatusKind.Panic, A = seconds, B = 1f };
         // Burning damage is credited to the hit's source.
         public static HitRider Burn(float damagePerSecond, float seconds) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Burn, A = damagePerSecond, B = seconds };
@@ -106,6 +108,7 @@ namespace Anathema.Combat
         public Hit WithRoot(float seconds) => With(HitRider.Root(seconds));
         public Hit WithSilence(float seconds, bool interrupt = false) => With(HitRider.Silence(seconds, interrupt));
         public Hit WithPanic(float seconds) => With(HitRider.Panic(seconds));
+        public Hit WithTaunt(float seconds) => With(HitRider.Taunt(seconds));
         public Hit WithBurn(float damagePerSecond, float seconds) => With(HitRider.Burn(damagePerSecond, seconds));
         public Hit WithBleed(float damagePerSecond, float seconds) => With(HitRider.Bleed(damagePerSecond, seconds));
         public Hit WithBalefire(float damagePerSecond, float seconds) => With(HitRider.Balefire(damagePerSecond, seconds));
@@ -149,7 +152,7 @@ namespace Anathema.Combat
                 case NetPlayer.StatusKind.Knockback: Knockback.Apply(victim, r.Direction, r.A, r.B); break;
                 case NetPlayer.StatusKind.Root: Rooted.Apply(victim, r.A); break;
                 case NetPlayer.StatusKind.Silence: Silenced.Apply(victim, r.A, r.B > 0f); break;
-                case NetPlayer.StatusKind.Panic: Panicked.Apply(victim, attacker, r.A); break;
+                case NetPlayer.StatusKind.Panic: Panicked.Apply(victim, attacker, r.A, r.B > 0f); break;
                 case NetPlayer.StatusKind.Burn: Burning.Apply(victim, attacker, r.A, r.B); break;
                 case NetPlayer.StatusKind.Bleed: Bleeding.Apply(victim, attacker, r.A, r.B); break;
                 case NetPlayer.StatusKind.Balefire: Balefire.Apply(victim, attacker, r.A, r.B); break;

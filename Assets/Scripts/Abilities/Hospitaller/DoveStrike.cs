@@ -107,7 +107,7 @@ namespace Anathema.Abilities.Hospitaller
 
             List<Health> targets = TetheredEnemies();
             HospitallerDoves doves = HospitallerDoves.Ensure(gameObject);
-            Sfx.Play(Sfx.MagicAttack1, 0.3f, golden ? 1.05f : 1.3f, golden ? 1.15f : 1.45f, 0.5f);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.3f, golden ? 1.05f : 1.3f, golden ? 1.15f : 1.45f, 0.5f);
 
             if (targets.Count == 0)
             {
@@ -354,7 +354,7 @@ namespace Anathema.Abilities.Hospitaller
             {
                 HospitallerFx.Burst(victim.transform.position, 0.9f,
                     golden ? new Color(1f, 0.8f, 0.3f, 0.9f) : new Color(1f, 1f, 0.9f, 0.9f), 0.3f, 0.8f);
-                Sfx.Play(Sfx.MagicImpact, 0.3f, 1.3f, 1.5f, 0.5f);
+                Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.3f, 1.3f, 1.5f, 0.5f);
                 if (!visualOnly) owner.OnArrive(victim, golden);
                 Finish();
             }

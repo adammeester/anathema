@@ -39,7 +39,7 @@ namespace Anathema.Combat
             // Panicked dummies run off; the patrol path is re-anchored where they stop so they resume from there.
             if (Panicked.TryGetFleeDirection(gameObject, out Vector3 flee))
             {
-                transform.position += flee * (current * Time.deltaTime);
+                transform.position += flee * (current * Panicked.MoveScale(gameObject) * Time.deltaTime);
                 origin = transform.position - direction * (distance - Mathf.Abs(travelled - distance));
                 return;
             }

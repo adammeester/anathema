@@ -33,7 +33,7 @@ namespace Anathema.Combat
             var impact = go.AddComponent<BloodImpact>();
             impact.Init(direction, intensity);
 
-            if (!silent) PlaySound(intensity, squelchy);
+            if (!silent) PlaySound(intensity * Sfx.Level(point), squelchy);
         }
 
         void Init(Vector3 direction, float intensity)

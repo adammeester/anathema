@@ -118,7 +118,7 @@ namespace Anathema.Abilities.Psyker
 
             // The stun rides on the bolt's hit, so a countered bolt stuns nobody.
             // A heavier cast than the Warp Bolt: the same recordings, deeper and louder.
-            Sfx.Play(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2, Sfx.MagicAttack3), 0.45f, 0.78f, 0.86f);
+            Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2, Sfx.MagicAttack3), transform.position, 0.45f, 0.78f, 0.86f);
             go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
                 .WithRiders(Hit.Direct(0f).WithStun(stunDuration));
         }
@@ -127,7 +127,7 @@ namespace Anathema.Abilities.Psyker
         void OnHit(Health target)
         {
             HitMarkerSound.Play();
-            Sfx.Play(Sfx.MagicImpact, 0.45f, 0.9f, 1f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.45f, 0.9f, 1f);
             if (energy != null) energy.Gain(energyPerHit);
         }
 

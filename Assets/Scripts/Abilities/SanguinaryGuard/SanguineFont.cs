@@ -46,7 +46,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             pool = Disc(poolMaterial, radius * 2f, 0.005f);
             sheen = Disc(sheenMaterial, radius * 1.3f, 0.007f);
             Psyker.PsykerFx.Ring(transform.position, 0.3f, radius, 0.3f, SanguinaryKit.Blood, 0.2f);
-            Sfx.Play(Sfx.MagicImpact, 0.3f, 0.6f, 0.7f, 0.5f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.3f, 0.6f, 0.7f, 0.5f);
         }
 
         Transform Disc(Material material, float size, float thickness)

@@ -376,7 +376,7 @@ namespace Anathema.Combat
                 }
                 else
                 {
-                    Sfx.Play(Sfx.Impact, 0.25f, 0.9f, 1.15f, 0.6f); // spent against a wall or pillar
+                    Sfx.PlayAt(Sfx.Impact, transform.position, 0.25f, 0.9f, 1.15f, 0.6f); // spent against a wall or pillar
                 }
                 Finish();
                 return;

@@ -187,7 +187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.KhorneBerserker.AxeChop
   cooldown: 0.75
-  damage: 9
+  damage: 13
   range: 2.4
   arcDegrees: 100
   windupDuration: 0.1
@@ -195,7 +195,7 @@ MonoBehaviour:
   recoverDuration: 0.3
   energyPerHit: 8
   slashColor: {r: 1, g: 0.25, b: 0.15, a: 0.8}
-  heavyDamage: 16
+  heavyDamage: 22
   heavyRange: 3.5
   heavyArcDegrees: 150
   heavyWindupDuration: 0.22
@@ -206,7 +206,7 @@ MonoBehaviour:
   heavyBleedDuration: 3
   heavySpineTwist: 42
   heavyArmRaise: 85
-  eviscDamage: 30
+  eviscDamage: 38
   eviscRange: 2.8
   eviscArcDegrees: 70
   eviscWindupDuration: 0.55

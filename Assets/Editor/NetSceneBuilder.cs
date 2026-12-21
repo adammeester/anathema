@@ -35,13 +35,14 @@ namespace Anathema.EditorTools
         const string BullgrynPrefab = PrefabDir + "/Player_Bullgryn.prefab";
         const string SorcererPrefab = PrefabDir + "/Player_Sorcerer.prefab";
         const string SanguinaryGuardPrefab = PrefabDir + "/Player_SanguinaryGuard.prefab";
+        const string OrkNobPrefab = PrefabDir + "/Player_OrkNob.prefab";
 
         static NetSceneBuilder()
         {
             EditorApplication.delayCall += () =>
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
-                bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(GreyKnightPrefab) || !File.Exists(BerserkerPrefab) || !File.Exists(PlagueSurgeonPrefab) || !File.Exists(PsykerPrefab) || !File.Exists(SkitariiRangerPrefab) || !File.Exists(HospitallerPrefab) || !File.Exists(MandrakePrefab) || !File.Exists(BullgrynPrefab) || !File.Exists(SorcererPrefab) || !File.Exists(SanguinaryGuardPrefab);
+                bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(GreyKnightPrefab) || !File.Exists(BerserkerPrefab) || !File.Exists(PlagueSurgeonPrefab) || !File.Exists(PsykerPrefab) || !File.Exists(SkitariiRangerPrefab) || !File.Exists(HospitallerPrefab) || !File.Exists(MandrakePrefab) || !File.Exists(BullgrynPrefab) || !File.Exists(SorcererPrefab) || !File.Exists(SanguinaryGuardPrefab) || !File.Exists(OrkNobPrefab);
                 if (missing && File.Exists("Assets/Models/GreyKnight.fbx")) BuildAll();
             };
         }
@@ -65,6 +66,7 @@ namespace Anathema.EditorTools
             BuildPlayerPrefab(ArenaSceneBuilder.Character.Bullgryn, BullgrynPrefab);
             BuildPlayerPrefab(ArenaSceneBuilder.Character.Sorcerer, SorcererPrefab);
             BuildPlayerPrefab(ArenaSceneBuilder.Character.SanguinaryGuard, SanguinaryGuardPrefab);
+            BuildPlayerPrefab(ArenaSceneBuilder.Character.OrkNob, OrkNobPrefab);
             BuildVersusScene(VersusPath, ArenaSceneBuilder.MapColosseum);
             BuildVersusScene(ShrinePath, ArenaSceneBuilder.MapShrine);
             BuildVersusScene(CruciblePath, ArenaSceneBuilder.MapCrucible);

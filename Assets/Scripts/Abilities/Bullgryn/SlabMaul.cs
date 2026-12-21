@@ -182,7 +182,7 @@ namespace Anathema.Abilities.Bullgryn
             bool heavyLook = empowered || (IsReplica ? HaymakerGlowing : haymaker);
 
             SlashEffect.Spawn(transform.position, dir, reach, Mathf.Min(arc, 359f), swingDuration * 2f, heavyLook ? BullgrynKit.Hazard : BullgrynKit.Power);
-            MeleeSound.Swing(false, 0.45f, 0.7f, 0.8f);
+            MeleeSound.Swing(false, 0.45f, 0.7f, 0.8f, at: transform.position);
 
             int hits = 0;
             if (!IsReplica)
@@ -231,13 +231,13 @@ namespace Anathema.Abilities.Bullgryn
 
             if (hits > 0 || IsReplica)
             {
-                Sfx.Play(Sfx.HammerSmash, empowered ? 0.6f : 0.4f, empowered ? 0.75f : 0.95f, empowered ? 0.85f : 1.1f, 0.6f);
-                if (hits > 0) MeleeSound.Impact(hits);
+                Sfx.PlayAt(Sfx.HammerSmash, transform.position, empowered ? 0.6f : 0.4f, empowered ? 0.75f : 0.95f, empowered ? 0.85f : 1.1f, 0.6f);
+                if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
             }
             if (pound)
             {
                 Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.4f, reach, 0.35f, BullgrynKit.Hazard, 0.3f);
-                Sfx.Play(Sfx.SlamExplosion, 0.55f, 0.7f, 0.8f, 0.7f);
+                Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.55f, 0.7f, 0.8f, 0.7f);
             }
             else if (empowered) Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + dir * reach * 0.6f, 0.3f, 1.8f, 0.3f, BullgrynKit.Hazard, 0.2f);
         }
@@ -249,7 +249,7 @@ namespace Anathema.Abilities.Bullgryn
             if (target == null || target.IsDead) yield break;
             Stunned.Apply(target.gameObject, BullgrynUpgrade.HaymakerPinStun);
             Anathema.Abilities.Psyker.PsykerFx.Ring(new Vector3(impact.x, target.transform.position.y, impact.z), 0.2f, 1.4f, 0.3f, BullgrynKit.Hazard, 0.25f);
-            Sfx.Play(Sfx.SlamExplosion, 0.45f, 0.8f, 0.9f, 0.5f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.45f, 0.8f, 0.9f, 0.5f);
         }
 
         void Fire()
@@ -258,14 +258,14 @@ namespace Anathema.Abilities.Bullgryn
             bool krak = empowered;
             float radius = krak ? krakRadius : blastRadius;
             bool owner = !IsReplica;
-            Sfx.Play(Sfx.HeavyBolterShot, 0.4f, 0.55f, 0.65f, 0.4f);
+            Sfx.PlayAt(Sfx.HeavyBolterShot, transform.position, 0.4f, 0.55f, 0.65f, 0.4f);
             GrenadeShell.Launch(muzzle, target, flightTime, krak, () => Burst(target, radius, krak, owner));
         }
 
         void Burst(Vector3 centre, float radius, bool krak, bool owner)
         {
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.2f, radius, 0.3f, krak ? BullgrynKit.Hazard : new Color(1f, 0.55f, 0.2f, 0.9f), 0.25f);
-            Sfx.Play(Sfx.SlamExplosion, krak ? 0.55f : 0.4f, krak ? 0.8f : 1f, krak ? 0.9f : 1.15f, 0.8f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, krak ? 0.55f : 0.4f, krak ? 0.8f : 1f, krak ? 0.9f : 1.15f, 0.8f);
             if (!owner || this == null || Health == null) return;
 
             bool marked = false;

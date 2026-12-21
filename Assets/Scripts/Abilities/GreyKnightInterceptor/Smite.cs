@@ -131,7 +131,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 Fire(start, end);
             }, WindupRules.Uninterruptible);
             telegraph.enabled = true;
-            chargeSound = GreyKnightSound.SmiteCharge();
+            chargeSound = GreyKnightSound.SmiteCharge(at: transform.position);
         }
 
         protected override void Cancel()
@@ -235,8 +235,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
             BeamEffect.Spawn(start, end, beamRadius * 2f, hitPoints, GreyKnightUpgrade.HasPurifier(gameObject));
             GreyKnightSound.Stop(chargeSound);
-            GreyKnightSound.SmiteFire();
-            GreyKnightSound.PsychicImpact(hitPoints.Count);
+            GreyKnightSound.SmiteFire(at: transform.position);
+            GreyKnightSound.PsychicImpact(hitPoints.Count, at: transform.position);
             StartCooldown();
         }
 

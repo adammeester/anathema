@@ -175,8 +175,8 @@ namespace Anathema.Combat
                     puffDelay[i] = Random.Range(0.05f, 0.2f);
                 }
 
-                Sfx.Play(Sfx.DiseaseBurst, 0.55f, 1.1f, 1.3f, 1f);
-                Sfx.Play(Sfx.SlamExplosion, 0.3f, 1.4f, 1.6f, 0.5f);
+                Sfx.PlayAt(Sfx.DiseaseBurst, transform.position, 0.55f, 1.1f, 1.3f, 1f);
+                Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.3f, 1.4f, 1.6f, 0.5f);
             }
 
             Transform Part(string partName, Material material, Vector3 localPosition)

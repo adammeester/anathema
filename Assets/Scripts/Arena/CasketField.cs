@@ -390,7 +390,7 @@ namespace Anathema.Arena
             CasketCarried.Apply(go, dir, shove, seconds);
             SetEnd(index, Flat(casket.Position) + dir * carry);
             run.resolveAt = Time.time + seconds + Grace;
-            Sfx.Play(Sfx.MeleeImpact, 0.5f, 0.8f, 0.9f);
+            Sfx.PlayAt(Sfx.MeleeImpact, go.transform.position, 0.5f, 0.8f, 0.9f);
         }
 
         // How far `victim` can be carried along `dir` before solid scenery (not characters) stops them.

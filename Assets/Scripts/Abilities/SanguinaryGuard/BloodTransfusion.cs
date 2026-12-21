@@ -108,7 +108,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             gather.transform.localScale = Vector3.zero;
             SanguinaryKit.Mist(transform.position + Vector3.up, 0.5f, windup);
-            Sfx.Play(Sfx.MagicAttack1, 0.2f, 0.55f, 0.65f, windup);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.2f, 0.55f, 0.65f, windup);
         }
 
         protected override void OnWindupCancel()
@@ -147,7 +147,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             origin += dir * muzzleForward;
 
             SanguinaryKit.Mist(transform.position, 0.8f, 0.35f);
-            Sfx.Play(Sfx.MagicAttack1, 0.3f, 0.8f, 0.9f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.3f, 0.8f, 0.9f, 0.6f);
             if (!IsReplica) SanguinaryKit.Pay(Health, cost);
 
             if (boltMaterial == null) boltMaterial = VisualUtil.UnlitMaterial(SanguinaryKit.BrightBlood);
@@ -235,7 +235,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (to.magnitude > GuardUpgrade.FontRange) to = to.normalized * GuardUpgrade.FontRange;
             Vector3 at = transform.position + to;
             SanguinaryKit.Mist(transform.position, 0.8f, 0.35f);
-            Sfx.Play(Sfx.MagicAttack1, 0.3f, 0.7f, 0.8f, 0.6f);
+            Sfx.PlayAt(Sfx.MagicAttack1, transform.position, 0.3f, 0.7f, 0.8f, 0.6f);
             if (!IsReplica) SanguinaryKit.Pay(Health, GuardUpgrade.FontCost);
             bool well = GuardUpgrade.Has(gameObject, GuardUpgrade.Wellspring);
             SanguineFont.Pour(at, Health, !IsReplica, well ? GuardUpgrade.WellspringSeconds : GuardUpgrade.FontSeconds,

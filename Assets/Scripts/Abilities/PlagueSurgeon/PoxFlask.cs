@@ -59,7 +59,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             if (to.magnitude > range) to = to.normalized * range;
             Vector3 landing = new Vector3(from.x + to.x, from.y, from.z + to.z);
 
-            Sfx.Play(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2), 0.3f, 0.7f, 0.8f);
+            Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2), transform.position, 0.3f, 0.7f, 0.8f);
             Flask.Launch(this, from + Vector3.up * muzzleHeight, landing);
         }
 
@@ -67,7 +67,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         void Shatter(Vector3 at)
         {
             Infestation.BurstEffect.Spawn(at, splashRadius);
-            Sfx.Play(Sfx.DiseaseBurst, 0.4f, 1.1f, 1.25f, 1.2f);
+            Sfx.PlayAt(Sfx.DiseaseBurst, transform.position, 0.4f, 1.1f, 1.25f, 1.2f);
             if (IsReplica || Health == null || Health.IsDead) return;
 
             PlagueSpit spit = GetComponent<PlagueSpit>();

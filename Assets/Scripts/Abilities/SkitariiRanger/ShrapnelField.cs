@@ -99,8 +99,8 @@ namespace Anathema.Abilities.SkitariiRanger
             Vector3 dir = to.sqrMagnitude < 0.0001f ? transform.forward : to.normalized;
             RangerFx.Tracer(here + Vector3.up * muzzleHeight + dir * 1.2f, centre + Vector3.up * 0.3f, 0.12f, RangerFx.Ember, 0.18f);
             PsykerFx.Ring(centre, 0.3f, radius, 0.4f, RangerFx.Ember, 0.25f);
-            Sfx.Play(Sfx.Longrifle, 0.4f, 0.85f, 0.92f, 0.6f);
-            Sfx.Play(Sfx.Impact, 0.45f, 0.9f, 1.05f);
+            Sfx.PlayAt(Sfx.Longrifle, transform.position, 0.4f, 0.85f, 0.92f, 0.6f);
+            Sfx.PlayAt(Sfx.Impact, transform.position, 0.45f, 0.9f, 1.05f);
             ShrapnelPool.Spawn(gameObject, Health.Team, centre, radius, duration, fieldDamagePerSecond, fieldSlow, !IsReplica);
         }
 
@@ -122,7 +122,7 @@ namespace Anathema.Abilities.SkitariiRanger
                 RangerFx.Tracer(origin, origin + d * blastRange * Random.Range(0.7f, 1f), 0.09f, RangerFx.Ember, 0.16f);
             }
             PsykerFx.Ring(transform.position + dir * 1.5f, 0.2f, 2f, 0.22f, RangerFx.Ember, 0.3f);
-            Sfx.Play(Sfx.HeavyBolterShot, 0.55f, 0.7f, 0.78f); // the shotgun blast
+            Sfx.PlayAt(Sfx.HeavyBolterShot, transform.position, 0.55f, 0.7f, 0.78f); // the shotgun blast
 
             if (IsReplica) return;
 
@@ -197,7 +197,7 @@ namespace Anathema.Abilities.SkitariiRanger
             // Stunned.Apply hands the stun to the victim's machine online and shows the stars here too.
             Stunned.Apply(target.gameObject, wallSlamStun);
             PsykerFx.Ring(new Vector3(impact.x, target.transform.position.y, impact.z), 0.2f, 1.6f, 0.3f, RangerFx.Ember, 0.3f);
-            Sfx.Play(Sfx.Impact, 0.6f, 0.7f, 0.8f);
+            Sfx.PlayAt(Sfx.Impact, transform.position, 0.6f, 0.7f, 0.8f);
         }
 
         protected override void Cancel()

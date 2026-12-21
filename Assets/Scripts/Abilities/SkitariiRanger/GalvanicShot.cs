@@ -141,7 +141,7 @@ namespace Anathema.Abilities.SkitariiRanger
             trail.sharedMaterial = haloMaterial;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            Sfx.Play(Sfx.Longrifle, 0.3f, 1.08f, 1.2f, 0.5f);
+            Sfx.PlayAt(Sfx.Longrifle, transform.position, 0.3f, 1.08f, 1.2f, 0.5f);
             if (arc) go.name = "Arc Round";
             BurstTally tally = burstTally;
             go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir,

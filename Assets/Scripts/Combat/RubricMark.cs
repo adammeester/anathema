@@ -319,8 +319,8 @@ namespace Anathema.Combat
                     d.y = Mathf.Abs(d.y) + 0.3f;
                     velocity[i] = d.normalized * Random.Range(3f, 7f);
                 }
-                Sfx.Play(Sfx.MagicImpact, 0.45f, 0.7f, 0.8f, 0.6f);
-                Sfx.Play(Sfx.Impact, 0.3f, 1.2f, 1.35f, 0.4f);
+                Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.45f, 0.7f, 0.8f, 0.6f);
+                Sfx.PlayAt(Sfx.Impact, transform.position, 0.3f, 1.2f, 1.35f, 0.4f);
             }
 
             Transform Part(PrimitiveType type, Material m, Vector3 local)

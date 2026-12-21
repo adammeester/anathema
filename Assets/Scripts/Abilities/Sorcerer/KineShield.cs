@@ -140,7 +140,7 @@ namespace Anathema.Abilities.Sorcerer
             if (!Projectile.Catchers.Contains(this)) Projectile.Catchers.Add(this);
             Health.DamageModifier = OnIncomingDamage;
             Anathema.Abilities.Psyker.PsykerFx.Arc(transform.position, transform.forward, arcDegrees * 0.5f, catchRadius, 0.25f, ShieldColor);
-            Sfx.Play(Sfx.TeleportCrackle, 0.35f, 1.3f, 1.45f, 0.5f);
+            Sfx.PlayAt(Sfx.TeleportCrackle, transform.position, 0.35f, 1.3f, 1.45f, 0.5f);
         }
 
         void Lower()
@@ -159,7 +159,7 @@ namespace Anathema.Abilities.Sorcerer
             if (offset.magnitude > riftRange) offset = offset.normalized * riftRange;
             Vector3 spot = transform.position + offset;
             ReflectDome.Spawn(gameObject, spot, riftRadius, riftDuration, riftSlow, SorcererFx.Warp);
-            Sfx.Play(Sfx.ElectricShock, 0.35f, 0.7f, 0.8f, 0.6f);
+            Sfx.PlayAt(Sfx.ElectricShock, transform.position, 0.35f, 0.7f, 0.8f, 0.6f);
         }
 
         bool InFront(Vector3 point)
@@ -179,7 +179,7 @@ namespace Anathema.Abilities.Sorcerer
             if (to.magnitude > catchRadius || !InFront(shot.Position)) return false;
 
             arc.Flash();
-            Sfx.Play(Sfx.MagicImpact, 0.35f, 1.4f, 1.6f, 0.4f);
+            Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.35f, 1.4f, 1.6f, 0.4f);
             if (!IsReplica) Ward();
 
             ShotSpec spec = shot.Describe();
@@ -269,7 +269,7 @@ namespace Anathema.Abilities.Sorcerer
             ForgetSeen();
             Lower();
 
-            Sfx.Play(Sfx.PsycannonShot, 0.4f, 0.9f, 1f, 0.5f);
+            Sfx.PlayAt(Sfx.PsycannonShot, transform.position, 0.4f, 0.9f, 1f, 0.5f);
             if (had)
             {
                 spec.Launch(visual, gameObject, Health.Team, origin, dir, OnThrowHit);
