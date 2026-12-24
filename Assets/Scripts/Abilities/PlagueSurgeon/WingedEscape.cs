@@ -94,7 +94,8 @@ namespace Anathema.Abilities.PlagueSurgeon
             {
                 float t = i / (float)segments;
                 // Narrow at the root, widest around 40% out, rounded tip; swept back along the span.
-                float half = chord * 0.5f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.7f)), 0.8f);
+                // Clamped because the sine rounds to just below zero at the tip, and a fractional power of that is NaN.
+                float half = chord * 0.5f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.7f))), 0.8f);
                 float centre = -SweepBack * t;
                 float x = side * span * t;
                 verts[i * 2] = new Vector3(x, 0f, centre + half);
