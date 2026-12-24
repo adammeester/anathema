@@ -1783,6 +1783,8 @@ namespace Anathema.EditorTools
                 root.AddComponent<AxeToss>();
                 root.AddComponent<BloodForTheBloodGod>();
                 root.AddComponent<BerserkerCounter>();
+                // Last, so the abilities above keep the component indices network cues identify them by.
+                root.AddComponent<KhornesContempt>();
             }
             else if (character == Character.PlagueSurgeon)
             {
