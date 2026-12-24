@@ -189,23 +189,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.BigChoppa
   cooldown: 0.75
-  damage: 13
+  damage: 14
   range: 2.6
   arcDegrees: 110
   windupDuration: 0.15
   swingDuration: 0.12
   recoverDuration: 0.25
   energyPerHit: 6
-  krumpDamage: 22
+  chargeSeconds: 8
+  missedCharge: 0.5
+  krumpDamage: 28
+  krumpSilence: 1
   krumpRange: 2.9
   krumpArcDegrees: 90
   krumpWindup: 0.3
-  krumpShove: 1.2
-  krumpShoveDuration: 0.18
   krumpEnergyPerHit: 10
-  comboWindow: 1.2
-  chainLength: 3
-  waaaghChainLength: 2
+  krumpedSeconds: 2.5
+  krumpedBonusDamage: 2
+  krumpedHeal: 6
+  waaaghKrumpEvery: 2
+  waaaghKrumpDamage: 22
   spineTwist: 32
   armSwing: 70
   krumpRaise: 140
@@ -234,7 +237,7 @@ MonoBehaviour:
   energyPerHit: 2
   moveSpeedScale: 0.6
   armRaise: 75
---- !u!114 &4899344140443481696
+--- !u!114 &4129816318492212709
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -243,19 +246,21 @@ MonoBehaviour:
   m_GameObject: {fileID: 646868595106895566}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c061623eb9c116e41852373e07e76a47, type: 3}
+  m_Script: {fileID: 11500000, guid: 9fb2a039aa43b5e49991951c835b940e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.ErWeGo
-  cooldown: 9
-  duration: 1.5
-  speedBonus: 0.7
-  bowlDamage: 12
-  bowlDistance: 2
-  bowlKnockDuration: 0.2
-  bowlStun: 0.3
-  catchRadius: 0.9
-  energyPerHit: 8
-  lean: 18
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.ItMe
+  cooldown: 8
+  duration: 1.2
+  guardRadius: 1.6
+  guardColor: {r: 0.4, g: 0.7, b: 1, a: 0.45}
+  leanBackDegrees: 14
+  poseBlendTime: 0.1
+  glowScale: 1.06
+  glowColor: {r: 0.3, g: 0.6, b: 1, a: 0.4}
+  energyGain: 10
+  snareRange: 4
+  snareSeconds: 1.5
+  armSpread: 55
 --- !u!114 &5381633138908778640
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -270,15 +275,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.KlawGrab
   cooldown: 10
   windup: 0.2
-  grabRange: 1.8
-  grabArc: 70
-  grabDamage: 4
-  holdDuration: 0.6
-  throwDistance: 5
-  throwDuration: 0.3
-  throwDamage: 14
-  slamDamage: 10
-  slamStun: 1
+  range: 6
+  speed: 26
+  hookRadius: 0.5
+  grabDamage: 10
+  stopDistance: 1.6
+  haulSpeed: 18
+  snareSeconds: 1.2
+  snare: 0.7
   missCooldownScale: 0.5
   energyPerHit: 10
   exEnergyCost: 35
@@ -311,7 +315,7 @@ MonoBehaviour:
   exSpacing: 1.8
   exDelay: 0.2
   exDamage: 14
---- !u!114 &4129816318492212709
+--- !u!114 &4899344140443481696
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -320,21 +324,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 646868595106895566}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9fb2a039aa43b5e49991951c835b940e, type: 3}
+  m_Script: {fileID: 11500000, guid: c061623eb9c116e41852373e07e76a47, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.ItMe
-  cooldown: 8
-  duration: 1.2
-  guardRadius: 1.6
-  guardColor: {r: 0.4, g: 0.7, b: 1, a: 0.45}
-  leanBackDegrees: 14
-  poseBlendTime: 0.1
-  glowScale: 1.06
-  glowColor: {r: 0.3, g: 0.6, b: 1, a: 0.4}
-  energyGain: 10
-  snareRange: 4
-  snareSeconds: 1.5
-  armSpread: 55
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.ErWeGo
+  cooldown: 9
+  duration: 1.5
+  speedBonus: 0.7
+  bowlDamage: 12
+  bowlDistance: 2
+  bowlKnockDuration: 0.2
+  bowlStun: 0.3
+  catchRadius: 0.9
+  energyPerHit: 8
+  lean: 18
 --- !u!114 &8803367973941767935
 MonoBehaviour:
   m_ObjectHideFlags: 0
