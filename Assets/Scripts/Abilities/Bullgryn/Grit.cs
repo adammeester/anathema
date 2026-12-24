@@ -32,6 +32,9 @@ namespace Anathema.Abilities.Bullgryn
         public Color StackColor => BullgrynKit.Hazard;
         public float NextStackProgress => Full ? 0f : Mathf.Clamp01(blocked / damagePerStack);
 
+        // Stubborn: Grit holds for longer after the last block.
+        float DecayDelay => BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.Stubborn) ? BullgrynUpgrade.StubbornDecayDelay : decayDelay;
+
         void Awake()
         {
             health = GetComponent<Health>();
@@ -41,7 +44,7 @@ namespace Anathema.Abilities.Bullgryn
         {
             if (amount <= 0f) return;
             lastBlock = Time.time;
-            nextDecay = Time.time + decayDelay;
+            nextDecay = Time.time + DecayDelay;
             if (Full) return;
             blocked += amount;
             while (blocked >= damagePerStack && stacks < maxStacks)
@@ -69,12 +72,12 @@ namespace Anathema.Abilities.Bullgryn
                 return;
             }
 
-            if (stacks > 0 && Time.time - lastBlock >= decayDelay && Time.time >= nextDecay)
+            if (stacks > 0 && Time.time - lastBlock >= DecayDelay && Time.time >= nextDecay)
             {
                 stacks--;
                 nextDecay = Time.time + decayInterval;
             }
-            if (stacks == 0 && Time.time - lastBlock >= decayDelay) blocked = 0f;
+            if (stacks == 0 && Time.time - lastBlock >= DecayDelay) blocked = 0f;
 
             // Armour is resolved where damage is (the authority), refreshed every frame so it follows the stacks.
             if (health.IsAuthority) health.HoldArmor(stacks * armorPerStack, 0.25f);

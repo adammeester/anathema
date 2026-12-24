@@ -68,7 +68,12 @@ namespace Anathema.Abilities.Bullgryn
             to.y = 0f;
             float pull = Mathf.Max(0f, to.magnitude - stopDistance);
             float seconds = Mathf.Max(0.1f, pull / haulSpeed);
-            if (IsReplica || pull <= 0.05f) return seconds;
+            if (IsReplica) return seconds;
+            // Get Behind Me: a teammate he reaches is shielded, even one already at his side.
+            if (target.Team == Health.Team && BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.GetBehindMe))
+                Barrier.Grant(target.gameObject, BullgrynUpgrade.GetBehindMeBarrier, BullgrynUpgrade.GetBehindMeSeconds,
+                    BullgrynUpgrade.GetBehindMeBarrier, gameObject);
+            if (pull <= 0.05f) return seconds;
 
             Vector3 dir = to.normalized;
             if (target.Team == Health.Team)
@@ -82,6 +87,7 @@ namespace Anathema.Abilities.Bullgryn
             {
                 if (!landed) return;
                 if (energy != null) energy.Gain(energyPerHit);
+                if (BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.GoodCatch)) ReduceCooldown(BullgrynUpgrade.GoodCatchRefund);
                 HitMarkerSound.Play();
             });
             return seconds;
@@ -138,12 +144,20 @@ namespace Anathema.Abilities.Bullgryn
             string handBone;
             if (look == Look.Klaw)
             {
-                // A red-painted klaw housing with two iron jaws spread wide, and a power-field glow between them.
-                Color red = new Color(0.62f, 0.1f, 0.06f, 1f), iron = new Color(0.4f, 0.4f, 0.38f, 1f);
-                h.Part(PrimitiveType.Cube, red, new Vector3(0f, 0f, -0.05f), new Vector3(0.42f, 0.3f, 0.45f), Quaternion.identity);
-                h.Part(PrimitiveType.Cube, iron, new Vector3(-0.17f, 0f, 0.3f), new Vector3(0.09f, 0.14f, 0.5f), Quaternion.Euler(0f, -22f, 0f));
-                h.Part(PrimitiveType.Cube, iron, new Vector3(0.17f, 0f, 0.3f), new Vector3(0.09f, 0.14f, 0.5f), Quaternion.Euler(0f, 22f, 0f));
-                h.Part(PrimitiveType.Sphere, new Color(0.35f, 0.75f, 1f, 1f), new Vector3(0f, 0f, 0.25f), Vector3.one * 0.16f, Quaternion.identity);
+                // The front of his klaw (Art/ork_nob.py): the blue-black slab, two hooked talons curling down over a short
+                // jaw, and the brass knuckle on top. Set back, so the talons close around whoever it catches.
+                Color slab = new Color(0.13f, 0.14f, 0.21f, 1f), iron = new Color(0.36f, 0.35f, 0.33f, 1f);
+                Color steel = new Color(0.62f, 0.62f, 0.62f, 1f), brass = new Color(0.62f, 0.45f, 0.16f, 1f);
+                h.Part(PrimitiveType.Cube, slab, new Vector3(0f, 0f, -0.4f), new Vector3(0.6f, 0.6f, 0.6f), Quaternion.identity);
+                h.Part(PrimitiveType.Cube, brass, new Vector3(0f, 0.36f, -0.16f), new Vector3(0.22f, 0.18f, 0.14f), Quaternion.identity);
+                foreach (float x in new[] { -0.18f, 0.18f })
+                {
+                    h.Part(PrimitiveType.Cube, iron, new Vector3(x, 0.22f, 0.08f), new Vector3(0.2f, 0.24f, 0.45f), Quaternion.identity);
+                    h.Part(PrimitiveType.Cube, iron, new Vector3(x, 0.12f, 0.42f), new Vector3(0.16f, 0.2f, 0.42f), Quaternion.Euler(35f, 0f, 0f));
+                    h.Part(PrimitiveType.Cube, steel, new Vector3(x, -0.15f, 0.61f), new Vector3(0.1f, 0.12f, 0.4f), Quaternion.Euler(75f, 0f, 0f));
+                }
+                h.Part(PrimitiveType.Cube, iron, new Vector3(0f, -0.4f, -0.08f), new Vector3(0.26f, 0.2f, 0.5f), Quaternion.Euler(10f, 0f, 0f));
+                h.Part(PrimitiveType.Cube, steel, new Vector3(0f, -0.38f, 0.27f), new Vector3(0.16f, 0.12f, 0.34f), Quaternion.Euler(-40f, 0f, 0f));
                 h.chain = BullgrynKit.NewLine(hook.transform, new Color(0.35f, 0.34f, 0.32f, 1f), 0.09f, 2, false);
                 handBone = "Hand_L";
             }

@@ -14,7 +14,7 @@ Use the `add-character` skill for a new champion and the `change-ability` skill 
 | `Assets/Scripts/Combat/` | `Health`, `Hit` (damage plus riders), `Healing`, status effects, `Projectile` |
 | `Assets/Scripts/Player/` | `PlayerMovement`, `MovementSim`, `CharacterStats` (loads the JSON), `PlayerHud`, `HudArt` |
 | `Assets/Scripts/Net/` | `NetGame` (session, lobby, rounds), `NetPlayer` (per-character sync), `CharacterSelectView` (roster and tooltip text) |
-| `Assets/Scripts/Upgrades/` | Between-round upgrades; each character's list is registered in `UpgradeCatalog` |
+| `Assets/Scripts/Upgrades/` | Talents: each champion's tree is in `TalentTrees`, its bits in `UpgradeCatalog`. Rules and numbers: `Docs/Talents.md` |
 | `Assets/Resources/Stats/<Character>.json` | Live tuning values |
 | `Assets/Editor/` | `ArenaSceneBuilder` (assembles players and arenas), `NetSceneBuilder` (online prefabs and scenes), `BuildTools` |
 | `Assets/Tests/PlayMode/` | Tests |

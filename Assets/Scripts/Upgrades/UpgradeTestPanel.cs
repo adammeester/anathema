@@ -5,15 +5,15 @@ namespace Anathema.Upgrades
 {
     // Offline testing aid (editor and development builds only; never present online). Press F1 in the training arena
     // to open it:
-    //   - click any upgrade to turn it on or off (weapons replace each other, as in a real match);
-    //   - "Next pick" runs the real pick: the fixed set of three for the next round (after round 1, 2, 3, 4...), in the real picker (click or 1-3);
-    //   - "Clear all" removes everything.
-    // Fight the training dummies to try the weapons, Rage, bleed, armour and the rest. F6/F7/F8 are shortcuts for the two
-    // weapons and clear. Added by UpgradeState.
+    //   - "Talent tree" opens the real talent screen, with the whole build open to change;
+    //   - click any talent to turn it on or off on its own, tree or no tree (weapons and paths replace each other);
+    //   - "Clear all" goes back to the base kit.
+    // Fight the training dummies to try them. F6/F7/F8 are shortcuts for the Berserker's two weapons and clear.
+    // Added by UpgradeState.
     public class UpgradeTestPanel : MonoBehaviour
     {
         UpgradeState state;
-        readonly UpgradePickerView picker = new UpgradePickerView();
+        readonly TalentScreen talents = new TalentScreen();
         bool open;
         Texture2D pixel;
         GUIStyle header, row, rowOn, button, hint;
@@ -23,17 +23,17 @@ namespace Anathema.Upgrades
             state = GetComponent<UpgradeState>();
         }
 
-        // True while this panel or its picker is on screen, so the cursor stays visible for clicking it.
+        // True while this panel or its talent screen is up, so the cursor stays visible for clicking it.
         public static bool Showing { get; private set; }
 
         void OnDestroy() => Showing = false;
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.Escape)) talents.CloseMenu();
             if (Input.GetKeyDown(KeyCode.F1)) open = !open;
-            Showing = !Anathema.Net.NetGame.Online && (open || (state != null && state.Pending));
+            Showing = !Anathema.Net.NetGame.Online && (open || talents.IsOpen);
             if (Input.GetKeyDown(KeyCode.F2)) Anathema.Net.OfflinePrep.Begin(gameObject);
-            if (!Anathema.Net.OfflinePrep.Active) picker.HandleKeys(state);
         }
 
         void Build()
@@ -70,10 +70,9 @@ namespace Anathema.Upgrades
                 return;
             }
 
-            if (state.Pending)
+            if (talents.IsOpen)
             {
-                // A rolled pick: the real picker (round numbers are just a running count here).
-                picker.Draw(w, h, state, 1, 99f);
+                if (talents.Draw(w, h, "Choose one talent from each row", -1f, null, "Confirm")) state.SetMask(talents.LockIn());
                 GUI.matrix = Matrix4x4.identity;
                 return;
             }
@@ -93,7 +92,7 @@ namespace Anathema.Upgrades
             }
 
             const float rowH = 30f;
-            var panel = new Rect(20, 16, 470, 200 + all.Length * (rowH + 4f) + 60f);
+            var panel = new Rect(20, 16, 640, 200 + (all.Length + 1) / 2 * (rowH + 4f) + 60f);
             Color old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.DrawTexture(panel, pixel);
@@ -101,18 +100,19 @@ namespace Anathema.Upgrades
 
             GUI.Label(new Rect(panel.x + 14, panel.y + 8, panel.width - 28, 28), "UPGRADE TEST  (F1 to close)", header);
             GUI.Label(new Rect(panel.x + 14, panel.y + 38, panel.width - 28, 54),
-                "Click to toggle an upgrade, then hit the dummies. Weapons replace each other. 'Next pick' steps through the fixed sets 1-4 in the real picker.", hint);
+                "Click to toggle a talent on its own, then hit the dummies. Weapons and paths replace each other. 'Talent tree' opens the real screen.", hint);
 
             float y = panel.y + 96;
             if (GUI.Button(new Rect(panel.x + 14, y, panel.width - 28, 36), "Restart round into PREP  (F2)", button))
                 Anathema.Net.OfflinePrep.Begin(gameObject);
             y += 42;
-            if (GUI.Button(new Rect(panel.x + 14, y, 222, 34), "Next pick (fixed 3)", button)) state.DebugRoll();
+            if (GUI.Button(new Rect(panel.x + 14, y, 222, 34), "Talent tree", button)) talents.Open(state.Character, state.Mask, true);
             if (GUI.Button(new Rect(panel.x + 248, y, 208, 34), "Clear all", button)) state.ResetAll();
             y += 46;
 
-            foreach (UpgradeDef def in all)
+            for (int i = 0; i < all.Length; i++)
             {
+                UpgradeDef def = all[i];
                 bool on = state.Has(def.Bit);
                 Color tint = def.Accent;
                 GUIStyle style = on ? rowOn : row;
@@ -120,10 +120,10 @@ namespace Anathema.Upgrades
                 Color previous = GUI.backgroundColor;
                 GUI.backgroundColor = on ? tint : new Color(0.25f, 0.25f, 0.28f);
                 string label = (on ? "[x] " : "[  ] ") + def.CategoryName.Substring(0, 3) + "  " + def.Name;
-                if (GUI.Button(new Rect(panel.x + 14, y, panel.width - 28, rowH), new GUIContent(label, def.Description), style))
+                if (GUI.Button(new Rect(panel.x + 14 + (i % 2) * (panel.width * 0.5f - 10f), y, panel.width * 0.5f - 18f, rowH), new GUIContent(label, def.Description), style))
                     state.DebugToggle(def.Bit);
                 GUI.backgroundColor = previous;
-                y += rowH + 4f;
+                if (i % 2 == 1 || i == all.Length - 1) y += rowH + 4f;
             }
 
             // Description of the row under the mouse.

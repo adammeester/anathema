@@ -190,7 +190,7 @@ namespace Anathema.Abilities.Mandrake
             foreach (Health target in struck)
             {
                 float dealt = (damage + bonus) * MandrakeKit.VenomScale(gameObject, target);
-                Hit hit = Hit.Direct(dealt).WithPoison(poisonStacks, poisonDamagePerSecond, poisonDuration);
+                Hit hit = Hit.Direct(dealt).WithPoison(poisonStacks + MandrakeKit.JumpVenomStacks(gameObject, bonus), poisonDamagePerSecond, poisonDuration);
                 target.Strike(hit, gameObject, landed =>
                 {
                     if (landed) MeleeSound.Impact(1, at: transform.position);

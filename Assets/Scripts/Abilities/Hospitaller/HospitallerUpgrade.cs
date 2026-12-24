@@ -6,8 +6,7 @@ namespace Anathema.Abilities.Hospitaller
     // The Hospitaller's upgrade list. The bit numbers are the saved/synced identity of each upgrade, so only ever
     // append new ones; never renumber.
     //
-    // Each category is one playstyle; the first pick establishes it, the next two build on it, and the last pick is a
-    // capstone that bends Martyrdom towards it. Payoffs land during the fight, never on kills.
+    // Each category is one playstyle. Payoffs land during the fight, never on kills.
     //   Endurance - the Martyr: stay on an ally and carry their pain.
     //   Ferocity  - the Inquisitor: mark a target with Penance and burn it down with the team.
     //   Remedy    - the Sanctifier: control the ground with Sanctus Pulse and out-heal burst.
@@ -75,13 +74,18 @@ namespace Anathema.Abilities.Hospitaller
 
         public static bool Has(GameObject hospitaller, int bit) => UpgradeState.Has(hospitaller, bit);
 
-        public static readonly int[][][] Sets =
-        {
-            new[] { new[] { SharedBurden, SteadfastFaith }, new[] { ZealousFervour, SearingLight }, new[] { OverflowingGrace, Tithes } },
-            new[] { new[] { BearerOfBurdens, Sanctuary }, new[] { WrathfulDoves, Judgement }, new[] { Communion, LingeringBlessing } },
-            new[] { new[] { Absolution, LastRites }, new[] { Damnation, MartyrsDue }, new[] { HallowedGround, SwiftPrayers } },
-            new[] { new[] { SaintsAegis }, new[] { HolyPyre }, new[] { Rapture } },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int VowOfProtection = 21;
+        public const int VowOfJudgement = 22;
+        public const int VowOfMercy = 23;
+
+        public const string WeaponGroup = "path";   // one path at a time (the F1 test panel)
+
+        public const float ProtectionBarrier = 10f;             // Vow of Protection: on everyone Martyr's Grace heals
+        public const float ProtectionSeconds = 3f;
+        public const int JudgementFaithPerEnemy = 1;            // Vow of Judgement: per enemy Blinding Radiance hits
+        public const float MercyHeal = 10f;                     // Vow of Mercy: on everyone Absolution reaches
 
         public static readonly UpgradeDef[] All =
         {
@@ -129,6 +133,13 @@ namespace Anathema.Abilities.Hospitaller
                 "Sanctus Pulse charges recharge in 6.75s instead of 9s."),
             new UpgradeDef(Rapture, UpgradeCategory.Remedy, "Rapture",
                 "When Martyrdom ends, all your Sanctus Pulse charges return and every ally it bound is healed for 36."),
+
+            new UpgradeDef(VowOfProtection, UpgradeCategory.Armament, "Vow of Protection",
+                "Enhances damage sharing. Martyr's Grace grants healed allies a 10-damage barrier for 3s.").InGroup(WeaponGroup),
+            new UpgradeDef(VowOfJudgement, UpgradeCategory.Armament, "Vow of Judgement",
+                "Enhances offensive Faith. Blinding Radiance grants 1 Faith per enemy hit.").InGroup(WeaponGroup),
+            new UpgradeDef(VowOfMercy, UpgradeCategory.Armament, "Vow of Mercy",
+                "Enhances direct healing. Absolution also heals for 10.").InGroup(WeaponGroup),
         };
     }
 }

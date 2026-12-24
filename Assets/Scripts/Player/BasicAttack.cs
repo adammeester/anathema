@@ -60,6 +60,7 @@ namespace Anathema.Player
             // The upgrade component is added at runtime, so look for it until it turns up.
             if (weapon == null) weapon = GetComponent<IPrimaryAttackOverride>();
             CooldownScale = Overridden && cooldown > 0f ? weapon.AttackCooldown / cooldown : 1f;
+            if (weapon != null) CooldownScale /= Mathf.Max(0.1f, weapon.AttackSpeed);
             base.Update();
         }
 

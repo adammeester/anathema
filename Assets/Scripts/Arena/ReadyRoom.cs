@@ -132,12 +132,12 @@ namespace Anathema.Arena
             return null;
         }
 
-        // Prep only: a character standing in a ready room may fight (the training dummies) once their upgrade pick is
-        // made, so clicking a card never fires an attack. Out in the arena, prep stays a no-fighting zone.
+        // Prep only: a character standing in a ready room may fight (the training dummies) once their talents are
+        // locked in, so clicking a card never fires an attack. Out in the arena, prep stays a no-fighting zone.
         public static bool CanTrain(GameObject character)
         {
             if (Containing(character.transform.position) == null) return false;
-            return !character.TryGetComponent(out UpgradeState upgrades) || !upgrades.Pending;
+            return !character.TryGetComponent(out UpgradeState upgrades) || !upgrades.Choosing;
         }
 
         // Prep only: true if a leap or dash from `from` to `to` would carry a character out of the ready room they are

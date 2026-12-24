@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Anathema.Abilities.Psyker;
 using Anathema.Combat;
+using Anathema.Upgrades;
 using Anathema.Player;
 using UnityEngine;
 
@@ -220,18 +221,28 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         public bool Active => Weapon != GreyKnightWeapon.Halberd;
         public string AttackName => Weapon == GreyKnightWeapon.Daemonhammer ? "Hammer Strike" : "Psycannon";
-        public float AttackWindup => Weapon == GreyKnightWeapon.Daemonhammer ? SweepWindup : ShellWindup;
+        public float AttackWindup => Weapon == GreyKnightWeapon.Daemonhammer ? CurrentSweepWindup : ShellWindup;
         public float AttackCooldown => Weapon == GreyKnightWeapon.Daemonhammer ? SweepCooldown : ShellCooldown;
+
+        // Closing Fire: the bolter fires faster for a moment after a Teleport Strike (which calls BeginClosingFire).
+        float closingFireUntil;
+        public float AttackSpeed => Time.time < closingFireUntil && Weapon == GreyKnightWeapon.Halberd ? 1f + GreyKnightUpgrade.ClosingFireAttackSpeed : 1f;
+        public void BeginClosingFire() => closingFireUntil = Time.time + GreyKnightUpgrade.ClosingFireSeconds;
+
+        // Momentum: after a slam that lands, the next hammer sweep winds up faster.
+        float momentumUntil;
+        float CurrentSweepWindup => Time.time < momentumUntil ? SweepWindup * GreyKnightUpgrade.MomentumWindupScale : SweepWindup;
 
         public void AttackBegin()
         {
             if (Weapon != GreyKnightWeapon.Daemonhammer) return;
             dirSign = -dirSign; // successive swings alternate direction
-            BeginPose(GreyKnightPose.HammerSweep, SweepWindup, SweepStrike, SweepRecover);
+            BeginPose(GreyKnightPose.HammerSweep, CurrentSweepWindup, SweepStrike, SweepRecover);
         }
 
         public void AttackStrike()
         {
+            momentumUntil = 0f; // spent by the sweep that strikes, not by one that is interrupted
             if (Weapon == GreyKnightWeapon.Daemonhammer) HammerSweep();
             else FireShell();
         }
@@ -242,7 +253,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         // Q (HalberdSweep asks for these while a weapon is held)
         // ================================================================================================================
 
-        public float QWindup => Weapon == GreyKnightWeapon.Daemonhammer ? SlamWindup : OverchargeWindup;
+        public float QWindup => Weapon == GreyKnightWeapon.Daemonhammer ? SlamWindup : CurrentOverchargeWindup;
+        float CurrentOverchargeWindup => UpgradeState.Has(gameObject, GreyKnightUpgrade.RapidOvercharge) ? GreyKnightUpgrade.RapidOverchargeWindup : OverchargeWindup;
         public float QCooldown => Weapon == GreyKnightWeapon.Daemonhammer ? SlamCooldown : OverchargeCooldown;
 
         public void QBegin()
@@ -251,7 +263,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             else
             {
                 dirSign = -dirSign;
-                BeginPose(GreyKnightPose.CannonOvercharge, OverchargeWindup, 0.1f, 0.45f);
+                BeginPose(GreyKnightPose.CannonOvercharge, CurrentOverchargeWindup, 0.1f, 0.45f);
             }
         }
 
@@ -315,7 +327,29 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         {
             bool fire = Purifier(gameObject);
             Vector3 centre = transform.position + aim.AimDirection * SlamReach;
-            int hits = 0;
+            SlamHits(centre, damageScale, true);
+            // On the Crucible the hammer smashes the floor plates it lands on.
+            if (!Replica) Anathema.Arena.DestructibleFloor.Slam(gameObject, centre, centre, SlamRadius);
+
+            BlastFx.Spawn(centre, SlamRadius, fire, true);
+            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.55f, 0.82f, 0.92f);
+            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.5f, 0.95f, 1.05f);
+            if (fire) GroundFire(centre, GreyKnightUpgrade.GroundFireRadius * 1.3f);
+            if (UpgradeState.Has(gameObject, GreyKnightUpgrade.Aftershock)) StartCoroutine(Aftershock(centre, damageScale, fire));
+        }
+
+        // Aftershock: the ground he struck erupts again, weaker and without the stun.
+        System.Collections.IEnumerator Aftershock(Vector3 centre, float damageScale, bool fire)
+        {
+            yield return new WaitForSeconds(GreyKnightUpgrade.AftershockDelay);
+            SlamHits(centre, damageScale * GreyKnightUpgrade.AftershockDamageScale, false);
+            BlastFx.Spawn(centre, SlamRadius, fire, true);
+            Sfx.PlayAt(Sfx.SlamExplosion, centre, 0.35f, 0.8f, 0.9f);
+        }
+
+        // Everyone inside the slam's ring. `first`: the hammer itself, which stuns, builds energy and feeds Momentum.
+        void SlamHits(Vector3 centre, float damageScale, bool first)
+        {
             if (!Replica)
             {
                 struck.Clear();
@@ -329,32 +363,29 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     if (to.magnitude > SlamRadius) continue;
 
                     struck.Add(target);
-                    Hit slam = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(SlamDamage * damageScale).AsAoe().WithStun(SlamStun));
-                    hits++; // counted when sent, for the impact sound
+                    Hit slam = GreyKnightUpgrade.Ignited(gameObject, first
+                        ? Hit.Direct(SlamDamage * damageScale).AsAoe().WithStun(SlamStun)
+                        : Hit.Direct(SlamDamage * damageScale).AsAoe());
                     target.Strike(slam, gameObject, landed =>
                     {
-                        if (landed && energy != null) energy.Gain(SlamEnergy);
+                        if (!landed || !first) return;
+                        if (energy != null) energy.Gain(SlamEnergy);
+                        if (UpgradeState.Has(gameObject, GreyKnightUpgrade.Momentum)) momentumUntil = Time.time + GreyKnightUpgrade.MomentumWindow;
                     });
                 }
-                // On the Crucible the hammer smashes the floor plates it lands on.
-                Anathema.Arena.DestructibleFloor.Slam(gameObject, centre, centre, SlamRadius);
             }
-
-            BlastFx.Spawn(centre, SlamRadius, fire, true);
-            Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.55f, 0.82f, 0.92f);
-            Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.5f, 0.95f, 1.05f);
-            if (fire) GroundFire(centre, GreyKnightUpgrade.GroundFireRadius * 1.3f);
         }
 
 
         // The Overcharged Round (Q): one huge shell that panics everything it catches.
         void Overcharge(float boost)
         {
-            FireShell(OverchargeDamage * boost, OverchargeRadius, OverchargePanic);
+            FireShell(OverchargeDamage * boost, OverchargeRadius, OverchargePanic,
+                UpgradeState.Has(gameObject, GreyKnightUpgrade.Shockburst) ? GreyKnightUpgrade.ShockburstKnockback : 0f);
             kick = 2f;
         }
 
-        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f)
+        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f)
         {
             Vector3 dir = aim.AimDirection;
             Vector3 origin = cannonMuzzle != null && Weapon == GreyKnightWeapon.Psycannon
@@ -371,7 +402,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             PsychicShell.Fire(gameObject, health.Team, origin, dir, !Replica, Purifier(gameObject), hits =>
             {
                 if (energy != null && hits > 0) energy.Gain(ShellEnergy * hits);
-            }, damageScale, radiusScale, panicSeconds);
+            }, damageScale, radiusScale, panicSeconds, knockback);
             kick = 1f;
             // The Overcharged Round is a bigger shell: deeper and louder. Heard from where it's fired, so it fades across the arena.
             bool big = radiusScale > 1f;

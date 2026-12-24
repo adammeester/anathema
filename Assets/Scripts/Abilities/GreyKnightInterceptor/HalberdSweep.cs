@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Anathema.Abilities.Psyker;
 using Anathema.Combat;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Abilities.GreyKnightInterceptor
@@ -51,6 +52,10 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         [SerializeField] float empoweredDamageMultiplier = 1.75f;
         [SerializeField] Color empoweredSlashColor = new Color(0.75f, 0.5f, 1f, 0.9f);
         [SerializeField] float empoweredRangeBonus = 0.5f;
+
+        // Blade Discipline: an empowered sweep reaches further still.
+        float EmpoweredRangeBonus => empoweredRangeBonus
+            + (UpgradeState.Has(gameObject, GreyKnightUpgrade.BladeDiscipline) ? GreyKnightUpgrade.BladeDisciplineRange : 0f);
 
         static readonly string[] BoneNames =
         {
@@ -191,11 +196,11 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 strikePending = false;
                 cooldownPending = true;
                 bool empowered = swingEmpowered;
-                int hits = DealDamage(empowered ? empoweredDamageMultiplier : 1f, empowered ? empoweredRangeBonus : 0f);
+                int hits = DealDamage(empowered ? empoweredDamageMultiplier : 1f, empowered ? EmpoweredRangeBonus : 0f);
                 GreyKnightSound.Swing(empowered, hits > 0 || IsReplica, at: transform.position);
                 MeleeSound.Impact(hits, at: transform.position);
                 bool purifier = GreyKnightUpgrade.HasPurifier(gameObject);
-                float reach = range + (empowered ? empoweredRangeBonus : 0f);
+                float reach = range + (empowered ? EmpoweredRangeBonus : 0f);
                 SlashEffect.Spawn(transform.position, Aim.AimDirection, reach,
                     currentArc, swingDuration * 2f, purifier ? new Color(1f, 0.5f, 0.15f, 0.9f) : empowered ? empoweredSlashColor : slashColor);
                 // Purifier Order: the swing leaves burning ground (damaging only on the owner's machine).

@@ -137,7 +137,7 @@ namespace Anathema.Abilities.KhorneBerserker
         }
     }
 
-    // Which weapon the Berserker is wielding (Armament upgrades). Works on replicas too: the owned mask is synced.
+    // Which weapon the Berserker is wielding (weapon talents). Works on replicas too: the owned mask is synced.
     public enum BerserkerWeapon
     {
         DualChainaxes,

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Anathema.Combat;
 using Anathema.Player;
 using UnityEngine;
@@ -6,7 +7,8 @@ namespace Anathema.Abilities.OrkNob
 {
     // R: 'Ere We Go! No wind-up: he breaks into a lumbering sprint (much faster for a moment, steered as normal).
     // The first enemy he runs into while sprinting is bowled over: knocked aside to whichever side they were on, with a
-    // brief stun. One bowl per sprint. Not a leap, so no invulnerability: it's his only gap-closer, and a ranger who
+    // brief stun. One bowl per sprint (two different
+    // enemies with Keep Runnin'). Not a leap, so no invulnerability: it's his only gap-closer, and a ranger who
     // saves a disengage for it wins the race.
     //
     // The sprint is replayed on every copy from the cue (the server moves him at the same speed the owner predicts);
@@ -31,7 +33,8 @@ namespace Anathema.Abilities.OrkNob
         LimbPose pose;
         bool posed;
         float endTime;
-        bool bowled;
+        readonly HashSet<Health> bowled = new HashSet<Health>(); // this sprint
+        int MaxBowls => NobUpgrade.Has(gameObject, NobUpgrade.KeepRunnin) ? 2 : 1;
         Vector3 lastPosition;
         Vector3 heading;
         TrailRenderer dust;
@@ -63,7 +66,7 @@ namespace Anathema.Abilities.OrkNob
         protected override void Activate()
         {
             endTime = Time.time + duration;
-            bowled = false;
+            bowled.Clear();
             lastPosition = transform.position;
             heading = transform.forward;
             Sfx.PlayAt(Sfx.Fissure, transform.position, 0.3f, 1.3f, 1.45f, 0.5f);
@@ -102,7 +105,7 @@ namespace Anathema.Abilities.OrkNob
             if (moved.sqrMagnitude > 0.0004f) heading = moved.normalized;
 
             // Planted behind his guard, he bowls no one.
-            if (!IsReplica && !bowled && controller != null && !NobKit.Guarding(gameObject)) TryBowl();
+            if (!IsReplica && bowled.Count < MaxBowls && controller != null && !NobKit.Guarding(gameObject)) TryBowl();
         }
 
         void TryBowl()
@@ -113,7 +116,7 @@ namespace Anathema.Abilities.OrkNob
             foreach (Collider c in Physics.OverlapSphere(probe, catchRadius, ~0, QueryTriggerInteraction.Ignore))
             {
                 Health h = c.GetComponentInParent<Health>();
-                if (h == null || h == Health || h.Team == Health.Team || h.IsDead || h.Structure) continue;
+                if (h == null || h == Health || h.Team == Health.Team || h.IsDead || h.Structure || bowled.Contains(h)) continue;
                 float d = (h.transform.position - transform.position).sqrMagnitude;
                 if (d >= bestDistance) continue;
                 bestDistance = d;
@@ -121,12 +124,13 @@ namespace Anathema.Abilities.OrkNob
             }
             if (best == null) return;
 
-            bowled = true;
+            float damage = bowled.Count == 0 ? bowlDamage : NobUpgrade.KeepRunninDamage;
+            bowled.Add(best);
             // Knocked aside: off to whichever side of his path they stood on.
             Vector3 right = Vector3.Cross(Vector3.up, heading);
             Vector3 to = best.transform.position - transform.position;
             Vector3 side = Vector3.Dot(right, to) >= 0f ? right : -right;
-            Hit hit = Hit.Direct(bowlDamage).WithKnockback((side + heading * 0.5f).normalized, bowlDistance, bowlKnockDuration)
+            Hit hit = Hit.Direct(damage).WithKnockback((side + heading * 0.5f).normalized, bowlDistance, bowlKnockDuration)
                 .WithStun(bowlStun);
             best.Strike(hit, gameObject, landed =>
             {

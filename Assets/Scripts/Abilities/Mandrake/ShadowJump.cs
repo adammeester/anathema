@@ -127,7 +127,11 @@ namespace Anathema.Abilities.Mandrake
             if (!IsReplica && distance >= 0.5f) MoveTo(to);
 
             if (!Stealthed.HiddenHere(gameObject) && distance >= 0.5f) AbilityFx.Teleport(from, to, MandrakeKit.Baleflame);
-            if (!IsReplica) bonusUntil = Time.time + bonusWindow;
+            if (!IsReplica)
+            {
+                bonusUntil = Time.time + (MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.LingeringShade) ? MandrakeUpgrade.LingeringShadeWindow : bonusWindow);
+                if (TryGetComponent(out ShadowVeil veil)) veil.OnShadowJump();
+            }
 
             if (ExActivation) SetMark(from);
         }

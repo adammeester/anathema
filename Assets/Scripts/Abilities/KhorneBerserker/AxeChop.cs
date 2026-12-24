@@ -21,7 +21,7 @@ namespace Anathema.Abilities.KhorneBerserker
         [SerializeField] float energyPerHit = 8f;
         [SerializeField] Color slashColor = new Color(1f, 0.25f, 0.15f, 0.8f);
 
-        [Header("Heavy Chainaxe - The Reaver (Armament upgrade)")]
+        [Header("Heavy Chainaxe - The Reaver (weapon talent)")]
         [SerializeField] float heavyDamage = 22f;
         [SerializeField] float heavyRange = 3.5f;
         [SerializeField] float heavyArcDegrees = 150f;
@@ -34,7 +34,7 @@ namespace Anathema.Abilities.KhorneBerserker
         [SerializeField] float heavySpineTwist = 42f;
         [SerializeField] float heavyArmRaise = 85f;
 
-        [Header("Eviscerator - The Executioner (Armament upgrade)")]
+        [Header("Eviscerator - The Executioner (weapon talent)")]
         [SerializeField] float eviscDamage = 38f;
         [SerializeField] float eviscRange = 2.8f;
         [SerializeField] float eviscArcDegrees = 70f;
@@ -248,7 +248,7 @@ namespace Anathema.Abilities.KhorneBerserker
                     curDamage = eviscDamage; curRange = eviscRange; curArc = eviscArcDegrees;
                     curWindup = eviscWindupDuration; curSwing = eviscSwingDuration; curRecover = eviscRecoverDuration;
                     curTwist = eviscSpineTwist; curRaise = eviscArmRaise; curFollow = armFollowThrough * 2f;
-                    if (UpgradeState.Has(gameObject, BerserkerUpgrade.WhettedEdge)) curWindup *= BerserkerUpgrade.WhettedWindupScale;
+                    if (UpgradeState.Has(gameObject, BerserkerUpgrade.SwiftExecution)) curWindup *= BerserkerUpgrade.SwiftExecutionWindupScale;
                     break;
                 default:
                     curDamage = damage; curRange = range; curArc = arcDegrees;

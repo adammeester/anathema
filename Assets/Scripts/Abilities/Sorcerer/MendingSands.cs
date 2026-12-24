@@ -7,8 +7,8 @@ namespace Anathema.Abilities.Sorcerer
     // stops it and no charge is spent), then healing dust bursts on the ground where the cursor was (held within range)
     // as the cast began: every teammate inside the circle, the Sorcerer included, is healed. The circle shows on the
     // ground through the wind-up, filling as the cast completes. Three charges, each recharging on its own.
-    // Rejuvenate (upgrade): everyone healed is also left with Mending, a second, smaller heal a few seconds later (Dust
-    // Form sets it off at once). Shifting Dunes (upgrade): Sinking Sands hits add bonus charges that don't recharge.
+    // Rejuvenate (talent): everyone healed is also left with Mending, a second, smaller heal a few seconds later (Dust
+    // Form sets it off at once). Shifting Dunes (talent): Sinking Sands hits add bonus charges that don't recharge.
     public class MendingSands : Ability
     {
         const int MaxCharges = 3;
@@ -69,6 +69,12 @@ namespace Anathema.Abilities.Sorcerer
                 if (ready == 0 || ready >= MaxCharges + bonusCharges || Recharge <= 0f) return 0f;
                 return Mathf.Clamp01((NextCharge - Time.time) / Recharge);
             }
+        }
+
+        public override void ReduceCooldown(float seconds)
+        {
+            base.ReduceCooldown(seconds);
+            ReduceNextCharge(chargeReady, seconds);
         }
 
         void Reset()

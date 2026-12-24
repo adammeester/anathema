@@ -21,12 +21,17 @@ namespace Anathema.Abilities.Hospitaller
             // Sanctuary: a blow turned aside is faith rewarded. (This payoff runs on her own machine, where Faith lives.)
             if (HospitallerUpgrade.Has(gameObject, HospitallerUpgrade.Sanctuary))
                 Faith.For(gameObject).AddStacks(HospitallerUpgrade.SanctuaryFaith);
+            // Vow of Protection: everyone she heals is shielded too.
+            bool protection = HospitallerUpgrade.Has(gameObject, HospitallerUpgrade.VowOfProtection);
             foreach (Health h in FindObjectsByType<Health>())
             {
                 if (h.IsDead || h.Structure || h.Team != Health.Team) continue;
                 Vector3 d = h.transform.position - transform.position;
                 d.y = 0f;
-                if (d.magnitude <= healRadius) Healing.Apply(h, heal, gameObject);
+                if (d.magnitude > healRadius) continue;
+                Healing.Apply(h, heal, gameObject);
+                if (protection)
+                    Barrier.Grant(h.gameObject, HospitallerUpgrade.ProtectionBarrier, HospitallerUpgrade.ProtectionSeconds, HospitallerUpgrade.ProtectionBarrier, gameObject);
             }
 
             if (attacker == null) return;

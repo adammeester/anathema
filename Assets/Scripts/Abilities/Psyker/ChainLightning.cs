@@ -9,7 +9,7 @@ namespace Anathema.Abilities.Psyker
     // enemies, each jump weaker than the last. Instant. Hits feed the energy bar.
     // Passive: everyone it strikes is left Charged (a rune above their head that other abilities can react to).
     //
-    // Force Stave (Armament upgrade): this becomes Kine Slam, a shockwave around the Psyker that damages, shoves and
+    // Force Stave (weapon talent): this becomes Kine Slam, a shockwave around the Psyker that damages, shoves and
     // Charges every enemy in its radius. The stave also unlocks the EX version of this key, Mind Leech (Shift+RMB).
     public class ChainLightning : Ability
     {
@@ -182,7 +182,7 @@ namespace Anathema.Abilities.Psyker
                 // Passive: every victim is left charged. Applied on replicas too, so everyone sees the rune.
                 // The bonus is read first, so only a victim that was already Charged takes it (a follow-up hit).
                 float bonus = ChargedScale(current);
-                Charged.Apply(current.gameObject, chargedDuration);
+                Charged.Apply(current.gameObject, PsykerUpgrade.ChargedSeconds(gameObject, chargedDuration));
 
                 if (!IsReplica)
                 {
@@ -230,7 +230,7 @@ namespace Anathema.Abilities.Psyker
         void ConduitHit(Health target)
         {
             float bonus = ChargedScale(target);
-            Charged.Apply(target.gameObject, chargedDuration); // the bolt keeps them charged
+            Charged.Apply(target.gameObject, PsykerUpgrade.ChargedSeconds(gameObject, chargedDuration)); // the bolt keeps them charged
             if (IsReplica) return;
             target.Strike(Hit.Direct(damage * PsykerUpgrade.ConduitDamageScale * bonus).AsAoe(), gameObject, OnLanded(energyPerHit));
         }
@@ -282,6 +282,10 @@ namespace Anathema.Abilities.Psyker
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.45f, 1.1f, 1.2f);
             if (!IsReplica) Anathema.Arena.CasketField.Slam(gameObject, centre, centre, slamRadius);
 
+            // Kine Surge: every enemy the slam lands on brings the next one closer, up to a limit.
+            float refundLeft = PsykerUpgrade.Has(gameObject, PsykerUpgrade.KineSurge) ? PsykerUpgrade.KineSurgeMaxRefund : 0f;
+            System.Action<bool> onLanded = OnLanded(slamEnergyPerHit);
+
             foreach (Health h in FindObjectsByType<Health>())
             {
                 if (h.IsDead || h.Team == Health.Team) continue;
@@ -291,11 +295,17 @@ namespace Anathema.Abilities.Psyker
                 if (offset.magnitude > slamRadius) continue;
 
                 float bonus = ChargedScale(h);
-                Charged.Apply(h.gameObject, chargedDuration);
+                Charged.Apply(h.gameObject, PsykerUpgrade.ChargedSeconds(gameObject, chargedDuration));
                 if (IsReplica) continue;
 
-                h.Strike(Hit.Direct(slamDamage * bonus).AsAoe().WithKnockback(offset, slamKnockback, slamKnockbackDuration),
-                    gameObject, OnLanded(slamEnergyPerHit));
+                h.Strike(Hit.Direct(slamDamage * bonus).AsAoe().WithKnockback(offset, slamKnockback, slamKnockbackDuration), gameObject, landed =>
+                {
+                    onLanded(landed);
+                    if (!landed || refundLeft <= 0f) return;
+                    float refund = Mathf.Min(refundLeft, PsykerUpgrade.KineSurgeRefund);
+                    refundLeft -= refund;
+                    ReduceCooldown(refund);
+                });
             }
         }
 

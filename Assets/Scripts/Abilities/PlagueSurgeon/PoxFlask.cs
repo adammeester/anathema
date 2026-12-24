@@ -87,7 +87,8 @@ namespace Anathema.Abilities.PlagueSurgeon
                     if (!landed || target == null || target.IsDead) return;
                     HitMarkerSound.Play();
                     Festering rot = Festering.Apply(target.gameObject, gameObject, energy, rotDuration, rotDamage, stacks);
-                    if (rot != null) rot.Hold(holdSeconds);
+                    if (rot != null) rot.Hold(PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.GiftOfRot)
+                        ? PlagueSurgeonUpgrade.GiftOfRotFlaskHold : holdSeconds);
                 });
             }
         }

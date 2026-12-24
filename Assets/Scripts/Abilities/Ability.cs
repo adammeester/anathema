@@ -115,6 +115,21 @@ namespace Anathema.Abilities
         public float CooldownScale { get; set; } = 1f;
         float EffectiveCooldown => cooldown * CooldownScale;
 
+        // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
+        // counts. Raised on the owner and on every replica (the server's copy included). Receives (ability, EX version).
+        public static event System.Action<Ability, bool> Used;
+        bool usePending;
+
+        void RaiseUsed()
+        {
+            if (!usePending || windingUp) return; // Activate() went into a wind-up of its own: wait for that to strike
+            usePending = false;
+            Used?.Invoke(this, ExActivation);
+        }
+
+        // The icon file for this ability (AbilityIcons/<Character>/<IconName>). Overridden where a talent swaps the weapon.
+        public virtual string IconName => GetType().Name;
+
         public virtual float CooldownRemaining => IsCasting ? 0f : Mathf.Max(0f, nextUseTime - Time.time);
         // 1 = just used, 0 = ready.
         // For multi-charge abilities: while the slot is usable but a spent charge is still recharging, how much of that
@@ -232,9 +247,11 @@ namespace Anathema.Abilities
         void BeginCast()
         {
             float wind = WindupDuration;
+            usePending = true;
             if (wind <= 0f)
             {
                 Activate();
+                RaiseUsed();
                 return;
             }
 
@@ -258,6 +275,7 @@ namespace Anathema.Abilities
         {
             if (windingUp)
             {
+                usePending = false;
                 bool shared = sharedWindup;
                 bool refund = (windupRules & WindupRules.KeepCooldown) == 0;
                 EndWindup();
@@ -310,6 +328,7 @@ namespace Anathema.Abilities
             System.Action strike = windupStrike;
             EndWindup();
             strike?.Invoke();
+            RaiseUsed();
         }
 
         Energy exEnergy;
@@ -378,7 +397,8 @@ namespace Anathema.Abilities
             TickWindup();
 
             // The in-game menu (or a click on the surrender vote) owns the mouse and keys: nothing fires underneath it.
-            bool triggered = !Anathema.Net.NetGame.BlocksInput && IsTriggered();
+            bool triggered = !Anathema.Net.NetGame.BlocksInput && !Anathema.Upgrades.TalentInspect.BlocksInput
+                && !Anathema.Upgrades.TalentScreen.Typing && IsTriggered();
             // After a refunded cancel, a held key must be released before it can fire again, otherwise
             // cancelling a hold-to-use ability would instantly restart it.
             if (awaitRelease)
@@ -423,15 +443,38 @@ namespace Anathema.Abilities
         public bool IsCasting => float.IsPositiveInfinity(nextUseTime);
 
         // Makes the ability ready right now (e.g. another ability's payoff resets it). Does not interrupt a cast in progress.
-        public void ResetCooldown()
+        public virtual void ResetCooldown()
         {
             if (!IsCasting) nextUseTime = 0f;
         }
 
         // Takes `seconds` off the cooldown still running (e.g. a passive refunding it). Does nothing during a cast.
-        public void ReduceCooldown(float seconds)
+        public virtual void ReduceCooldown(float seconds)
         {
             if (!IsCasting && seconds > 0f) nextUseTime -= seconds;
+        }
+
+        // For abilities that hold charges: takes `seconds` off the one charge that is closest to coming back.
+        protected static void ReduceNextCharge(float[] chargeReady, float seconds)
+        {
+            int next = -1;
+            for (int i = 0; i < chargeReady.Length; i++)
+                if (chargeReady[i] > Time.time && (next < 0 || chargeReady[i] < chargeReady[next])) next = i;
+            if (next >= 0) chargeReady[next] -= seconds;
+        }
+
+        // A refund decided where damage is resolved (e.g. by a mark going off). The owner runs the cooldown, so the
+        // server's copy of someone else's character passes it on.
+        public void RefundFromAuthority(float seconds)
+        {
+            if (!IsReplica)
+            {
+                ReduceCooldown(seconds);
+                return;
+            }
+            if (!Health.IsAuthority || Health.Net == null) return;
+            Health.Net.ForwardStatusToOwner(Anathema.Net.NetPlayer.StatusKind.CooldownRefund, seconds,
+                System.Array.IndexOf(GetComponents<Ability>(), this), Vector3.zero, null);
         }
 
         protected void StartCooldown()

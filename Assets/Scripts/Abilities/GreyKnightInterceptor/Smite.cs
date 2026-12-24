@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Anathema.Combat;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Abilities.GreyKnightInterceptor
@@ -80,6 +81,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         protected override void Update()
         {
+            // Clear Mind: Smite, and the Purifying Flame that replaces it, recharge faster.
+            CooldownScale = UpgradeState.Has(gameObject, GreyKnightUpgrade.ClearMind) ? GreyKnightUpgrade.ClearMindCooldownScale : 1f;
             base.Update();
             if (channeling)
             {
@@ -241,7 +244,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         }
 
         // The flame-thrower stream: fire blobs launched every frame that fly out, grow and fade.
-        class FlameJet : MonoBehaviour
+        internal class FlameJet : MonoBehaviour
         {
             const int Max = 60;
             const float Life = 0.45f;

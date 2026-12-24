@@ -81,6 +81,16 @@ namespace Anathema.Abilities.Sorcerer
         // A held shot can be thrown whatever the cooldown says.
         protected override bool HasSpareCharge => holding;
 
+        // Cult of Raptora: the shield stays up for longer.
+        float ShieldSeconds => SorcererUpgrade.Has(gameObject, SorcererUpgrade.CultOfRaptora) ? SorcererUpgrade.RaptoraShieldSeconds : shieldDuration;
+
+        // Time taken off the shield also counts when a throw puts the cooldown back.
+        public override void ReduceCooldown(float seconds)
+        {
+            base.ReduceCooldown(seconds);
+            if (!IsCasting && seconds > 0f) raiseCooldownEnd -= seconds;
+        }
+
         void Reset()
         {
             cooldown = 8f;
@@ -123,7 +133,7 @@ namespace Anathema.Abilities.Sorcerer
             // Replica: the owner can't raise again before the cooldown, so a cue soon after a raise is the throw (even if
             // the server's word about the catch hasn't reached this machine).
             if (ExActivation) Rift();
-            else if (holding || Time.time - lastRaise < shieldDuration + recastWindow + 0.3f) Throw();
+            else if (holding || Time.time - lastRaise < ShieldSeconds + recastWindow + 0.3f) Throw();
             else Raise();
         }
 
@@ -134,7 +144,7 @@ namespace Anathema.Abilities.Sorcerer
             grantedThisRaise = false;
             ForgetSeen();
             lastRaise = Time.time;
-            shieldEnd = Time.time + shieldDuration;
+            shieldEnd = Time.time + ShieldSeconds;
             raiseCooldownEnd = Time.time + cooldown * CooldownScale;
             arc.gameObject.SetActive(true);
             if (!Projectile.Catchers.Contains(this)) Projectile.Catchers.Add(this);
@@ -239,7 +249,7 @@ namespace Anathema.Abilities.Sorcerer
             return 0f;
         }
 
-        // Kinetic Ward (upgrade): every negated attack gives a barrier, smaller each time.
+        // Kinetic Ward (talent): every negated attack gives a barrier, smaller each time.
         void Ward()
         {
             if (!SorcererUpgrade.Has(gameObject, SorcererUpgrade.KineticWard)) return;
@@ -290,6 +300,9 @@ namespace Anathema.Abilities.Sorcerer
         {
             HitMarkerSound.Play();
             if (energy != null) energy.Gain(throwEnergyPerHit);
+            // Cursed Return: laid once the throw has landed, on top of whatever the caught shot carried.
+            if (SorcererUpgrade.Has(gameObject, SorcererUpgrade.CursedReturn))
+                RubricMark.Apply(target.gameObject, gameObject, SorcererUpgrade.CurseDamage, SorcererUpgrade.CurseSeconds);
         }
 
         // Puts `shot` (a copy of a shot's look) in the hourglass, or the plain warp orb when it is null. Taking it out

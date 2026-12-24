@@ -28,14 +28,14 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         bool fire;
         float groundY;
         Action<int> onHits;
-        float damageScale = 1f, radiusScale = 1f, panicSeconds;
+        float damageScale = 1f, radiusScale = 1f, panicSeconds, knockback;
         float BlastSize => BlastRadius * radiusScale;
         // Another player's shell starts as far along as it really is on this machine (see Projectile's catch-up).
         float catchUp;
         Material coreMaterial, glowMaterial;
 
         // `fire`: the Purifier Order. The blast ignites what it hits and leaves burning ground.
-        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f)
+        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f)
         {
             var go = new GameObject("Psychic Shell");
             go.transform.position = origin;
@@ -51,6 +51,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             shell.damageScale = damageScale;
             shell.radiusScale = radiusScale;
             shell.panicSeconds = panicSeconds;
+            shell.knockback = knockback;
             shell.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner);
             shell.Build();
         }
@@ -153,6 +154,13 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     float falloff = Mathf.Lerp(1f, MinFalloff, distance / BlastSize);
                     Hit blast = GreyKnightUpgrade.Ignited(owner, Hit.Direct(Damage * damageScale * falloff).AsAoe());
                     if (panicSeconds > 0f) blast = blast.WithPanic(panicSeconds);
+                    if (knockback > 0f)
+                    {
+                        // Shockburst: thrown out from the middle of the blast (along the shot for a direct hit).
+                        Vector3 push = target.transform.position - point;
+                        push.y = 0f;
+                        blast = blast.WithKnockback(push.sqrMagnitude > 0.01f ? push.normalized : direction, knockback, GreyKnightUpgrade.ShockburstSeconds);
+                    }
                     hits++; // counted when sent, for the impact sound
                     Action<int> reportLanded = onHits;
                     target.Strike(blast, owner, landed => { if (landed) reportLanded?.Invoke(1); });

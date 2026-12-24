@@ -6,9 +6,7 @@ namespace Anathema.Abilities.KhorneBerserker
     // append new ones; never renumber.
     //
     //   Armament  - weapon transformations. They replace the chop (LMB), the secondary (RMB) and the passive.
-    //               A weapon's own passive replaces Rage (Rage is the dual chainaxes' passive; the Rage-based
-    //               Ferocity upgrades are dual-chainaxes only and fall back to others in the offer sets).
-    //               Optional: a Berserker with the default dual chainaxes stays fully competitive.
+    //               A weapon's own passive replaces Rage (Rage is the dual chainaxes' passive).
     //   Endurance - defensive upgrades.
     //   Ferocity  - enhancements to the abilities the weapon swap leaves alone (Rush, Maim, Counter, ultimate, Rage).
     public static class BerserkerUpgrade
@@ -24,11 +22,11 @@ namespace Anathema.Abilities.KhorneBerserker
         public const int CrimsonMomentum = 6;
         public const int GoreRush = 7;
         public const int Hamstring = 8;
-        public const int TwinAxes = 9;
+        public const int TwinAxes = 9;             // the Dual Chainaxes themselves (row 1); gives Axe Toss its second charge
         public const int VengefulBlood = 10;
         public const int SkullthroneFavour = 11;
 
-        // Weapon-specific upgrades: only offered to a Berserker who holds that weapon (or, for the dual chainaxes, none).
+        // Weapon-specific talents: each only works with that weapon.
         public const int HeadsmansMark = 17;       // Eviscerator
         public const int WhettedEdge = 18;         // Eviscerator
         public const int RendingGouges = 19;       // Heavy Chainaxe
@@ -71,7 +69,6 @@ namespace Anathema.Abilities.KhorneBerserker
         public const float UpgradeBleedSeconds = 4f;
         public const float HeadsmanCooldownScale = 0.7f;
         public const float HeadsmanThresholdScale = 1.4f;      // Descent's bonus starts at 70% instead of 50% health
-        public const float WhettedWindupScale = 0.8f;
         public const float WhettedPierce = 0.7f;               // armour ignored; replaces the Eviscerator's base value
         public const float WhettedShieldBreak = 2f;            // replaces the Eviscerator's base 1.5x against shields
         public const float RendingBleedScale = 1.6f;
@@ -80,75 +77,42 @@ namespace Anathema.Abilities.KhorneBerserker
         public const float EarthshakerKnockbackScale = 1.5f;
         public const float FrenzyTossCooldownScale = 0.7f;
 
-        static bool Wields(int mask, int weapon) => (mask & (1 << weapon)) != 0;
-        static bool NoWeapon(int mask) => (mask & ((1 << HeavyChainaxe) | (1 << Eviscerator))) == 0;
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
 
-        // Upgrades that only work with the dual chainaxes. Owning any of them commits the Berserker to the chainaxes: no
-        // transformed weapon is offered afterwards, so nothing he has spent a pick on is ever thrown away.
-        static bool CommittedToDual(int mask) =>
-            (mask & ((1 << TwinAxes) | (1 << ChainFrenzy) | (1 << CrimsonMomentum) | (1 << RelentlessPursuit))) != 0;
+        public const int SwiftExecution = 23;
+        public const int ButchersStride = 24;
 
-        // The fixed offers: Sets[pick][slot] is a list of alternatives for one card; the first one that is still available is
-        // shown. Pick 0 is offered after round 1, pick 1 after round 2, and so on. Everyone sees the same sets, so the pick
-        // has no luck in it. Every set is Armament / Endurance / Ferocity.
-        //
-        // The Armament slot is weapon-aware, so nobody can take a weapon every round:
-        //   - until you hold a transformed weapon it offers the next weapon in the progression
-        //     (after round 1 the Eviscerator, after round 2 the Heavy Chainaxe);
-        //   - once you hold one, it offers upgrades unique to that weapon instead (they only exist for that weapon);
-        //   - a Berserker who never takes a weapon is offered the dual chainaxes' own upgrades later on.
-        //   - a weapon is for good: there is no swapping to another weapon or back to the chainaxes, and once he owns a
-        //     chainaxes-only upgrade no weapon is offered at all (a pick spent on one weapon is never wasted).
-        // The other two cards are never weapons, so a Berserker can also skip every weapon and build from them.
-        //
-        //   after round 1   Armament: Eviscerator or Keep the Dual Chainaxes (two cards)   Endurance: Feel No Pain   Ferocity: Berserker's Fury
-        //   after round 2   Armament: Heavy Chainaxe, or Headsman's Mark (Evisc.)   Endurance: Blood-Fuelled Regen  Ferocity: Relentless Pursuit
-        //   after round 3   Armament: Whetted Edge / Rending Gouges / Chain Frenzy  Endurance: Unstoppable          Ferocity: Skulltaker
-        //   after round 4   Armament: a weapon upgrade not yet taken (Earthshaker for the Heavy Chainaxe), Chain Frenzy, or Hamstring   Endurance: Defiant Roar   Ferocity: Crimson Momentum
-        //
-        // Upgrades in no set (Hamstring, Skullthrone's Favour, Vengeful Blood, Gorehound's Vigour) stay in the catalog for the
-        // F1 test panel and for future sets.
-        public static readonly int[][][] Sets =
-        {
-            new[] { new[] { Eviscerator }, new[] { TwinAxes }, new[] { FeelNoPain }, new[] { BerserkersFury } },
-            new[] { new[] { HeadsmansMark, HeavyChainaxe, RendingGouges, ChainFrenzy },  new[] { CrimsonCommunion }, new[] { RelentlessPursuit, Hamstring } },
-            new[] { new[] { WhettedEdge, RendingGouges, ChainFrenzy },       new[] { Unstoppable },      new[] { Skulltaker } },
-            new[] { new[] { Earthshaker, WhettedEdge, HeadsmansMark, RendingGouges, ChainFrenzy, Hamstring }, new[] { DefiantRoar }, new[] { CrimsonMomentum, VengefulBlood } },
-        };
+        public const float SwiftExecutionWindupScale = 0.8f;    // the Eviscerator's strikes and Descent
+        public const float ButchersStrideSeconds = 2f;          // of Hasted's standard speed, once per Gorecleave that lands
 
         public static readonly UpgradeDef[] All =
         {
             new UpgradeDef(HeadsmansMark, UpgradeCategory.Armament, "Headsman's Mark",
-                "Eviscerator only. Executioner's Descent recharges 30% faster and its bonus damage begins at 70% target health instead of 50%.")
-                .Requires(m => Wields(m, Eviscerator)),
+                "Eviscerator only. Executioner's Descent recharges 30% faster and its bonus damage begins at 70% target health instead of 50%."),
             new UpgradeDef(WhettedEdge, UpgradeCategory.Armament, "Whetted Edge",
-                "Eviscerator only. Strikes wind up 20% faster, ignore 70% of armour (up from 40%) and deal double damage to shields (up from 1.5x).")
-                .Requires(m => Wields(m, Eviscerator)),
+                "Eviscerator only. Strikes ignore 70% of armour (up from 40%) and deal double damage to shields (up from 1.5x)."),
             new UpgradeDef(RendingGouges, UpgradeCategory.Armament, "Rending Gouges",
-                "Heavy Chainaxe only. Heavy hits and Gorecleave bleed 60% harder and 2s longer.")
-                .Requires(m => Wields(m, HeavyChainaxe)),
+                "Heavy Chainaxe only. Heavy hits and Gorecleave bleed 60% harder and 2s longer."),
             new UpgradeDef(Earthshaker, UpgradeCategory.Armament, "Earthshaker",
-                "Heavy Chainaxe only. Gorecleave reaches 25% further and throws enemies 50% harder.")
-                .Requires(m => Wields(m, HeavyChainaxe)),
+                "Heavy Chainaxe only. Gorecleave reaches 25% further and throws enemies 50% harder."),
             new UpgradeDef(ChainFrenzy, UpgradeCategory.Armament, "Chain Frenzy",
-                "Dual chainaxes only. Axe Toss recharges 30% faster and every axe that lands adds a Rage stack.")
-                .Requires(NoWeapon),
+                "Dual chainaxes only. Axe Toss recharges 30% faster and every axe that lands adds a Rage stack."),
 
             new UpgradeDef(RevertToDual, UpgradeCategory.Armament, "Return to the Dual Chainaxes",
                 "Swap back to your starting chainaxes: Chop, Axe Toss and Rage return as they were.")
-                .InGroup(WeaponGroup).AsInstant().Requires(m => !NoWeapon(m)),
+                .InGroup(WeaponGroup),
 
             new UpgradeDef(HeavyChainaxe, UpgradeCategory.Armament, "Heavy Chainaxe - The Reaver",
                 "Slow, brutal area damage. Chop becomes a wide heavy sweep with greater reach; Axe Toss becomes Gorecleave, a frontal sweep that knocks back and bleeds. Heavy hits inflict Bleed.")
-                .InGroup(WeaponGroup).Requires(m => !CommittedToDual(m)),
+                .InGroup(WeaponGroup),
             new UpgradeDef(Eviscerator, UpgradeCategory.Armament, "Eviscerator - The Executioner",
                 "High-risk burst. Chop becomes a slow strike with a pronounced wind-up; Axe Toss becomes Executioner's Descent, an overhead blow that deals bonus damage to the wounded. Attacks partly ignore armour and deal 1.5x damage to shields.")
-                .InGroup(WeaponGroup).Requires(m => !CommittedToDual(m)),
+                .InGroup(WeaponGroup),
 
             new UpgradeDef(AblativePlating, UpgradeCategory.Endurance, "Ablative Plating",
                 "Take 15% less damage from every source.").Armour(AblativeArmour),
             new UpgradeDef(GorehoundVigour, UpgradeCategory.Endurance, "Gorehound's Vigour",
-                "+40 maximum health.").Health(GorehoundHealth),
+                "+50 maximum health.").Health(GorehoundHealth),
             new UpgradeDef(CrimsonCommunion, UpgradeCategory.Endurance, "Blood-Fuelled Regeneration",
                 "Heal 15% of the damage you deal with melee attacks (recoverable health only)."),
             new UpgradeDef(FeelNoPain, UpgradeCategory.Endurance, "Feel No Pain",
@@ -159,24 +123,29 @@ namespace Anathema.Abilities.KhorneBerserker
                 "Once per round, dropping below 30% health heals you for 15% and sends you into a 4s Enraged state."),
 
             new UpgradeDef(CrimsonMomentum, UpgradeCategory.Ferocity, "Crimson Momentum",
-                "Dual chainaxes only. Rage holds 2 more stacks and lasts 3.5s between hits.").Requires(NoWeapon),
+                "Dual chainaxes only. Rage holds 2 more stacks and lasts 3.5s between hits."),
             new UpgradeDef(GoreRush, UpgradeCategory.Ferocity, "Gore Rush",
                 "Axe Rush recharges 35% faster and its sweep leaves targets bleeding."),
             new UpgradeDef(BerserkersFury, UpgradeCategory.Ferocity, "Berserker's Fury",
                 "+30% attack speed while below 40% health."),
             new UpgradeDef(RelentlessPursuit, UpgradeCategory.Ferocity, "Relentless Pursuit",
-                "Dual chainaxes only. Each Rage stack from consecutive hits also adds 3% movement speed.").Requires(NoWeapon),
+                "Dual chainaxes only. Each Rage stack from consecutive hits also adds 3% movement speed."),
             new UpgradeDef(Skulltaker, UpgradeCategory.Ferocity, "Skulltaker",
                 "Your melee attacks deal 30% more damage to enemies below 40% health."),
             new UpgradeDef(Hamstring, UpgradeCategory.Ferocity, "Hamstring",
                 "Maim slows by 45% and also makes the target bleed."),
-            new UpgradeDef(TwinAxes, UpgradeCategory.Armament, "Keep the Dual Chainaxes",
-                "No transformation: your chainaxes stay as they are, and Axe Toss gains a second charge, and each charge recharges independently.")
-                .Requires(NoWeapon),
+            new UpgradeDef(TwinAxes, UpgradeCategory.Armament, "Dual Chainaxes",
+                "Rage builds with consecutive hits and increases attack speed. Axe Toss holds two charges, each recharging independently.")
+                .InGroup(WeaponGroup),
             new UpgradeDef(VengefulBlood, UpgradeCategory.Ferocity, "Vengeful Blood",
                 "Counter recharges 35% faster and its retaliation hits 50% harder."),
             new UpgradeDef(SkullthroneFavour, UpgradeCategory.Ferocity, "Skullthrone's Favour",
                 "Blood for the Blood God costs 25% less energy."),
+
+            new UpgradeDef(SwiftExecution, UpgradeCategory.Ferocity, "Swift Execution",
+                "20% faster strike wind-up."),
+            new UpgradeDef(ButchersStride, UpgradeCategory.Ferocity, "Butcher's Stride",
+                "Gorecleave hits grant 15% movement speed for 2s."),
         };
     }
 }

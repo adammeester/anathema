@@ -1,10 +1,8 @@
-using System;
 using UnityEngine;
 
 namespace Anathema.Upgrades
 {
-    // The families of between-round upgrade. A random offer draws one from each family the character has (when it can).
-    // Used as ints in places (the upgrades panel), so only ever append.
+    // The families of upgrade, which give a card its colour in the test panel. Only ever append.
     public enum UpgradeCategory
     {
         Armament,   // weapon transformations: replace the primary, secondary and passive
@@ -13,8 +11,9 @@ namespace Anathema.Upgrades
         Remedy      // support: healing and protecting allies (the Plague Surgeon)
     }
 
-    // One upgrade a character can be offered. `Bit` is its position in the player's owned-upgrade mask (0-31), so
-    // the catalog order of a character must never be reshuffled once a build is shared (both machines must match).
+    // What one talent does to a character. `Bit` is its position in the player's upgrade mask (0-31), which is what is
+    // saved and sent over the network, so a bit is never renumbered or reused. Which talents a player can actually
+    // choose, and how, is in TalentTrees; anything here that no tree lists is only reachable from the F1 test panel.
     public sealed class UpgradeDef
     {
         public readonly int Bit;
@@ -22,8 +21,8 @@ namespace Anathema.Upgrades
         public readonly string Description;
         public readonly UpgradeCategory Category;
 
-        // Upgrades sharing a group are mutually exclusive: owning one removes the others from the pool
-        // (e.g. a Berserker only ever wields one transformed weapon).
+        // Upgrades sharing a group are mutually exclusive (e.g. a Berserker only ever wields one weapon). The talent tree
+        // guarantees this by its shape; the test panel uses the group.
         public string Group { get; private set; }
 
         // Passive stat changes applied for as long as the upgrade is owned.
@@ -31,9 +30,6 @@ namespace Anathema.Upgrades
         public float CrowdControlScale { get; private set; } = 1f;   // multiplies crowd control durations on the owner
         public float Armor { get; private set; }   // fraction of incoming damage shrugged off, summed across upgrades
         public float AreaResistance { get; private set; }   // fraction of area and damage-over-time damage shrugged off
-
-        // Optional extra gate on top of "not owned yet": receives the owned mask.
-        public Func<int, bool> Requirement { get; private set; }
 
         public UpgradeDef(int bit, UpgradeCategory category, string name, string description)
         {
@@ -50,11 +46,6 @@ namespace Anathema.Upgrades
         public UpgradeDef AreaResist(float fraction) { AreaResistance = fraction; return this; }
         public bool GrantsLastStand { get; private set; }   // survive one lethal hit per round (see Health.LastStand)
         public UpgradeDef LastStand() { GrantsLastStand = true; return this; }
-        public UpgradeDef Requires(Func<int, bool> requirement) { Requirement = requirement; return this; }
-
-        // A choice that is applied on the spot and not kept in the mask (e.g. returning to the starting weapon).
-        public bool Instant { get; private set; }
-        public UpgradeDef AsInstant() { Instant = true; return this; }
 
         public int Mask => 1 << Bit;
 
