@@ -286,6 +286,9 @@ namespace Anathema.Net
             np.netHealingDone.Value += healing;
         }
 
+        // Server: credit damage dealt to something that isn't a player (a Siege enemy).
+        public static void ServerCreditDamage(GameObject source, GameObject victim, float dealt) => ServerCredit(source, victim, dealt, 0f);
+
         void OnServerDamageTaken(float dealt, GameObject source) => ServerCredit(source, gameObject, dealt, 0f);
         void OnServerHealed(float healed, GameObject source) => ServerCredit(source, gameObject, 0f, healed);
         void OnServerDied(Health _, GameObject killer) => NetGame.Instance?.ServerOnDeath(this);
@@ -1202,6 +1205,12 @@ namespace Anathema.Net
         //   - the server: hold it on its own copy (movement is simulated there) and tell the owner too.
         public static bool RouteControl(GameObject target, StatusKind kind, float a, float b, Vector3 direction, GameObject source = null)
         {
+            // A client's copy of a server-owned enemy: the server holds the effect.
+            if (target != null && target.TryGetComponent(out Health relayed) && relayed.StatusRelay != null)
+            {
+                relayed.StatusRelay(kind, a, b, direction);
+                return true;
+            }
             if (!TryGetRemote(target, out NetPlayer remote)) return false;
             if (!remote.IsServer)
             {
@@ -1210,6 +1219,13 @@ namespace Anathema.Net
             }
             remote.ForwardStatusToOwner(kind, a, b, direction, source);
             return false;
+        }
+
+        // Sends an effect to the server's copy of `target`, whether that is a player or a server-owned enemy.
+        public static void SendStatusTo(Health target, StatusKind kind, float a, float b, Vector3 direction, GameObject source)
+        {
+            if (target.StatusRelay != null) target.StatusRelay(kind, a, b, direction);
+            else if (target.Net != null) target.Net.SendStatus(kind, a, b, direction, source);
         }
 
         // Server: the character a connected client plays (null between matches).

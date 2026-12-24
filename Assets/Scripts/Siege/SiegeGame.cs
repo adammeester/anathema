@@ -1,0 +1,786 @@
+using System;
+using System.Collections.Generic;
+using Anathema.Arena;
+using Anathema.Combat;
+using Anathema.Net;
+using UnityEngine;
+
+namespace Anathema.Siege
+{
+    // One run, from the first wave to victory or the shrine's fall. Exists on every machine while a run is on. The server's
+    // copy (a solo player's own machine is one) decides everything; the others show the state it sends (ReceiveState).
+    // It is started and ended by NetGame (NetGame.Siege.cs), which also carries its messages.
+    public class SiegeGame : MonoBehaviour
+    {
+        public static SiegeGame Current { get; private set; }
+
+        // --- What the HUD shows (every machine) -------------------------------------------------------------------------
+
+        public SiegeStage Stage { get; private set; } = SiegeStage.Warmup;
+        public int Wave { get; private set; } = 1;            // the wave being fought, or about to be
+        public float StageEnds { get; private set; }          // on this machine's clock; meaningless during a wave
+        public float StageRemaining => Mathf.Max(0f, StageEnds - Time.time);
+        public int EnemiesLeft { get; private set; }          // still to come included
+        public SiegeShrine Shrine { get; private set; }
+        public SiegeRisk Risk { get; private set; }           // taken on for this wave
+        public uint Curses { get; private set; }              // bit per SiegeCurses entry in play
+        public SiegeModifiers Modifiers { get; private set; } = SiegeModifiers.None;
+        public int BreachMask { get; private set; }           // which breaches this wave comes through
+        public bool Finished => Stage == SiegeStage.Won || Stage == SiegeStage.Lost;
+
+        public readonly List<SiegeRisk> VoteOptions = new List<SiegeRisk>();
+        public readonly Dictionary<ulong, int> Votes = new Dictionary<ulong, int>(); // client -> option index
+        public int MyVote => Votes.TryGetValue(NetGame.Instance.LocalClientId, out int v) ? v : -1;
+
+        public int[] MyOffers { get; private set; } = Array.Empty<int>(); // boon ids to choose from; empty once chosen
+        public int MyPicksLeft { get; private set; }
+        public int PlayersChoosing { get; private set; }      // still to choose an upgrade
+
+        public bool HoldActive => Risk == SiegeRisk.HoldGround && Stage == SiegeStage.Wave && !holdDone;
+        public Vector3 HoldPoint { get; private set; }
+        public float HoldProgress { get; private set; }       // 0 to 1
+
+        readonly Dictionary<ulong, float> returnsAt = new Dictionary<ulong, float>(); // fallen players: when they come back
+
+        public float ReturnIn(ulong clientId) => returnsAt.TryGetValue(clientId, out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
+
+        public SiegeEnemy Boss
+        {
+            get
+            {
+                foreach (SiegeEnemy e in SiegeEnemy.All)
+                    if (e != null && e.IsBoss && !e.Health.IsDead) return e;
+                return null;
+            }
+        }
+
+        // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
+        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || (Stage == SiegeStage.Vote && MyVote < 0);
+
+        public SiegeRunResult Result => new SiegeRunResult
+        {
+            Won = Stage == SiegeStage.Won,
+            WavesCleared = Stage == SiegeStage.Won ? Wave : Wave - 1,
+            BossesKilled = (Stage == SiegeStage.Won ? Wave : Wave - 1) / 4,
+            Curses = CountBits(Curses),
+            Players = NetPlayer.All.Count,
+            Deaths = MyDeaths,
+            Champion = NetPlayer.Local != null && NetPlayer.Local.Upgrades != null ? NetPlayer.Local.Upgrades.Character : "",
+            ShrineShare = Shrine != null ? Shrine.Normalized : 0f,
+        };
+        public int MyDeaths { get; private set; }
+        public IReadOnlyList<string> NewUnlocks { get; private set; } = Array.Empty<string>(); // set when the run ends
+
+        public static event Action<string, string> Announced; // (title, line under it)
+        public static event Action<SiegeStage> StageChanged;
+
+        // --- Server state -------------------------------------------------------------------------------------------------
+
+        bool authority;
+        readonly System.Random random = new System.Random();
+        readonly List<SiegeSpawn> queue = new List<SiegeSpawn>();
+        readonly Dictionary<ulong, uint> unlocks = new Dictionary<ulong, uint>();
+        readonly Dictionary<ulong, int[]> offers = new Dictionary<ulong, int[]>();
+        readonly Dictionary<ulong, int> picksLeft = new Dictionary<ulong, int>();
+        float nextSpawn, nextState, nextSnapshot;
+        int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
+        bool rareNext, extraPick, holdDone;
+
+        public float EnemyDamageScale => SiegeTuning.DamageGrowth(Wave) * Modifiers.EnemyDamage;
+
+        // --- Start and end ------------------------------------------------------------------------------------------------
+
+        bool fogWas;
+        readonly List<GameObject> switchedOff = new List<GameObject>();
+        readonly List<Renderer> gates = new List<Renderer>();
+
+        public static SiegeGame Begin(bool authority)
+        {
+            if (Current != null) DestroyImmediate(Current.gameObject);
+            var go = new GameObject("Siege");
+            var game = go.AddComponent<SiegeGame>();
+            game.authority = authority;
+            Current = game;
+            game.Setup();
+            return game;
+        }
+
+        public static void End()
+        {
+            if (Current != null) DestroyImmediate(Current.gameObject);
+            Current = null;
+        }
+
+        void Setup()
+        {
+            // The arena's own clock (closing gas, the centre orb) belongs to the versus modes, and the enemy must be seen
+            // coming from every side.
+            foreach (GasZone gas in FindObjectsByType<GasZone>()) SwitchOff(gas.gameObject);
+            foreach (OrbSpawner orbs in FindObjectsByType<OrbSpawner>()) SwitchOff(orbs.gameObject);
+            HealingOrb.ClearAll();
+            ChargeOrb.Despawn();
+            fogWas = FogOfWar.Enabled;
+            FogOfWar.Enabled = false;
+            for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, true);
+
+            Shrine = SiegeShrine.Build(Vector3.zero, SiegeTuning.ShrineHealth);
+            Shrine.transform.SetParent(transform, true);
+            for (int i = 0; i < SiegeTuning.BreachAngles.Length; i++) BuildBreach(i);
+
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null) continue;
+                foreach (SiegeBoons old in p.GetComponents<SiegeBoons>()) DestroyImmediate(old);
+                SiegeBoons boons = p.gameObject.AddComponent<SiegeBoons>();
+                if (authority) p.Health.DamageScale = boons.TakenScale;
+            }
+
+            EnterStage(SiegeStage.Warmup, SiegeTuning.WarmupSeconds);
+            BreachMask = BreachesFor(Wave);
+            NetGame.Instance.SiegeSendUnlocks(SiegeProfile.Unlocks);
+            if (authority) SendState();
+        }
+
+        void SwitchOff(GameObject go)
+        {
+            if (!go.activeSelf) return;
+            go.SetActive(false);
+            switchedOff.Add(go);
+        }
+
+        void OnDestroy()
+        {
+            if (Current == this) Current = null;
+            SiegeHazard.ClearAll();
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
+                if (e != null) Destroy(e.gameObject);
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null) continue;
+                p.Health.DamageScale = null;
+                foreach (SiegeBoons b in p.GetComponents<SiegeBoons>()) Destroy(b);
+            }
+            foreach (GameObject go in switchedOff)
+                if (go != null) go.SetActive(true);
+            FogOfWar.Enabled = fogWas;
+            for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, false);
+        }
+
+        public static Vector3 BreachPosition(int index)
+        {
+            float a = SiegeTuning.BreachAngles[index] * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SiegeTuning.BreachDistance;
+        }
+
+        // Glows while the wave being fought (or about to start) comes through it.
+        void BuildBreach(int index)
+        {
+            Vector3 at = BreachPosition(index);
+            var root = new GameObject("Breach " + index).transform;
+            root.SetParent(transform, false);
+            root.SetPositionAndRotation(at, Quaternion.LookRotation(-at));
+            var rock = new Color(0.16f, 0.14f, 0.16f);
+            SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(-2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, 12f, 9f));
+            SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, -12f, -9f));
+            Transform glow = SiegeBody.Part(root, PrimitiveType.Cube, Color.red, new Vector3(0f, 1.6f, -0.9f), new Vector3(3.8f, 3f, 0.1f));
+            var r = glow.GetComponent<Renderer>();
+            r.sharedMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.25f, 0.1f, 0.6f));
+            gates.Add(r);
+        }
+
+        static int BreachesFor(int wave) => wave <= 3 ? 1 << (wave % 3) | 1 << ((wave + 1) % 3) : 7;
+
+        void EnterStage(SiegeStage stage, float seconds)
+        {
+            Stage = stage;
+            StageEnds = Time.time + seconds;
+            StageChanged?.Invoke(stage);
+        }
+
+        // --- The run (server) -----------------------------------------------------------------------------------------------
+
+        void Update()
+        {
+            for (int i = 0; i < gates.Count; i++)
+            {
+                bool open = (BreachMask & (1 << i)) != 0 && (Stage == SiegeStage.Warmup || Stage == SiegeStage.Wave);
+                gates[i].enabled = open;
+            }
+            if (!authority || Finished) return;
+
+            ReturnFallen();
+            switch (Stage)
+            {
+                case SiegeStage.Warmup:
+                    if (Time.time >= StageEnds) StartWave();
+                    break;
+                case SiegeStage.Wave:
+                    TickSpawns();
+                    TickHold();
+                    EnemiesLeft = queue.Count + AliveEnemies();
+                    if (EnemiesLeft == 0) FinishWave();
+                    break;
+                case SiegeStage.Boons:
+                    if (Time.time >= StageEnds) PickForTheSlow();
+                    if (PlayersChoosing == 0) AfterBoons();
+                    break;
+                case SiegeStage.Vote:
+                    if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleVote();
+                    break;
+            }
+
+            if (Time.time >= nextState) SendState();
+            if (Time.time >= nextSnapshot && SiegeEnemy.All.Count > 0)
+            {
+                nextSnapshot = Time.time + 1f / 15f;
+                NetGame.Instance.SiegeSendSnapshot();
+            }
+        }
+
+        static int AliveEnemies()
+        {
+            int n = 0;
+            foreach (SiegeEnemy e in SiegeEnemy.All)
+                if (e != null && !e.Health.IsDead) n++;
+            return n;
+        }
+
+        void StartWave()
+        {
+            queue.Clear();
+            queue.AddRange(SiegeTuning.Plan(Wave, NetPlayer.All.Count, Modifiers.EnemyCount, random));
+            if (Risk == SiegeRisk.EliteHunt)
+                queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
+            if (Risk == SiegeRisk.HoldGround)
+            {
+                // Between the shrine and the arena wall, clear of the barricades that stand on the four main axes.
+                float a = (random.Next(4) * 90f + 45f) * Mathf.Deg2Rad;
+                HoldPoint = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 12f;
+                HoldProgress = 0f;
+                holdDone = false;
+            }
+            nextSpawn = Time.time;
+            EnemiesLeft = queue.Count;
+            EnterStage(SiegeStage.Wave, 0f);
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && p.TryGetComponent(out SiegeBoons boons)) boons.WaveStarted();
+            bool boss = SiegeTuning.IsBossWave(Wave);
+            Announce("WAVE " + Wave, boss ? SiegeBosses.Title(SiegeTuning.BossOf(Wave)) : RiskLine(Risk));
+            SendState();
+        }
+
+        static string RiskLine(SiegeRisk risk)
+        {
+            switch (risk)
+            {
+                case SiegeRisk.EliteHunt: return "A hunted elite joins the attack";
+                case SiegeRisk.HoldGround: return "Hold the marked ground";
+                default: return "";
+            }
+        }
+
+        void TickSpawns()
+        {
+            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive) return;
+            nextSpawn = Time.time + SiegeTuning.SpawnInterval / SiegeTuning.CountScale(NetPlayer.All.Count);
+            SiegeSpawn next = queue[0];
+            queue.RemoveAt(0);
+
+            do nextBreach = (nextBreach + 1) % SiegeTuning.BreachAngles.Length;
+            while ((BreachMask & (1 << nextBreach)) == 0);
+            Vector3 at = BreachPosition(nextBreach);
+            at += Vector3.Cross(Vector3.up, at.normalized) * UnityEngine.Random.Range(-1.5f, 1.5f);
+            SpawnEnemy(next.Kind, next.Elite, at);
+        }
+
+        // Server: brings an enemy into play. Bosses use this for their reinforcements too.
+        public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at)
+        {
+            if (!authority) return null;
+            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? 2.5f : 1f);
+            int id = nextEnemy++;
+            NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
+            return SiegeEnemy.Create(id, kind, elite, at, health, true);
+        }
+
+        public void ServerEnemyDied(SiegeEnemy enemy)
+        {
+            NetGame.Instance.SiegeSendDeath(enemy.Id);
+            RemoveEnemy(enemy);
+            if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.IsBoss ? 4 : 2);
+            if (!enemy.IsBoss) return;
+            // The attack breaks with its leader.
+            queue.Clear();
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
+                if (e != null && e != enemy && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
+        }
+
+        void RemoveEnemy(SiegeEnemy enemy)
+        {
+            SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
+            Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            SiegeEnemy.All.Remove(enemy);
+            Destroy(enemy.gameObject);
+        }
+
+        void DropOrbs(Vector3 at, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * Mathf.PI * 2f / count;
+                Vector3 point = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.2f;
+                point.y = 0.1f;
+                int id = nextOrb++;
+                HealingOrb.Spawn(id, point, OrbKind.Health, 20f);
+                NetGame.Instance.BroadcastOrbSpawn(id, point, OrbKind.Health, 20f);
+            }
+        }
+
+        void TickHold()
+        {
+            if (!HoldActive) return;
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null || p.Health.IsDead) continue;
+                Vector3 off = p.transform.position - HoldPoint;
+                off.y = 0f;
+                if (off.magnitude > SiegeTuning.HoldRadius) continue;
+                HoldProgress = Mathf.Min(1f, HoldProgress + Time.deltaTime / SiegeTuning.HoldSeconds);
+                break;
+            }
+            if (HoldProgress < 1f) return;
+            holdDone = true;
+            Shrine.Set(Shrine.Current + Shrine.Max * SiegeTuning.HoldReward);
+            Announce("GROUND HELD", "The shrine is mended");
+            SendState();
+        }
+
+        public void DamageShrine(float amount)
+        {
+            if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.DamageGrowth(Wave) * Modifiers.ShrineDamage);
+            if (Shrine.Current <= 0f) Finish(false);
+        }
+
+        void FinishWave()
+        {
+            if (HoldActive)
+            {
+                holdDone = true;
+                Announce("GROUND LOST", "The shrine is weakened");
+                // Never the killing blow: a wave survived is survived.
+                Shrine.Set(Mathf.Max(1f, Shrine.Current - Shrine.Max * SiegeTuning.HoldPenalty));
+            }
+            bool boss = SiegeTuning.IsBossWave(Wave);
+            extraPick = Risk == SiegeRisk.EliteHunt;
+            rareNext = Risk == SiegeRisk.Relic || boss;
+
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null) continue;
+                if (p.Health.IsDead) Return(p);
+                else p.Health.HealPermanent(p.Health.Max * SiegeTuning.WaveHeal * Modifiers.WaveHeal);
+            }
+            if (Wave >= SiegeTuning.WaveCount)
+            {
+                Finish(true);
+                return;
+            }
+
+            Risk = SiegeRisk.Steady;
+            EnterStage(SiegeStage.Boons, SiegeTuning.BoonSeconds);
+            offers.Clear();
+            picksLeft.Clear();
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null) continue;
+                picksLeft[p.OwnerClientId] = extraPick ? 2 : 1;
+                Offer(p);
+            }
+            CountChoosing();
+            SendState();
+        }
+
+        // --- Upgrades -------------------------------------------------------------------------------------------------------
+
+        void Offer(NetPlayer p)
+        {
+            ulong id = p.OwnerClientId;
+            int[] cards = SiegeBoonCatalog.Roll(p.GetComponent<SiegeBoons>(), SiegeTuning.BoonChoices, unlocks.TryGetValue(id, out uint mask) ? mask : 0u, rareNext, random);
+            if (cards.Length == 0) picksLeft[id] = 0;
+            offers[id] = cards;
+            NetGame.Instance.SiegeSendOffer(id, cards, picksLeft[id]);
+        }
+
+        // Any machine: this player takes the card at `index`.
+        public void ChooseBoon(int index)
+        {
+            if (Stage != SiegeStage.Boons || index < 0 || index >= MyOffers.Length) return;
+            int boon = MyOffers[index];
+            MyOffers = Array.Empty<int>(); // answered: another offer, if any, comes from the server
+            NetGame.Instance.SiegeSendPick(boon);
+        }
+
+        public void ReceiveOffer(int[] cards, int left)
+        {
+            MyOffers = cards;
+            MyPicksLeft = left;
+        }
+
+        public void ServerPick(ulong client, int boon)
+        {
+            if (!authority || Stage != SiegeStage.Boons) return;
+            if (!offers.TryGetValue(client, out int[] cards) || Array.IndexOf(cards, boon) < 0 || picksLeft[client] <= 0) return;
+            NetPlayer player = PlayerOf(client);
+            if (player == null) return;
+            picksLeft[client]--;
+            offers[client] = Array.Empty<int>();
+            TakeBoon(client, boon);
+            NetGame.Instance.SiegeSendTake(client, boon);
+            if (picksLeft[client] > 0) Offer(player);
+            CountChoosing();
+            SendState();
+        }
+
+        public void TakeBoon(ulong client, int boon)
+        {
+            NetPlayer player = PlayerOf(client);
+            if (player != null && player.TryGetComponent(out SiegeBoons boons)) boons.Take(boon);
+        }
+
+        void CountChoosing()
+        {
+            int n = 0;
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && picksLeft.TryGetValue(p.OwnerClientId, out int left) && left > 0) n++;
+            PlayersChoosing = n;
+        }
+
+        // Time is up: anyone still looking at their cards is given one of them.
+        void PickForTheSlow()
+        {
+            foreach (NetPlayer p in NetPlayer.All.ToArray())
+                while (p != null && picksLeft.TryGetValue(p.OwnerClientId, out int left) && left > 0
+                       && offers.TryGetValue(p.OwnerClientId, out int[] cards) && cards.Length > 0)
+                    ServerPick(p.OwnerClientId, cards[random.Next(cards.Length)]);
+            foreach (ulong id in new List<ulong>(picksLeft.Keys)) picksLeft[id] = 0;
+            PlayersChoosing = 0;
+        }
+
+        void AfterBoons()
+        {
+            rareNext = false;
+            Wave++;
+            BreachMask = BreachesFor(Wave);
+            Votes.Clear();
+            VoteOptions.Clear();
+            if (SiegeTuning.IsBossWave(Wave))
+            {
+                EnterStage(SiegeStage.Warmup, SiegeTuning.WarmupSeconds); // a boss is risk enough
+            }
+            else
+            {
+                // Playing it safe is always there; two of the three gambles join it.
+                var gambles = new List<SiegeRisk> { SiegeRisk.EliteHunt, SiegeRisk.HoldGround };
+                if (SiegeCurses.Roll(Curses, AllUnlocks(), new System.Random(0)) >= 0) gambles.Add(SiegeRisk.Relic);
+                while (gambles.Count > 2) gambles.RemoveAt(random.Next(gambles.Count));
+                VoteOptions.Add(SiegeRisk.Steady);
+                VoteOptions.AddRange(gambles);
+                EnterStage(SiegeStage.Vote, SiegeTuning.VoteSeconds);
+            }
+            SendState();
+        }
+
+        uint AllUnlocks()
+        {
+            uint all = 0;
+            foreach (uint mask in unlocks.Values) all |= mask;
+            return all;
+        }
+
+        // --- Votes ------------------------------------------------------------------------------------------------------------
+
+        public void CastVote(int option)
+        {
+            if (Stage != SiegeStage.Vote || option < 0 || option >= VoteOptions.Count) return;
+            Votes[NetGame.Instance.LocalClientId] = option;
+            NetGame.Instance.SiegeSendVote(option);
+        }
+
+        public void ServerVote(ulong client, int option)
+        {
+            if (!authority || Stage != SiegeStage.Vote || option < 0 || option >= VoteOptions.Count || PlayerOf(client) == null) return;
+            Votes[client] = option;
+            SendState();
+        }
+
+        // The most votes wins; a tie is settled by chance, and silence means playing it safe.
+        void SettleVote()
+        {
+            var tally = new int[VoteOptions.Count];
+            foreach (int v in Votes.Values) tally[v]++;
+            int best = 0;
+            foreach (int n in tally) best = Mathf.Max(best, n);
+            var leaders = new List<SiegeRisk>();
+            if (best > 0)
+                for (int i = 0; i < tally.Length; i++)
+                    if (tally[i] == best) leaders.Add(VoteOptions[i]);
+            Risk = leaders.Count > 0 ? leaders[random.Next(leaders.Count)] : SiegeRisk.Steady;
+
+            if (Risk == SiegeRisk.Relic)
+            {
+                int curse = SiegeCurses.Roll(Curses, AllUnlocks(), random);
+                if (curse >= 0)
+                {
+                    SetCurses(Curses | 1u << curse);
+                    Announce(SiegeCurses.Name(curse).ToUpperInvariant(), SiegeCurses.Description(curse));
+                }
+            }
+            EnterStage(SiegeStage.Warmup, SiegeTuning.WarmupSeconds);
+            SendState();
+        }
+
+        void SetCurses(uint mask)
+        {
+            Curses = mask;
+            Modifiers = SiegeCurses.Modifiers(mask);
+        }
+
+        // --- Fallen players -----------------------------------------------------------------------------------------------------
+
+        // Falling never ends the run: the shrine just stands with one defender fewer until they return.
+        public void ServerPlayerDied(NetPlayer player)
+        {
+            if (!authority || Finished) return;
+            returnsAt[player.OwnerClientId] = Time.time + (SiegeTuning.RespawnSeconds + SiegeTuning.RespawnPerWave * (Wave - 1)) * Modifiers.RespawnDelay;
+            if (player == NetPlayer.Local) MyDeaths++;
+            SendState();
+        }
+
+        void ReturnFallen()
+        {
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && p.Health.IsDead && returnsAt.TryGetValue(p.OwnerClientId, out float at) && Time.time >= at) Return(p);
+        }
+
+        void Return(NetPlayer p)
+        {
+            returnsAt.Remove(p.OwnerClientId);
+            p.ServerDead = false;
+            p.ServerResetForRound();
+            if (p.IsOwner) p.ResetForRematch();
+            else NetGame.Instance.SiegeSendReturn(p.OwnerClientId);
+        }
+
+        public void PlayerLeft(ulong client)
+        {
+            returnsAt.Remove(client);
+            Votes.Remove(client);
+            offers.Remove(client);
+            picksLeft.Remove(client);
+            CountChoosing();
+        }
+
+        public void ServerUnlocks(ulong client, uint mask) => unlocks[client] = mask;
+
+        static NetPlayer PlayerOf(ulong client)
+        {
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && p.OwnerClientId == client) return p;
+            return null;
+        }
+
+        // --- The end ------------------------------------------------------------------------------------------------------------
+
+        void Finish(bool won)
+        {
+            if (Finished) return;
+            EnterStage(won ? SiegeStage.Won : SiegeStage.Lost, 0f);
+            queue.Clear();
+            SiegeHazard.ClearAll();
+            RecordRun();
+            SendState();
+            NetGame.Instance.SiegeOver(won);
+        }
+
+        void RecordRun()
+        {
+            if (!NetGame.IsDedicated) NewUnlocks = SiegeProfile.RecordRun(Result);
+        }
+
+        // --- Attacks and effects ------------------------------------------------------------------------------------------------
+
+        // Server: marks ground that strikes when it fills. `owner` may be null; a hazard started here directly (rather than
+        // through SiegeEnemy.Begin) doesn't hold its owner in place, so a boss can lay down several at once.
+        public int StartHazard(SiegeEnemy owner, SiegeAttack attack)
+        {
+            int id = nextHazard++;
+            NetGame.Instance.SiegeSendHazard(id, owner != null ? owner.Id : 0, attack.Spec);
+            SiegeHazard.Show(id, owner, attack.Spec, attack);
+            if (owner != null) owner.ShowWindup(attack.Spec.Windup);
+            return id;
+        }
+
+        public void CancelHazard(int id)
+        {
+            SiegeHazard.Cancel(id);
+            NetGame.Instance.SiegeSendHazardCancel(id);
+        }
+
+        // Server: a bolt from `shooter`, seen by everyone. It is an ordinary projectile, so shields, counters and reflecting
+        // domes treat it like a champion's.
+        public void Shoot(SiegeEnemy shooter, Vector3 direction, float damage, float speed, float range, float radius)
+        {
+            if (shooter == null) return;
+            damage *= EnemyDamageScale;
+            NetGame.Instance.SiegeSendShot(shooter.Id, direction, damage, speed, range, radius);
+            LaunchShot(shooter, direction, damage, speed, range, radius);
+        }
+
+        static Material shotMaterial;
+
+        public static void LaunchShot(SiegeEnemy shooter, Vector3 direction, float damage, float speed, float range, float radius)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Siege Shot";
+            Collider c = go.GetComponent<Collider>();
+            c.enabled = false;
+            Destroy(c);
+            go.transform.position = shooter.transform.position + Vector3.up * 1.1f + direction.normalized * (shooter.Radius + 0.3f);
+            go.transform.localScale = Vector3.one * radius * 2f;
+            if (shotMaterial == null) shotMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.45f, 0.2f));
+            go.GetComponent<Renderer>().sharedMaterial = shotMaterial;
+            go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
+            Sfx.PlayAt(Sfx.PsycannonShot, go.transform.position, 0.25f);
+        }
+
+        // Server: plays an effect on every machine.
+        public void Fx(SiegeFxKind kind, Color color, Vector3 position, float size, float seconds, Vector3 to = default)
+        {
+            SiegeFx.Play(kind, color, position, size, seconds, to);
+            if (authority) NetGame.Instance.SiegeSendFx(kind, color, position, size, seconds, to);
+        }
+
+        // Server: a banner on every machine.
+        public void Announce(string title, string line)
+        {
+            Announced?.Invoke(title, line);
+            if (authority) NetGame.Instance.SiegeSendAnnounce(title, line ?? "");
+        }
+
+        // --- State for the other machines ---------------------------------------------------------------------------------------
+
+        void SendState()
+        {
+            nextState = Time.time + 0.5f;
+            NetGame.Instance.SiegeSendState();
+        }
+
+        public void WriteState(ref Unity.Netcode.FastBufferWriter w)
+        {
+            w.WriteValueSafe((byte)Stage);
+            w.WriteValueSafe(Wave);
+            w.WriteValueSafe(StageRemaining);
+            w.WriteValueSafe(EnemiesLeft);
+            w.WriteValueSafe(Shrine.Current);
+            w.WriteValueSafe((byte)Risk);
+            w.WriteValueSafe(Curses);
+            w.WriteValueSafe(BreachMask);
+            w.WriteValueSafe(PlayersChoosing);
+            w.WriteValueSafe(HoldPoint);
+            w.WriteValueSafe(HoldProgress);
+            w.WriteValueSafe(holdDone);
+            w.WriteValueSafe(VoteOptions.Count);
+            foreach (SiegeRisk r in VoteOptions) w.WriteValueSafe((byte)r);
+            w.WriteValueSafe(Votes.Count);
+            foreach (KeyValuePair<ulong, int> v in Votes)
+            {
+                w.WriteValueSafe(v.Key);
+                w.WriteValueSafe(v.Value);
+            }
+            w.WriteValueSafe(returnsAt.Count);
+            foreach (KeyValuePair<ulong, float> r in returnsAt)
+            {
+                w.WriteValueSafe(r.Key);
+                w.WriteValueSafe(r.Value - Time.time);
+            }
+        }
+
+        public void ReceiveState(Unity.Netcode.FastBufferReader r)
+        {
+            r.ReadValueSafe(out byte stage);
+            r.ReadValueSafe(out int wave);
+            r.ReadValueSafe(out float remaining);
+            r.ReadValueSafe(out int left);
+            r.ReadValueSafe(out float shrine);
+            r.ReadValueSafe(out byte risk);
+            r.ReadValueSafe(out uint curses);
+            r.ReadValueSafe(out int breaches);
+            r.ReadValueSafe(out int choosing);
+            r.ReadValueSafe(out Vector3 hold);
+            r.ReadValueSafe(out float held);
+            r.ReadValueSafe(out holdDone);
+            Wave = wave;
+            EnemiesLeft = left;
+            Shrine.Set(shrine);
+            Risk = (SiegeRisk)risk;
+            if (curses != Curses) SetCurses(curses);
+            BreachMask = breaches;
+            PlayersChoosing = choosing;
+            HoldPoint = hold;
+            HoldProgress = held;
+
+            VoteOptions.Clear();
+            r.ReadValueSafe(out int options);
+            for (int i = 0; i < options; i++)
+            {
+                r.ReadValueSafe(out byte option);
+                VoteOptions.Add((SiegeRisk)option);
+            }
+            // This player's own vote stands until the server has heard it.
+            int mine = Stage == SiegeStage.Vote && stage == (byte)SiegeStage.Vote ? MyVote : -1;
+            Votes.Clear();
+            r.ReadValueSafe(out int votes);
+            for (int i = 0; i < votes; i++)
+            {
+                r.ReadValueSafe(out ulong client);
+                r.ReadValueSafe(out int option);
+                Votes[client] = option;
+            }
+            if (mine >= 0 && MyVote < 0) Votes[NetGame.Instance.LocalClientId] = mine;
+
+            ulong me = NetGame.Instance.LocalClientId;
+            bool wasDown = returnsAt.ContainsKey(me);
+            returnsAt.Clear();
+            r.ReadValueSafe(out int fallen);
+            for (int i = 0; i < fallen; i++)
+            {
+                r.ReadValueSafe(out ulong client);
+                r.ReadValueSafe(out float seconds);
+                returnsAt[client] = Time.time + seconds;
+            }
+            if (!wasDown && returnsAt.ContainsKey(me)) MyDeaths++;
+
+            StageEnds = Time.time + remaining;
+            if (Stage == (SiegeStage)stage) return;
+            if (stage != (byte)SiegeStage.Boons) MyOffers = Array.Empty<int>();
+            EnterStage((SiegeStage)stage, remaining);
+            if (Finished) RecordRun();
+        }
+
+        public void ReceiveDeath(int id)
+        {
+            SiegeEnemy enemy = SiegeEnemy.Find(id);
+            if (enemy != null) RemoveEnemy(enemy);
+        }
+
+        public void ReceiveAnnounce(string title, string line) => Announced?.Invoke(title, line);
+
+        static int CountBits(uint mask)
+        {
+            int n = 0;
+            for (; mask != 0; mask &= mask - 1) n++;
+            return n;
+        }
+    }
+}

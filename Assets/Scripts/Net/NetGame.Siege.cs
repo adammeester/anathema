@@ -1,0 +1,432 @@
+using System.Collections.Generic;
+using Anathema.Combat;
+using Anathema.Siege;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Transports.SinglePlayer;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Anathema.Net
+{
+    // Siege's side of the session: starting it alone or from the lobby, and carrying SiegeGame's messages.
+    //
+    // Alone, this machine hosts a session nobody can join (Netcode's single-player transport opens no port), so a solo run
+    // goes through the same champion select, upgrades and run code as a co-op one on the dedicated server.
+    public partial class NetGame
+    {
+        bool solo;
+
+        public static bool Solo => Instance != null && Instance.solo;
+        public ulong LocalClientId => manager != null ? manager.LocalClientId : 0UL;
+        bool SiegeMode => mode == GameMode.Siege;
+
+        void StartSolo()
+        {
+            if (manager.IsListening) return;
+            notice = "";
+            playerName = SanitizeName(playerName);
+
+            var local = GetComponent<SinglePlayerTransport>();
+            if (local == null) local = gameObject.AddComponent<SinglePlayerTransport>();
+            manager.NetworkConfig.NetworkTransport = local;
+            manager.NetworkConfig.ConnectionApproval = false;
+            manager.OnClientConnectedCallback += OnClientConnected;
+            manager.OnClientDisconnectCallback += OnClientDisconnected;
+            if (!manager.StartHost())
+            {
+                manager.OnClientConnectedCallback -= OnClientConnected;
+                manager.OnClientDisconnectCallback -= OnClientDisconnected;
+                manager.NetworkConfig.NetworkTransport = transport;
+                manager.NetworkConfig.ConnectionApproval = true;
+                notice = "Could not start a solo run.";
+                return;
+            }
+
+            manager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
+            RegisterHandlers();
+            for (int i = 0; i < seats.Length; i++) seats[i] = default;
+            seats[0] = new Seat { used = true, clientId = manager.LocalClientId, character = myCharacter, name = playerName };
+            solo = true;
+            myReady = false;
+            mode = GameMode.Siege;
+            phase = Phase.Lobby;
+        }
+
+        // Everyone starts in a ring round the shrine, facing out.
+        Vector3 SiegeSpawnPosition(int seat, out Quaternion rotation)
+        {
+            int index = 0, count = 0;
+            for (int i = 0; i < seats.Length; i++)
+            {
+                if (!seats[i].used) continue;
+                if (i < seat) index++;
+                count++;
+            }
+            float angle = (-90f + 360f * index / Mathf.Max(1, count)) * Mathf.Deg2Rad;
+            var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            rotation = Quaternion.LookRotation(outward);
+            return outward * SiegeTuning.SpawnRing + Vector3.up * 0.1f;
+        }
+
+        // Server: the run is over; the result screen is SiegeGame's to draw.
+        public void SiegeOver(bool won)
+        {
+            using var writer = new FastBufferWriter(16, Allocator.Temp);
+            int winner = won ? SiegeTuning.PlayerTeam : SiegeTuning.EnemyTeam;
+            writer.WriteValueSafe(winner);
+            writer.WriteValueSafe(-1);
+            manager.CustomMessagingManager.SendNamedMessageToAll("over", writer);
+            EnterMatchOver(winner, -1);
+        }
+
+        // --- Messages -------------------------------------------------------------------------------------------------------
+        // "siege": server -> clients, "siegeAsk": client -> server; both start with one of these. Enemy snapshots go
+        // unreliably on "siegeSnap", since the next one replaces a lost one.
+
+        const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10;
+        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4;
+
+        void RegisterSiegeHandlers(CustomMessagingManager msg)
+        {
+            msg.RegisterNamedMessageHandler("siege", OnSiegeMessage);
+            msg.RegisterNamedMessageHandler("siegeAsk", OnSiegeAsk);
+            msg.RegisterNamedMessageHandler("siegeSnap", OnSiegeSnapshot);
+        }
+
+        bool SiegeListeners => manager != null && manager.IsServer && manager.ConnectedClientsIds.Count > (manager.IsHost ? 1 : 0);
+
+        static FastBufferWriter SiegeWriter(byte op, int size = 256)
+        {
+            var writer = new FastBufferWriter(size, Allocator.Temp, 4096);
+            writer.WriteValueSafe(op);
+            return writer;
+        }
+
+        void SiegeToAll(FastBufferWriter writer) => manager.CustomMessagingManager.SendNamedMessageToAll("siege", writer);
+        void SiegeAsk(FastBufferWriter writer) => manager.CustomMessagingManager.SendNamedMessage("siegeAsk", NetworkManager.ServerClientId, writer);
+
+        public void SiegeSendState()
+        {
+            if (!SiegeListeners || SiegeGame.Current == null) return;
+            FastBufferWriter w = SiegeWriter(OpState);
+            SiegeGame.Current.WriteState(ref w);
+            SiegeToAll(w);
+            w.Dispose();
+        }
+
+        public void SiegeSendSpawn(int id, SiegeEnemyKind kind, bool elite, Vector3 at, float health)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpSpawn);
+            w.WriteValueSafe(id);
+            w.WriteValueSafe((byte)kind);
+            w.WriteValueSafe(elite);
+            w.WriteValueSafe(at);
+            w.WriteValueSafe(health);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendDeath(int id) => SiegeSendInt(OpDeath, id);
+        public void SiegeSendHazardCancel(int id) => SiegeSendInt(OpHazardCancel, id);
+
+        void SiegeSendInt(byte op, int value)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(op);
+            w.WriteValueSafe(value);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendHazard(int id, int owner, HazardSpec s)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpHazard);
+            w.WriteValueSafe(id);
+            w.WriteValueSafe(owner);
+            w.WriteValueSafe((byte)s.Shape);
+            w.WriteValueSafe(s.Origin);
+            w.WriteValueSafe(s.Direction);
+            w.WriteValueSafe(s.Length);
+            w.WriteValueSafe(s.Width);
+            w.WriteValueSafe(s.Windup);
+            w.WriteValueSafe(s.Tint);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendShot(int shooter, Vector3 direction, float damage, float speed, float range, float radius)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpShot);
+            w.WriteValueSafe(shooter);
+            w.WriteValueSafe(direction);
+            w.WriteValueSafe(damage);
+            w.WriteValueSafe(speed);
+            w.WriteValueSafe(range);
+            w.WriteValueSafe(radius);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendFx(SiegeFxKind kind, Color color, Vector3 position, float size, float seconds, Vector3 to)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpFx);
+            w.WriteValueSafe((byte)kind);
+            w.WriteValueSafe(color);
+            w.WriteValueSafe(position);
+            w.WriteValueSafe(size);
+            w.WriteValueSafe(seconds);
+            w.WriteValueSafe(to);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendAnnounce(string title, string line)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpAnnounce, 512);
+            w.WriteValueSafe(title);
+            w.WriteValueSafe(line);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendOffer(ulong client, int[] cards, int left)
+        {
+            if (client == manager.LocalClientId && !dedicated)
+            {
+                SiegeGame.Current.ReceiveOffer(cards, left);
+                return;
+            }
+            using FastBufferWriter w = SiegeWriter(OpOffer);
+            w.WriteValueSafe(left);
+            w.WriteValueSafe(cards);
+            manager.CustomMessagingManager.SendNamedMessage("siege", client, w);
+        }
+
+        public void SiegeSendTake(ulong client, int boon)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpTake);
+            w.WriteValueSafe(client);
+            w.WriteValueSafe(boon);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendReturn(ulong client)
+        {
+            using FastBufferWriter w = SiegeWriter(OpReturn);
+            manager.CustomMessagingManager.SendNamedMessage("siege", client, w);
+        }
+
+        void OnSiegeMessage(ulong sender, FastBufferReader r)
+        {
+            SiegeGame game = SiegeGame.Current;
+            if (manager.IsServer || game == null) return;
+            r.ReadValueSafe(out byte op);
+            int id;
+            switch (op)
+            {
+                case OpState: game.ReceiveState(r); break;
+                case OpSpawn:
+                {
+                    r.ReadValueSafe(out id);
+                    r.ReadValueSafe(out byte kind);
+                    r.ReadValueSafe(out bool elite);
+                    r.ReadValueSafe(out Vector3 at);
+                    r.ReadValueSafe(out float health);
+                    SiegeEnemy.Create(id, (SiegeEnemyKind)kind, elite, at, health, false);
+                    break;
+                }
+                case OpDeath:
+                    r.ReadValueSafe(out id);
+                    game.ReceiveDeath(id);
+                    break;
+                case OpHazardCancel:
+                    r.ReadValueSafe(out id);
+                    SiegeHazard.Cancel(id);
+                    break;
+                case OpHazard:
+                {
+                    r.ReadValueSafe(out id);
+                    r.ReadValueSafe(out int ownerId);
+                    var s = new HazardSpec();
+                    r.ReadValueSafe(out byte shape);
+                    s.Shape = (HazardShape)shape;
+                    r.ReadValueSafe(out s.Origin);
+                    r.ReadValueSafe(out s.Direction);
+                    r.ReadValueSafe(out s.Length);
+                    r.ReadValueSafe(out s.Width);
+                    r.ReadValueSafe(out s.Windup);
+                    r.ReadValueSafe(out s.Tint);
+                    SiegeEnemy owner = SiegeEnemy.Find(ownerId);
+                    SiegeHazard.Show(id, owner, s, null);
+                    if (owner != null) owner.ShowWindup(s.Windup);
+                    break;
+                }
+                case OpShot:
+                {
+                    r.ReadValueSafe(out id);
+                    r.ReadValueSafe(out Vector3 direction);
+                    r.ReadValueSafe(out float damage);
+                    r.ReadValueSafe(out float speed);
+                    r.ReadValueSafe(out float range);
+                    r.ReadValueSafe(out float radius);
+                    SiegeEnemy shooter = SiegeEnemy.Find(id);
+                    if (shooter != null) SiegeGame.LaunchShot(shooter, direction, damage, speed, range, radius);
+                    break;
+                }
+                case OpFx:
+                {
+                    r.ReadValueSafe(out byte kind);
+                    r.ReadValueSafe(out Color color);
+                    r.ReadValueSafe(out Vector3 position);
+                    r.ReadValueSafe(out float size);
+                    r.ReadValueSafe(out float seconds);
+                    r.ReadValueSafe(out Vector3 to);
+                    SiegeFx.Play((SiegeFxKind)kind, color, position, size, seconds, to);
+                    break;
+                }
+                case OpAnnounce:
+                    r.ReadValueSafe(out string title);
+                    r.ReadValueSafe(out string line);
+                    game.ReceiveAnnounce(title, line);
+                    break;
+                case OpOffer:
+                    r.ReadValueSafe(out int left);
+                    r.ReadValueSafe(out int[] cards);
+                    game.ReceiveOffer(cards, left);
+                    break;
+                case OpTake:
+                    r.ReadValueSafe(out ulong client);
+                    r.ReadValueSafe(out int boon);
+                    game.TakeBoon(client, boon);
+                    break;
+                case OpReturn:
+                    if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
+                    break;
+            }
+        }
+
+        public void SiegeSendSnapshot()
+        {
+            if (!SiegeListeners) return;
+            using var w = new FastBufferWriter(8 + SiegeEnemy.All.Count * 32, Allocator.Temp);
+            int count = 0;
+            foreach (SiegeEnemy e in SiegeEnemy.All) if (e != null) count++;
+            w.WriteValueSafe((byte)count);
+            foreach (SiegeEnemy e in SiegeEnemy.All)
+            {
+                if (e == null) continue;
+                Vector3 p = e.transform.position;
+                w.WriteValueSafe(e.Id);
+                w.WriteValueSafe((short)Mathf.RoundToInt(p.x * 100f));
+                w.WriteValueSafe((short)Mathf.RoundToInt(p.z * 100f));
+                w.WriteValueSafe((byte)Mathf.RoundToInt(Mathf.Repeat(e.transform.eulerAngles.y, 360f) / 360f * 255f));
+                w.WriteValueSafe(e.Health.Current);
+                w.WriteValueSafe((ushort)e.ReadFlags());
+            }
+            manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
+        }
+
+        void OnSiegeSnapshot(ulong sender, FastBufferReader r)
+        {
+            if (manager.IsServer || SiegeGame.Current == null) return;
+            r.ReadValueSafe(out byte count);
+            for (int i = 0; i < count; i++)
+            {
+                r.ReadValueSafe(out int id);
+                r.ReadValueSafe(out short x);
+                r.ReadValueSafe(out short z);
+                r.ReadValueSafe(out byte yaw);
+                r.ReadValueSafe(out float health);
+                r.ReadValueSafe(out ushort flags);
+                SiegeEnemy e = SiegeEnemy.Find(id);
+                if (e != null) e.ReceiveSnapshot(new Vector3(x / 100f, 0f, z / 100f), yaw / 255f * 360f, health, flags);
+            }
+        }
+
+        // --- Asking the server (on the server itself these are answered at once) ---------------------------------------------
+
+        public void SiegeSendHit(int enemy, Hit hit)
+        {
+            using FastBufferWriter w = SiegeWriter(AskHit);
+            w.WriteValueSafe(enemy);
+            w.WriteNetworkSerializable(hit);
+            SiegeAsk(w);
+        }
+
+        public void SiegeSendStatus(int enemy, NetPlayer.StatusKind kind, float a, float b, Vector3 direction)
+        {
+            using FastBufferWriter w = SiegeWriter(AskStatus);
+            w.WriteValueSafe(enemy);
+            w.WriteValueSafe((int)kind);
+            w.WriteValueSafe(a);
+            w.WriteValueSafe(b);
+            w.WriteValueSafe(direction);
+            SiegeAsk(w);
+        }
+
+        public void SiegeSendPick(int boon)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerPick(manager.LocalClientId, boon);
+            else SiegeAskInt(AskPick, boon);
+        }
+
+        public void SiegeSendVote(int option)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerVote(manager.LocalClientId, option);
+            else SiegeAskInt(AskVote, option);
+        }
+
+        public void SiegeSendUnlocks(uint mask)
+        {
+            if (dedicated) return;
+            if (manager.IsServer) SiegeGame.Current.ServerUnlocks(manager.LocalClientId, mask);
+            else SiegeAskInt(AskUnlocks, unchecked((int)mask));
+        }
+
+        void SiegeAskInt(byte op, int value)
+        {
+            using FastBufferWriter w = SiegeWriter(op);
+            w.WriteValueSafe(value);
+            SiegeAsk(w);
+        }
+
+        const float MaxSiegeHit = 500f, MaxSiegeStatus = 30f, MaxSiegeDot = 60f;
+
+        void OnSiegeAsk(ulong sender, FastBufferReader r)
+        {
+            SiegeGame game = SiegeGame.Current;
+            if (!manager.IsServer || game == null) return;
+            r.ReadValueSafe(out byte op);
+            if (op == AskPick || op == AskVote || op == AskUnlocks)
+            {
+                r.ReadValueSafe(out int value);
+                if (op == AskPick) game.ServerPick(sender, value);
+                else if (op == AskVote) game.ServerVote(sender, value);
+                else game.ServerUnlocks(sender, unchecked((uint)value));
+                return;
+            }
+
+            // An attack is always the sender's own living character's, and the numbers must be plausible.
+            NetPlayer attacker = null;
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && p.OwnerClientId == sender && !p.Health.IsDead) attacker = p;
+            r.ReadValueSafe(out int id);
+            SiegeEnemy enemy = SiegeEnemy.Find(id);
+            if (attacker == null || enemy == null || enemy.Health.IsDead || frozen) return;
+
+            if (op == AskHit)
+            {
+                r.ReadNetworkSerializable(out Hit hit);
+                if (hit.Damage > 0f && hit.Damage <= MaxSiegeHit) enemy.Health.ApplyHitLocal(hit, attacker.gameObject);
+                return;
+            }
+            r.ReadValueSafe(out int kind);
+            r.ReadValueSafe(out float a);
+            r.ReadValueSafe(out float b);
+            r.ReadValueSafe(out Vector3 direction);
+            bool plausible = Mathf.Abs(a) <= MaxSiegeDot && Mathf.Abs(b) <= MaxSiegeStatus;
+            if (plausible) enemy.ApplyStatus((NetPlayer.StatusKind)kind, a, b, direction, attacker.gameObject);
+        }
+    }
+}

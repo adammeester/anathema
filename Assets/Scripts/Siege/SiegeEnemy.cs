@@ -1,0 +1,438 @@
+using System.Collections.Generic;
+using Anathema.Combat;
+using Anathema.Net;
+using UnityEngine;
+
+namespace Anathema.Siege
+{
+    // One attacker. The server's copy thinks, moves, takes damage and holds every status effect; other machines show a copy
+    // that follows the server's snapshots and passes this player's hits on (the same arrangement as the charge orb).
+    // What it does is decided by its SiegeBrain; this class carries it out and handles being stunned, shoved or staggered.
+    public class SiegeEnemy : MonoBehaviour, IKnockbackImmune
+    {
+        // Enemies sit on their own collision layer so a crowd can't pin a player in place. Attacks still find them.
+        public const int Layer = 29;
+
+        public static readonly List<SiegeEnemy> All = new List<SiegeEnemy>();
+
+        public int Id { get; private set; }
+        public SiegeEnemyKind Kind { get; private set; }
+        public bool Elite { get; private set; }
+        public bool IsBoss => SiegeTuning.IsBoss(Kind);
+        public Health Health { get; private set; }
+        public SiegeBrain Brain { get; private set; }
+        public float Radius { get; private set; } = 0.5f;
+        public string DisplayName { get; private set; }
+
+        public bool Attacking => attackId != 0;
+        public bool Recovering => Time.time < recoverUntil;
+        public bool Staggered => simulated ? Time.time < staggerUntil : (shownFlags & FlagStagger) != 0;
+        // Free to choose its next move.
+        public bool Ready => !Attacking && !Recovering && !Staggered && !Disabled;
+        public bool Disabled => Stunned.IsStunned(gameObject) || Silenced.IsSilenced(gameObject) || Panicked.IsPanicked(gameObject)
+                                || Petrified.IsActive(gameObject) || GetComponent<Knockback>() != null;
+
+        public bool ImmuneToKnockback => IsBoss;
+
+        public Transform Body { get; private set; }
+
+        bool simulated; // the server's (or a solo player's) copy
+        int attackId;
+        SiegeAttack attack;
+        float recoverUntil, staggerUntil;
+
+        public static SiegeEnemy Find(int id)
+        {
+            foreach (SiegeEnemy e in All)
+                if (e != null && e.Id == id) return e;
+            return null;
+        }
+
+        public static SiegeEnemy Create(int id, SiegeEnemyKind kind, bool elite, Vector3 position, float maxHealth, bool simulated)
+        {
+            position.y = 0f;
+            var go = new GameObject("Siege " + kind) { layer = Layer };
+            Vector3 inward = -position;
+            go.transform.SetPositionAndRotation(position, inward.sqrMagnitude > 0.01f ? Quaternion.LookRotation(inward) : Quaternion.identity);
+            var enemy = go.AddComponent<SiegeEnemy>();
+            enemy.Id = id;
+            enemy.Kind = kind;
+            enemy.Elite = elite;
+            enemy.simulated = simulated;
+            enemy.targetPosition = position;
+            enemy.targetYaw = go.transform.eulerAngles.y;
+
+            enemy.Body = new GameObject("Body").transform;
+            enemy.Body.SetParent(go.transform, false);
+            float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
+                : BuildGrunt(kind, enemy.Body, out radius, out bossName);
+            float scale = elite ? 1.35f : 1f;
+            enemy.Body.localScale = Vector3.one * scale;
+            enemy.Radius = radius * scale;
+            height *= scale;
+            enemy.DisplayName = elite ? "Hunted " + bossName : bossName;
+
+            var body = go.AddComponent<CapsuleCollider>();
+            body.radius = enemy.Radius;
+            body.height = Mathf.Max(height, enemy.Radius * 2f);
+            body.center = Vector3.up * body.height * 0.5f;
+
+            Health health = go.AddComponent<Health>();
+            health.Configure(maxHealth, SiegeTuning.EnemyTeam);
+            health.CrowdControlScale = enemy.IsBoss ? 0.35f : elite ? 0.6f : 1f;
+            enemy.Health = health;
+            // A boss's bar is drawn across the top of the screen instead (a chunk per 10 health would be hundreds of them).
+            if (!enemy.IsBoss && !NetGame.IsDedicated) go.AddComponent<HealthBar>().transform.Find("HealthBar").localPosition = Vector3.up * (height + 0.45f);
+
+            if (simulated)
+            {
+                health.DamageScale = enemy.IncomingScale;
+                health.DamageTaken += enemy.CreditDamage;
+                health.Died += enemy.OnDied;
+                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeBrain.ForGrunt(kind);
+                enemy.Brain.Attach(enemy);
+            }
+            else
+            {
+                health.StrikeRelay = enemy.RelayStrike;
+                health.StatusRelay = (statusKind, a, b, direction) => NetGame.Instance.SiegeSendStatus(id, statusKind, a, b, direction);
+            }
+            All.Add(enemy);
+            return enemy;
+        }
+
+        static float BuildGrunt(SiegeEnemyKind kind, Transform body, out float radius, out string displayName)
+        {
+            switch (kind)
+            {
+                case SiegeEnemyKind.Marksman:
+                {
+                    var c = new Color(0.25f, 0.4f, 0.5f);
+                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.95f, 0f), new Vector3(0.6f, 0.8f, 0.6f));
+                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.5f, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.42f);
+                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.12f, 0.12f, 0.14f), new Vector3(0.28f, 1.15f, 0.55f), new Vector3(0.12f, 0.12f, 1.3f));
+                    radius = 0.42f;
+                    displayName = "Marksman";
+                    return 2.1f;
+                }
+                case SiegeEnemyKind.Brute:
+                {
+                    var c = new Color(0.45f, 0.3f, 0.2f);
+                    SiegeBody.Part(body, PrimitiveType.Cube, c, new Vector3(0f, 1.25f, 0f), new Vector3(1.5f, 1.5f, 1f));
+                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(-0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
+                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
+                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 2.2f, 0.15f), Vector3.one * 0.55f);
+                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.3f, 0.3f, 0.33f), new Vector3(0.95f, 1.1f, 0.5f), new Vector3(0.45f, 0.45f, 1.1f));
+                    radius = 0.8f;
+                    displayName = "Brute";
+                    return 2.6f;
+                }
+                default:
+                {
+                    var c = new Color(0.5f, 0.18f, 0.2f);
+                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.7f, 0f), new Vector3(0.6f, 0.6f, 0.6f));
+                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 1.35f, 0.1f), Vector3.one * 0.4f);
+                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.6f, 0.6f, 0.62f), new Vector3(0.35f, 0.8f, 0.45f), new Vector3(0.07f, 0.16f, 0.8f));
+                    radius = 0.4f;
+                    displayName = "Swarmer";
+                    return 1.6f;
+                }
+            }
+        }
+
+        void OnDestroy() => All.Remove(this);
+
+        // --- Being hurt -------------------------------------------------------------------------------------------------
+
+        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+
+        void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
+
+        void OnDied(Health _, GameObject killer)
+        {
+            CancelAttack();
+            if (SiegeGame.Current != null) SiegeGame.Current.ServerEnemyDied(this);
+        }
+
+        void RelayStrike(Hit hit, GameObject source, System.Action<bool> onResult)
+        {
+            bool legal = !NetGame.Frozen && NetGame.Instance != null && !Health.IsDead;
+            if (legal) NetGame.Instance.SiegeSendHit(Id, hit);
+            onResult?.Invoke(legal);
+        }
+
+        // Server: a status effect a client's ability laid directly on this enemy.
+        public void ApplyStatus(NetPlayer.StatusKind kind, float a, float b, Vector3 direction, GameObject source)
+        {
+            if (Health.IsDead) return;
+            switch (kind)
+            {
+                case NetPlayer.StatusKind.Stun: Stunned.Apply(gameObject, a); break;
+                case NetPlayer.StatusKind.Silence: Silenced.Apply(gameObject, a, b > 0f); break;
+                case NetPlayer.StatusKind.Maim: Maimed.Apply(gameObject, a, b); break;
+                case NetPlayer.StatusKind.Knockback: Knockback.Apply(gameObject, direction, a, b); break;
+                case NetPlayer.StatusKind.Root: Rooted.Apply(gameObject, a); break;
+                case NetPlayer.StatusKind.Slow: Slowed.Apply(gameObject, a, b, direction.x > 0f); break;
+                case NetPlayer.StatusKind.Panic: Panicked.Apply(gameObject, source, a, b > 0f); break;
+                case NetPlayer.StatusKind.Petrify: Petrified.Apply(gameObject, a, b, direction.x, source); break;
+                case NetPlayer.StatusKind.Bleed: Bleeding.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.Burn: Burning.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.Poison: Poisoned.Apply(gameObject, source, Mathf.Clamp(Mathf.RoundToInt(direction.x), 1, 20), a, b); break;
+                case NetPlayer.StatusKind.Balefire: Balefire.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.RubricMark: RubricMark.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.RubricBurst: RubricMark.Detonate(gameObject, source); break;
+                case NetPlayer.StatusKind.Leech: Anathema.Abilities.PlagueSurgeon.LeechMark.Refresh(gameObject, source, a); break;
+            }
+        }
+
+        // --- Acting (server) --------------------------------------------------------------------------------------------
+
+        // Marks the ground and strikes when it fills. The enemy stands still until then and for the attack's recovery.
+        public void Begin(SiegeAttack next)
+        {
+            if (!simulated || SiegeGame.Current == null) return;
+            CancelAttack();
+            Face(next.Spec.Origin + next.Spec.Direction);
+            attack = next;
+            attackId = SiegeGame.Current.StartHazard(this, next);
+        }
+
+        public void AttackLanded(int id)
+        {
+            strikePose = Time.time;
+            if (id != attackId || attack == null) return;
+            recoverUntil = Time.time + attack.Recovery;
+            attackId = 0;
+            attack = null;
+        }
+
+        void CancelAttack()
+        {
+            if (attackId != 0 && SiegeGame.Current != null) SiegeGame.Current.CancelHazard(attackId);
+            attackId = 0;
+            attack = null;
+        }
+
+        // A boss is left open: it can't act and takes more damage. Anything lesser is simply stunned.
+        public void Stagger()
+        {
+            if (!simulated || Health.IsDead || Staggered) return;
+            if (!IsBoss)
+            {
+                Stunned.Apply(gameObject, 1.5f);
+                return;
+            }
+            CancelAttack();
+            staggerUntil = Time.time + SiegeTuning.StaggerSeconds;
+            SiegeGame.Current.Fx(SiegeFxKind.Ring, new Color(1f, 0.93f, 0.55f), transform.position, 3f, 0.5f);
+            SiegeGame.Current.Announce("STAGGERED", DisplayName + " is open to attack");
+            Brain.Interrupted();
+        }
+
+        public void Face(Vector3 point)
+        {
+            Vector3 to = point - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(to);
+        }
+
+        void Update()
+        {
+            if (simulated) Simulate();
+            else Follow();
+            if (!NetGame.IsDedicated) Pose();
+        }
+
+        void Simulate()
+        {
+            if (NetGame.Frozen || Health.IsDead) return;
+
+            if (Attacking && Disabled && attack.Interruptible)
+            {
+                bool channel = attack.Channel;
+                CancelAttack();
+                recoverUntil = Time.time + 0.5f;
+                if (channel) Stagger();
+                Brain.Interrupted();
+            }
+
+            // Panic and taunts take over the feet, exactly as they do for a champion.
+            if (Panicked.TryGetFleeDirection(gameObject, out Vector3 flee))
+            {
+                if (!Attacking) Walk(flee, Panicked.MoveScale(gameObject));
+            }
+            else if (!Attacking && !Staggered && !Stunned.IsStunned(gameObject) && !Petrified.IsActive(gameObject)) Brain.Tick();
+            else if (Attacking) Brain.TickDuringAttack();
+
+            // Whatever shoved it, it never leaves the floor or the arena.
+            Vector3 p = transform.position;
+            p.y = 0f;
+            if (p.magnitude > ArenaLimit) p = p.normalized * ArenaLimit;
+            transform.position = p;
+        }
+
+        const float ArenaLimit = 26.5f;
+        const float Probe = 1.5f;
+        static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
+        static readonly RaycastHit[] hits = new RaycastHit[16];
+        float detourSide = 1f, detourUntil, probe = Probe;
+        bool throughShrine;
+
+        // Walks toward a point, round scenery and without stacking on other enemies. Returns true once within `stop`.
+        public bool WalkTo(Vector3 point, float stop, float speedScale = 1f)
+        {
+            Vector3 to = point - transform.position;
+            to.y = 0f;
+            if (to.magnitude <= stop) return true;
+            // Only what stands between it and the target counts: not a wall behind the target, nor the shrine it is after.
+            probe = Mathf.Min(Probe, to.magnitude);
+            throughShrine = SiegeGame.Current != null && SiegeGame.Current.Shrine != null
+                            && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
+            Walk(to.normalized, speedScale);
+            probe = Probe;
+            throughShrine = false;
+            return false;
+        }
+
+        public void Walk(Vector3 direction, float speedScale = 1f)
+        {
+            if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return;
+            float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
+                          * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
+                          * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
+            float step = speed * Time.deltaTime;
+            if (step <= 0f) return;
+
+            Vector3 heading = Steer(direction);
+            Vector3 push = Vector3.zero;
+            foreach (SiegeEnemy other in All)
+            {
+                if (other == this || other == null) continue;
+                Vector3 apart = transform.position - other.transform.position;
+                apart.y = 0f;
+                float room = Radius + other.Radius + 0.15f, distance = apart.magnitude;
+                if (distance < room) push += (distance > 0.01f ? apart / distance : transform.right) * (1f - distance / room);
+            }
+            Vector3 move = Vector3.ClampMagnitude(heading + push * 1.2f, 1f);
+            if (!Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
+            if (heading.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(heading), 540f * Time.deltaTime);
+        }
+
+        // Straight on if the way is clear, otherwise the nearest clear angle, keeping to one side so it doesn't dither.
+        Vector3 Steer(Vector3 direction)
+        {
+            for (int i = 0; i < Detours.Length; i++)
+            {
+                float angle = Detours[i] * detourSide;
+                if (i > 0 && Time.time < detourUntil && angle * detourSide < 0f) continue;
+                Vector3 heading = Quaternion.Euler(0f, angle, 0f) * direction;
+                if (Blocked(heading, probe)) continue;
+                if (i > 0)
+                {
+                    detourSide = Mathf.Sign(angle);
+                    detourUntil = Time.time + 0.8f;
+                }
+                return heading;
+            }
+            detourSide = -detourSide;
+            detourUntil = 0f;
+            return -direction;
+        }
+
+        // Scenery only: champions and other enemies don't count.
+        public bool Blocked(Vector3 direction, float distance)
+        {
+            if (direction.sqrMagnitude < 0.0001f) return true;
+            float r = Mathf.Min(Radius, 0.7f) * 0.9f;
+            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 1f, r, direction, hits, distance, ~(1 << Layer), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].collider.GetComponentInParent<Health>() != null) continue;
+                if (throughShrine && hits[i].collider.TryGetComponent(out SiegeShrine _)) continue;
+                return true;
+            }
+            return false;
+        }
+
+        // --- Shown on every machine -------------------------------------------------------------------------------------
+
+        float windupStart, windupSeconds, strikePose = -10f;
+
+        public void ShowWindup(float seconds)
+        {
+            windupStart = Time.time;
+            windupSeconds = seconds;
+        }
+
+        // Placeholder animation: rear back through the wind-up, pitch forward on the strike, slump while staggered.
+        void Pose()
+        {
+            float pitch = 0f;
+            float since = Time.time - strikePose;
+            if (Staggered) pitch = 22f + Mathf.Sin(Time.time * 9f) * 5f;
+            else if (since < 0.25f) pitch = Mathf.Lerp(30f, 0f, since / 0.25f);
+            else if (Time.time < windupStart + windupSeconds && (!simulated || Attacking)) pitch = -20f * Mathf.Clamp01((Time.time - windupStart) / windupSeconds);
+            Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        // --- Snapshots --------------------------------------------------------------------------------------------------
+
+        const int FlagStun = 1, FlagRoot = 2, FlagPanic = 4, FlagBurn = 8, FlagBleed = 16, FlagPoison = 32, FlagBalefire = 64, FlagRubric = 128,
+                  FlagPetrify = 256, FlagStagger = 512;
+
+        Vector3 targetPosition;
+        float targetYaw;
+        int shownFlags;
+
+        public int ReadFlags()
+        {
+            int f = 0;
+            if (Stunned.HasStun(gameObject)) f |= FlagStun;
+            if (Rooted.IsRooted(gameObject)) f |= FlagRoot;
+            if (Panicked.IsPanicked(gameObject)) f |= FlagPanic;
+            if (Burning.IsBurning(gameObject)) f |= FlagBurn;
+            if (Bleeding.IsBleedingForReal(gameObject)) f |= FlagBleed;
+            if (Poisoned.IsPoisoned(gameObject)) f |= FlagPoison;
+            if (Balefire.IsBurning(gameObject)) f |= FlagBalefire;
+            if (RubricMark.IsMarked(gameObject)) f |= FlagRubric;
+            if (Petrified.IsActive(gameObject)) f |= FlagPetrify;
+            if (Staggered) f |= FlagStagger;
+            return f;
+        }
+
+        public void ReceiveSnapshot(Vector3 position, float yaw, float health, int flags)
+        {
+            targetPosition = position;
+            targetYaw = yaw;
+            // A death always comes as its own message, so a snapshot never kills.
+            Health.SyncFromNetwork(Mathf.Max(1f, health), 0f, 0f, 0f);
+            int changed = flags ^ shownFlags;
+            shownFlags = flags;
+            Toggle<Stunned>(changed, flags, FlagStun, Stunned.ShowReplica);
+            Toggle<Rooted>(changed, flags, FlagRoot, Rooted.ShowReplica);
+            Toggle<Panicked>(changed, flags, FlagPanic, Panicked.ShowReplica);
+            Toggle<Burning>(changed, flags, FlagBurn, Burning.ShowReplica);
+            Toggle<Bleeding>(changed, flags, FlagBleed, Bleeding.ShowReplica);
+            Toggle<Poisoned>(changed, flags, FlagPoison, Poisoned.ShowReplica);
+            Toggle<Balefire>(changed, flags, FlagBalefire, Balefire.ShowReplica);
+            Toggle<RubricMark>(changed, flags, FlagRubric, RubricMark.ShowReplica);
+            Toggle<Petrified>(changed, flags, FlagPetrify, Petrified.ShowReplica);
+            if ((changed & FlagStun) != 0 && (flags & FlagStun) == 0 && TryGetComponent(out StunFx stars)) Destroy(stars);
+        }
+
+        void Toggle<T>(int changed, int flags, int bit, System.Action<GameObject> show) where T : Component
+        {
+            if ((changed & bit) == 0) return;
+            if ((flags & bit) != 0) show(gameObject);
+            else if (TryGetComponent(out T existing)) Destroy(existing);
+        }
+
+        void Follow()
+        {
+            float k = 1f - Mathf.Exp(-14f * Time.deltaTime);
+            transform.position = (targetPosition - transform.position).sqrMagnitude > 25f ? targetPosition : Vector3.Lerp(transform.position, targetPosition, k);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, targetYaw, 0f), k);
+        }
+    }
+}

@@ -113,7 +113,21 @@ namespace Anathema.Abilities
 
         // Upgrades shorten (or lengthen) this ability's cooldown by setting this; 1 = as authored.
         public float CooldownScale { get; set; } = 1f;
-        float EffectiveCooldown => cooldown * CooldownScale;
+        // The same for one Siege run's upgrades, kept apart from CooldownScale so neither overwrites the other.
+        public float RunCooldownScale { get; set; } = 1f;
+        float EffectiveCooldown => cooldown * CooldownScale * RunCooldownScale;
+
+        // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
+        // counts. Raised on the owner and on every replica (the server's copy included). Receives (ability, EX version).
+        public static event System.Action<Ability, bool> Used;
+        bool usePending;
+
+        void RaiseUsed()
+        {
+            if (!usePending || windingUp) return; // Activate() went into a wind-up of its own: wait for that to strike
+            usePending = false;
+            Used?.Invoke(this, ExActivation);
+        }
 
         public virtual float CooldownRemaining => IsCasting ? 0f : Mathf.Max(0f, nextUseTime - Time.time);
         // 1 = just used, 0 = ready.
@@ -232,9 +246,11 @@ namespace Anathema.Abilities
         void BeginCast()
         {
             float wind = WindupDuration;
+            usePending = true;
             if (wind <= 0f)
             {
                 Activate();
+                RaiseUsed();
                 return;
             }
 
@@ -258,6 +274,7 @@ namespace Anathema.Abilities
         {
             if (windingUp)
             {
+                usePending = false;
                 bool shared = sharedWindup;
                 bool refund = (windupRules & WindupRules.KeepCooldown) == 0;
                 EndWindup();
@@ -310,6 +327,7 @@ namespace Anathema.Abilities
             System.Action strike = windupStrike;
             EndWindup();
             strike?.Invoke();
+            RaiseUsed();
         }
 
         Energy exEnergy;

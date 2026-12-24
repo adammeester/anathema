@@ -17,7 +17,7 @@ namespace Anathema.Net
     // the two fighters, scoring, rematches and every menu screen (drawn with OnGUI, like the in-game HUD).
     // Lives on its own DontDestroyOnLoad object together with the NetworkManager; the Menu scene creates it.
     // Lobby/match messages use named messages so nothing here needs a NetworkObject in a scene.
-    public class NetGame : MonoBehaviour
+    public partial class NetGame : MonoBehaviour
     {
         public const string MenuScene = "Menu";
         // The online arenas (the "Arena" scene is the offline training ground). The host picks one at random per match.
@@ -87,7 +87,8 @@ namespace Anathema.Net
         public enum GameMode
         {
             FreeForAll, // every player is their own team (1v1, 1v1v1, ...)
-            Teams       // players pick team A or B (2v2, 3v3, ...)
+            Teams,      // players pick team A or B (2v2, 3v3, ...)
+            Siege       // up to three players together against waves of enemies (see NetGame.Siege.cs)
         }
 
         struct Seat
@@ -117,9 +118,11 @@ namespace Anathema.Net
         // The in-game (Esc) menu is up: abilities don't fire and aim holds still.
         public static bool MenuOpen => Instance != null && Instance.menuOpen;
         // The menu, or a surrender vote waiting on this player, needs the cursor shown.
-        public static bool WantsCursor => Instance != null && (Instance.menuOpen || Instance.MyVotePending);
+        public static bool WantsCursor => Instance != null && (Instance.menuOpen || Instance.MyVotePending
+            || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Choosing));
         // Mouse/keys belong to the UI right now (menu open, or the pointer is on the vote panel's buttons).
-        public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote);
+        public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
+            || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Choosing));
 
         bool dedicated;
 
@@ -448,11 +451,18 @@ namespace Anathema.Net
         }
 
         // Team id (matches Health.Team, 1-based) a seat fights for.
-        int TeamOfSeat(int seat) => mode == GameMode.FreeForAll ? seat + 1 : seats[seat].team + 1;
+        int TeamOfSeat(int seat) => SiegeMode ? Siege.SiegeTuning.PlayerTeam : mode == GameMode.FreeForAll ? seat + 1 : seats[seat].team + 1;
 
         // Everyone ready, at least two players and at least two different teams.
         bool CanStart()
         {
+            if (SiegeMode)
+            {
+                if (UsedSeats() < 1 || UsedSeats() > Siege.SiegeTuning.MaxPlayers) return false;
+                foreach (Seat s in seats)
+                    if (s.used && !s.ready) return false;
+                return true;
+            }
             if (UsedSeats() < 2) return false;
             var teams = new HashSet<int>();
             for (int i = 0; i < seats.Length; i++)
@@ -503,6 +513,7 @@ namespace Anathema.Net
             msg.RegisterNamedMessageHandler("surrenderVote", OnSurrenderVoteMessage);
             msg.RegisterNamedMessageHandler("elim", OnEliminatedMessage);
             msg.RegisterNamedMessageHandler("matchIntro", OnMatchIntroMessage);
+            RegisterSiegeHandlers(msg);
         }
 
         // --- Surrender votes ----------------------------------------------------------------------------------------
@@ -760,7 +771,7 @@ namespace Anathema.Net
         {
             if (!manager.IsServer) return;
             reader.ReadValueSafe(out int value);
-            if (SenderIsLeader(sender)) ServerSetMode((GameMode)Mathf.Clamp(value, 0, 1));
+            if (SenderIsLeader(sender)) ServerSetMode((GameMode)Mathf.Clamp(value, 0, 2));
         }
 
         const int ChoiceRematch = 0, ChoiceLobby = 1;
@@ -1187,7 +1198,7 @@ namespace Anathema.Net
             }
             reader.ReadValueSafe(out bestOf);
             reader.ReadValueSafe(out int modeValue);
-            mode = (GameMode)Mathf.Clamp(modeValue, 0, 1);
+            mode = (GameMode)Mathf.Clamp(modeValue, 0, 2);
 
             int mine = MySeat();
             if (mine >= 0)
@@ -1243,7 +1254,7 @@ namespace Anathema.Net
             {
                 if (dedicated) Debug.Log($"[Server] Everyone is ready: starting a {UsedSeats()}-player match.");
                 phase = Phase.Loading;
-                manager.SceneManager.LoadScene(PickArenaScene(), LoadSceneMode.Single);
+                manager.SceneManager.LoadScene(SiegeMode ? Siege.SiegeTuning.Arena : PickArenaScene(), LoadSceneMode.Single);
             }
         }
 
@@ -1388,6 +1399,8 @@ namespace Anathema.Net
         // ready rooms fall back to the old layout: teams lined up on the left/right edge, free-for-all evenly round the pit.
         Vector3 SpawnPosition(int seat, out Quaternion rotation)
         {
+            if (SiegeMode) return SiegeSpawnPosition(seat, out rotation);
+
             if (ffaSpawns.TryGetValue(seat, out var planned))
             {
                 rotation = planned.rotation;
@@ -1449,6 +1462,12 @@ namespace Anathema.Net
         public void ServerOnDeath(NetPlayer victim)
         {
             if (!manager.IsServer || phase != Phase.Playing || victim == null) return;
+            if (SiegeMode)
+            {
+                victim.ServerDead = true;
+                if (Siege.SiegeGame.Current != null) Siege.SiegeGame.Current.ServerPlayerDied(victim);
+                return;
+            }
             if (!victim.ServerDead)
             {
                 // Everyone gets the "X ELIMINATED" banner (sent before any round-end message, so it arrives first).
@@ -1468,6 +1487,13 @@ namespace Anathema.Net
         void ServerEvaluateRound(ulong leftClient)
         {
             if (!manager.IsServer) return;
+            if (SiegeMode)
+            {
+                // The run goes on with whoever is left; it only ends with the shrine (SiegeGame) or when nobody is.
+                if (Siege.SiegeGame.Current != null) Siege.SiegeGame.Current.PlayerLeft(leftClient);
+                if (UsedSeats() == 0) LeaveToMenu("Everyone left the run.");
+                return;
+            }
 
             var teams = new HashSet<int>();
             var alive = new HashSet<int>();
@@ -1577,6 +1603,7 @@ namespace Anathema.Net
             phase = Phase.Prep;
             frozen = false;
             prepLocked = false;
+            Siege.SiegeGame.End(); // a rematch: the last run's shrine and enemies go
             matchIntro = false;
             earliestNextRound = Time.time + PrepMin;
             countdownEnd = Time.time + PrepWindow;
@@ -1747,6 +1774,11 @@ namespace Anathema.Net
                     player.ServerResetForRound();
                     player.Health.Invulnerable = false;
                 }
+            if (SiegeMode)
+            {
+                Siege.SiegeGame.Begin(manager.IsServer);
+                return;
+            }
             GasZone gas = FindAnyObjectByType<GasZone>();
             if (gas != null) gas.Restart();
             OrbSpawner orbs = FindAnyObjectByType<OrbSpawner>();
@@ -1854,7 +1886,8 @@ namespace Anathema.Net
                     // With the menu up, everything beneath it is inert (IMGUI would otherwise let clicks reach it).
                     bool wasEnabled = GUI.enabled;
                     if (menuOpen) GUI.enabled = false;
-                    DrawMatch(w, h);
+                    if (SiegeMode) DrawSiege(w, h);
+                    else DrawMatch(w, h);
                     GUI.enabled = wasEnabled;
                     if (menuOpen) DrawGameMenu(w, h);
                     else DrawSurrenderVote(w, h);

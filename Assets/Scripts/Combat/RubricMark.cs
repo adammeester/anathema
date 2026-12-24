@@ -47,7 +47,7 @@ namespace Anathema.Combat
             if (!target.TryGetComponent(out Health h) || h.Structure || h.IsDead) return;
             if (!h.IsAuthority)
             {
-                if (h.Net != null) h.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.RubricMark, damage, seconds, Vector3.zero, damageSource);
+                Anathema.Net.NetPlayer.SendStatusTo(h, Anathema.Net.NetPlayer.StatusKind.RubricMark, damage, seconds, Vector3.zero, damageSource);
                 return;
             }
 
@@ -72,7 +72,7 @@ namespace Anathema.Combat
             if (target == null || !target.TryGetComponent(out Health h) || h.IsDead) return;
             if (!h.IsAuthority)
             {
-                if (h.Net != null && IsMarked(target)) h.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.RubricBurst, 0f, 0f, Vector3.zero, by);
+                if (IsMarked(target)) Anathema.Net.NetPlayer.SendStatusTo(h, Anathema.Net.NetPlayer.StatusKind.RubricBurst, 0f, 0f, Vector3.zero, by);
                 return;
             }
             if (target.TryGetComponent(out RubricMark c) && !c.visualOnly) c.BurstNow(true);
