@@ -58386,10 +58386,10 @@ GameObject:
   - component: {fileID: 1390461200}
   - component: {fileID: 1390461199}
   - component: {fileID: 1390461198}
-  - component: {fileID: 1390461197}
+  - component: {fileID: 1390461194}
   - component: {fileID: 1390461196}
   - component: {fileID: 1390461195}
-  - component: {fileID: 1390461194}
+  - component: {fileID: 1390461197}
   - component: {fileID: 1390461193}
   - component: {fileID: 1390461192}
   - component: {fileID: 1390461191}
@@ -58506,15 +58506,19 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9fb2a039aa43b5e49991951c835b940e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.OiOvaEre
-  cooldown: 12
-  windup: 0.3
-  radius: 4
-  damage: 4
-  tauntSeconds: 0.9
-  exposed: 0.15
-  exposedSeconds: 2.5
-  energyPerHit: 5
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Abilities.OrkNob.ItMe
+  cooldown: 8
+  duration: 1.2
+  guardRadius: 1.6
+  guardColor: {r: 0.4, g: 0.7, b: 1, a: 0.45}
+  leanBackDegrees: 14
+  poseBlendTime: 0.1
+  glowScale: 1.06
+  glowColor: {r: 0.3, g: 0.6, b: 1, a: 0.4}
+  energyGain: 10
+  snareRange: 4
+  snareSeconds: 1.5
+  armSpread: 55
 --- !u!114 &1390461195
 MonoBehaviour:
   m_ObjectHideFlags: 0

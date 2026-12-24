@@ -4,16 +4,22 @@ using UnityEngine;
 
 namespace Anathema.Abilities.OrkNob
 {
-    // LMB (click or hold): Big Choppa. A three-swing chain: two quick cleaves across the front, forehand then backhand,
-    // then the Krump: a slower overhead slam that hits harder and shoves what it hits. The chain starts over after a
-    // pause in swinging. During WAAAGH! he swings faster and every second swing is a Krump.
+    // LMB (click or hold): Big Choppa. Quick cleaves across the front, forehand then backhand. The choppa charges up by
+    // itself over a few seconds, whether or not he is swinging (his counter fills it at once); when full, his next swing is the Krump: a slower
+    // overhead slam that hits much harder and silences what it hits. He can sit on a full charge as long as
+    // he likes (haul someone in with the Klaw, then Krump them). Landing it spends the charge; a Krump that hits nobody
+    // keeps part of it, and one interrupted in the wind-up keeps all of it. Every round starts uncharged.
+    // What a charged Krump hits is Krumped for a moment: his next Big Choppa hits on them deal a little more and heal him (the Krump itself heals nothing).
+    // During WAAAGH! he swings faster and every second swing is a free Krump: damage only, no silence or heal, and it
+    // leaves the charge alone.
     //
-    // Online: whether a swing is the Krump travels as the cue's EX flag, so every copy shows the same swing.
+    // Online: the charge lives on the owner's machine. "Charged" is published as the empowered flag (the blade glows on
+    // every screen), and whether a swing is a Krump travels as the cue's EX flag.
     [DefaultExecutionOrder(50)] // after ProceduralWalk, which also writes the spine and arms every LateUpdate
-    public class BigChoppa : Ability
+    public class BigChoppa : Ability, IPassiveStacks
     {
         [Header("Cleave")]
-        [SerializeField] float damage = 13f;
+        [SerializeField] float damage = 14f;
         [SerializeField] float range = 2.6f;
         [SerializeField] float arcDegrees = 110f;
         [SerializeField] float windupDuration = 0.15f;
@@ -21,19 +27,24 @@ namespace Anathema.Abilities.OrkNob
         [SerializeField] float recoverDuration = 0.25f;
         [SerializeField] float energyPerHit = 6f;
 
-        [Header("Krump (every third swing)")]
-        [SerializeField] float krumpDamage = 22f;
+        [Header("Krump (charged)")]
+        [SerializeField] float chargeSeconds = 8f;       // empty to full
+        [SerializeField] float missedCharge = 0.5f;      // share of the charge left after a Krump that hits nobody
+        [SerializeField] float krumpDamage = 28f;
+        [SerializeField] float krumpSilence = 1f;
         [SerializeField] float krumpRange = 2.9f;
         [SerializeField] float krumpArcDegrees = 90f;
         [SerializeField] float krumpWindup = 0.3f;
-        [SerializeField] float krumpShove = 1.2f;
-        [SerializeField] float krumpShoveDuration = 0.18f;
         [SerializeField] float krumpEnergyPerHit = 10f;
 
-        [Header("Chain")]
-        [SerializeField] float comboWindow = 1.2f;  // a swing later than this after the last starts the chain over
-        [SerializeField] int chainLength = 3;
-        [SerializeField] int waaaghChainLength = 2;
+        [Header("Krumped (after a charged Krump)")]
+        [SerializeField] float krumpedSeconds = 2.5f;
+        [SerializeField] float krumpedBonusDamage = 2f;
+        [SerializeField] float krumpedHeal = 6f;         // once per swing, however many marked enemies it hits
+
+        [Header("Free Krumps (WAAAGH!)")]
+        [SerializeField] int waaaghKrumpEvery = 2;
+        [SerializeField] float waaaghKrumpDamage = 22f;
 
         [Header("Pose")]
         [SerializeField] float spineTwist = 32f;
@@ -48,14 +59,29 @@ namespace Anathema.Abilities.OrkNob
         bool active;
         bool krump;
         bool backhand;
-        int chainIndex;
-        float lastSwing = float.NegativeInfinity;
+        bool spendsCharge;      // owner: the swing in progress is the charged Krump, not a free one
+        int cleavesSinceKrump;
+        float charge;           // owner: 0..1
+        bool replicaCharged;
         float speed = 1f;
         float strikeAt, swingEnd, recoverEnd, curWindup;
 
         public override string DisplayName => "Big Choppa";
         public override string KeyLabel => "LMB";
         protected override bool ScalesWithAttackSpeed => true;
+
+        // The next swing is the charged Krump.
+        public bool Charged => IsReplica ? replicaCharged : charge >= 1f;
+        public override bool ShowsEmpowered => Charged;
+        public override void ShowReplicaEmpowered(bool on) => replicaCharged = on;
+
+        // The charge meter over the action bar.
+        const int Pips = 4;
+        public string PassiveName => "Krump";
+        public int Stacks => Mathf.FloorToInt(charge * Pips + 0.0001f);
+        public int MaxStacks => Pips;
+        public Color StackColor => NobKit.Waaagh;
+        public float NextStackProgress => Stacks >= Pips ? 0f : charge * Pips - Stacks;
 
         void Reset()
         {
@@ -69,26 +95,58 @@ namespace Anathema.Abilities.OrkNob
             pose = new LimbPose(transform.Find("Model"), BoneNames);
         }
 
+        void Start()
+        {
+            gameObject.AddComponent<ChoppaGlow>().Init(this, transform.Find("Model"));
+        }
+
+        protected override void Update()
+        {
+            if (!IsReplica) TickCharge();
+            base.Update();
+        }
+
+        // Charges the choppa on the spot (the counter, 'It Me!). Owner only: the charge lives on his machine.
+        public void FillCharge()
+        {
+            if (IsReplica || charge >= 1f) return;
+            charge = 1f;
+            RevUp();
+        }
+
+        // The chain revs up as the charge fills.
+        void RevUp() => MeleeSound.ChainSwing(0.35f, 0.7f, 0.75f, 0.6f, at: transform.position);
+
+        void TickCharge()
+        {
+            // Nothing carries over a death, a round's end or prep (a ready room's dummies are fair game).
+            if (Health.IsDead || Anathema.Net.NetGame.Frozen
+                || (Anathema.Net.NetGame.InPrep && !Anathema.Arena.ReadyRoom.CanTrain(gameObject)))
+            {
+                charge = 0f;
+                return;
+            }
+            if (charge >= 1f) return;
+            charge = Mathf.Min(1f, charge + Time.deltaTime / Mathf.Max(0.1f, chargeSeconds));
+            if (charge >= 1f) RevUp();
+        }
+
         protected override bool IsTriggered()
         {
             if (PrimaryFireBlocked || NobKit.Grabbing(gameObject) || NobKit.Shooting(gameObject)) return false;
             return Input.GetMouseButton(0);
         }
 
-        // Which link of the chain the next swing is, counting from 0.
-        int NextIndex() => Time.time - lastSwing > comboWindow ? 0 : chainIndex;
-
         protected override void Activate()
         {
-            int length = NobKit.Waaaghing(gameObject) ? waaaghChainLength : chainLength;
             if (!IsReplica)
             {
-                int index = NextIndex();
-                ExActivation = index >= length - 1;
-                chainIndex = ExActivation ? 0 : index + 1;
+                spendsCharge = Charged;
+                bool free = NobKit.Waaaghing(gameObject) && cleavesSinceKrump >= waaaghKrumpEvery - 1;
+                ExActivation = spendsCharge || free;
+                cleavesSinceKrump = ExActivation ? 0 : cleavesSinceKrump + 1;
             }
             krump = ExActivation;
-            lastSwing = Time.time;
             if (!krump) backhand = !backhand;
 
             speed = Enraged.AttackSpeedMultiplier(gameObject);
@@ -121,23 +179,30 @@ namespace Anathema.Abilities.OrkNob
             }
             if (IsReplica) return;
 
+            bool charged = krump && spendsCharge;
+            float dealt = charged ? krumpDamage : krump ? waaaghKrumpDamage : damage;
+            bool healed = false;
             int hits = 0;
             foreach (Health enemy in NobKit.EnemiesInCone(Health, transform.position, dir, reach, arc).ToArray())
             {
-                Hit hit = Hit.Direct(krump ? krumpDamage : damage);
-                if (krump)
-                {
-                    Vector3 push = enemy.transform.position - transform.position;
-                    push.y = 0f;
-                    hit = hit.WithKnockback(push.sqrMagnitude > 0.0001f ? push.normalized : dir, krumpShove, krumpShoveDuration);
-                }
+                bool marked = !enemy.Structure && Krumped.IsMarked(enemy.gameObject, gameObject);
+                Hit hit = Hit.Direct(marked ? dealt + krumpedBonusDamage : dealt);
+                if (charged) hit = hit.WithSilence(krumpSilence);
+                bool marks = charged && !enemy.Structure;
+                float heal = marked ? krumpedHeal : 0f;
                 hits++;
                 float gain = krump ? krumpEnergyPerHit : energyPerHit;
                 enemy.Strike(hit, gameObject, landed =>
                 {
-                    if (landed && energy != null) energy.Gain(gain);
+                    if (!landed) return;
+                    if (energy != null) energy.Gain(gain);
+                    if (marks) Krumped.Mark(enemy.gameObject, gameObject, krumpedSeconds);
+                    if (heal <= 0f || healed) return;
+                    healed = true;
+                    Healing.Apply(Health, heal, gameObject);
                 });
             }
+            if (charged) charge = hits > 0 ? 0f : missedCharge;
             if (hits > 0) MeleeSound.Impact(hits, at: transform.position);
             // A Krump hits the ground hard enough to send a Hoarfrost casket across the ice.
             if (krump) Anathema.Arena.CasketField.Cone(gameObject, transform.position, dir, reach, arc);

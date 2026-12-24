@@ -10,7 +10,7 @@ namespace Anathema.Combat
     // The flight direction tracks the source's live position, so circling the victim turns them around.
     // Shows a bobbing yellow "!" above the head. Added to the victim at runtime; re-applying extends it.
     //
-    // Taunt (the Ork Nob's Oi! Ova 'Ere!) is the same loss of control turned around: the victim walks toward the source
+    // Taunt (HitRider.Taunt; no ability uses it at the moment) is the same loss of control turned around: the victim walks toward the source
     // instead of away, stops once they are at arm's length, and hits don't snap them out of it. It travels as the Panic
     // status with b = 1, so routing, the owner's prediction and defender's grace all treat it like a panic.
     public class Panicked : MonoBehaviour

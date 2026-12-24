@@ -5,20 +5,24 @@
   "abilities": {
     "BigChoppa": {
       "cooldown": 0.75,
-      "damage": 13,
+      "damage": 14,
       "range": 2.6,
       "arcDegrees": 110,
       "windupDuration": 0.15,
       "energyPerHit": 6,
-      "krumpDamage": 22,
+      "chargeSeconds": 8,
+      "missedCharge": 0.5,
+      "krumpDamage": 28,
+      "krumpSilence": 1,
+      "krumpedSeconds": 2.5,
+      "krumpedBonusDamage": 2,
+      "krumpedHeal": 6,
       "krumpRange": 2.9,
       "krumpArcDegrees": 90,
       "krumpWindup": 0.3,
-      "krumpShove": 1.2,
       "krumpEnergyPerHit": 10,
-      "comboWindow": 1.2,
-      "chainLength": 3,
-      "waaaghChainLength": 2
+      "waaaghKrumpEvery": 2,
+      "waaaghKrumpDamage": 22
     },
     "KustomShoota": {
       "cooldown": 5,
@@ -73,15 +77,12 @@
       "exDelay": 0.2,
       "exDamage": 14
     },
-    "OiOvaEre": {
-      "cooldown": 12,
-      "windup": 0.3,
-      "radius": 4,
-      "damage": 4,
-      "tauntSeconds": 0.9,
-      "exposed": 0.15,
-      "exposedSeconds": 2.5,
-      "energyPerHit": 5
+    "ItMe": {
+      "cooldown": 8,
+      "duration": 1.2,
+      "energyGain": 10,
+      "snareRange": 4,
+      "snareSeconds": 1.5
     },
     "Waaagh": {
       "energyCost": 100,

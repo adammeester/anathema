@@ -89,8 +89,7 @@
 <circle r="55" fill="url(#bg)"/>
 <g fill="#000" opacity="0.3"><circle cx="-30" cy="-34" r="9"/><circle cx="34" cy="30" r="12"/><circle cx="-36" cy="22" r="7"/></g>
 <circle cx="0" cy="0" r="46" fill="url(#glow)" opacity="1"/>
-<g fill="none" stroke="#d8261c" stroke-linecap="round" opacity="0.85"><path d="M-34,-24 Q-46,0 -34,24" stroke-width="3"/><path d="M-42,-32 Q-58,0 -42,32" stroke-width="2.2" opacity="0.6"/><path d="M34,-24 Q46,0 34,24" stroke-width="3"/><path d="M42,-32 Q58,0 42,32" stroke-width="2.2" opacity="0.6"/></g>
-<g transform="translate(0 4) scale(0.95)">
+<g transform="translate(-8 8) scale(0.85)">
 <path d="M-20,-8 Q-22,-30 0,-32 Q22,-30 20,-8 L18,4 L-18,4 Z" fill="#4f8a22" stroke="#14200a" stroke-width="2"/>
 <path d="M-16,-14 L-4,-10 M16,-14 L4,-10" stroke="#14200a" stroke-width="3" stroke-linecap="round"/>
 <ellipse cx="-9" cy="-6" rx="4" ry="2.6" fill="#d8261c"/><ellipse cx="9" cy="-6" rx="4" ry="2.6" fill="#d8261c"/>
@@ -100,5 +99,9 @@
 <path d="M-12,6 L-10,-4 L-7,6 Z M12,6 L10,-4 L7,6 Z" fill="#e8dcb8" stroke="#3a3020" stroke-width="0.8"/>
 <g fill="#e8dcb8"><path d="M-8,4 l2,4 l2,-4 Z"/><path d="M4,4 l2,4 l2,-4 Z"/><path d="M-6,24 l2,-4 l2,4 Z"/><path d="M2,24 l2,-4 l2,4 Z"/></g>
 </g>
+<path d="M14,-40 Q46,-8 26,38" fill="none" stroke="#6fd12e" stroke-width="10.5" opacity="0.35" filter="url(#soft)" stroke-linecap="round"/><path d="M14,-40 Q46,-8 26,38" fill="none" stroke="#6fd12e" stroke-width="5.1" opacity="0.85" stroke-linecap="round"/><path d="M14,-40 Q46,-8 26,38" fill="none" stroke="#eaffd0" stroke-width="2.0999999999999996" stroke-linecap="round"/>
+<path d="M54,-34 L34,-18 L40,-14 L30,-8" fill="none" stroke="#d8261c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<polygon points="33,-25 34.91,-16.62 42.19,-21.19 37.62,-13.91 46,-12 37.62,-10.09 42.19,-2.81 34.91,-7.38 33,1 31.09,-7.38 23.81,-2.81 28.38,-10.09 20,-12 28.38,-13.91 23.81,-21.19 31.09,-16.62" fill="#ffcf5a" opacity="0.95"/><polygon points="33,-18 33.92,-14.22 37.24,-16.24 35.22,-12.92 39,-12 35.22,-11.08 37.24,-7.76 33.92,-9.78 33,-6 32.08,-9.78 28.76,-7.76 30.78,-11.08 27,-12 30.78,-12.92 28.76,-16.24 32.08,-14.22" fill="#ffffff" />
+<g fill="#c8ff8a"><circle cx="-40" cy="-26" r="1.1"/><circle cx="-44" cy="10" r="1.1"/><circle cx="44" cy="14" r="1.1"/><circle cx="10" cy="-46" r="1.1"/></g>
 </g>
 </svg>

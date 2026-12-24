@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Anathema.Abilities.OrkNob
 {
-    // Space: 'Ere We Go! No wind-up: he breaks into a lumbering sprint (much faster for a moment, steered as normal).
+    // R: 'Ere We Go! No wind-up: he breaks into a lumbering sprint (much faster for a moment, steered as normal).
     // The first enemy he runs into while sprinting is bowled over: knocked aside to whichever side they were on, with a
     // brief stun. One bowl per sprint. Not a leap, so no invulnerability: it's his only gap-closer, and a ranger who
     // saves a disengage for it wins the race.
@@ -40,7 +40,7 @@ namespace Anathema.Abilities.OrkNob
         public float MoveSpeedMultiplier => Sprinting ? 1f + speedBonus : 1f;
 
         public override string DisplayName => "'Ere We Go!";
-        public override string KeyLabel => "Space";
+        public override string KeyLabel => "R";
 
         void Reset()
         {
@@ -57,7 +57,7 @@ namespace Anathema.Abilities.OrkNob
 
         protected override bool IsTriggered()
         {
-            return Input.GetKeyDown(KeyCode.Space) && !NobKit.Grabbing(gameObject);
+            return Input.GetKeyDown(KeyCode.R) && !NobKit.Grabbing(gameObject);
         }
 
         protected override void Activate()
@@ -101,7 +101,8 @@ namespace Anathema.Abilities.OrkNob
             lastPosition = transform.position;
             if (moved.sqrMagnitude > 0.0004f) heading = moved.normalized;
 
-            if (!IsReplica && !bowled && controller != null) TryBowl();
+            // Planted behind his guard, he bowls no one.
+            if (!IsReplica && !bowled && controller != null && !NobKit.Guarding(gameObject)) TryBowl();
         }
 
         void TryBowl()

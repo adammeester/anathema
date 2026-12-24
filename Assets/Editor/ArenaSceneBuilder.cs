@@ -1882,15 +1882,15 @@ namespace Anathema.EditorTools
             }
             else if (nob)
             {
-                // Damage bruiser: a three-swing choppa chain ending in the Krump, a spraying shoota, a bowling sprint, a
-                // grab-and-throw (EX: crush), a lobbed stikkbomb (EX: a bundle of three), a taunting bellow and the WAAAGH!
+                // Damage bruiser: a choppa that charges a silencing Krump over time, a spraying shoota, a counter, a
+                // grab-and-throw (EX: crush), a lobbed stikkbomb (EX: a bundle of three), a bowling sprint and the WAAAGH!
                 // ultimate. 'Ard as Nails (the passive) defers part of the damage he takes; hitting shakes it off.
                 root.AddComponent<BigChoppa>();
                 root.AddComponent<KustomShoota>();
-                root.AddComponent<ErWeGo>();
+                root.AddComponent<ItMe>();
                 root.AddComponent<KlawGrab>();
                 root.AddComponent<Stikkbomb>();
-                root.AddComponent<OiOvaEre>();
+                root.AddComponent<ErWeGo>();
                 root.AddComponent<Waaagh>();
                 root.AddComponent<ArdAsNails>();
                 root.AddComponent<PainBar>();

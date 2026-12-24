@@ -332,7 +332,9 @@ namespace Anathema.Combat
                 return;
             }
 
-            onResult?.Invoke(ApplyHitLocal(hit, source));
+            // Resolved on its own line: inside onResult?.Invoke(...) it would be skipped whenever there is no callback.
+            bool applied = ApplyHitLocal(hit, source);
+            onResult?.Invoke(applied);
         }
 
         // On the authority: resolve the damage (counters, shields, armour...), then apply the riders if it landed and

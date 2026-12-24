@@ -37,6 +37,9 @@ namespace Anathema.Abilities.OrkNob
         // True while the Kustom Shoota is firing.
         public static bool Shooting(GameObject nob) => nob.TryGetComponent(out KustomShoota shoota) && shoota.Firing;
 
+        // True while his counter's guard is up.
+        public static bool Guarding(GameObject nob) => nob.TryGetComponent(out ItMe guard) && guard.IsGuarding;
+
         // True while WAAAGH! is running.
         public static bool Waaaghing(GameObject nob) => nob.TryGetComponent(out Waaagh w) && w.Active;
     }

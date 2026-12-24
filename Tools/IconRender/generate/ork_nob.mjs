@@ -101,10 +101,13 @@ ${blast(30, 26, 14)}`,
 ${stikk("translate(-24 -8) rotate(-20) scale(0.95)")}${stikk("translate(0 -16) rotate(0) scale(1.05)")}${stikk("translate(24 -8) rotate(20) scale(0.95)")}
 ${blast(-26, 32, 9)}${blast(0, 34, 10)}${blast(26, 32, 9)}`,
 
-  // Oi! Ova 'Ere!: a bellowing Ork head, sound rings out.
-  OiOvaEre: `${glow(0, 0, 46)}
-<g fill="none" stroke="${RED}" stroke-linecap="round" opacity="0.85"><path d="M-34,-24 Q-46,0 -34,24" stroke-width="3"/><path d="M-42,-32 Q-58,0 -42,32" stroke-width="2.2" opacity="0.6"/><path d="M34,-24 Q46,0 34,24" stroke-width="3"/><path d="M42,-32 Q58,0 42,32" stroke-width="2.2" opacity="0.6"/></g>
-${shout("translate(0 4) scale(0.95)")}`,
+  // 'It Me!: a grinning Ork head behind a guard arc, a blow bursting off it.
+  ItMe: `${glow(0, 0, 46)}
+${shout("translate(-8 8) scale(0.85)")}
+${glowPath("M14,-40 Q46,-8 26,38", A, "#eaffd0", 3)}
+<path d="M54,-34 L34,-18 L40,-14 L30,-8" fill="none" stroke="${RED}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+${star(33, -12, 13, 5, 8, "#ffcf5a", 'opacity="0.95"')}${star(33, -12, 6, 2.4, 8, "#ffffff")}
+${embers([[-40, -26], [-44, 10], [44, 14], [10, -46]], "#c8ff8a")}`,
 
   // WAAAGH!: the head roaring in a green blaze.
   Waaagh: `${glow(0, 0, 50)}

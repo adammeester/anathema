@@ -110,6 +110,8 @@ namespace Anathema.Abilities
             if (model != null)
                 model.localRotation = Quaternion.Euler(-leanBackDegrees * Mathf.SmoothStep(0f, 1f, blend), 0f, 0f);
 
+            PoseGuard(blend);
+
             // The glow shell has its own copy of the skeleton, so mirror the real one's pose onto it. Both hierarchies
             // were cloned from the same model, so they line up index for index (index 0 is each hierarchy's root).
             if (glowBones != null && glowBones.Length == sourceBones.Length)
@@ -125,6 +127,9 @@ namespace Anathema.Abilities
                 glowMaterial.color = c;
             }
         }
+
+        // A character's own guard stance on top of the lean, each frame while guarding (`blend` eases it in).
+        protected virtual void PoseGuard(float blend) { }
 
         protected override bool IsTriggered()
         {
