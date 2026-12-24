@@ -68,6 +68,9 @@ namespace Anathema.Abilities.Hospitaller
                     if (!landed) return;
                     HitMarkerSound.Play();
                     if (energy != null) energy.Gain(energyPerHit);
+                    // Vow of Judgement: each enemy burned is a stack of Faith.
+                    if (HospitallerUpgrade.Has(gameObject, HospitallerUpgrade.VowOfJudgement))
+                        Faith.For(gameObject).AddStacks(HospitallerUpgrade.JudgementFaithPerEnemy);
                 });
             }
         }

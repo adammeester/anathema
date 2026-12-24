@@ -90,7 +90,8 @@ namespace Anathema.Abilities.PlagueSurgeon
                 energy,
                 ExActivation,
                 miasma ? PlagueSurgeonUpgrade.MiasmaGrowth : 0f,
-                PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.FieldTriage));
+                PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.FieldTriage),
+                PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.GiftOfMending));
         }
 
         protected override void Cancel()
@@ -116,6 +117,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             float baseRadius;
             float growth;
             bool triage;
+            bool hastes;
             float startTime;
             float totalLifetime;
             float endTime;
@@ -131,9 +133,9 @@ namespace Anathema.Abilities.PlagueSurgeon
             Vector2[] puffOffset;
 
             // `growth`: how much wider the cloud ends than it starts (0.3 = 30%). `triage`: allies it heals are also
-            // cleansed (Field Triage).
+            // cleansed (Field Triage). `hastes`: allies it heals also move faster while they stay inside (Gift of Mending).
             public void Init(GameObject ownerObject, int ownerTeam, bool visual, float cloudRadius, float lifetime,
-                float dps, float hps, float energyGain, Energy ownerEnergy, bool ex, float growth = 0f, bool triage = false)
+                float dps, float hps, float energyGain, Energy ownerEnergy, bool ex, float growth = 0f, bool triage = false, bool hastes = false)
             {
                 owner = ownerObject;
                 team = ownerTeam;
@@ -141,6 +143,7 @@ namespace Anathema.Abilities.PlagueSurgeon
                 radius = baseRadius = cloudRadius;
                 this.growth = growth;
                 this.triage = triage;
+                this.hastes = hastes;
                 startTime = Time.time;
                 totalLifetime = Mathf.Max(0.01f, lifetime);
                 endTime = Time.time + lifetime;
@@ -253,6 +256,7 @@ namespace Anathema.Abilities.PlagueSurgeon
                     else if (healPerTick > 0f)
                     {
                         Healing.Apply(h, healPerTick, owner);
+                        if (hastes) Hasted.Grant(h.gameObject, PlagueSurgeonUpgrade.GiftOfMendingSeconds);
                         if (triage) Cleanse.Apply(h.gameObject, PlagueSurgeonUpgrade.TriageReduction, PlagueSurgeonUpgrade.TriageSeconds, owner);
                     }
                 }

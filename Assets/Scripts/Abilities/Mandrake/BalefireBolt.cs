@@ -89,6 +89,12 @@ namespace Anathema.Abilities.Mandrake
             }
         }
 
+        public override void ReduceCooldown(float seconds)
+        {
+            if (TwoCharges) ReduceNextCharge(chargeReady, seconds);
+            else base.ReduceCooldown(seconds);
+        }
+
         // Spends a ready charge (else the one closest to ready); only that one starts recharging.
         void SpendCharge()
         {
@@ -139,7 +145,7 @@ namespace Anathema.Abilities.Mandrake
 
             go.AddComponent<Projectile>()
                 .Init(gameObject, Health.Team, boltDamage + bonus, boltSpeed, boltRange, boltRadius, dir, OnBoltHit, target => MandrakeKit.VenomScale(gameObject, target))
-                .WithRiders(Hit.Direct(0f).WithBalefire(burnDamagePerSecond, burnDuration));
+                .WithRiders(MandrakeKit.WithJumpVenom(gameObject, bonus, Hit.Direct(0f).WithBalefire(burnDamagePerSecond, burnDuration)));
         }
 
         void OnBoltHit(Health target)

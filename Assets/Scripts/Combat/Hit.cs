@@ -26,7 +26,8 @@ namespace Anathema.Combat
         public static HitRider RubricCurse(float damage, float seconds) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.RubricMark, A = damage, B = seconds };
         // Sets off a Curse of the Rubricae already on the victim (after this hit's damage).
-        public static HitRider RubricBurst() => new HitRider { Kind = (int)NetPlayer.StatusKind.RubricBurst };
+        // `sands`: by the main Sinking Sands throw, which some talents reward (SinkingSands.OnCurseTriggered).
+        public static HitRider RubricBurst(bool sands = false) => new HitRider { Kind = (int)NetPlayer.StatusKind.RubricBurst, A = sands ? 1f : 0f };
         // Encased after `delay`, for `seconds`, behind a `shield` damage shell (Petrified).
         public static HitRider Petrify(float seconds, float shield, float delay) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Petrify, A = seconds, B = shield, Direction = new Vector3(delay, 0f, 0f) };
@@ -147,7 +148,7 @@ namespace Anathema.Combat
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(victim, r.A); break;
                 case NetPlayer.StatusKind.Slow: Slowed.Apply(victim, r.A, r.B, r.Direction.x > 0f); break;
                 case NetPlayer.StatusKind.RubricMark: Combat.RubricMark.Apply(victim, attacker, r.A, r.B); break;
-                case NetPlayer.StatusKind.RubricBurst: Combat.RubricMark.Detonate(victim, attacker); break;
+                case NetPlayer.StatusKind.RubricBurst: Combat.RubricMark.Detonate(victim, attacker, r.A > 0f); break;
                 case NetPlayer.StatusKind.Petrify: Petrified.Apply(victim, r.A, r.B, r.Direction.x, attacker); break;
                 case NetPlayer.StatusKind.Knockback: Knockback.Apply(victim, r.Direction, r.A, r.B); break;
                 case NetPlayer.StatusKind.Root: Rooted.Apply(victim, r.A); break;

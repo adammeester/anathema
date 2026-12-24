@@ -61,13 +61,17 @@ namespace Anathema.Abilities.Mandrake
             MeleeSound.Slash(0.6f, fromStealth ? 0.75f : 0.95f, fromStealth ? 0.85f : 1.05f, at: transform.position);
             if (IsReplica) return;
 
+            // Deep Rend: a cut out of stealth stuns for longer.
+            float stun = fromStealth && MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.DeepRend) ? MandrakeUpgrade.DeepRendStun : stunDuration;
+            int stacks = (fromStealth ? stealthPoisonStacks : 0) + MandrakeKit.JumpVenomStacks(gameObject, bonus);
+
             int hits = 0;
             foreach (Health target in MandrakeKit.EnemiesInCone(Health, transform.position, dir, range, arcDegrees))
             {
                 float dealt = (damage + (fromStealth ? stealthBonusDamage : 0f) + bonus) * MandrakeKit.VenomScale(gameObject, target);
-                Hit hit = Hit.Direct(dealt).WithStun(stunDuration);
-                if (fromStealth && stealthPoisonStacks > 0)
-                    hit = hit.WithPoison(stealthPoisonStacks, poisonDamagePerSecond, poisonDuration);
+                Hit hit = Hit.Direct(dealt).WithStun(stun);
+                if (stacks > 0)
+                    hit = hit.WithPoison(stacks, poisonDamagePerSecond, poisonDuration);
                 hits++;
                 target.Strike(hit, gameObject, landed =>
                 {

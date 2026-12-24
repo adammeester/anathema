@@ -66,6 +66,32 @@ ${embers([[36, -6], [-36, -18], [-14, -40]], "#c8ff8a")}`,
 ${star(18, -2, 10, 4, 8, "#ffcf5a", 'opacity="0.9"')}
 ${bolt("22,-4 48,-20", "#ffb040", "#fff4cc", 1.6)}${bolt("24,-2 50,-4", "#ffb040", "#fff4cc", 1.6)}${bolt("22,0 46,12", "#ffb040", "#fff4cc", 1.6)}${bolt("26,-6 42,-30", "#ffb040", "#fff4cc", 1.4)}`,
 
+  // Burna (talent gun): a crude nozzle under a fuel drum, throwing a tongue of flame.
+  KustomShoota_Burna: `${glow(12, -4, 44)}
+<path d="M10,2 Q30,-34 50,-24 Q42,-14 54,-4 Q40,-2 48,18 Q28,10 10,6 Z" fill="#e8501a" opacity="0.95"/>
+<path d="M12,2 Q28,-20 42,-14 Q36,-6 42,0 Q34,2 36,10 Q24,8 12,5 Z" fill="#ffb040"/>
+<path d="M13,3 Q22,-6 30,-4 Q28,2 28,5 Q20,6 13,5 Z" fill="#fff4cc"/>
+<path d="M-42,12 L-6,0 L14,-2 L14,9 L-4,14 L-36,26 Z" fill="#3a3630" stroke="#0c0c0a" stroke-width="1.6"/>
+<rect x="6" y="-5" width="9" height="17" rx="2" fill="url(#metal)" stroke="#0c0c0a" stroke-width="1.4"/>
+<rect x="-32" y="-18" width="22" height="26" rx="6" transform="rotate(-18 -21 -5)" fill="${RED}" stroke="#1a0604" stroke-width="1.8"/>
+<path d="M-30,-6 L-10,-13" stroke="#1a0604" stroke-width="2"/>
+<g fill="${BRASS}"><circle cx="-26" cy="16" r="1.6"/><circle cx="-14" cy="12" r="1.6"/></g>
+${embers([[44, -32], [52, 10], [30, -36], [34, 24]], "#ffb040")}`,
+
+  // Rokkit Launcha (talent gun): a red-nosed rocket on its way out, trailing fire.
+  KustomShoota_Rokkit: `${glow(6, -4, 44)}
+<g transform="rotate(-28)">
+<path d="M-22,-8 Q-44,-14 -56,0 Q-44,14 -22,8 Z" fill="#e8501a" opacity="0.9"/>
+<path d="M-22,-5 Q-36,-8 -44,0 Q-36,8 -22,5 Z" fill="#ffd27a"/>
+<path d="M-22,-9 L-34,-22 L-14,-10 Z M-22,9 L-34,22 L-14,10 Z" fill="${RED}" stroke="#1a0604" stroke-width="1.6"/>
+<rect x="-24" y="-10" width="46" height="20" rx="3" fill="url(#metal)" stroke="#0c0c0a" stroke-width="1.8"/>
+<path d="M22,-12 Q44,-8 50,0 Q44,8 22,12 Z" fill="${RED}" stroke="#1a0604" stroke-width="1.8"/>
+<path d="M26,-5 Q36,-4 41,-1" fill="none" stroke="#ff9a7a" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M4,-10 L4,10 M-12,-10 L-12,10" stroke="#0c0c0a" stroke-width="1.6"/>
+<g fill="${BRASS}"><circle cx="-4" cy="-6" r="1.5"/><circle cx="-4" cy="6" r="1.5"/><circle cx="14" cy="-6" r="1.5"/><circle cx="14" cy="6" r="1.5"/></g>
+</g>
+${embers([[-46, 34], [-30, 40], [-52, 16]], "#ffb040")}`,
+
   // 'Ere We Go!: barrelling forward in a sprint, bowling someone over.
   ErWeGo: `${glow(8, 0, 44)}
 <g stroke="#d8c8a8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"><line x1="-52" y1="-14" x2="-24" y2="-14"/><line x1="-56" y1="2" x2="-22" y2="2"/><line x1="-52" y1="18" x2="-24" y2="18"/></g>

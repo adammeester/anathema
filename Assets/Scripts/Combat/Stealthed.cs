@@ -45,6 +45,14 @@ namespace Anathema.Combat
             return s;
         }
 
+        // Owner: adds time to a stealth already running. Returns whether there was one.
+        public static bool Extend(GameObject target, float seconds)
+        {
+            if (target == null || !target.TryGetComponent(out Stealthed s)) return false;
+            s.endTime += seconds;
+            return true;
+        }
+
         // Online: draws the stealth the owner reports; lasts until the owner's mask clears.
         public static void ShowReplica(GameObject target)
         {

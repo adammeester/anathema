@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Anathema.Combat;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Abilities.GreyKnightInterceptor
@@ -142,10 +143,13 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             fillDisc.gameObject.SetActive(false);
         }
 
+        // Binding Sigil: the root holds for longer.
+        float RootSeconds => UpgradeState.Has(gameObject, GreyKnightUpgrade.BindingSigil) ? GreyKnightUpgrade.BindingSigilRoot : rootDuration;
+
         void Detonate()
         {
             Hide();
-            CleansingFire.Spawn(center, radius, Mathf.Max(rootDuration, fireDuration), fillColor);
+            CleansingFire.Spawn(center, radius, Mathf.Max(RootSeconds, fireDuration), fillColor);
             GreyKnightSound.Stop(armSound);
             GreyKnightSound.ConsecrateBoom(at: transform.position);
 
@@ -163,7 +167,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 if (to.magnitude > radius) continue;
 
                 struck.Add(target);
-                Hit blast = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(damage).AsAoe().WithRoot(rootDuration));
+                Hit blast = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(damage).AsAoe().WithRoot(RootSeconds));
                 target.Strike(blast, gameObject, landed =>
                 {
                     if (landed && energy != null) energy.Gain(energyPerHit);

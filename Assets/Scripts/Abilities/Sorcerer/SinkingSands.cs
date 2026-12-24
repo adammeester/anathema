@@ -9,9 +9,9 @@ namespace Anathema.Abilities.Sorcerer
     // characters and cover; a ring on the ground marks where it will land). It shatters for area damage and the ground
     // swallows everyone inside: they are stopped dead and the snare wears off over a second. Any Curse of the Rubricae on
     // them is set off at once.
-    // Echoing Hourglass (upgrade): for a few seconds after a throw, E again lobs a lesser hourglass: a smaller area and less
+    // Recurring Sands (talent): for a few seconds after a throw, E again lobs a lesser hourglass: a smaller area and less
     // damage, the same snare, and it lays the curse instead of setting it off. It doesn't touch the main cooldown.
-    // Shifting Dunes (upgrade): every enemy hit gives Mending Sands a bonus charge.
+    // Shifting Dunes (talent): every enemy hit gives Mending Sands a bonus charge.
     public class SinkingSands : Ability
     {
         [SerializeField] float damage = 18f;
@@ -126,7 +126,7 @@ namespace Anathema.Abilities.Sorcerer
 
                 // The main hourglass sets the curse off; the lesser one lays it.
                 Hit blast = Hit.Direct(echo ? SorcererUpgrade.EchoDamage : damage).AsAoe().With(HitRider.FadingSnare(snareSeconds, 1f))
-                    .With(echo ? HitRider.RubricCurse(markDamage, markSeconds) : HitRider.RubricBurst());
+                    .With(echo ? HitRider.RubricCurse(markDamage, markSeconds) : HitRider.RubricBurst(true));
                 enemy.Strike(blast, gameObject, landed =>
                 {
                     if (!landed) return;
@@ -137,6 +137,58 @@ namespace Anathema.Abilities.Sorcerer
                     HitMarkerSound.Play();
                 });
             }
+        }
+
+        // Authority (the server's copy online): a curse the main hourglass has just set off on `victim`. The hits of one
+        // throw all land together, so anything within a moment of the first belongs to the same throw.
+        const float SameThrow = 1f;
+        const float SpreadDelay = 0.3f;
+        readonly List<Health> triggered = new List<Health>();
+        float firstTrigger = float.NegativeInfinity;
+
+        public void OnCurseTriggered(Health victim)
+        {
+            if (Time.time - firstTrigger > SameThrow)
+            {
+                firstTrigger = Time.time;
+                triggered.Clear();
+            }
+            triggered.Add(victim);
+
+            // Cult of Corvidae: each one brings the next throw closer, up to a limit.
+            if (SorcererUpgrade.Has(gameObject, SorcererUpgrade.CultOfCorvidae)
+                && triggered.Count * SorcererUpgrade.CorvidaeRefund <= SorcererUpgrade.CorvidaeMaxRefund)
+                RefundFromAuthority(SorcererUpgrade.CorvidaeRefund);
+
+            if (SorcererUpgrade.Has(gameObject, SorcererUpgrade.SharedFate)) StartCoroutine(Spread(victim, victim.transform.position));
+        }
+
+        // Shared Fate: the curse leaps to the nearest uncursed enemy near the one it burst on. It waits a moment so the
+        // same throw can't set it off again, and skips everyone whose curse that throw has already spent.
+        System.Collections.IEnumerator Spread(Health victim, Vector3 at)
+        {
+            yield return new WaitForSeconds(SpreadDelay);
+            if (Health == null) yield break;
+            if (victim != null) at = victim.transform.position;
+            Health best = null;
+            float bestDistance = SorcererUpgrade.SharedFateRadius;
+            foreach (Health h in FindObjectsByType<Health>())
+            {
+                if (h.IsDead || h.Structure || h.Team == Health.Team || triggered.Contains(h) || RubricMark.IsMarkedForReal(h.gameObject)) continue;
+                Vector3 to = h.transform.position - at;
+                to.y = 0f;
+                if (to.magnitude > bestDistance) continue;
+                bestDistance = to.magnitude;
+                best = h;
+            }
+            if (best != null) RubricMark.Apply(best.gameObject, gameObject, markDamage, markSeconds);
+        }
+
+        // Time taken off the main throw also counts when a lesser hourglass puts the cooldown back.
+        public override void ReduceCooldown(float seconds)
+        {
+            base.ReduceCooldown(seconds);
+            if (!IsCasting && seconds > 0f) mainCooldownEnd -= seconds;
         }
 
         protected override void Cancel()

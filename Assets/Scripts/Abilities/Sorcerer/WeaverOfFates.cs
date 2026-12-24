@@ -7,7 +7,7 @@ namespace Anathema.Abilities.Sorcerer
     // himself) out of the weave of time. They vanish for a couple of seconds, untouchable, and their cooldowns are cut.
     // Then they step back in wherever they are aiming (up to a set distance from where they vanished, over walls and
     // all), and every enemy around that spot is stunned. See Timeslipped.
-    // Fires of Tzeentch (upgrade): the spot where they step back in bursts into a pool of blue and pink warpfire.
+    // Fires of Tzeentch (talent): the spot where they step back in bursts into a pool of blue and pink warpfire.
     public class WeaverOfFates : Ability
     {
         [SerializeField] float energyCost = 100f;
@@ -63,6 +63,11 @@ namespace Anathema.Abilities.Sorcerer
                 Warpfire = SorcererUpgrade.Has(gameObject, SorcererUpgrade.FiresOfTzeentch)
             };
             Anathema.Combat.Timeslipped.Begin(target.gameObject, gameObject, slipSeconds, returnRange, arrival);
+
+            // Borrowed Time: sending a teammate out of time wins back some of his own (they get the larger share).
+            if (target != Health && SorcererUpgrade.Has(gameObject, SorcererUpgrade.BorrowedTime))
+                foreach (Ability own in GetComponents<Ability>())
+                    if (own != this) own.ReduceCooldown(own.CooldownRemaining * SorcererUpgrade.BorrowedTimeFraction);
         }
 
         protected override void Cancel()

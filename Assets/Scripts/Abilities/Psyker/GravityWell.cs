@@ -134,7 +134,7 @@ namespace Anathema.Abilities.Psyker
                         marked = true;
                         HitMarkerSound.Play();
                     });
-                if (!target.IsDead) Charged.Apply(target.gameObject, Charged.DefaultDuration);
+                if (!target.IsDead) Charged.Apply(target.gameObject, PsykerUpgrade.ChargedSeconds(owner, Charged.DefaultDuration));
             }
         }
 

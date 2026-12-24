@@ -8,9 +8,9 @@ namespace Anathema.Abilities.OrkNob
     // and stops on the first enemy (or a wall, or at the end of its reach); a caught enemy takes the grab damage and is
     // reeled in to just in front of him, snared: the slow lands with the grab and wears off over the reel and a moment
     // after, so they arrive bogged down but free to act, and he has a window to lay into them with the Choppa.
-    // He is planted while the klaw is out (both hands on the chain), and free again once it is back. A miss puts the
-    // grab on half its cooldown. Stuns, silence, panic and knockback during the wind-up interrupt it (refunded); C
-    // cancels it.
+    // He walks freely through the wind-up and while the klaw is out (like Ruh Kaan's pull), but can't use his other
+    // abilities until it is back. A miss puts the grab on half its cooldown. Stuns, silence, panic and
+    // knockback during the wind-up interrupt it (refunded); C cancels it.
     //
     // EX (Shift+Q): Klaw Krush. The same throw, but he keeps them in the klaw: stunned through the reel and a hold after
     // it, then crushed at the end (no snare).
@@ -48,7 +48,7 @@ namespace Anathema.Abilities.OrkNob
         Health crushing;
         float crushAt;
 
-        // The klaw is out on its chain: he's planted and his hands are full until it's back.
+        // The klaw is out on its chain: he can walk, but his hands are full until it's back.
         public bool KlawOut => klaw != null;
 
         public override string DisplayName => "Klaw Grab";
@@ -56,7 +56,6 @@ namespace Anathema.Abilities.OrkNob
         public override float ExCost => exEnergyCost;
         public override string ExName => "Klaw Krush";
         public override string ExDescription => "Klaw Krush";
-        public override bool RootsMovement => IsWindingUp || KlawOut;
 
         protected override float WindupDuration => windup;
         protected override Color WindupColor => NobKit.Waaagh;
@@ -206,11 +205,12 @@ namespace Anathema.Abilities.OrkNob
                 float t = WindupProgress;
                 pose.Rotate("Spine", transform.up, Mathf.Lerp(0f, -15f, t));
                 pose.Rotate("UpperArm_L", transform.right, Mathf.Lerp(0f, 30f, t));
+                pose.Rotate("Forearm_L", transform.right, Mathf.Lerp(0f, -30f, t)); // the talons stay off the floor
             }
             else
             {
                 pose.Rotate("Spine", transform.right, 6f);
-                pose.Rotate("UpperArm_L", transform.right, -85f);
+                NobKit.LevelKlawArm(pose, transform);
             }
         }
     }

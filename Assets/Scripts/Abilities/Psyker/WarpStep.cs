@@ -69,7 +69,15 @@ namespace Anathema.Abilities.Psyker
             if (Anathema.Upgrades.UpgradeState.Has(gameObject, PsykerUpgrade.WarpWard))
                 WarpWardShield.Grant(gameObject, Health.IsAuthority, PsykerUpgrade.WarpWardStrength, PsykerUpgrade.WarpWardSeconds);
 
-            FirePool.Spawn(gameObject, Health.Team, to, fireRadius, fireDuration, fireDamagePerSecond, !IsReplica);
+            float radius = PsykerUpgrade.Has(gameObject, PsykerUpgrade.ScorchedStep) ? PsykerUpgrade.ScorchedStepRadius : fireRadius;
+            FirePool.Spawn(gameObject, Health.Team, to, radius, fireDuration, fireDamagePerSecond, !IsReplica);
+
+            // Slip the Chains: the warp strips any slow off her and carries her on faster.
+            if (!IsReplica && PsykerUpgrade.Has(gameObject, PsykerUpgrade.SlipTheChains))
+            {
+                Purge.Shed(gameObject, Purge.Slows);
+                Hasted.Apply(gameObject, PsykerUpgrade.SlipTheChainsSeconds);
+            }
         }
 
         protected override void Cancel()

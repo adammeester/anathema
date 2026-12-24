@@ -51,42 +51,19 @@ namespace Anathema.Abilities.SkitariiRanger
 
         public static bool Has(GameObject ranger, int bit) => UpgradeState.Has(ranger, bit);
 
-        // Three cards a round: Endurance, Transuranic, Galvanic/Shrapnel. A card shows the first of its alternatives not
-        // owned yet, so anything passed over comes back later. The three strongest picks (Quickened Capacitors, Arc
-        // Round, Servo-Leap) arrive in different rounds and stay on offer afterwards, so taking one never means giving
-        // up another. Round 4 brings the Transuranic capstone.
-        //
-        //   after round 1   Refractor Field    Quickened Capacitors   Lingering Shrapnel
-        //   after round 2   Caltrop Burst      Overpenetration        Arc Round
-        //   after round 3   Servo-Leap         Executioner's Round    Galvanic Overload
-        //   after round 4   Augmetic Bracing   Rad-Saturation         Point-Blank Doctrine
-        public static readonly int[][][] Sets =
-        {
-            new[]
-            {
-                new[] { RefractorField },
-                new[] { QuickenedCapacitors },
-                new[] { LingeringShrapnel },
-            },
-            new[]
-            {
-                new[] { CaltropBurst, RefractorField },
-                new[] { Overpenetration, QuickenedCapacitors },
-                new[] { ArcRound, LingeringShrapnel },
-            },
-            new[]
-            {
-                new[] { ServoLeap, CaltropBurst, RefractorField },
-                new[] { ExecutionersRound, Overpenetration, QuickenedCapacitors },
-                new[] { GalvanicOverload, ArcRound, LingeringShrapnel },
-            },
-            new[]
-            {
-                new[] { AugmeticBracing, ServoLeap, CaltropBurst, RefractorField },
-                new[] { RadSaturation, ExecutionersRound, Overpenetration, QuickenedCapacitors },
-                new[] { PointBlankDoctrine, GalvanicOverload, ArcRound, LingeringShrapnel },
-            },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int Marksman = 12;
+        public const int Skirmisher = 13;
+        public const int Trapper = 14;
+        public const int FastArming = 15;
+
+        public const string WeaponGroup = "path";   // one path at a time (the F1 test panel)
+
+        public const float MarksmanRefund = 1f;                 // seconds off Disengage, once per fully charged shot that hits
+        public const int SkirmisherExtraRounds = 1;             // on the first Galvanic burst after Disengage
+        public const float TrapperRange = 8f;                   // Noospheric Snare, instead of 6m
+        public const float FastArmingTime = 0.5f;               // instead of 1s
 
         public static readonly UpgradeDef[] All =
         {
@@ -116,6 +93,15 @@ namespace Anathema.Abilities.SkitariiRanger
                 "Shrapnel Field lasts 50% longer and covers a 25% wider area."),
             new UpgradeDef(PointBlankDoctrine, UpgradeCategory.Ferocity, "Point-Blank Doctrine",
                 "Scattershot costs 25 energy instead of 35 and knocks enemies back 50% farther."),
+
+            new UpgradeDef(Marksman, UpgradeCategory.Armament, "Marksman",
+                "Enhances Transuranic Shot. Fully charged hits reduce Disengage's cooldown by 1s.").InGroup(WeaponGroup),
+            new UpgradeDef(Skirmisher, UpgradeCategory.Armament, "Skirmisher",
+                "Enhances Galvanic Shot. The first burst after Disengage fires 4 rounds, up from 3.").InGroup(WeaponGroup),
+            new UpgradeDef(Trapper, UpgradeCategory.Armament, "Trapper",
+                "Enhances area control. Noospheric Snare range increased to 8m, up from 6m.").InGroup(WeaponGroup),
+            new UpgradeDef(FastArming, UpgradeCategory.Ferocity, "Fast Arming",
+                "Noospheric Snare arms in 0.5s."),
         };
     }
 }

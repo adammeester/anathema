@@ -49,7 +49,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         public override int ChargeCapacity => TwoCharges ? 2 : 1;
         public override int ChargesReady => TwoCharges ? ReadyCharges : 0;
 
-        // Swarm (the upgrade): two flies in reserve, each recharging on its own.
+        // Swarm (talent): two flies in reserve, each recharging on its own.
         readonly float[] chargeReady = new float[2];
 
         bool TwoCharges => PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.Swarm);
@@ -62,6 +62,12 @@ namespace Anathema.Abilities.PlagueSurgeon
                 foreach (float t in chargeReady) if (Time.time >= t) n++;
                 return n;
             }
+        }
+
+        public override void ReduceCooldown(float seconds)
+        {
+            if (TwoCharges) ReduceNextCharge(chargeReady, seconds);
+            else base.ReduceCooldown(seconds);
         }
 
         protected override bool HasSpareCharge => TwoCharges && ReadyCharges > 0;
@@ -138,7 +144,12 @@ namespace Anathema.Abilities.PlagueSurgeon
                     OnLatch(target);
                     if (brood) Split(target);
                 },
-                null);
+                (target, at) =>
+                {
+                    // Gift of Flies: a fly that finds nobody (a wall, or the end of its range) costs only part of its cooldown.
+                    if (target != null || this == null || IsReplica || !PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.GiftOfFlies)) return;
+                    ReduceCooldown(cooldown * CooldownScale * PlagueSurgeonUpgrade.GiftOfFliesRefund);
+                });
         }
 
         protected override void Cancel()

@@ -127,7 +127,7 @@ namespace Anathema.Abilities.OrkNob
                 return;
             }
             if (charge >= 1f) return;
-            charge = Mathf.Min(1f, charge + Time.deltaTime / Mathf.Max(0.1f, chargeSeconds));
+            charge = Mathf.Min(1f, charge + Time.deltaTime / Mathf.Max(0.1f, NobUpgrade.Has(gameObject, NobUpgrade.ItchinToKrump) ? NobUpgrade.ItchinChargeTime : chargeSeconds));
             if (charge >= 1f) RevUp();
         }
 
