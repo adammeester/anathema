@@ -1,15 +1,767 @@
+using System.Collections.Generic;
 using Anathema.Siege;
 using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Everything Siege draws: the run's HUD, the upgrade cards, the vote, and the result screen.
+    // Everything Siege draws: the run's HUD, the upgrade cards, the vote, the result screen, and its parts of the main menu
+    // and the lobby. It only reads SiegeGame; the two things a player decides go back through ChooseBoon and CastVote.
+    // PlayerHud draws health and abilities over all of this, so the bottom 230 px of the centre stay empty.
     public partial class NetGame
     {
+        static readonly Color SiegeGreen = new Color(0.4f, 1f, 0.5f);
+        static readonly Color SiegeRed = new Color(1f, 0.4f, 0.35f);
+        static readonly Color SiegeText = new Color(0.9f, 0.88f, 0.82f);
+        static readonly Color SiegeMuted = new Color(0.75f, 0.7f, 0.65f);
+        static readonly Color SiegeCurse = new Color(0.85f, 0.45f, 1f);
+        static readonly Color SiegeHold = new Color(0.45f, 0.8f, 1f);
+
+        const float ShrineLow = 0.35f;     // share of its health at which the shrine's bar starts to pulse
+        const float ShrineHitTime = 1.5f;  // how long "under attack" stays up after a hit
+        const float CardGuard = 0.6f;      // cards ignore input this long, so a click meant for the fight doesn't choose one
+
+        SiegeGame siegeSeen;               // the run the fields below belong to
+        float shrineShown, shrineHitAt = -999f;
+        SiegeStage siegeStageSeen;
+        int[] siegeOffersSeen;
+        float siegeCardsAt;                // when the cards on screen appeared
+        KeyCode siegeKeyHeld;              // a held number key repeats; only the first press counts
+
+        // --- Announcements ------------------------------------------------------------------------------------------------
+        // Heard through a static handler, so there is one subscription for the program's lifetime and no NetGame is kept
+        // alive by it. They queue: "ground lost" and what follows it are both readable.
+
+        const float BannerTime = 3.2f, BannerRushed = 1.4f; // the second when another one is waiting
+
+        static bool siegeListening;
+        static readonly Queue<KeyValuePair<string, string>> siegeBanners = new Queue<KeyValuePair<string, string>>();
+        static float siegeBannerAt;
+
+        static void OnSiegeAnnounced(string bannerTitle, string line)
+        {
+            if (siegeBanners.Count == 0) siegeBannerAt = Time.time;
+            siegeBanners.Enqueue(new KeyValuePair<string, string>(bannerTitle, line));
+        }
+
+        // --- Drawing helpers ------------------------------------------------------------------------------------------------
+
+        readonly Dictionary<int, GUIStyle> siegeStyles = new Dictionary<int, GUIStyle>();
+        readonly GUIContent siegeContent = new GUIContent();
+        Texture2D siegeArrow;
+
+        GUIStyle SiegeStyle(int size, TextAnchor anchor, bool bold, bool wrap)
+        {
+            int key = size * 64 + (int)anchor * 4 + (bold ? 2 : 0) + (wrap ? 1 : 0);
+            if (siegeStyles.TryGetValue(key, out GUIStyle style)) return style;
+            style = new GUIStyle(label) { fontSize = size, alignment = anchor, wordWrap = wrap, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal };
+            style.normal.textColor = Color.white; // tinted per call
+            siegeStyles[key] = style;
+            return style;
+        }
+
+        void SiegeLabel(Rect r, string text, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter, bool bold = true, bool wrap = false)
+        {
+            Color old = GUI.contentColor;
+            GUI.contentColor = color;
+            GUI.Label(r, text, SiegeStyle(size, anchor, bold, wrap));
+            GUI.contentColor = old;
+        }
+
+        // Over the arena rather than a panel: a dark copy underneath keeps it readable on any floor.
+        void SiegeWorldLabel(Rect r, string text, int size, Color color)
+        {
+            SiegeLabel(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, size, new Color(0f, 0f, 0f, 0.85f * color.a));
+            SiegeLabel(r, text, size, color);
+        }
+
+        // The largest size between `max` and `min` at which the text fits the box.
+        void SiegeParagraph(Rect r, string text, int max, int min, Color color, TextAnchor anchor = TextAnchor.UpperLeft)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            siegeContent.text = text;
+            int size = max;
+            while (size > min && SiegeStyle(size, anchor, false, true).CalcHeight(siegeContent, r.width) > r.height) size--;
+            SiegeLabel(r, text, size, color, anchor, false, true);
+        }
+
+        float SiegeWidth(string text, int size)
+        {
+            siegeContent.text = text;
+            return SiegeStyle(size, TextAnchor.MiddleLeft, true, false).CalcSize(siegeContent).x;
+        }
+
+        static float SiegePulse(float speed) => 0.5f + 0.5f * Mathf.Sin(Time.time * speed);
+        static int Percent(float share) => Mathf.RoundToInt(share * 100f);
+        static string Plural(int n, string noun) => n == 1 ? $"{n} {noun}" : $"{n} {noun}s";
+
+        void SiegeBar(Rect r, float share, Color fill, Color border)
+        {
+            Frame(r, new Color(0.05f, 0.04f, 0.05f, 0.95f), border, 3f);
+            Rect(new Rect(r.x + 3f, r.y + 3f, (r.width - 6f) * Mathf.Clamp01(share), r.height - 6f), fill);
+        }
+
+        // Points at something in the arena from the edge of the clear part of the screen. When it is in view, its label sits
+        // on it instead if `mark` is set.
+        void SiegePointer(float w, float h, Vector3 world, string text, Color color, bool mark)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 s = cam.WorldToScreenPoint(world);
+            var at = new Vector2(s.x / uiScale, (Screen.height - s.y) / uiScale);
+            if (s.z <= 0f) at = new Vector2(w - at.x, h - at.y); // behind the camera projects mirrored
+            if (s.z > 0f && at.x > 0f && at.x < w && at.y > 0f && at.y < h - 60f)
+            {
+                if (mark) SiegeWorldLabel(new Rect(at.x - 160f, at.y - 18f, 320f, 36f), text, 24, color);
+                return;
+            }
+
+            // Kept inside the unit frames on the left, the upgrade list on the right and the ability bar below.
+            var centre = new Vector2(w * 0.5f, h * 0.5f);
+            Vector2 way = at - centre;
+            if (way.sqrMagnitude < 1f) return;
+            float across = (w * 0.5f - 330f) / Mathf.Max(0.001f, Mathf.Abs(way.x));
+            float down = (way.y < 0f ? centre.y - 340f : 780f - centre.y) / Mathf.Max(0.001f, Mathf.Abs(way.y));
+            Vector2 p = centre + way * Mathf.Min(across, down);
+
+            if (siegeArrow == null) siegeArrow = BuildArrow();
+            Matrix4x4 saved = GUI.matrix;
+            Color old = GUI.color;
+            // Turned in the 1080-high space, inside the screen scale already in the matrix.
+            GUI.matrix = saved * Matrix4x4.TRS(p, Quaternion.Euler(0f, 0f, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg), Vector3.one);
+            GUI.color = new Color(0f, 0f, 0f, 0.7f * color.a);
+            GUI.DrawTexture(new Rect(-27f, -27f, 54f, 54f), siegeArrow);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(-21f, -21f, 42f, 42f), siegeArrow);
+            GUI.color = old;
+            GUI.matrix = saved;
+            SiegeWorldLabel(new Rect(p.x - 180f, p.y + 26f, 360f, 30f), text, 20, color);
+        }
+
+        // A solid triangle pointing right.
+        static Texture2D BuildArrow()
+        {
+            const int size = 64;
+            var t = new Texture2D(size, size) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float half = (size - 6 - x) * 0.5f; // of the triangle's height at this column
+                float edge = half - Mathf.Abs(y - (size - 1) * 0.5f);
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, x < 4 ? 0f : Mathf.Clamp01(edge)));
+            }
+            t.Apply();
+            return t;
+        }
+
+        // --- The match --------------------------------------------------------------------------------------------------------
+
         // Called every OnGUI while a siege match is on (phases Playing, Prep and Over), in the 1080-high virtual space.
         void DrawSiege(float w, float h)
         {
-            if (phase == Phase.Prep) { DrawMatch(w, h); return; }
+            if (!siegeListening)
+            {
+                siegeListening = true;
+                SiegeGame.Announced += OnSiegeAnnounced;
+            }
+
+            if (phase == Phase.Prep)
+            {
+                DrawNameTags();
+                if (GUI.Button(new Rect(w - 190, 18, 160, 52), "MENU", button)) OpenGameMenu();
+                DrawMatchIntro(w, h);
+                return;
+            }
+
+            SiegeGame game = SiegeGame.Current;
+            if (game != null) FollowSiege(game);
+            if (phase == Phase.Over)
+            {
+                DrawSiegeOver(w, h, game);
+                return;
+            }
+
+            DrawNameTags();
+            if (game != null)
+            {
+                DrawSiegePointers(w, h, game);
+                DrawSiegeTop(w, game);
+                DrawSiegeDown(w, game);
+                if (game.Stage == SiegeStage.Boons) DrawBoons(w, h, game);
+                else if (game.Stage == SiegeStage.Vote) DrawVote(w, h, game);
+                DrawSiegeList(w, game); // over the cards' shade: what is already owned bears on the choice
+                DrawSiegeBanner(w);
+            }
+            if (GUI.Button(new Rect(w - 190, 18, 160, 52), "MENU", button)) OpenGameMenu();
+        }
+
+        // Notices what changed since the last frame: a new run, the shrine losing health, new cards.
+        void FollowSiege(SiegeGame game)
+        {
+            if (siegeSeen != game)
+            {
+                siegeSeen = game;
+                siegeStageSeen = game.Stage;
+                siegeOffersSeen = null;
+                shrineShown = game.Shrine.Current;
+                shrineHitAt = -999f;
+                siegeBanners.Clear();
+                OnSiegeAnnounced("DEFEND THE SHRINE", "The run is lost when its health reaches 0");
+                SiegeHudMarker.Attach(game);
+            }
+
+            if (game.Shrine.Current < shrineShown - 0.01f) shrineHitAt = Time.time;
+            shrineShown = game.Shrine.Current;
+
+            if (game.Stage != siegeStageSeen || game.MyOffers != siegeOffersSeen)
+            {
+                siegeStageSeen = game.Stage;
+                siegeOffersSeen = game.MyOffers;
+                siegeCardsAt = Time.time;
+            }
+
+            Event e = Event.current;
+            if (e.type == EventType.KeyUp && e.keyCode == siegeKeyHeld) siegeKeyHeld = KeyCode.None;
+        }
+
+        // Wave, shrine, boss and the wave's risk, stacked down from the top centre.
+        void DrawSiegeTop(float w, SiegeGame game)
+        {
+            float cx = w * 0.5f;
+            var strip = new Rect(cx - 230f, 12f, 460f, 46f);
+            Frame(strip, Panel, DarkGold);
+            var inside = new Rect(strip.x + 18f, strip.y, strip.width - 36f, strip.height);
+            SiegeLabel(inside, $"WAVE {game.Wave} / {SiegeTuning.WaveCount}", 26, Gold, TextAnchor.MiddleLeft);
+            string status = game.Stage == SiegeStage.Warmup ? $"BEGINS IN {Mathf.CeilToInt(game.StageRemaining)}"
+                : game.Stage == SiegeStage.Wave ? (game.EnemiesLeft == 1 ? "1 ENEMY LEFT" : $"{game.EnemiesLeft} ENEMIES LEFT")
+                : game.Stage == SiegeStage.Boons ? "CLEARED" : "NEXT";
+            SiegeLabel(inside, status, 22, game.Stage == SiegeStage.Warmup ? Ember : SiegeText, TextAnchor.MiddleRight);
+
+            // The shrine: a white-hot border while it is losing health, a pulsing bar once it is low.
+            float share = game.Shrine.Normalized;
+            bool hit = Time.time - shrineHitAt < ShrineHitTime, low = share < ShrineLow;
+            Color fill = Color.Lerp(new Color(0.75f, 0.12f, 0.08f), new Color(0.80f, 0.58f, 0.18f), Mathf.InverseLerp(0.15f, 0.7f, share));
+            if (low) fill = Color.Lerp(fill, new Color(1f, 0.45f, 0.3f), SiegePulse(7f));
+            var bar = new Rect(cx - 230f, 64f, 460f, 34f);
+            SiegeBar(bar, share, fill, hit ? Color.Lerp(Ember, Color.white, SiegePulse(16f)) : DarkGold);
+            string shrineText = $"SHRINE   {Mathf.CeilToInt(game.Shrine.Current)} / {Mathf.CeilToInt(game.Shrine.Max)}";
+            if (low) shrineText += "   LOW";
+            SiegeWorldLabel(bar, shrineText, 21, Color.white);
+
+            float y = 104f;
+            SiegeEnemy boss = game.Boss;
+            if (boss != null)
+            {
+                bool open = boss.Staggered;
+                string bossName = (boss.DisplayName ?? "").ToUpperInvariant();
+                SiegeWorldLabel(new Rect(cx - 330f, y, 660f, 28f),
+                    open ? $"{bossName}   ·   STAGGERED  (+{Percent(SiegeTuning.StaggerDamage - 1f)}% DAMAGE TAKEN)" : bossName, 22, open ? Gold : SiegeRed);
+                var bossBar = new Rect(cx - 330f, y + 30f, 660f, 28f);
+                SiegeBar(bossBar, boss.Health.Normalized, open ? Color.Lerp(Gold, Color.white, 0.4f * SiegePulse(10f)) : new Color(0.68f, 0.10f, 0.12f), open ? Gold : DarkGold);
+                SiegeWorldLabel(bossBar, $"{Mathf.CeilToInt(boss.Health.Current)} / {Mathf.CeilToInt(boss.Health.Max)}", 17, Color.white);
+                return; // the countdown already said what this wave is, and the fight needs the room
+            }
+
+            if (game.Stage != SiegeStage.Warmup && game.Stage != SiegeStage.Wave) return;
+            string risk = SiegeRiskLine(game, out Color tint);
+            if (risk == null) return;
+            var line = new Rect(cx - 280f, y, 560f, 32f);
+            if (game.HoldActive) SiegeBar(line, game.HoldProgress, new Color(0.15f, 0.38f, 0.55f), SiegeHold);
+            else Frame(line, Panel, new Color(tint.r * 0.6f, tint.g * 0.6f, tint.b * 0.6f), 2f);
+            SiegeLabel(line, risk, 19, tint);
+        }
+
+        // What this wave asks for or pays beyond the usual; null when it is an ordinary one.
+        static string SiegeRiskLine(SiegeGame game, out Color tint)
+        {
+            tint = Gold;
+            if (SiegeTuning.IsBossWave(game.Wave))
+                return game.Wave >= SiegeTuning.WaveCount ? "FINAL WAVE" : "BOSS WAVE   ·   Rare upgrades only afterwards";
+            switch (game.Risk)
+            {
+                case SiegeRisk.EliteHunt:
+                    tint = Ember;
+                    return "ELITE HUNT   ·   Two upgrades afterwards";
+                case SiegeRisk.Relic:
+                    tint = SiegeCurse;
+                    return "RELIC   ·   Rare upgrades only afterwards";
+                case SiegeRisk.HoldGround:
+                    tint = SiegeHold;
+                    if (game.Stage == SiegeStage.Warmup) return "HOLD GROUND   ·   The spot is marked when the wave begins";
+                    if (!game.HoldActive) return "GROUND HELD";
+                    tint = Color.white;
+                    return $"HOLD THE MARKED GROUND   ·   {Mathf.FloorToInt(game.HoldProgress * SiegeTuning.HoldSeconds)} / {Mathf.RoundToInt(SiegeTuning.HoldSeconds)} s";
+                default: return null;
+            }
+        }
+
+        void DrawSiegePointers(float w, float h, SiegeGame game)
+        {
+            if (game.Stage == SiegeStage.Warmup)
+                for (int i = 0; i < SiegeTuning.BreachAngles.Length; i++)
+                    if ((game.BreachMask & (1 << i)) != 0)
+                        SiegePointer(w, h, SiegeGame.BreachPosition(i) + Vector3.up * 1.5f, "BREACH", new Color(1f, 0.45f, 0.25f, 0.65f + 0.35f * SiegePulse(5f)), false);
+            if (game.Stage != SiegeStage.Wave) return;
+
+            if (game.HoldActive)
+                SiegePointer(w, h, game.HoldPoint + Vector3.up * 0.5f, $"HOLD  {Percent(game.HoldProgress)}%", SiegeHold, true);
+            // Only when the shrine is out of view: in view, its own body and the bar show it.
+            Vector3 shrine = game.Shrine.transform.position + Vector3.up * 1.5f;
+            if (Time.time - shrineHitAt < ShrineHitTime)
+                SiegePointer(w, h, shrine, "SHRINE UNDER ATTACK", Color.Lerp(Ember, Color.white, 0.6f * SiegePulse(12f)), false);
+            else if (game.Shrine.Normalized < ShrineLow)
+                SiegePointer(w, h, shrine, "SHRINE LOW", SiegeRed, false);
+        }
+
+        // --- Curses and upgrades in play (right edge) ---------------------------------------------------------------------------
+
+        readonly List<int> siegeOwned = new List<int>(); // one entry per different upgrade, in the order first taken
+
+        SiegeBoons CollectBoons(NetPlayer player)
+        {
+            siegeOwned.Clear();
+            if (player == null || !player.TryGetComponent(out SiegeBoons boons) || boons.Taken == null) return null;
+            foreach (int id in boons.Taken)
+                if (!siegeOwned.Contains(id) && SiegeBoonCatalog.Get(id) != null) siegeOwned.Add(id);
+            return boons;
+        }
+
+        void DrawSiegeList(float w, SiegeGame game)
+        {
+            const float width = 280f, row = 27f;
+            float x = w - 26f - width, y = 88f;
+            // On a narrow screen the outer card reaches under the list, which then stops above it.
+            bool cards = game.Stage == SiegeStage.Boons || game.Stage == SiegeStage.Vote;
+            float bottom = cards && CardRect(w, 2, 3).xMax > x - 12f ? CardTop - 20f : 830f;
+            string tipTitle = null, tipText = null;
+            Color tipTint = Gold;
+            float tipY = 0f;
+            // The cursor only exists while Alt is held, a choice is open or this player is down.
+            bool canHover = Cursor.visible && !menuOpen;
+            Vector2 mouse = Event.current.mousePosition;
+
+            if (game.Curses != 0)
+            {
+                SiegeWorldLabel(new Rect(x, y, width, 24f), "CURSES", 17, SiegeCurse);
+                y += 26f;
+                for (int i = 0; i < SiegeCurses.Count && i < 32; i++)
+                {
+                    if ((game.Curses & (1u << i)) == 0) continue;
+                    var r = new Rect(x, y, width, row - 3f);
+                    SiegeRow(r, SiegeCurses.Name(i), "", SiegeCurse);
+                    if (canHover && r.Contains(mouse)) { tipTitle = SiegeCurses.Name(i); tipText = SiegeCurses.Description(i); tipTint = SiegeCurse; tipY = r.y; }
+                    y += row;
+                }
+                y += 8f;
+            }
+
+            SiegeBoons boons = CollectBoons(NetPlayer.Local);
+            if (boons != null && siegeOwned.Count > 0)
+            {
+                SiegeWorldLabel(new Rect(x, y, width, 24f), "UPGRADES", 17, Gold);
+                y += 26f;
+                for (int i = 0; i < siegeOwned.Count; i++)
+                {
+                    if (y + row * 2f > bottom && i < siegeOwned.Count - 1)
+                    {
+                        SiegeWorldLabel(new Rect(x, y, width, row - 3f), $"and {siegeOwned.Count - i} more", 16, SiegeMuted);
+                        break;
+                    }
+                    int id = siegeOwned[i];
+                    SiegeBoon boon = SiegeBoonCatalog.Get(id);
+                    int count = boons.Count(id);
+                    var r = new Rect(x, y, width, row - 3f);
+                    SiegeRow(r, count > 1 ? $"{boon.Name}  x{count}" : boon.Name, boon.Slot, boon.Tint);
+                    if (canHover && r.Contains(mouse)) { tipTitle = boon.Name; tipText = boon.Description; tipTint = boon.Tint; tipY = r.y; }
+                    y += row;
+                }
+            }
+
+            if (tipTitle == null || string.IsNullOrEmpty(tipText)) return;
+            siegeContent.text = tipText;
+            float textH = SiegeStyle(19, TextAnchor.UpperLeft, false, true).CalcHeight(siegeContent, 352f);
+            var tip = new Rect(x - 396f, tipY, 380f, textH + 58f);
+            Frame(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f), tipTint, 2f);
+            SiegeLabel(new Rect(tip.x + 14f, tip.y + 8f, 352f, 30f), tipTitle, 22, tipTint, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(tip.x + 14f, tip.y + 42f, 352f, textH), tipText, 19, SiegeText, TextAnchor.UpperLeft, false, true);
+        }
+
+        void SiegeRow(Rect r, string text, string slot, Color tint)
+        {
+            Rect(r, new Color(0.05f, 0.06f, 0.09f, 0.72f));
+            Rect(new Rect(r.x, r.y, 4f, r.height), tint);
+            bool keyed = !string.IsNullOrEmpty(slot);
+            if (keyed) SiegeLabel(new Rect(r.xMax - 76f, r.y, 70f, r.height), slot, 13, SiegeMuted, TextAnchor.MiddleRight);
+            SiegeLabel(new Rect(r.x + 12f, r.y, r.width - (keyed ? 86f : 18f), r.height), text, 16, SiegeText, TextAnchor.MiddleLeft);
+        }
+
+        // --- Down, and the banner ----------------------------------------------------------------------------------------------------
+
+        void DrawSiegeDown(float w, SiegeGame game)
+        {
+            NetPlayer me = NetPlayer.Local;
+            if (me == null || !me.Health.IsDead) return;
+            var box = new Rect(w * 0.5f - 300f, 734f, 600f, 104f);
+            Frame(box, Panel, DarkGold);
+            int seconds = Mathf.CeilToInt(game.ReturnIn(LocalClientId));
+            SiegeLabel(new Rect(box.x, box.y + 8f, box.width, 48f), seconds > 0 ? $"YOU RETURN IN {seconds}" : "RETURNING", 36, Ember);
+            string line = "The run continues while the shrine stands";
+            if (spectateTarget != null)
+            {
+                int standing = 0;
+                foreach (NetPlayer p in NetPlayer.All) if (p != null && p != me && !p.Health.IsDead) standing++;
+                line = $"Spectating {NameOf(spectateTarget.OwnerClientId)}" + (standing > 1 ? "   ·   click to switch" : "");
+            }
+            SiegeLabel(new Rect(box.x, box.y + 60f, box.width, 32f), line, 22, SiegeMuted, TextAnchor.MiddleCenter, false);
+        }
+
+        void DrawSiegeBanner(float w)
+        {
+            if (siegeBanners.Count == 0) return;
+            float age = Time.time - siegeBannerAt, life = siegeBanners.Count > 1 ? BannerRushed : BannerTime;
+            if (age >= life)
+            {
+                siegeBanners.Dequeue();
+                siegeBannerAt = Time.time;
+                if (siegeBanners.Count == 0) return;
+                age = 0f;
+            }
+            KeyValuePair<string, string> banner = siegeBanners.Peek();
+            float alpha = Mathf.Min(Mathf.Clamp01(age / 0.15f), Mathf.Clamp01((life - age) / 0.4f));
+            bool line = !string.IsNullOrEmpty(banner.Value);
+            var strip = new Rect(0f, 206f, w, line ? 92f : 68f);
+            Rect(strip, new Color(0f, 0f, 0f, 0.6f * alpha));
+            Rect(new Rect(0f, strip.y, w, 2f), new Color(Gold.r, Gold.g, Gold.b, 0.8f * alpha));
+            Rect(new Rect(0f, strip.yMax - 2f, w, 2f), new Color(Gold.r, Gold.g, Gold.b, 0.8f * alpha));
+            SiegeLabel(new Rect(0f, strip.y + 2f, w, 62f), banner.Key, 46, new Color(1f, 0.86f, 0.5f, alpha));
+            if (line) SiegeLabel(new Rect(0f, strip.y + 58f, w, 28f), banner.Value, 22, new Color(SiegeText.r, SiegeText.g, SiegeText.b, alpha), TextAnchor.MiddleCenter, false);
+        }
+
+        // --- Cards: upgrades and the vote ------------------------------------------------------------------------------------------------
+
+        const float CardTop = 384f, CardHeight = 392f;
+
+        static Rect CardRect(float w, int index, int count)
+        {
+            const float gap = 28f;
+            float width = Mathf.Min(390f, (w - 80f - gap * (count - 1)) / count);
+            float x = (w - width * count - gap * (count - 1)) * 0.5f;
+            return new Rect(x + index * (width + gap), CardTop, width, CardHeight);
+        }
+
+        bool CardsLive => GUI.enabled && !menuOpen && Time.time - siegeCardsAt >= CardGuard;
+
+        // The number key pressed in this event as a card index, or -1.
+        int CardKey(int count)
+        {
+            Event e = Event.current;
+            if (e.type != EventType.KeyDown || menuOpen) return -1;
+            int index = e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha9 ? e.keyCode - KeyCode.Alpha1
+                : e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad9 ? e.keyCode - KeyCode.Keypad1 : -1;
+            if (index < 0 || index >= count || e.keyCode == siegeKeyHeld) return -1;
+            siegeKeyHeld = e.keyCode;
+            if (!CardsLive) return -1;
+            e.Use();
+            return index;
+        }
+
+        // The card's frame and key; true when it was clicked.
+        bool DrawCardFrame(Rect r, int index, Color tint, bool strong)
+        {
+            bool over = CardsLive && Cursor.visible && r.Contains(Event.current.mousePosition);
+            if (over) pointerOverVote = true; // the click is the card's, not an attack
+            float edge = strong ? 6f : 3f;
+            Color border = over || strong ? tint : new Color(tint.r * 0.55f, tint.g * 0.55f, tint.b * 0.55f);
+            Rect(new Rect(r.x - edge, r.y - edge, r.width + edge * 2f, r.height + edge * 2f), border);
+            Rect(r, over ? new Color(0.11f, 0.12f, 0.17f, 0.99f) : new Color(0.06f, 0.07f, 0.10f, 0.98f));
+            SiegeLabel(new Rect(r.x, r.yMax - 42f, r.width, 34f), $"[ {index + 1} ]", 22, Gold);
+            return CardsLive && GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
+        void DrawCardHeader(float w, float h, string heading, string line, float remaining, float total, bool dim)
+        {
+            if (dim) Rect(new Rect(0f, 0f, w, h), new Color(0f, 0f, 0f, 0.5f));
+            else Rect(new Rect(0f, 298f, w, 74f), new Color(0f, 0f, 0f, 0.55f));
+            SiegeLabel(new Rect(0f, 298f, w, 44f), heading, 38, Gold);
+            SiegeLabel(new Rect(0f, 338f, w, 28f), line, 21, SiegeText, TextAnchor.MiddleCenter, false);
+            float left = Mathf.Clamp01(remaining / total) * 560f;
+            Rect(new Rect(w * 0.5f - 280f, 369f, 560f, 4f), new Color(0.2f, 0.18f, 0.15f, 1f));
+            Rect(new Rect(w * 0.5f - left * 0.5f, 369f, left, 4f), remaining < 5f ? Ember : Gold);
+        }
+
+        void DrawBoons(float w, float h, SiegeGame game)
+        {
+            int seconds = Mathf.CeilToInt(game.StageRemaining);
+            int[] offers = game.MyOffers;
+            if (offers.Length == 0)
+            {
+                if (game.PlayersChoosing > 0)
+                    DrawCardHeader(w, h, $"WAITING FOR {Plural(game.PlayersChoosing, "PLAYER").ToUpperInvariant()}", $"They are choosing upgrades   ·   {seconds} s", game.StageRemaining, SiegeTuning.BoonSeconds, false);
+                return;
+            }
+
+            string picks = game.MyPicksLeft > 1 ? $"{game.MyPicksLeft} choices left   ·   " : "";
+            DrawCardHeader(w, h, "CHOOSE AN UPGRADE", $"{picks}Lasts for the rest of the run   ·   chosen at random in {seconds} s", game.StageRemaining, SiegeTuning.BoonSeconds, true);
+
+            SiegeBoons owned = NetPlayer.Local != null ? NetPlayer.Local.GetComponent<SiegeBoons>() : null;
+            int chosen = CardKey(offers.Length);
+            for (int i = 0; i < offers.Length; i++)
+                if (DrawBoonCard(CardRect(w, i, offers.Length), i, SiegeBoonCatalog.Get(offers[i]), owned)) chosen = i;
+            if (chosen >= 0) game.ChooseBoon(chosen);
+        }
+
+        bool DrawBoonCard(Rect r, int index, SiegeBoon boon, SiegeBoons owned)
+        {
+            if (boon == null) return DrawCardFrame(r, index, DarkGold, false); // not in this build's catalog: still selectable
+            bool rare = boon.Rarity == SiegeRarity.Rare;
+            bool clicked = DrawCardFrame(r, index, boon.Tint, rare);
+
+            var band = new Rect(r.x, r.y, r.width, 42f);
+            Rect(band, new Color(boon.Tint.r * 0.35f, boon.Tint.g * 0.35f, boon.Tint.b * 0.35f, 1f));
+            SiegeLabel(new Rect(band.x + 16f, band.y, 200f, band.height), boon.Slot, 22, Color.white, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(band.x, band.y, band.width - 16f, band.height), rare ? "RARE" : "COMMON", 18, rare ? Gold : SiegeMuted, TextAnchor.MiddleRight);
+
+            SiegeLabel(new Rect(r.x + 16f, r.y + 50f, r.width - 32f, 72f), boon.Name, 28, Color.white, TextAnchor.MiddleCenter, true, true);
+            Rect(new Rect(r.x + 36f, r.y + 128f, r.width - 72f, 2f), DarkGold);
+            SiegeParagraph(new Rect(r.x + 22f, r.y + 142f, r.width - 44f, r.height - 142f - 82f), boon.Description, 22, 15, SiegeText);
+
+            int count = owned != null ? owned.Count(boon.Id) : 0;
+            string stacks = count > 0 ? $"Owned: {count} of {boon.MaxStacks}" : boon.MaxStacks > 1 ? $"Can be taken {boon.MaxStacks} times" : "";
+            SiegeLabel(new Rect(r.x, r.yMax - 74f, r.width, 28f), stacks, 18, count > 0 ? SiegeGreen : SiegeMuted);
+            return clicked;
+        }
+
+        void DrawVote(float w, float h, SiegeGame game)
+        {
+            int count = game.VoteOptions.Count, mine = game.MyVote, players = NetPlayer.All.Count;
+            if (count == 0) return;
+            int seconds = Mathf.CeilToInt(game.StageRemaining);
+            string line = mine >= 0 ? $"Vote cast   ·   press another number to change it   ·   {seconds} s"
+                : players > 1 ? $"The most votes wins, a tie is settled at random   ·   with no votes, Steady is chosen in {seconds} s"
+                : $"With no vote, Steady is chosen in {seconds} s";
+            DrawCardHeader(w, h, $"CHOOSE THE RISK FOR WAVE {game.Wave}", line, game.StageRemaining, SiegeTuning.VoteSeconds, mine < 0);
+
+            int chosen = CardKey(count);
+            for (int i = 0; i < count; i++)
+            {
+                Rect r = CardRect(w, i, count);
+                SiegeRiskText(game.VoteOptions[i], out string name, out string risk, out string reward, out Color tint);
+                if (DrawCardFrame(r, i, i == mine ? Gold : tint, i == mine)) chosen = i;
+
+                SiegeLabel(new Rect(r.x + 12f, r.y + 10f, r.width - 24f, 46f), name, 30, tint);
+                Rect(new Rect(r.x + 36f, r.y + 60f, r.width - 72f, 2f), DarkGold);
+                SiegeLabel(new Rect(r.x + 22f, r.y + 70f, 200f, 24f), "RISK", 17, SiegeRed, TextAnchor.MiddleLeft);
+                SiegeParagraph(new Rect(r.x + 22f, r.y + 96f, r.width - 44f, 112f), risk, 20, 15, SiegeText);
+                SiegeLabel(new Rect(r.x + 22f, r.y + 212f, 200f, 24f), "REWARD", 17, SiegeGreen, TextAnchor.MiddleLeft);
+                SiegeParagraph(new Rect(r.x + 22f, r.y + 238f, r.width - 44f, 74f), reward, 20, 15, SiegeText);
+
+                int votes = 0;
+                foreach (int v in game.Votes.Values) if (v == i) votes++;
+                string tally = players > 1 ? Plural(votes, "vote") : "";
+                if (i == mine) tally = players > 1 ? $"{tally}   ·   yours" : "Your vote";
+                SiegeLabel(new Rect(r.x, r.yMax - 72f, r.width, 28f), tally, 20, i == mine ? Gold : votes > 0 ? Color.white : SiegeMuted);
+            }
+            if (chosen >= 0 && chosen != mine) game.CastVote(chosen);
+        }
+
+        // Every number comes from SiegeTuning, so a balance change there can't leave a card wrong.
+        static void SiegeRiskText(SiegeRisk option, out string name, out string risk, out string reward, out Color tint)
+        {
+            switch (option)
+            {
+                case SiegeRisk.EliteHunt:
+                    name = "ELITE HUNT";
+                    tint = Ember;
+                    risk = "An elite enemy with greatly increased health joins the wave.";
+                    reward = "Each player chooses 2 upgrades after the wave instead of 1.";
+                    break;
+                case SiegeRisk.Relic:
+                    name = "RELIC";
+                    tint = SiegeCurse;
+                    risk = "Adds a random curse that lasts for the rest of the run.";
+                    reward = "The next upgrade choice offers rare upgrades only.";
+                    break;
+                case SiegeRisk.HoldGround:
+                    name = "HOLD GROUND";
+                    tint = SiegeHold;
+                    risk = $"A player must stand on a marked spot for {SiegeTuning.HoldSeconds:0} seconds in total before the wave ends. Otherwise the shrine loses {Percent(SiegeTuning.HoldPenalty)}% of its maximum health.";
+                    reward = $"Once held, the shrine regains {Percent(SiegeTuning.HoldReward)}% of its maximum health.";
+                    break;
+                default:
+                    name = "STEADY";
+                    tint = SiegeMuted;
+                    risk = "None. The wave is unchanged.";
+                    reward = "None. Each player chooses 1 upgrade after the wave, as usual.";
+                    break;
+            }
+        }
+
+        // --- The end of the run ----------------------------------------------------------------------------------------------------------------
+
+        readonly List<NetPlayer> siegeRows = new List<NetPlayer>();
+
+        void DrawSiegeOver(float w, float h, SiegeGame game)
+        {
+            Rect(new Rect(0f, 0f, w, h), new Color(0f, 0f, 0f, 0.72f));
+            bool won = winnerTeam == SiegeTuning.PlayerTeam;
+            SiegeLabel(new Rect(0f, 40f, w, 110f), won ? "THE SHRINE STANDS" : "THE SHRINE HAS FALLEN", 84, won ? SiegeGreen : SiegeRed);
+            float cx = w * 0.5f;
+
+            if (game != null)
+            {
+                SiegeRunResult result = game.Result;
+                SiegeLabel(new Rect(0f, 150f, w, 40f),
+                    $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}      ·      BOSSES DEFEATED  {result.BossesKilled}      ·      CURSES  {result.Curses}      ·      YOUR DEATHS  {result.Deaths}", 24, Gold);
+
+                float y = DrawSiegeReport(cx, 206f) + 14f;
+                DrawSiegeTaken(cx, y, 672f);
+
+                if (game.NewUnlocks != null && game.NewUnlocks.Count > 0)
+                {
+                    var box = new Rect(cx - 500f, 684f, 1000f, 72f);
+                    Frame(box, Panel, Gold);
+                    SiegeLabel(new Rect(box.x, box.y + 6f, box.width, 24f), "UNLOCKED FOR FUTURE RUNS", 18, Gold);
+                    SiegeParagraph(new Rect(box.x + 16f, box.y + 32f, box.width - 32f, 34f), string.Join("   ·   ", game.NewUnlocks), 22, 13, Color.white, TextAnchor.MiddleCenter);
+                }
+            }
+
+            // One row, so the whole screen ends above the ability bar.
+            const float bw = 390f, bh = 66f, by = 770f;
+            if (IAmLeader)
+            {
+                if (GUI.Button(new Rect(cx - bw * 1.5f - 16f, by, bw, bh), "RETRY", button)) { ChooseRematch(); return; }
+                if (GUI.Button(new Rect(cx - bw * 0.5f, by, bw, bh), "BACK TO CHAMPIONS", button)) { ChooseLobby(); return; }
+            }
+            else
+            {
+                SiegeLabel(new Rect(cx - bw * 1.5f - 16f, by, bw * 2f + 16f, bh), "Waiting for the leader to choose...", 24, SiegeText, TextAnchor.MiddleCenter, false);
+            }
+            if (GUI.Button(new Rect(cx + bw * 0.5f + 16f, by, bw, bh), "MAIN MENU", button)) LeaveToMenu("");
+        }
+
+        // One row per player, this one first. Damage taken is left out: the server starts that count again at every return.
+        float DrawSiegeReport(float cx, float y)
+        {
+            siegeRows.Clear();
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null) continue;
+                if (p == NetPlayer.Local) siegeRows.Insert(0, p);
+                else siegeRows.Add(p);
+            }
+
+            const float nameW = 380f, colW = 170f, rowH = 38f;
+            var panel = new Rect(cx - 470f, y, 940f, 50f + siegeRows.Count * rowH);
+            Frame(panel, Panel, DarkGold);
+            float x = panel.x + 25f;
+            SiegeLabel(new Rect(x, y + 10f, nameW, 28f), "PLAYER", 18, SiegeMuted, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(x + nameW, y + 10f, colW, 28f), "DAMAGE DEALT", 18, SiegeMuted);
+            SiegeLabel(new Rect(x + nameW + colW, y + 10f, colW, 28f), "HEALING DONE", 18, SiegeMuted);
+            SiegeLabel(new Rect(x + nameW + colW * 2f, y + 10f, colW, 28f), "UPGRADES", 18, SiegeMuted);
+            for (int i = 0; i < siegeRows.Count; i++)
+            {
+                NetPlayer p = siegeRows[i];
+                Color tint = p == NetPlayer.Local ? SiegeGreen : TeamAColor;
+                float ry = y + 42f + i * rowH;
+                int taken = p.TryGetComponent(out SiegeBoons boons) && boons.Taken != null ? boons.Taken.Count : 0;
+                SiegeLabel(new Rect(x, ry, nameW, rowH), solo ? "You" : NameOf(p.OwnerClientId), 24, tint, TextAnchor.MiddleLeft);
+                SiegeLabel(new Rect(x + nameW, ry, colW, rowH), Mathf.RoundToInt(p.RoundDamageDealt).ToString(), 26, tint);
+                SiegeLabel(new Rect(x + nameW + colW, ry, colW, rowH), Mathf.RoundToInt(p.RoundHealingDone).ToString(), 26, tint);
+                SiegeLabel(new Rect(x + nameW + colW * 2f, ry, colW, rowH), taken.ToString(), 26, tint);
+            }
+            return panel.yMax;
+        }
+
+        // This player's upgrades as chips, wrapping, down to `bottom`.
+        void DrawSiegeTaken(float cx, float y, float bottom)
+        {
+            SiegeBoons boons = CollectBoons(NetPlayer.Local);
+            if (boons == null || siegeOwned.Count == 0) return;
+            SiegeLabel(new Rect(cx - 500f, y, 1000f, 28f), "YOUR UPGRADES", 19, Gold);
+            y += 34f;
+            const float gap = 8f;
+            for (int next = 0; next < siegeOwned.Count && y + 30f <= bottom; y += 36f)
+            {
+                // As many as fit on this row, then the row is centred.
+                int end = next;
+                float row = -gap;
+                while (end < siegeOwned.Count && (end == next || row + gap + ChipWidth(siegeOwned[end]) <= 1200f)) row += gap + ChipWidth(siegeOwned[end++]);
+                for (float x = cx - row * 0.5f; next < end; next++)
+                {
+                    int id = siegeOwned[next];
+                    var chip = new Rect(x, y, ChipWidth(id), 30f);
+                    Rect(chip, new Color(0.05f, 0.06f, 0.09f, 0.95f));
+                    Rect(new Rect(chip.x, chip.y, 4f, chip.height), SiegeBoonCatalog.Get(id).Tint);
+                    SiegeLabel(new Rect(chip.x + 14f, chip.y, chip.width - 18f, chip.height), ChipText(id), 18, SiegeText, TextAnchor.MiddleLeft);
+                    x += chip.width + gap;
+                }
+            }
+
+            string ChipText(int id) => SiegeBoonCatalog.Get(id).Name + (boons.Count(id) > 1 ? $"  x{boons.Count(id)}" : "");
+            float ChipWidth(int id) => SiegeWidth(ChipText(id), 18) + 28f;
+        }
+
+        // --- Main menu and lobby -------------------------------------------------------------------------------------------------------------------
+
+        bool siegeRecordOpen; // the unlock list is over the main menu
+
+        // The solo button with this player's record under it. No name or server is needed for either.
+        void DrawSiegeMenu(float x, float y, float width)
+        {
+            Rect(new Rect(x - 4f, y - 4f, width + 8f, 88f), Gold);
+            if (GUI.Button(new Rect(x, y, width, 80f), "SIEGE (SOLO)", buttonBig)) StartSolo();
+            string record = SiegeProfile.BestWave > 0 || SiegeProfile.Victories > 0
+                ? $"Best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
+                : "No runs recorded yet";
+            SiegeLabel(new Rect(x, y + 92f, width - 150f, 36f), record, 19, SiegeMuted, TextAnchor.MiddleLeft, false);
+            if (GUI.Button(new Rect(x + width - 140f, y + 92f, 140f, 36f), "UNLOCKS", SiegeSmallButton)) siegeRecordOpen = true;
+        }
+
+        GUIStyle siegeSmallButton;
+        GUIStyle SiegeSmallButton => siegeSmallButton ?? (siegeSmallButton = new GUIStyle(button) { fontSize = 19 });
+
+        // Every milestone: what it unlocks, what it asks for, and whether it is done.
+        void DrawSiegeRecord(float w, float h)
+        {
+            Event e = Event.current;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+            {
+                e.Use();
+                siegeRecordOpen = false;
+                return;
+            }
+
+            var panel = new Rect(w * 0.5f - 600f, 70f, 1200f, h - 140f);
+            Frame(panel, Panel, DarkGold);
+            SiegeLabel(new Rect(panel.x, panel.y + 16f, panel.width, 56f), "SIEGE UNLOCKS", 42, Gold);
+            IReadOnlyList<SiegeMilestone> list = SiegeProfile.Milestones;
+            int count = list != null ? list.Count : 0, done = 0;
+            for (int i = 0; i < count; i++) if (list[i].Unlocked) done++;
+            SiegeLabel(new Rect(panel.x, panel.y + 72f, panel.width, 30f),
+                $"{done} / {count} unlocked   ·   best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   victories {SiegeProfile.Victories}", 21, SiegeMuted, TextAnchor.MiddleCenter, false);
+            Rect(new Rect(panel.x + 30f, panel.y + 112f, panel.width - 60f, 2f), DarkGold);
+
+            // Rows shrink rather than scroll when the list grows.
+            float top = panel.y + 126f, row = Mathf.Min(62f, (panel.yMax - 96f - top) / Mathf.Max(1, count));
+            int size = Mathf.Clamp(Mathf.RoundToInt(row * 0.4f), 12, 22);
+            for (int i = 0; i < count; i++)
+            {
+                SiegeMilestone m = list[i];
+                var r = new Rect(panel.x + 30f, top + i * row, panel.width - 60f, row - 5f);
+                Rect(r, new Color(1f, 1f, 1f, m.Unlocked ? 0.08f : 0.03f));
+                Rect(new Rect(r.x, r.y, 5f, r.height), m.Unlocked ? Gold : new Color(0.25f, 0.24f, 0.22f));
+                SiegeLabel(new Rect(r.x + 20f, r.y, 430f, r.height), m.Name, size, m.Unlocked ? Color.white : SiegeMuted, TextAnchor.MiddleLeft, true, true);
+                SiegeLabel(new Rect(r.x + 465f, r.y, 520f, r.height), m.Requirement, size, m.Unlocked ? SiegeText : SiegeMuted, TextAnchor.MiddleLeft, false, true);
+                SiegeLabel(new Rect(r.x, r.y, r.width - 16f, r.height), m.Unlocked ? "UNLOCKED" : "LOCKED", Mathf.Min(size, 18), m.Unlocked ? Gold : SiegeMuted, TextAnchor.MiddleRight);
+            }
+            if (GUI.Button(new Rect(panel.center.x - 150f, panel.yMax - 76f, 300f, 56f), "CLOSE", button)) siegeRecordOpen = false;
+        }
+
+        // In the lobby, where the arena modes show the match length.
+        void DrawSiegeLobbyNote(float w)
+        {
+            string text = solo ? $"SIEGE, SOLO\nDefend the shrine through {SiegeTuning.WaveCount} waves"
+                : $"Co-op: 1 to {SiegeTuning.MaxPlayers} players on one side\nDefend the shrine through {SiegeTuning.WaveCount} waves";
+            SiegeLabel(new Rect(w - 490f, 962f, 460f, 60f), text, 20, SiegeText, TextAnchor.MiddleRight, false, true);
         }
     }
 }

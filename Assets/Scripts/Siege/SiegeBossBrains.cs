@@ -1,0 +1,409 @@
+using System.Collections.Generic;
+using Anathema.Combat;
+using Anathema.Net;
+using UnityEngine;
+
+namespace Anathema.Siege
+{
+    // Wave 4. Walks up and swings: two quick cleaves, then a slow slam that leaves it wide open. Someone who keeps their
+    // distance is charged instead. Between them they teach the rules every later boss relies on: leave the marked ground,
+    // turn the orange blows aside, and strike while it recovers.
+    public class BreakerBrain : SiegeBossBrain
+    {
+        public enum Move { Approach, Cleave, Slam, Charge }
+
+        const float Notice = 13f, Melee = 3.2f, ChargeFrom = 5f, ChargeCooldown = 7f;
+
+        int swings;
+        float chargeAt;
+
+        protected override void Started()
+        {
+            base.Started();
+            chargeAt = Time.time + 4f;
+        }
+
+        public static Move Choose(float distance, bool chargeReady, int swings)
+        {
+            if (distance >= ChargeFrom && chargeReady) return Move.Charge;
+            if (distance > Melee) return Move.Approach;
+            return swings >= 2 ? Move.Slam : Move.Cleave;
+        }
+
+        protected override void Think()
+        {
+            NetPlayer player = Nearest(Notice);
+            if (TurnsOnShrine(player))
+            {
+                if (!Me.WalkTo(ShrineAt, ShrineReach) || !MayAct) return;
+                ShrineStruck();
+                Slam(ShrineAt, 26f);
+                return;
+            }
+
+            Vector3 target = player.transform.position;
+            Move move = Choose(Flat(target, At), Time.time >= chargeAt, swings);
+            if (move == Move.Charge && MayAct)
+            {
+                bool clear = TryCharge(target, 13f, 2.4f, 16f, 28f, 1f, 1.7f);
+                chargeAt = Time.time + (clear ? ChargeCooldown : 1.5f); // blocked: walk on and look again shortly
+                if (clear) return;
+            }
+            if (!Me.WalkTo(target, Melee) || !MayAct) return;
+            if (move == Move.Slam)
+            {
+                swings = 0;
+                Slam(target, 18f);
+                return;
+            }
+            swings++;
+            Act(new SiegeAttack
+            {
+                Spec = HazardSpec.Cone(At, Toward(target), 4.2f, 100f, 0.8f),
+                Damage = 18f,
+                ShrineDamage = 8f,
+                Recovery = 0.8f,
+            });
+        }
+
+        void Slam(Vector3 target, float shrineDamage)
+        {
+            Act(new SiegeAttack
+            {
+                Spec = CircleAt(At + Toward(target) * 2.2f, 3.2f, 1.3f).Tinted(HazardSpec.Heavy),
+                Damage = 34f,
+                ShrineDamage = shrineDamage,
+                Heavy = true,
+                Interruptible = false,
+                Recovery = 1.8f,
+                Riders = KnockFrom(At, 4f),
+            });
+        }
+    }
+
+    // Wave 8. Stays out of reach and fills the floor: a volley to stand between, blasts to walk out of, swarmers to clear,
+    // and a channel somebody has to stop. Closing in on it is rewarded: it is left with a lance and a slow shockwave, both of
+    // which can be turned aside.
+    public class HeraldBrain : SiegeBossBrain
+    {
+        public enum Move { Channel, Call, Shockwave, Bombard, Lance, Volley }
+
+        const float Notice = 15f, Close = 5f, Near = 6.5f, Far = 10.5f, LanceReach = 14f, Pause = 1.2f;
+        const float ChannelCooldown = 27f, CallCooldown = 24f, ShockwaveCooldown = 9f, BombardCooldown = 10f;
+        const int CrowdLimit = 8; // no more swarmers are called on top of this many enemies
+
+        static readonly Color CallTint = new Color(0.3f, 0.85f, 0.5f);
+
+        float channelAt, callAt, shockwaveAt, bombardAt;
+
+        protected override void Started()
+        {
+            base.Started();
+            channelAt = Time.time + 18f;
+            callAt = Time.time + 9f;
+            bombardAt = Time.time + 4f;
+        }
+
+        // The volley is never aimed at someone standing next to it: up close the lanes run together and every bolt would hit.
+        public static Move Choose(float distance, bool channel, bool call, bool shockwave, bool bombard)
+        {
+            if (channel) return Move.Channel;
+            if (distance < Close && shockwave) return Move.Shockwave;
+            if (call) return Move.Call;
+            if (bombard) return Move.Bombard;
+            return distance < Close ? Move.Lance : Move.Volley;
+        }
+
+        protected override void Think()
+        {
+            NetPlayer player = Nearest(Notice);
+            if (TurnsOnShrine(player))
+            {
+                if (!Me.WalkTo(ShrineAt, LanceReach - 4f) || !MayAct) return;
+                ShrineStruck();
+                Lance(ShrineAt);
+                return;
+            }
+
+            Vector3 target = player.transform.position;
+            float distance = Flat(target, At);
+            if (!MayAct)
+            {
+                if (distance < Near) Me.Walk(Retreat(At, target));
+                else Me.WalkTo(target, Far);
+                return;
+            }
+            switch (Choose(distance, Time.time >= channelAt, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= shockwaveAt, Time.time >= bombardAt))
+            {
+                case Move.Channel:
+                    channelAt = Time.time + ChannelCooldown;
+                    Channel(30f, 45f, Pause);
+                    break;
+                case Move.Call:
+                    callAt = Time.time + CallCooldown;
+                    Call();
+                    break;
+                case Move.Shockwave:
+                    shockwaveAt = Time.time + ShockwaveCooldown;
+                    Act(new SiegeAttack
+                    {
+                        Spec = CircleAt(At, 4.2f, 1.1f).Tinted(HazardSpec.Heavy),
+                        Damage = 24f,
+                        Heavy = true,
+                        Interruptible = false,
+                        Recovery = 1.5f,
+                        Riders = KnockFrom(At, 5f),
+                    }, Pause);
+                    break;
+                case Move.Bombard:
+                    bombardAt = Time.time + BombardCooldown;
+                    Bombard();
+                    break;
+                case Move.Lance:
+                    Lance(target);
+                    break;
+                default:
+                    Volley(target, 5, 12f, 0.9f, 1.8f, Pause, true);
+                    break;
+            }
+        }
+
+        // Straight away from the player, bending back inwards near the wall so it can't be pinned there.
+        public static Vector3 Retreat(Vector3 at, Vector3 from)
+        {
+            at.y = from.y = 0f;
+            Vector3 away = (at - from).sqrMagnitude > 0.01f ? (at - from).normalized : Vector3.forward;
+            Vector3 way = away - at.normalized * (1.4f * Mathf.InverseLerp(13f, 20f, at.magnitude));
+            return way.magnitude > 0.5f ? way.normalized : Vector3.Cross(Vector3.up, away);
+        }
+
+        // Its answer to someone in its face, and what it wears the shrine down with. Heavy, so stepping into the line with a
+        // counter saves the shrine and staggers it.
+        void Lance(Vector3 target)
+        {
+            Act(new SiegeAttack
+            {
+                Spec = HazardSpec.Line(At, Toward(target), LanceReach, 1.4f, 1.2f).Tinted(HazardSpec.Heavy),
+                Damage = 28f,
+                ShrineDamage = 30f,
+                Heavy = true,
+                Interruptible = false,
+                Recovery = 1.6f,
+            }, Pause);
+        }
+
+        // Two rounds, the second under wherever everyone has moved to.
+        void Bombard()
+        {
+            List<SiegeAttack> first = Blasts(3, 24f, 1.2f);
+            if (first.Count == 0) return;
+            first[0].Recovery = 1.8f;
+            Act(first[0], Pause);
+            for (int i = 1; i < first.Count; i++) Extra(first[i]);
+            After(0.9f, () =>
+            {
+                foreach (SiegeAttack blast in Blasts(2, 24f, 1.2f)) Extra(blast);
+            });
+        }
+
+        // Swarmers climb out of the green marks. Stopping it in time means none come.
+        void Call()
+        {
+            int count = 2 + NetPlayer.All.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 spoke = Quaternion.Euler(0f, 360f * i / count, 0f) * Toward(ShrineAt);
+                float room = Me.Radius + 1.6f;
+                Vector3 at = Me.Blocked(spoke, room) ? At + spoke * 0.5f : At + spoke * room;
+                var mark = new SiegeAttack
+                {
+                    Spec = CircleAt(at, 0.8f, 1.2f).Tinted(CallTint),
+                    Recovery = 1.2f,
+                    Struck = () => Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at),
+                };
+                if (i == 0) Act(mark, Pause);
+                else Extra(mark);
+            }
+        }
+    }
+
+    // Wave 12. Everything the first two taught, from one enemy: blade work up close, a charge and a volley at range, and a
+    // pair of rings that is stepped into and then out of. Below half health it speeds up, chains its blows and channels.
+    public class TyrantBrain : SiegeBossBrain
+    {
+        public enum Move { Approach, Cleave, Slam, Charge, Rings, Storm, Channel }
+
+        const float Notice = 14f, Melee = 3.4f, RangedFrom = 5.5f, RingsWithin = 9f;
+        const float ChargeCooldown = 9f, StormCooldown = 9f, RingsCooldown = 15f, ChannelCooldown = 32f;
+
+        bool fury;
+        int swings;
+        float chargeAt, stormAt, ringsAt, channelAt;
+
+        // Wind-ups in the second phase. Recovery stays as it was: the openings are what the players have learnt to use.
+        float Quick(float windup) => fury ? windup * 0.85f : windup;
+
+        protected override void Started()
+        {
+            base.Started();
+            chargeAt = Time.time + 3f;
+            stormAt = Time.time + 6f;
+            ringsAt = Time.time + 10f;
+        }
+
+        public static Move Choose(float distance, bool charge, bool storm, bool rings, bool channel, int swings)
+        {
+            if (channel) return Move.Channel;
+            if (rings && distance <= RingsWithin) return Move.Rings;
+            if (distance >= RangedFrom && charge) return Move.Charge;
+            if (distance >= RangedFrom && storm) return Move.Storm;
+            if (distance > Melee) return Move.Approach;
+            return swings >= 2 ? Move.Slam : Move.Cleave;
+        }
+
+        protected override void Think()
+        {
+            if (!fury && MayAct && Me.Health.Current <= Me.Health.Max * 0.5f)
+            {
+                EnterFury();
+                return;
+            }
+
+            NetPlayer player = Nearest(Notice);
+            if (TurnsOnShrine(player))
+            {
+                if (!Me.WalkTo(ShrineAt, ShrineReach) || !MayAct) return;
+                ShrineStruck();
+                Slam(ShrineAt, 1.2f, 30f, 2.2f); // no faster in the second phase: the shrine can't dodge
+                return;
+            }
+
+            Vector3 target = player.transform.position;
+            Move move = Choose(Flat(target, At), Time.time >= chargeAt, Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt, swings);
+            if (MayAct)
+                switch (move)
+                {
+                    case Move.Channel:
+                        channelAt = Time.time + ChannelCooldown;
+                        Channel(30f, 40f, 0f);
+                        return;
+                    case Move.Rings:
+                        ringsAt = Time.time + RingsCooldown;
+                        Rings();
+                        return;
+                    case Move.Storm:
+                        stormAt = Time.time + StormCooldown;
+                        Storm(target);
+                        return;
+                    case Move.Charge:
+                        // In the second phase it comes out of the charge swinging.
+                        bool clear = fury ? TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 0.25f, SlamNearest)
+                            : TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 1.6f);
+                        chargeAt = Time.time + (clear ? ChargeCooldown : 1.5f);
+                        if (clear) return;
+                        break;
+                }
+            if (!Me.WalkTo(target, Melee, fury ? 1.2f : 1f) || !MayAct) return;
+            if (move == Move.Slam)
+            {
+                swings = 0;
+                Slam(target, Quick(1.2f), 18f, 1.8f);
+                return;
+            }
+            swings++;
+            SiegeAttack cleave = Cleave(target, Quick(0.85f), fury ? 0.15f : 0.8f);
+            Act(cleave);
+            if (fury) FollowWith(cleave, SecondCleave);
+        }
+
+        SiegeAttack Cleave(Vector3 target, float windup, float recovery) => new SiegeAttack
+        {
+            Spec = HazardSpec.Cone(At, Toward(target), 4.6f, 110f, windup),
+            Damage = 20f,
+            ShrineDamage = 8f,
+            Recovery = recovery,
+        };
+
+        // Aimed again, so stepping behind it once is not enough. Nobody within reach any more: it lets the chain go.
+        void SecondCleave()
+        {
+            NetPlayer player = Nearest(6f);
+            if (player != null) Act(Cleave(player.transform.position, 0.75f, 1.1f));
+        }
+
+        void SlamNearest()
+        {
+            NetPlayer player = Nearest(7f);
+            if (player != null) Slam(player.transform.position, 1.1f, 18f, 1.8f);
+        }
+
+        void Slam(Vector3 target, float windup, float shrineDamage, float recovery)
+        {
+            Act(new SiegeAttack
+            {
+                Spec = CircleAt(At + Toward(target) * 2.4f, 3.4f, windup).Tinted(HazardSpec.Heavy),
+                Damage = 33f,
+                ShrineDamage = shrineDamage,
+                Heavy = true,
+                Interruptible = false,
+                Recovery = recovery,
+                Riders = KnockFrom(At, 4f),
+            });
+        }
+
+        // Red ring outside, orange circle inside, both marked from the start: come in close while the ring goes off, then get
+        // out before the circle does.
+        void Rings()
+        {
+            RingPair(At, Quick(1.6f), out HazardSpec ring, out HazardSpec circle);
+            circle.Direction = Me.transform.forward;
+            Act(new SiegeAttack
+            {
+                Spec = circle,
+                Damage = 32f,
+                ShrineDamage = 14f,
+                Heavy = true,
+                Interruptible = false,
+                Recovery = 2f,
+                Riders = KnockFrom(At, 3f),
+            });
+            Extra(new SiegeAttack { Spec = ring, Damage = 24f, Interruptible = false });
+        }
+
+        public const float RingSafe = 4f, RingOuter = 10.5f;
+
+        // The circle comes 1.3 seconds after the ring, enough for the slowest champion to walk out from the very middle.
+        public static void RingPair(Vector3 at, float windup, out HazardSpec ring, out HazardSpec circle)
+        {
+            ring = HazardSpec.Ring(at, RingSafe, RingOuter, windup);
+            circle = HazardSpec.Circle(at, RingSafe, windup + 1.3f).Tinted(HazardSpec.Heavy);
+        }
+
+        // A volley; in the second phase with blasts under everyone, so the gap between the lanes has to be a new one.
+        void Storm(Vector3 target)
+        {
+            Volley(target, 5, 11f, Quick(1f), 1.6f, 0f, false);
+            if (!fury) return;
+            foreach (SiegeAttack blast in Blasts(1, 20f, 1.4f)) Extra(blast);
+        }
+
+        // Half its health is gone. A shockwave clears the space around it and announces the change of pace.
+        void EnterFury()
+        {
+            fury = true;
+            swings = 0;
+            channelAt = Time.time + 12f;
+            Game.Announce("THE TYRANT IS ENRAGED", "Its blows come faster, and one after another");
+            Game.Fx(SiegeFxKind.Burst, new Color(1f, 0.45f, 0.12f), At, 5f, 0.6f);
+            Act(new SiegeAttack
+            {
+                Spec = CircleAt(At, 5f, 1.5f).Tinted(HazardSpec.Heavy),
+                Damage = 20f,
+                Heavy = true,
+                Interruptible = false,
+                Recovery = 0.8f,
+                Riders = KnockFrom(At, 5f),
+            });
+        }
+    }
+}

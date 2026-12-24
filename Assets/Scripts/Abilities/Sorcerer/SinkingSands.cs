@@ -83,7 +83,7 @@ namespace Anathema.Abilities.Sorcerer
             else
             {
                 lastMainThrow = Time.time;
-                mainCooldownEnd = Time.time + cooldown * CooldownScale;
+                mainCooldownEnd = Time.time + cooldown * CooldownFactor;
                 if (!IsReplica && SorcererUpgrade.Has(gameObject, SorcererUpgrade.EchoingHourglass))
                 {
                     // A short pause before the second throw is ready.

@@ -20,6 +20,7 @@ Use the `add-character` skill for a new champion and the `change-ability` skill 
 | `Assets/Tests/PlayMode/` | Tests |
 | `Art/*.py`, `Tools/IconRender/` | Blender model scripts; ability icon generator and renderer |
 | `Docs/`, `README.md` | Character designs, movement netcode, detailed kit and arena notes |
+| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to three players: `Docs/Siege.md` |
 
 The README is detailed but partly out of date (controls, layout, some ability keys and numbers, and who owns health
 online). When it disagrees with the code, trust the code.

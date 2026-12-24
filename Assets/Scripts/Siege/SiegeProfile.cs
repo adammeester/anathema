@@ -1,11 +1,116 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // What this player has unlocked between runs: more options, never more power.
+    // Something a player works towards between runs.
+    public sealed class SiegeMilestone
+    {
+        public readonly string Name;        // what is unlocked
+        public readonly string Requirement; // how
+        readonly uint bit;
+
+        internal SiegeMilestone(uint bit, string name, string requirement)
+        {
+            this.bit = bit;
+            Name = name;
+            Requirement = requirement;
+        }
+
+        internal uint Bit => bit;
+        public bool Unlocked => (SiegeProfile.Unlocks & bit) != 0;
+    }
+
+    // What this player has unlocked between runs: more options, never more power. Kept in this machine's PlayerPrefs, so
+    // anything missing or unreadable there simply counts as not done yet.
     public static class SiegeProfile
     {
-        public static uint Unlocks => 0u;
-        public static List<string> RecordRun(SiegeRunResult result) => new List<string>();
+        // The bits of Unlocks. They are saved: never renumber them.
+        public const uint FirstBoss = 1u << 0, WaveEight = 1u << 1, Victory = 1u << 2, CursedVictory = 1u << 3, SoloVictory = 1u << 4,
+                          Champions = 1u << 5, WaveSix = 1u << 6, StrongShrine = 1u << 7;
+
+        const int CursesNeeded = 2, ChampionsNeeded = 3;
+        const float ShrineNeeded = 0.5f;
+
+        public const string RealPrefix = "Anathema.Siege.";
+        // Tests point this somewhere else, so they never touch the player's own progress.
+        public static string Prefix { get; set; } = RealPrefix;
+
+        static string UnlocksKey => Prefix + "Unlocks";
+        static string BestWaveKey => Prefix + "BestWave";
+        static string VictoriesKey => Prefix + "Victories";
+        static string ChampionsKey => Prefix + "Champions"; // comma-separated
+
+        static readonly SiegeMilestone[] milestones =
+        {
+            new SiegeMilestone(FirstBoss, Upgrade(SiegeBoonCatalog.BreakersEye), "Defeat a boss"),
+            new SiegeMilestone(WaveSix, Curse(6), "Reach wave 6"),
+            new SiegeMilestone(WaveEight, Upgrade(SiegeBoonCatalog.ThornBurst), "Reach wave 8"),
+            new SiegeMilestone(Champions, Upgrade(SiegeBoonCatalog.PractisedHands), "Finish runs with " + ChampionsNeeded + " different champions"),
+            new SiegeMilestone(Victory, Upgrade(SiegeBoonCatalog.Skyfall), "Win a run"),
+            new SiegeMilestone(SoloVictory, Upgrade(SiegeBoonCatalog.KineticFlow), "Win a run alone"),
+            new SiegeMilestone(CursedVictory, Upgrade(SiegeBoonCatalog.GlassOath), "Win a run with " + CursesNeeded + " or more curses"),
+            new SiegeMilestone(StrongShrine, Curse(7), "Win a run with the shrine at " + Mathf.RoundToInt(ShrineNeeded * 100f) + "% health or more"),
+        };
+
+        static string Upgrade(int id) => "Upgrade: " + SiegeBoonCatalog.Get(id).Name;
+        static string Curse(int id) => "Curse: " + SiegeCurses.Name(id);
+
+        public static IReadOnlyList<SiegeMilestone> Milestones => milestones;
+
+        public static uint Unlocks
+        {
+            get
+            {
+                uint known = 0;
+                foreach (SiegeMilestone m in milestones) known |= m.Bit;
+                return (uint)PlayerPrefs.GetInt(UnlocksKey, 0) & known;
+            }
+        }
+
+        // The furthest wave ever reached, 0 before the first run.
+        public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, SiegeTuning.WaveCount);
+        public static int Victories => Mathf.Max(0, PlayerPrefs.GetInt(VictoriesKey, 0));
+
+        // Every machine, once, as a run ends: notes this player's progress and returns what it newly unlocked.
+        public static List<string> RecordRun(SiegeRunResult result)
+        {
+            int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, SiegeTuning.WaveCount);
+            PlayerPrefs.SetInt(BestWaveKey, Mathf.Max(BestWave, reached));
+            if (result.Won) PlayerPrefs.SetInt(VictoriesKey, Victories + 1);
+
+            var champions = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (string name in PlayerPrefs.GetString(ChampionsKey, "").Split(','))
+                if (name.Trim().Length > 0) champions.Add(name.Trim());
+            if (!string.IsNullOrWhiteSpace(result.Champion)) champions.Add(result.Champion.Trim().Replace(",", ""));
+            PlayerPrefs.SetString(ChampionsKey, string.Join(",", champions));
+
+            uint before = Unlocks, earned = 0;
+            if (result.BossesKilled >= 1) earned |= FirstBoss;
+            if (reached >= 6) earned |= WaveSix;
+            if (reached >= 8) earned |= WaveEight;
+            if (champions.Count >= ChampionsNeeded) earned |= Champions;
+            if (result.Won)
+            {
+                earned |= Victory;
+                if (result.Players == 1) earned |= SoloVictory;
+                if (result.Curses >= CursesNeeded) earned |= CursedVictory;
+                if (result.ShrineShare >= ShrineNeeded) earned |= StrongShrine;
+            }
+            PlayerPrefs.SetInt(UnlocksKey, (int)(before | earned));
+            PlayerPrefs.Save();
+
+            var names = new List<string>();
+            foreach (SiegeMilestone m in milestones)
+                if ((earned & ~before & m.Bit) != 0) names.Add(m.Name);
+            return names;
+        }
+
+        // Forgets everything saved under the current Prefix.
+        public static void Clear()
+        {
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey }) PlayerPrefs.DeleteKey(key);
+        }
     }
 }

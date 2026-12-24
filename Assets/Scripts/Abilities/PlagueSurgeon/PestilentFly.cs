@@ -51,6 +51,7 @@ namespace Anathema.Abilities.PlagueSurgeon
 
         // Swarm (the upgrade): two flies in reserve, each recharging on its own.
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
 
         bool TwoCharges => PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.Swarm);
 

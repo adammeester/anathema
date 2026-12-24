@@ -98,6 +98,7 @@ namespace Anathema.Abilities.KhorneBerserker
 
         // Twin Axes: the toss holds two charges that each recharge on their own.
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
         int usedCharge = -1;
 
         bool TwoCharges => BerserkerWeapons.Of(gameObject) == BerserkerWeapon.DualChainaxes && UpgradeState.Has(gameObject, BerserkerUpgrade.TwinAxes);

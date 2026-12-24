@@ -45,9 +45,10 @@ namespace Anathema.Abilities.Mandrake
         // them again.
 
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
 
         bool TwoCharges => MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.TwinFlames);
-        float ChargeCooldown => MandrakeUpgrade.TwinFlamesChargeCooldown * CooldownScale;
+        float ChargeCooldown => MandrakeUpgrade.TwinFlamesChargeCooldown * CooldownFactor;
 
         int ReadyCharges
         {

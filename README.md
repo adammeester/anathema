@@ -10,6 +10,11 @@ A Battlerite-style arena brawler set in the Warhammer 40k universe. Unity 6 (600
    (arena, player, camera, four training dummies). Rebuild any time via **Anathema > Rebuild Arena Scene**.
 3. Open the scene and press Play.
 
+## Siege
+
+A co-op wave mode for one to three players: defend a shrine for 12 waves, choosing an upgrade after each one, with a boss
+every fourth wave. Play it alone from the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
+
 ## Controls
 
 | Input | Action |

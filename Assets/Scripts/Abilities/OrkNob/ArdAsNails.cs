@@ -96,9 +96,10 @@ namespace Anathema.Abilities.OrkNob
             float amount = pendingTick;
             pendingTick = 0f;
             ticking = true;
+            health.DamageAlreadyScaled = true; // Siege's modifiers were in the hit this came from
             // Armour already cut this damage when the hit landed: the tick ignores it (pierce 1).
             try { health.TakeDamage(amount, lastSource, pierce: 1f, dot: true); }
-            finally { ticking = false; }
+            finally { ticking = false; health.DamageAlreadyScaled = false; }
         }
     }
 }

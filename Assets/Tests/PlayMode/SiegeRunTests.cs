@@ -4,6 +4,7 @@ using System.Reflection;
 using Anathema.Abilities;
 using Anathema.Combat;
 using Anathema.Net;
+using Anathema.Player;
 using Anathema.Siege;
 using NUnit.Framework;
 using Unity.Netcode;
@@ -34,6 +35,8 @@ namespace Anathema.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Clear();
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
             yield return null;
@@ -45,6 +48,8 @@ namespace Anathema.Tests
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            SiegeProfile.Clear();
+            SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             if (manager != null) manager.Shutdown();
             yield return null;
             yield return null;
@@ -69,7 +74,7 @@ namespace Anathema.Tests
 
         IEnumerator UntilPlaying()
         {
-            for (float end = Time.realtimeSinceStartup + 60f; Phase != "Playing" && Time.realtimeSinceStartup < end;)
+            for (float end = Time.realtimeSinceStartup + 20f; Phase != "Playing" && Time.realtimeSinceStartup < end;)
             {
                 if (Phase == "Prep")
                 {
@@ -154,61 +159,82 @@ namespace Anathema.Tests
             Assert.IsTrue(returned, "the fallen player never came back");
         }
 
+        static string[] Champions => System.Array.ConvertAll(CharacterSelectView.Roster, KeyOf);
+
         // Champions were written to fight each other: siege enemies have no NetPlayer, controller or energy.
-        [UnityTest, Timeout(300000)]
-        public IEnumerator EveryChampion_CanHurtEnemies_WithoutErrors()
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Champion_CanHurtEnemies_WithoutErrors([ValueSource(nameof(Champions))] string champion)
         {
-            yield return StartRun("OrkNob");
+            yield return StartRun(champion);
             SiegeGame run = SiegeGame.Current;
             SetSiege("StageEnds", float.MaxValue); // stay in the first countdown: only this test's enemies
-            Time.timeScale = 3f;
-            var unhurt = new List<string>();
-            foreach (CharacterSelectView.CharacterInfo info in CharacterSelectView.Roster)
+            Time.timeScale = 4f;
+
+            GameObject go = NetPlayer.Local.gameObject;
+            var start = new Vector3(0f, 0.1f, -8f);
+            Vector3 ahead = Vector3.back;
+            // Aim is the mouse seen through the camera, which means nothing in a headless run: hold it on the first enemy.
+            var aim = go.GetComponent<MouseAim>();
+            aim.enabled = false;
+
+            // Everything that goes wrong is collected and named, instead of the first error ending the test.
+            var problems = new List<string>();
+            string doing = "spawning";
+            Application.LogCallback log = (message, stack, type) =>
             {
-                string key = KeyOf(info);
-                GameObject go = Object.Instantiate(Resources.Load<GameObject>(info.prefabPath), new Vector3(0f, 0.1f, -8f), Quaternion.identity);
-                go.GetComponent<NetworkObject>().SpawnWithOwnership(manager.LocalClientId, true);
-                go.GetComponent<NetPlayer>().ServerSetSlot(1, SiegeTuning.PlayerTeam);
-                yield return null;
-                yield return null;
-                float dealt = 0f;
+                if (type == LogType.Log || type == LogType.Warning || problems.Count > 20) return;
+                string line = doing + ": " + message + " " + stack.Split('\n')[0];
+                if (!problems.Contains(line)) problems.Add(line);
+            };
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += log;
+            bool hurt = false;
+            try
+            {
                 foreach (Ability ability in go.GetComponents<Ability>())
                     foreach (bool ex in new[] { false, true })
                     {
                         if (ability == null) continue;
+                        doing = ability.GetType().Name + (ex ? " EX" : "");
                         go.GetComponent<Health>().ResetHealth();
-                        go.transform.position = new Vector3(0f, 0.1f, -8f);
+                        var controller = go.GetComponent<CharacterController>();
+                        if (controller != null) controller.enabled = false;
+                        go.transform.SetPositionAndRotation(start, Quaternion.LookRotation(ahead));
+                        if (controller != null) controller.enabled = true;
+                        typeof(MouseAim).GetProperty("AimDirection").SetValue(aim, ahead);
+                        typeof(MouseAim).GetProperty("AimPoint").SetValue(aim, start + ahead * 1.8f);
                         Physics.SyncTransforms();
-                        // One of each in reach, wherever this champion's aim has it facing.
+                        // One of each kind in reach, twice over, the first of them dead ahead.
                         var targets = new List<SiegeEnemy>();
                         for (int i = 0; i < 6; i++)
-                        {
-                            Vector3 at = go.transform.position + Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * 1.8f;
-                            targets.Add(run.SpawnEnemy((SiegeEnemyKind)(i % 3), false, at));
-                        }
+                            targets.Add(run.SpawnEnemy((SiegeEnemyKind)(i % 3), false, start + Quaternion.Euler(0f, i * 60f, 0f) * ahead * 1.8f));
                         ability.ReplayActivate(ex);
-                        float until = Time.time + 1.5f;
-                        while (Time.time < until)
+                        for (float until = Time.time + 1.5f; Time.time < until;)
                         {
                             foreach (SiegeEnemy e in targets)
-                                if (e != null) dealt += Mathf.Max(0f, e.Health.Max - e.Health.Current) > 0f ? 1f : 0f;
+                                if (e != null && e.Health.Current < e.Health.Max) hurt = true;
                             yield return null;
                         }
                         ability.ReplayCancel();
                         KillEverything();
                         yield return null;
+                        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                            if (!(t.position.sqrMagnitude < 1e6f)) problems.Add(doing + ": " + t.name + " ended up at " + t.position);
                     }
-                if (dealt <= 0f) unhurt.Add(key);
-                go.GetComponent<NetworkObject>().Despawn(true);
-                yield return null;
             }
-            Assert.IsEmpty(unhurt, "never hurt an enemy: " + string.Join(", ", unhurt));
+            finally
+            {
+                Application.logMessageReceived -= log;
+                LogAssert.ignoreFailingMessages = false;
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+            Assert.IsTrue(hurt, "never hurt an enemy");
         }
 
         [UnityTest]
         public IEnumerator StunInterruptsAnAttack_AndAMissedBlowLeavesNoMark()
         {
-            yield return StartRun("OrkNob");
+            yield return StartRun("Psyker"); // the Nob's passive would spread part of the blow over time
             SiegeGame run = SiegeGame.Current;
             SetSiege("StageEnds", float.MaxValue);
             SiegeEnemy brute = run.SpawnEnemy(SiegeEnemyKind.Brute, false, new Vector3(12f, 0f, 12f));

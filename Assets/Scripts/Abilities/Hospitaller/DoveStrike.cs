@@ -33,6 +33,7 @@ namespace Anathema.Abilities.Hospitaller
 
         Energy energy;
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
         readonly Dictionary<Health, float> rootableAt = new Dictionary<Health, float>();
 
         public override string DisplayName => "Dove Strike";
@@ -43,7 +44,7 @@ namespace Anathema.Abilities.Hospitaller
         public override string ExName => "Golden Dove";
         public override string ExDescription => "Panics instead of rooting";
 
-        float Recharge => rechargeTime * CooldownScale;
+        float Recharge => rechargeTime * CooldownFactor;
 
         int ReadyCharges
         {

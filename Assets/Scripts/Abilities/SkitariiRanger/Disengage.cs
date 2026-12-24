@@ -42,9 +42,10 @@ namespace Anathema.Abilities.SkitariiRanger
         // ---- Servo-Leap: two leaps in reserve, each recharging on its own -------------------------------------------
 
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
 
         bool TwoCharges => RangerUpgrade.Has(gameObject, RangerUpgrade.ServoLeap);
-        float ChargeCooldown => RangerUpgrade.ServoLeapChargeCooldown * CooldownScale;
+        float ChargeCooldown => RangerUpgrade.ServoLeapChargeCooldown * CooldownFactor;
 
         int ReadyCharges
         {

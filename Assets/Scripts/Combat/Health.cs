@@ -198,6 +198,8 @@ namespace Anathema.Combat
         // Scales every hit taken here, area damage and damage over time included, by who dealt it (Siege: run upgrades and
         // PvE tuning). Authority only; null outside that mode. Receives the source, which may be null.
         public Func<GameObject, float> DamageScale;
+        // Set round damage that was already scaled when it was dealt, and only lands now (the Nob's 'Ard as Nails).
+        public bool DamageAlreadyScaled;
 
         // Structures only (the charge orb): when above zero, every landed hit costs exactly this much, whoever lands it
         // and however hard it hits, so breaking it is a matter of hits landed rather than damage dealt.
@@ -474,7 +476,7 @@ namespace Anathema.Combat
 
                 amount *= Irradiated.DamageMultiplier(gameObject); // Rad-Saturation: more damage from every source
                 amount *= ExposedMultiplier;                       // Penance: likewise
-                if (DamageScale != null) amount *= Mathf.Max(0f, DamageScale(source));
+                if (DamageScale != null && !DamageAlreadyScaled) amount *= Mathf.Max(0f, DamageScale(source));
                 if (amount <= 0f) return false;
 
                 pierce = Mathf.Clamp01(pierce);

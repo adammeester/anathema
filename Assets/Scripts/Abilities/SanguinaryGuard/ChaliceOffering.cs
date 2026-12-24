@@ -35,6 +35,7 @@ namespace Anathema.Abilities.SanguinaryGuard
 
         const int MaxCharges = 3;
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         Energy energy;
         Vitae vitae;
@@ -56,7 +57,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         public override int ChargesReady => ReadyCharges;
 
         // Sanguinary Rite shortens each charge's recharge.
-        float Recharge => (GuardUpgrade.Has(gameObject, GuardUpgrade.SanguinaryRite) ? GuardUpgrade.RiteRecharge : rechargeTime) * CooldownScale;
+        float Recharge => (GuardUpgrade.Has(gameObject, GuardUpgrade.SanguinaryRite) ? GuardUpgrade.RiteRecharge : rechargeTime) * CooldownFactor;
 
         int ReadyCharges
         {

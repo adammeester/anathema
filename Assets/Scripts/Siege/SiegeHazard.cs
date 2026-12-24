@@ -18,7 +18,7 @@ namespace Anathema.Siege
     public struct HazardSpec
     {
         public HazardShape Shape;
-        public Vector3 Origin, Direction;
+        public Vector3 Origin, Direction; // circles and rings have no direction unless their owner should face one
         public float Length, Width, Windup;
         public Color Tint;
 
@@ -28,9 +28,9 @@ namespace Anathema.Siege
         public static readonly Color Danger = new Color(1f, 0.25f, 0.12f), Heavy = new Color(1f, 0.6f, 0.1f), Channel = new Color(0.65f, 0.35f, 1f);
 
         public static HazardSpec Circle(Vector3 at, float radius, float windup) =>
-            new HazardSpec { Shape = HazardShape.Circle, Origin = at, Direction = Vector3.forward, Length = radius, Windup = windup, Tint = Danger };
+            new HazardSpec { Shape = HazardShape.Circle, Origin = at, Length = radius, Windup = windup, Tint = Danger };
         public static HazardSpec Ring(Vector3 at, float safe, float outer, float windup) =>
-            new HazardSpec { Shape = HazardShape.Ring, Origin = at, Direction = Vector3.forward, Length = outer, Width = safe, Windup = windup, Tint = Danger };
+            new HazardSpec { Shape = HazardShape.Ring, Origin = at, Length = outer, Width = safe, Windup = windup, Tint = Danger };
         public static HazardSpec Cone(Vector3 at, Vector3 direction, float reach, float degrees, float windup) =>
             new HazardSpec { Shape = HazardShape.Cone, Origin = at, Direction = direction, Length = reach, Width = degrees, Windup = windup, Tint = Danger };
         public static HazardSpec Line(Vector3 at, Vector3 direction, float reach, float width, float windup) =>

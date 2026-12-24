@@ -144,7 +144,7 @@ namespace Anathema.Abilities.OrkNob
 
         void Miss()
         {
-            SetCooldownRemaining(cooldown * CooldownScale * missCooldownScale);
+            SetCooldownRemaining(cooldown * CooldownFactor * missCooldownScale);
             if (krush && energy != null) energy.Gain(exEnergyCost); // a whiffed Krush gives its energy back
             krush = false;
         }

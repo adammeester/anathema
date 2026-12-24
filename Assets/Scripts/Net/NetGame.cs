@@ -1908,22 +1908,31 @@ namespace Anathema.Net
         void DrawMainMenu(float w, float h)
         {
             DrawBackdrop(w, h);
+            if (siegeRecordOpen)
+            {
+                DrawSiegeRecord(w, h);
+                return;
+            }
 
-            GUI.Label(new Rect(0, 110, w, 150), "ANATHEMA", title);
-            GUI.Label(new Rect(0, 250, w, 40), "AN  ARENA  BRAWLER  FOR  2 - 6  PLAYERS", subtitle);
-            Rect(new Rect(w * 0.5f - 260, 305, 520, 3), DarkGold);
+            GUI.Label(new Rect(0, 60, w, 150), "ANATHEMA", title);
+            GUI.Label(new Rect(0, 200, w, 40), "AN  ARENA  BRAWLER  FOR  1 - 6  PLAYERS", subtitle);
+            Rect(new Rect(w * 0.5f - 260, 252, 520, 3), DarkGold);
 
+            // Solo comes first and needs nothing below it: no name, no server.
             float bx = w * 0.5f - 230;
-            GUI.Label(new Rect(bx, 322, 460, 32), "PLAYER NAME", labelCentered);
-            playerName = GUI.TextField(new Rect(bx, 356, 460, 52), playerName, MaxNameLength, field);
-            if (string.IsNullOrEmpty(playerName))
-                GUI.Label(new Rect(bx, 356, 460, 52), "enter a name", new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.3f) } });
-            GUI.Label(new Rect(bx, 418, 460, 32), "SERVER ADDRESS", labelCentered);
-            joinAddress = GUI.TextField(new Rect(bx, 452, 460, 52), joinAddress, 64, field);
-            if (GUI.Button(new Rect(bx, 530, 460, 80), "HOST GAME", buttonBig)) HostGame();
-            if (GUI.Button(new Rect(bx, 624, 460, 80), "JOIN GAME", buttonBig)) JoinGame();
+            DrawSiegeMenu(bx, 276, 460);
 
-            if (GUI.Button(new Rect(bx, 730, 460, 66), "QUIT", button))
+            Rect(new Rect(w * 0.5f - 260, 422, 520, 3), DarkGold);
+            GUI.Label(new Rect(bx, 434, 460, 32), "PLAYER NAME  (ONLINE)", labelCentered);
+            playerName = GUI.TextField(new Rect(bx, 468, 460, 50), playerName, MaxNameLength, field);
+            if (string.IsNullOrEmpty(playerName))
+                GUI.Label(new Rect(bx, 468, 460, 50), "enter a name", new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.3f) } });
+            GUI.Label(new Rect(bx, 526, 460, 32), "SERVER ADDRESS", labelCentered);
+            joinAddress = GUI.TextField(new Rect(bx, 560, 460, 50), joinAddress, 64, field);
+            if (GUI.Button(new Rect(bx, 630, 460, 74), "HOST GAME", buttonBig)) HostGame();
+            if (GUI.Button(new Rect(bx, 716, 460, 74), "JOIN GAME", buttonBig)) JoinGame();
+
+            if (GUI.Button(new Rect(bx, 812, 460, 62), "QUIT", button))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
@@ -1936,7 +1945,7 @@ namespace Anathema.Net
             {
                 var warn = new GUIStyle(labelCentered);
                 warn.normal.textColor = new Color(1f, 0.55f, 0.4f);
-                GUI.Label(new Rect(w * 0.5f - 480, 830, 960, 90), notice, warn);
+                GUI.Label(new Rect(w * 0.5f - 480, 890, 960, 90), notice, warn);
             }
 
             GUI.Label(new Rect(0, h - 70, w, 40),
@@ -1960,7 +1969,7 @@ namespace Anathema.Net
             int players = UsedSeats();
             var info = roster[Mathf.Clamp(myCharacter, 0, roster.Length - 1)];
             Color accent = info.accent;
-            if (showUpgrades && UpgradeCatalog.For(UpgradeKey(info)) == null) showUpgrades = false;
+            if (showUpgrades && (SiegeMode || UpgradeCatalog.For(UpgradeKey(info)) == null)) showUpgrades = false;
             bool modal = showUpgrades;
             Vector2 mouse = modal ? new Vector2(-10000f, -10000f) : Event.current.mousePosition;
             bool repaint = Event.current.type == EventType.Repaint;
@@ -2050,8 +2059,8 @@ namespace Anathema.Net
                 }
             }
 
-            // Opens the overlay listing every upgrade this champion can be offered.
-            if (UpgradeCatalog.For(UpgradeKey(info)) != null)
+            // Opens the overlay listing every upgrade this champion can be offered (between rounds, so not in Siege).
+            if (!SiegeMode && UpgradeCatalog.For(UpgradeKey(info)) != null)
             {
                 var ub = new Rect(left.x + 130, left.y + 666, left.width - 260, 40);
                 if (GUI.Button(ub, "VIEW ALL UPGRADES", new GUIStyle(button) { fontSize = 22 })) showUpgrades = true;
@@ -2140,7 +2149,7 @@ namespace Anathema.Net
             int chip = 0;
             for (int s = 0; s < seats.Length; s++)
             {
-                if (!seats[s].used) continue;
+                if (!seats[s].used || solo) continue; // alone, there is nobody to list
                 var cr = new Rect(chipX + (chip % 3) * (chipW + chipGap), 866 + (chip / 3) * 40, chipW, 34);
                 chip++;
                 Color tint = mode == GameMode.Teams ? (seats[s].team == 0 ? TeamAColor : TeamBColor) : Gold;
@@ -2151,9 +2160,11 @@ namespace Anathema.Net
                     new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter, fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = seats[s].ready ? Color.white : tint } });
             }
 
-            bool canReady = players >= 2 && mine >= 0 && !string.IsNullOrEmpty(seats[mine].name);
+            bool tooMany = SiegeMode && players > Siege.SiegeTuning.MaxPlayers;
+            bool enough = SiegeMode ? !tooMany || myReady : players >= 2; // a ready player can always cancel
+            bool canReady = enough && mine >= 0 && !string.IsNullOrEmpty(seats[mine].name);
             GUI.enabled = canReady && !modal;
-            string readyText = myReady ? "READY!  (cancel)" : "READY";
+            string readyText = solo ? "START RUN" : myReady ? "READY!  (cancel)" : "READY";
             if (GUI.Button(new Rect(w * 0.5f - 220, 954, 440, 80), readyText, buttonBig)) SetMyReady(!myReady);
             GUI.enabled = !modal;
 
@@ -2172,20 +2183,26 @@ namespace Anathema.Net
                 }
             }
 
-            // Game mode and match length: the host picks, guests see them.
+            // Game mode and match length: the host picks, guests see them. A solo run has no mode to pick, and Siege no rounds.
             var modeLabel = new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold, fontSize = 22 };
-            if (IAmLeader)
+            if (IAmLeader && !solo)
             {
-                GUI.Label(new Rect(w - 700, 914, 260, 44), "GAME MODE", modeLabel);
-                DrawModeButton(new Rect(w - 420, 914, 230, 44), GameMode.FreeForAll, "FREE FOR ALL");
-                DrawModeButton(new Rect(w - 180, 914, 150, 44), GameMode.Teams, "TEAMS");
+                GUI.Label(new Rect(w - 665, 914, 160, 44), "GAME MODE", modeLabel);
+                DrawModeButton(new Rect(w - 490, 914, 200, 44), GameMode.FreeForAll, "FREE FOR ALL");
+                DrawModeButton(new Rect(w - 276, 914, 116, 44), GameMode.Teams, "TEAMS");
+                DrawModeButton(new Rect(w - 146, 914, 116, 44), GameMode.Siege, "SIEGE");
             }
-            else
+            else if (!solo)
             {
-                GUI.Label(new Rect(w - 700, 914, 660, 44), mode == GameMode.Teams ? "TEAMS  (set by host)" : "FREE FOR ALL  (set by host)", modeLabel);
+                string modeName = SiegeMode ? "SIEGE" : mode == GameMode.Teams ? "TEAMS" : "FREE FOR ALL";
+                GUI.Label(new Rect(w - 700, 914, 660, 44), modeName + "  (set by host)", modeLabel);
             }
 
-            if (IAmLeader)
+            if (SiegeMode)
+            {
+                DrawSiegeLobbyNote(w);
+            }
+            else if (IAmLeader)
             {
                 GUI.Label(new Rect(w - 700, 962, 260, 56), "MATCH LENGTH", new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold, fontSize = 22 });
                 DrawBestOfButton(new Rect(w - 420, 962, 180, 56), 3);
@@ -2196,9 +2213,19 @@ namespace Anathema.Net
                 GUI.Label(new Rect(w - 700, 962, 660, 56), $"BEST OF {bestOf}  (set by host)", new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold, fontSize = 22 });
             }
 
-            string status = players < 2 ? "Waiting for more players to join..."
+            // Nobody without a name can ready up (ApplyReady), so say when that is what everyone is waiting on.
+            int nameless = -1;
+            for (int s = 0; s < seats.Length; s++)
+                if (seats[s].used && string.IsNullOrEmpty(seats[s].name) && (nameless < 0 || s == mine)) nameless = s;
+
+            string status = solo ? (CanStart() ? "Starting..." : "Choose a champion, then start the run")
+                : tooMany ? $"Siege takes up to {Siege.SiegeTuning.MaxPlayers} players and {players} are here: {players - Siege.SiegeTuning.MaxPlayers} must leave, or the host must choose another mode"
+                : nameless >= 0 ? (nameless == mine ? "You need a player name to ready up: go BACK and enter one on the main menu"
+                    : $"{SeatName(nameless)} has no player name and can't ready up")
+                : players < 2 && !SiegeMode ? "Waiting for more players to join..."
                 : CanStart() ? "Everyone ready - starting..."
                 : mode == GameMode.Teams && !TwoTeamsFilled() ? "Teams mode needs players on both Team A and Team B"
+                : players == 1 ? "Ready up to start alone, or wait for more players to join"
                 : $"{players} players - waiting for everyone to ready up";
             GUI.Label(new Rect(0, 1040, w, 36), status, labelCentered);
 
@@ -2330,9 +2357,9 @@ namespace Anathema.Net
             if (GUI.Button(r, $"BEST OF {value}", style)) SetBestOf(value);
         }
 
-        void DrawMatch(float w, float h)
+        // Floating YOU / ENEMY tags above each fighter.
+        void DrawNameTags()
         {
-            // Floating YOU / ENEMY tags above each fighter.
             Camera cam = Camera.main;
             if (cam != null)
             {
@@ -2352,6 +2379,11 @@ namespace Anathema.Net
                     GUI.Label(new Rect(x - 140, y - 16, 280, 32), mine ? "YOU" : NameOf(player.OwnerClientId), style);
                 }
             }
+        }
+
+        void DrawMatch(float w, float h)
+        {
+            DrawNameTags();
 
             // Score: rounds won by each team (yours first, in green), with the round number and match length alongside.
             int myTeam = NetPlayer.Local != null ? NetPlayer.Local.Health.Team : -1;
@@ -2524,16 +2556,17 @@ namespace Anathema.Net
             GUI.color = new Color(old.r, old.g, old.b, old.a * fade);
             var arenaName = new GUIStyle(title) { fontSize = 110 };
             arenaName.normal.textColor = Gold;
-            GUI.Label(new Rect(0, top + 10, w, 140), ArenaDisplayName(SceneManager.GetActiveScene().name).ToUpperInvariant(), arenaName);
+            GUI.Label(new Rect(0, top + 10, w, 140), SiegeMode ? "SIEGE" : ArenaDisplayName(SceneManager.GetActiveScene().name).ToUpperInvariant(), arenaName);
             string modeText = mode == GameMode.Teams ? "TEAMS" : "FREE FOR ALL";
-            GUI.Label(new Rect(0, top + 160, w, 50), $"{modeText}      ·      BEST OF {bestOf}", subtitle);
+            GUI.Label(new Rect(0, top + 160, w, 50), SiegeMode ? $"DEFEND THE SHRINE      ·      {Siege.SiegeTuning.WaveCount} WAVES"
+                : $"{modeText}      ·      BEST OF {bestOf}", subtitle);
             GUI.color = old;
 
             if (remaining > PrepCountdown) return;
             int go = Mathf.Max(1, Mathf.CeilToInt(remaining));
             float y = h * 0.52f;
             Rect(new Rect(0, y, w, 260), new Color(0f, 0f, 0f, 0.55f));
-            GUI.Label(new Rect(0, y + 6, w, 50), "ROUND 1 BEGINS IN", subtitle);
+            GUI.Label(new Rect(0, y + 6, w, 50), SiegeMode ? "THE RUN BEGINS IN" : "ROUND 1 BEGINS IN", subtitle);
             GUI.Label(new Rect(0, y + 50, w, 200), go.ToString(), new GUIStyle(title) { fontSize = 170 });
         }
 

@@ -192,7 +192,9 @@ namespace Anathema.Siege
         {
             if (!simulated || SiegeGame.Current == null) return;
             CancelAttack();
-            Face(next.Spec.Origin + next.Spec.Direction);
+            // A circle without a direction of its own: look at where it lands, or stay put when it is centred here.
+            Vector3 face = next.Spec.Direction.sqrMagnitude > 0.0001f ? next.Spec.Origin + next.Spec.Direction : next.Spec.Origin;
+            if ((face - transform.position).sqrMagnitude > 0.25f) Face(face);
             attack = next;
             attackId = SiegeGame.Current.StartHazard(this, next);
         }

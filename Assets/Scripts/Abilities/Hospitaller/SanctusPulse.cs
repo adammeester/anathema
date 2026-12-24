@@ -22,13 +22,14 @@ namespace Anathema.Abilities.Hospitaller
 
         Energy energy;
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         public override string DisplayName => "Sanctus Pulse";
         public override int ChargeCapacity => MaxCharges;
         public override int ChargesReady => ReadyCharges;
         public override string KeyLabel => "RMB";
 
-        float Recharge => rechargeTime * CooldownScale
+        float Recharge => rechargeTime * CooldownFactor
                           * (HospitallerUpgrade.Has(gameObject, HospitallerUpgrade.SwiftPrayers) ? HospitallerUpgrade.SwiftPrayersScale : 1f);
 
         // Rapture: every spent charge is back at once. Her machine.

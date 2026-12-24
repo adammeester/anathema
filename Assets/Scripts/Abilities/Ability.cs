@@ -115,7 +115,9 @@ namespace Anathema.Abilities
         public float CooldownScale { get; set; } = 1f;
         // The same for one Siege run's upgrades, kept apart from CooldownScale so neither overwrites the other.
         public float RunCooldownScale { get; set; } = 1f;
-        float EffectiveCooldown => cooldown * CooldownScale * RunCooldownScale;
+        // For abilities that time a charge or a second stage themselves: both of the above together.
+        protected float CooldownFactor => CooldownScale * RunCooldownScale;
+        float EffectiveCooldown => cooldown * CooldownFactor;
 
         // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
         // counts. Raised on the owner and on every replica (the server's copy included). Receives (ability, EX version).
@@ -450,6 +452,17 @@ namespace Anathema.Abilities
         public void ReduceCooldown(float seconds)
         {
             if (!IsCasting && seconds > 0f) nextUseTime -= seconds;
+        }
+
+        // When each spent charge is ready again, for abilities with charges that recharge on their own.
+        protected virtual float[] ChargeTimers => null;
+
+        // A Siege upgrade: takes `seconds` off everything this ability is waiting for, spent charges included. Owner only.
+        public void HastenRecharge(float seconds)
+        {
+            ReduceCooldown(seconds);
+            if (ChargeTimers == null || seconds <= 0f) return;
+            for (int i = 0; i < ChargeTimers.Length; i++) ChargeTimers[i] -= seconds;
         }
 
         protected void StartCooldown()

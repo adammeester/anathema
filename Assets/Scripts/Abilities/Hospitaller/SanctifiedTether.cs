@@ -71,6 +71,7 @@ namespace Anathema.Abilities.Hospitaller
         readonly List<Health> enemyTargets = new List<Health>();
         List<Health> pendingTargets; // a replica: the targets her machine sent for the next cue
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         LineRenderer fizzle;
         Material fizzleMaterial;
@@ -123,7 +124,7 @@ namespace Anathema.Abilities.Hospitaller
 
         // ---- Charges ------------------------------------------------------------------------------------------------
 
-        float Recharge => rechargeTime * CooldownScale;
+        float Recharge => rechargeTime * CooldownFactor;
 
         int ReadyCharges
         {

@@ -135,7 +135,7 @@ namespace Anathema.Abilities.Sorcerer
             ForgetSeen();
             lastRaise = Time.time;
             shieldEnd = Time.time + shieldDuration;
-            raiseCooldownEnd = Time.time + cooldown * CooldownScale;
+            raiseCooldownEnd = Time.time + cooldown * CooldownFactor;
             arc.gameObject.SetActive(true);
             if (!Projectile.Catchers.Contains(this)) Projectile.Catchers.Add(this);
             Health.DamageModifier = OnIncomingDamage;

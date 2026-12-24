@@ -46,7 +46,9 @@ namespace Anathema.Net
             manager.SceneManager.OnLoadEventCompleted += OnLoadEventCompleted;
             RegisterHandlers();
             for (int i = 0; i < seats.Length; i++) seats[i] = default;
-            seats[0] = new Seat { used = true, clientId = manager.LocalClientId, character = myCharacter, name = playerName };
+            seats[0] = new Seat { used = true, clientId = manager.LocalClientId, character = myCharacter,
+                // Nobody else sees it, but a nameless seat is never allowed to ready up (see ApplyReady).
+                name = string.IsNullOrEmpty(playerName) ? "Player" : playerName };
             solo = true;
             myReady = false;
             mode = GameMode.Siege;

@@ -23,6 +23,7 @@ namespace Anathema.Abilities.Sorcerer
         [SerializeField] float energyPerHeal = 6f;
 
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
         int bonusCharges; // Shifting Dunes: spent first, never recharge
         Energy energy;
 
@@ -34,7 +35,7 @@ namespace Anathema.Abilities.Sorcerer
         protected override float WindupDuration => windup;
         protected override Color WindupColor => Mending.Glow;
 
-        float Recharge => rechargeTime * CooldownScale;
+        float Recharge => rechargeTime * CooldownFactor;
 
         int ReadyCharges
         {
