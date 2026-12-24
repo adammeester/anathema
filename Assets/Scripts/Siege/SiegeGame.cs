@@ -303,9 +303,10 @@ namespace Anathema.Siege
             return SiegeEnemy.Create(id, kind, elite, at, health, true);
         }
 
-        public void ServerEnemyDied(SiegeEnemy enemy)
+        // `killer`: whoever dealt the killing blow; null for an enemy that fell with its boss.
+        public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
-            NetGame.Instance.SiegeSendDeath(enemy.Id);
+            NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             RemoveEnemy(enemy);
             if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.IsBoss ? 4 : 2);
             if (!enemy.IsBoss) return;
@@ -768,10 +769,15 @@ namespace Anathema.Siege
             if (Finished) RecordRun();
         }
 
-        public void ReceiveDeath(int id)
+        const ulong Nobody = ulong.MaxValue; // no client has this id
+
+        public void ReceiveDeath(int id, ulong killer)
         {
             SiegeEnemy enemy = SiegeEnemy.Find(id);
-            if (enemy != null) RemoveEnemy(enemy);
+            if (enemy == null) return;
+            NetPlayer player = PlayerOf(killer);
+            if (player != null && player.TryGetComponent(out SiegeBoons boons)) boons.Killed(enemy.transform.position);
+            RemoveEnemy(enemy);
         }
 
         public void ReceiveAnnounce(string title, string line) => Announced?.Invoke(title, line);

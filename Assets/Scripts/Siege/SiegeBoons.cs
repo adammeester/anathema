@@ -10,10 +10,11 @@ using T = Anathema.Siege.SiegeBoonTuning;
 namespace Anathema.Siege
 {
     // The upgrades one player has taken this run, and what they do. On that player's object on every machine: the same
-    // abilities are seen being used everywhere (Ability.Used), and each copy acts only on what it decides.
+    // abilities are seen being used everywhere (Ability.Used), every copy is told of its player's kills (Killed), and each
+    // acts only on what it decides.
     //   - The server's copy: damage, healing, barriers, status effects and the damage scales.
     //   - The owner's copy: cooldown reductions and resets.
-    //   - Every copy: movement speed and the cooldown scale, which must agree between the two.
+    //   - Every copy: movement speed and the cooldown scale, which must agree between the two, and the counts of kills.
     public class SiegeBoons : MonoBehaviour, IMoveSpeedModifier
     {
         readonly List<int> taken = new List<int>();
@@ -24,8 +25,10 @@ namespace Anathema.Siege
         MouseAim aim;
         int basicAttacks;
         float tranceUntil, quickUntil;
+        int tributeKills, spree;
+        float spreeUntil;
 
-        // Above zero while an upgrade is dealing damage, so that damage never sets off another upgrade.
+        // Above zero while an upgrade is dealing damage, so its hits never set off another upgrade. Its kills do: see Killed.
         static int resolving;
 
         public IReadOnlyList<int> Taken => taken; // in the order taken, repeats for stacks
@@ -103,6 +106,7 @@ namespace Anathema.Siege
                 if (victim.Elite) scale *= 1f + T.BreakerElite;
             }
             if (Time.time < tranceUntil) scale *= 1f + T.TranceDealt;
+            scale *= 1f + Spree * T.SpreeBonus;
             if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathDealt;
             return scale;
         }
@@ -110,7 +114,8 @@ namespace Anathema.Siege
         static bool Hindered(GameObject enemy) =>
             Stunned.HasStun(enemy) || Rooted.IsRooted(enemy) || Slowed.Multiplier(enemy) < 0.999f;
 
-        // Read by the owner's prediction and by the server's movement: both started the timer at the same use.
+        // Read by the owner's prediction and by the server's movement: both started the timer at the same use. A kill can't
+        // do this: the owner hears of it later than the server, and would be pulled back for the difference.
         public float MoveSpeedMultiplier => Time.time < quickUntil ? 1f + T.StepBonus : 1f;
 
         // --- Abilities ----------------------------------------------------------------------------------------------------
@@ -180,9 +185,15 @@ namespace Anathema.Siege
             if (Authority && Has(SiegeBoonCatalog.RendingWave) && basicAttacks % T.WaveEvery == 0)
                 Sweep(SiegeBoonCatalog.RendingWave, T.WaveLength, T.WaveWidth, Stacked(SiegeBoonCatalog.RendingWave, T.WaveDamage, T.WaveStack));
             if (Authority && Has(SiegeBoonCatalog.ReapersCircle) && basicAttacks % T.ReapEvery == 0) Reap();
-            if (!health.IsReplica && Has(SiegeBoonCatalog.KineticFlow) && basicAttacks % T.FlowEvery == 0)
-                foreach (Ability a in GetComponents<Ability>())
-                    if (SlotOf(a) == "Q" || SlotOf(a) == "E" || SlotOf(a) == "R") a.HastenRecharge(T.FlowSeconds);
+            if (Has(SiegeBoonCatalog.KineticFlow) && basicAttacks % T.FlowEvery == 0) Hasten(T.FlowSeconds);
+        }
+
+        // Cooldowns run on the owner's machine.
+        void Hasten(float seconds)
+        {
+            if (health.IsReplica) return;
+            foreach (Ability a in GetComponents<Ability>())
+                if (SlotOf(a) == "Q" || SlotOf(a) == "E" || SlotOf(a) == "R") a.HastenRecharge(seconds);
         }
 
         void UltimateUsed()
@@ -207,6 +218,33 @@ namespace Anathema.Siege
                 Barrier.Grant(gameObject, amount, T.WardSeconds, T.BarrierCap, gameObject);
             }
             if (Triggers(SiegeBoonCatalog.KeepersCovenant, T.CovenantGap)) Covenant();
+        }
+
+        // --- Kills --------------------------------------------------------------------------------------------------------
+
+        // Kills in a row that Killing Spree counts, 0 once it has lapsed.
+        public int Spree => Time.time < spreeUntil ? spree : 0;
+
+        // Every machine: this player dealt the killing blow to an enemy at `at`. Whatever dealt it counts, the upgrades' own
+        // damage included, which is how one explosion sets off the next. That can't run away: an enemy dies once.
+        // The server gets here in the middle of a hit being resolved, so anything that touches other enemies waits.
+        public void Killed(Vector3 at)
+        {
+            if (Has(SiegeBoonCatalog.KillingSpree))
+            {
+                int before = Spree;
+                spree = Mathf.Min(before + 1, T.SpreeMost);
+                spreeUntil = Time.time + T.SpreeSeconds;
+                if (Authority && before < T.SpreeMost && spree == T.SpreeMost) Fx(SiegeBoonCatalog.KillingSpree, SiegeFxKind.Ring, transform.position, 2.5f, 0.4f);
+            }
+            if (Has(SiegeBoonCatalog.ShrineTribute) && ++tributeKills % T.TributeEvery == 0 && Authority) Tribute();
+            if (Has(SiegeBoonCatalog.Momentum)) Hasten(T.MomentumSeconds);
+            if (!Authority) return;
+
+            if (Has(SiegeBoonCatalog.GrimHarvest)) Healing.Apply(health, Stacked(SiegeBoonCatalog.GrimHarvest, T.HarvestHeal, T.HarvestStack), gameObject);
+            // Once the attack is over, or the rest of the same swing would snap its victims out of their panic.
+            if (Has(SiegeBoonCatalog.Dread)) After(0f, () => Terrify(at));
+            if (Has(SiegeBoonCatalog.VolatileRemains)) After(T.RemainsDelay, () => Explode(at));
         }
 
         // --- What they do (server) ------------------------------------------------------------------------------------------
@@ -310,10 +348,40 @@ namespace Anathema.Siege
             foreach (NetPlayer ally in NetPlayer.All)
                 if (ally != null && ally.gameObject != gameObject && ally.Health.Team == health.Team && Flat(ally.transform.position, transform.position) <= T.CovenantRadius)
                     Bless(ally.gameObject);
-            SiegeGame game = SiegeGame.Current;
-            if (game != null && game.Shrine != null && game.Stage == SiegeStage.Wave && game.Shrine.Current > 0f) game.Shrine.Set(game.Shrine.Current + T.CovenantMend);
+            MendShrine(T.CovenantMend);
 
             void Bless(GameObject target) => Barrier.Grant(target, T.CovenantBarrier, T.CovenantSeconds, T.BarrierCap, gameObject);
+        }
+
+        // Only while it is being fought for: a fallen shrine stays fallen.
+        static bool MendShrine(float amount)
+        {
+            SiegeGame game = SiegeGame.Current;
+            if (game == null || game.Shrine == null || game.Stage != SiegeStage.Wave || game.Shrine.Current <= 0f) return false;
+            game.Shrine.Set(game.Shrine.Current + amount);
+            return true;
+        }
+
+        void Tribute()
+        {
+            if (MendShrine(Stacked(SiegeBoonCatalog.ShrineTribute, T.TributeMend, T.TributeStack)))
+                Fx(SiegeBoonCatalog.ShrineTribute, SiegeFxKind.Ring, ShrinePosition, 3.5f, 0.6f);
+        }
+
+        // Holds its charge until there is somebody to scare. A boss is left out: fleeing would break its channel and stagger it.
+        void Terrify(Vector3 at)
+        {
+            List<SiegeEnemy> near = Within(at, T.DreadRadius);
+            near.RemoveAll(e => e.IsBoss);
+            if (near.Count == 0 || !Triggers(SiegeBoonCatalog.Dread, T.DreadGap)) return;
+            Fx(SiegeBoonCatalog.Dread, SiegeFxKind.Ring, at, T.DreadRadius, 0.4f);
+            foreach (SiegeEnemy e in near) Panicked.Apply(e.gameObject, gameObject, T.DreadSeconds);
+        }
+
+        void Explode(Vector3 at)
+        {
+            Fx(SiegeBoonCatalog.VolatileRemains, SiegeFxKind.Burst, at, T.RemainsRadius, 0.35f);
+            foreach (SiegeEnemy e in Within(at, T.RemainsRadius)) Strike(e, Hit.Direct(T.RemainsDamage));
         }
 
         // Runs in the middle of a hit being resolved, so damage in answer to it waits for the next Update: a second hit on

@@ -199,7 +199,7 @@ namespace Anathema.Combat
         // PvE tuning). Authority only; null outside that mode. Receives the source, which may be null.
         public Func<GameObject, float> DamageScale;
         // Set round damage that was already scaled when it was dealt, and only lands now (the Nob's 'Ard as Nails).
-        public bool DamageAlreadyScaled;
+        [NonSerialized] public bool DamageAlreadyScaled; // only true for a moment, so it has no place in the prefabs
 
         // Structures only (the charge orb): when above zero, every landed hit costs exactly this much, whoever lands it
         // and however hard it hits, so breaking it is a matter of hits landed rather than damage dealt.

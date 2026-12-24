@@ -27,7 +27,7 @@ namespace Anathema.Tests
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         const uint Everything = uint.MaxValue;
 
-        static readonly string[] Slots = { "LMB", "RMB", "Q", "E", "R", "SPACE", "F", "EX", "PASSIVE" };
+        static readonly string[] Slots = { "LMB", "RMB", "Q", "E", "R", "SPACE", "F", "EX", "PASSIVE", SiegeBoon.Kill };
         static readonly string[] PrefNames = { "Unlocks", "BestWave", "Victories", "Champions" };
 
         readonly List<GameObject> spawned = new List<GameObject>();
@@ -165,7 +165,7 @@ namespace Anathema.Tests
                 {
                     int[] cards = SiegeBoonCatalog.Roll(go.AddComponent<SiegeBoons>(), 100, Everything, false, new System.Random(5));
                     var keys = new HashSet<string>(go.GetComponents<Ability>().Select(SiegeBoons.SlotOf));
-                    IEnumerable<int> usable = SiegeBoonCatalog.All.Where(b => b.Slot == SiegeBoon.Passive || b.Slot == "EX" || keys.Contains(b.Slot)).Select(b => b.Id);
+                    IEnumerable<int> usable = SiegeBoonCatalog.All.Where(b => b.Slot == SiegeBoon.Passive || b.Slot == SiegeBoon.Kill || b.Slot == "EX" || keys.Contains(b.Slot)).Select(b => b.Id);
                     CollectionAssert.AreEquivalent(usable, cards, info.prefabPath);
                     foreach (string key in new[] { "LMB", "RMB", "Q", "E", "SPACE" }) CollectionAssert.Contains(keys, key, info.prefabPath);
                 }
@@ -543,17 +543,191 @@ namespace Anathema.Tests
             Assert.AreEqual(before, me.Current, 0.01f);
         }
 
+        // --- Effects of a kill, offline ------------------------------------------------------------------------------------------
+
+        // A weak enemy, killed by the player's own hit.
+        SiegeEnemy Kill(Vector3 offset)
+        {
+            SiegeEnemy enemy = Enemy(offset, 5f);
+            enemy.Health.Strike(Hit.Direct(10f), me.gameObject);
+            Assert.IsTrue(enemy.Health.IsDead);
+            return enemy;
+        }
+
+        [UnityTest]
+        public IEnumerator GrimHarvest_HealsPerKill_AndOnlyForYourOwnKills()
+        {
+            yield return Stand(SiegeBoonCatalog.GrimHarvest);
+            me.Sacrifice(30f); // all of it healable, and none held back for later by the Nob's passive
+            float hurt = me.Current;
+            Assert.Less(hurt, me.Max);
+
+            SiegeEnemy survivor = Enemy(Vector3.forward * 2f), stranger = Enemy(Vector3.back * 2f, 5f);
+            survivor.Health.Strike(Hit.Direct(10f), me.gameObject);
+            stranger.Health.TakeDamage(10f, null, true);
+            Assert.IsTrue(stranger.Health.IsDead);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(hurt, me.Current, 0.01f, "healed without a kill of their own");
+
+            Kill(Vector3.forward * 3f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(hurt + T.HarvestHeal, me.Current, 0.01f);
+
+            boons.Take(SiegeBoonCatalog.GrimHarvest);
+            Kill(Vector3.forward * 4f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(hurt + T.HarvestHeal * 2f + T.HarvestStack, me.Current, 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator KillingSpree_BuildsPerKill_ToItsLimit_ThenLapses()
+        {
+            yield return Stand(SiegeBoonCatalog.KillingSpree);
+            SiegeEnemy target = Enemy(Vector3.forward * 6f);
+            Assert.AreEqual(0, boons.Spree);
+            Assert.AreEqual(1f, SiegeBoons.DealtScale(me.gameObject, target), 0.001f);
+            for (int kills = 1; kills <= T.SpreeMost + 2; kills++)
+            {
+                Kill(Vector3.back * 3f);
+                yield return null;
+                int counted = Mathf.Min(kills, T.SpreeMost);
+                Assert.AreEqual(counted, boons.Spree);
+                Assert.AreEqual(1f + counted * T.SpreeBonus, SiegeBoons.DealtScale(me.gameObject, target), 0.001f);
+            }
+            target.Health.Strike(Hit.Direct(10f), me.gameObject);
+            Assert.AreEqual(10f * (1f + T.SpreeMost * T.SpreeBonus), Lost(target), 0.01f, "the hit itself isn't scaled");
+
+            Time.timeScale = 4f;
+            yield return new WaitForSeconds(T.SpreeSeconds + 0.2f);
+            Assert.AreEqual(0, boons.Spree);
+            Assert.AreEqual(1f, SiegeBoons.DealtScale(me.gameObject, target), 0.001f);
+            Kill(Vector3.back * 3f);
+            yield return null;
+            Assert.AreEqual(1, boons.Spree, "a new spree starts over");
+        }
+
+        // The circle is round the body, not round the player.
+        [UnityTest]
+        public IEnumerator Dread_ScaresThoseNearTheBody_ThenRecharges()
+        {
+            yield return Stand(SiegeBoonCatalog.Dread);
+            Vector3 body = Vector3.forward * 12f, elsewhere = Vector3.back * 20f;
+            SiegeEnemy near = Enemy(body + Vector3.right * (T.DreadRadius - 1f)), outside = Enemy(body + Vector3.left * (T.DreadRadius + 2f)),
+                       byThePlayer = Enemy(Vector3.back * 1.5f), boss = Enemy(body + Vector3.forward * (T.DreadRadius - 2f), 500f, SiegeEnemyKind.BossBreaker),
+                       later = Enemy(elsewhere + Vector3.right * 2f);
+            Kill(body);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Panicked.IsPanicked(near.gameObject));
+            Assert.IsFalse(Panicked.IsPanicked(outside.gameObject), "out of reach of the body");
+            Assert.IsFalse(Panicked.IsPanicked(byThePlayer.gameObject), "near the player, far from the body");
+            Assert.IsFalse(Panicked.IsPanicked(boss.gameObject), "bosses don't run");
+
+            Kill(elsewhere);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Panicked.IsPanicked(later.gameObject), "set off again before it had recharged");
+
+            Time.timeScale = 4f;
+            yield return new WaitForSeconds(T.DreadGap + 0.2f);
+            Assert.IsFalse(Panicked.IsPanicked(near.gameObject), "still running long after");
+            Kill(elsewhere);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Panicked.IsPanicked(later.gameObject));
+        }
+
+        [UnityTest]
+        public IEnumerator VolatileRemains_GoOffAfterAMoment()
+        {
+            yield return Stand(SiegeBoonCatalog.VolatileRemains);
+            Vector3 body = Vector3.forward * 6f;
+            SiegeEnemy near = Enemy(body + Vector3.right * 2f), outside = Enemy(body + Vector3.left * (T.RemainsRadius + 2f));
+            Kill(body);
+            Assert.AreEqual(0f, Lost(near), "inside the killing hit");
+            yield return new WaitForSeconds(T.RemainsDelay + 0.1f);
+            yield return null;
+            Assert.AreEqual(T.RemainsDamage, Lost(near), 0.01f);
+            Assert.AreEqual(0f, Lost(outside));
+            Assert.AreEqual(me.Max, me.Current, 0.01f);
+        }
+
+        // Each body reaches only the ones next to it, so the last enemy is hurt only if every one in between went off.
+        [UnityTest]
+        public IEnumerator VolatileRemains_SetEachOtherOff_AndNobodyDiesTwice()
+        {
+            yield return Stand(SiegeBoonCatalog.VolatileRemains);
+            const int Weak = 5;
+            float step = T.RemainsRadius - 0.5f;
+            var deaths = new int[Weak];
+            var row = new List<SiegeEnemy>();
+            for (int i = 0; i < Weak; i++)
+            {
+                int index = i;
+                SiegeEnemy enemy = Enemy(Vector3.forward * 6f + Vector3.right * step * i, T.RemainsDamage - 1f);
+                enemy.Health.Died += (_, __) => deaths[index]++;
+                row.Add(enemy);
+            }
+            SiegeEnemy last = Enemy(Vector3.forward * 6f + Vector3.right * step * Weak);
+
+            row[0].Health.Strike(Hit.Direct(T.RemainsDamage), me.gameObject);
+            Assert.AreEqual(1, deaths.Sum(), "the chain ran inside the killing hit");
+            for (float end = Time.time + 10f; Lost(last) == 0f && Time.time < end;) yield return null;
+            yield return new WaitForSeconds(T.RemainsDelay * 2f + 0.1f);
+            foreach (int count in deaths) Assert.AreEqual(1, count);
+            Assert.AreEqual(T.RemainsDamage, Lost(last), 0.01f, "only the body next to it reaches it, and only once");
+        }
+
+        [UnityTest]
+        public IEnumerator Momentum_CutsTheCooldownsOfQEAndR()
+        {
+            yield return Stand(SiegeBoonCatalog.Momentum);
+            Ability On(string slot) => me.GetComponents<Ability>().First(a => SiegeBoons.SlotOf(a) == slot);
+            foreach (string slot in new[] { "RMB", "Q", "E", "R", "F" }) SetReadyIn(On(slot), 9f);
+            Enemy(Vector3.back * 3f, 5f).Health.TakeDamage(10f, null, true); // nobody's kill
+            // Measured against F, which waits just as long and isn't cut, so the time that passes doesn't matter.
+            for (int kills = 0; kills <= 2; kills++)
+            {
+                if (kills > 0) Kill(Vector3.forward * 3f);
+                yield return null;
+                yield return null;
+                float uncut = On("F").CooldownRemaining;
+                Assert.Greater(uncut, 5f);
+                Assert.AreEqual(uncut, On("RMB").CooldownRemaining, 0.01f);
+                foreach (string slot in new[] { "Q", "E", "R" })
+                    Assert.AreEqual(uncut - kills * T.MomentumSeconds, On(slot).CooldownRemaining, 0.01f, slot + " after " + kills + " kills");
+            }
+        }
+
+        // The killing blow counts whatever dealt it.
+        [UnityTest]
+        public IEnumerator AKill_CountsByBleedingAndByUpgrades()
+        {
+            yield return Stand(SiegeBoonCatalog.KillingSpree, SiegeBoonCatalog.ShardRing);
+            SiegeEnemy bled = Enemy(Vector3.back * 12f, 5f);
+            Bleeding.Apply(bled.gameObject, me.gameObject, 10f, 3f);
+            for (float end = Time.time + 5f; !bled.Health.IsDead && Time.time < end;) yield return null;
+            Assert.IsTrue(bled.Health.IsDead);
+            Assert.AreEqual(1, boons.Spree, "bled to death");
+
+            SiegeEnemy a = Enemy(Vector3.left * 2f, 5f), b = Enemy(Vector3.right * 2f, 5f);
+            Use("RMB");
+            Assert.IsTrue(a.Health.IsDead && b.Health.IsDead);
+            Assert.AreEqual(3, boons.Spree, "killed by an upgrade");
+        }
+
         // --- In a real solo run -----------------------------------------------------------------------------------------------
 
-        // The whole way round: an upgrade taken through the run, set off by an ability's own use on a spawned champion.
-        [UnityTest, Timeout(120000)]
-        public IEnumerator InASoloRun_UpgradesAnswerTheRealAbilities()
+        // From the menu into a run of one's own as the Ork Nob, held in the countdown before the first wave.
+        IEnumerator StartSoloRun()
         {
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
             yield return null;
             game = NetGame.Instance;
-            NetworkManager manager = game.GetComponent<NetworkManager>();
             object Field(string name) => typeof(NetGame).GetField(name, Any).GetValue(game);
             void SetField(string name, object value) => typeof(NetGame).GetField(name, Any).SetValue(game, value);
             void Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
@@ -570,16 +744,23 @@ namespace Anathema.Tests
                 }
                 yield return null;
             }
-            SiegeGame run = SiegeGame.Current;
-            Assert.IsNotNull(run);
-            typeof(SiegeGame).GetProperty("StageEnds", Any).SetValue(run, float.MaxValue); // stay in the first countdown
-
-            GameObject player = NetPlayer.Local.gameObject;
+            Assert.IsNotNull(SiegeGame.Current);
+            SetStageEnds(float.MaxValue);
             me = NetPlayer.Local.Health;
-            boons = player.GetComponent<SiegeBoons>();
+            boons = me.GetComponent<SiegeBoons>();
             Assert.IsNotNull(boons);
-            run.TakeBoon(manager.LocalClientId, SiegeBoonCatalog.ShardRing);
-            run.TakeBoon(manager.LocalClientId, SiegeBoonCatalog.GlassOath);
+        }
+
+        static void SetStageEnds(float at) => typeof(SiegeGame).GetProperty("StageEnds", Any).SetValue(SiegeGame.Current, at);
+
+        // The whole way round: an upgrade taken through the run, set off by an ability's own use on a spawned champion.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator InASoloRun_UpgradesAnswerTheRealAbilities()
+        {
+            yield return StartSoloRun();
+            SiegeGame run = SiegeGame.Current;
+            run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShardRing);
+            run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.GlassOath);
             Assert.AreEqual(2, boons.Taken.Count);
             Assert.AreEqual(1f + T.OathTaken, me.DamageScale(null), 0.001f, "the run doesn't ask the upgrades about incoming damage");
 
@@ -590,8 +771,51 @@ namespace Anathema.Tests
                 e.enabled = false;
                 ring.Add(e);
             }
-            player.GetComponent<KustomShoota>().ReplayActivate();
+            me.GetComponent<KustomShoota>().ReplayActivate();
             foreach (SiegeEnemy e in ring) Assert.GreaterOrEqual(Lost(e), T.ShardDamage * (1f + T.OathDealt) - 0.01f);
+        }
+
+        // Kills reach the upgrades through the run's own deaths, and the shrine is only mended while it is under attack.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator InASoloRun_ShrineTribute_MendsOnEveryFewKills_DuringAWave()
+        {
+            yield return StartSoloRun();
+            SiegeGame run = SiegeGame.Current;
+            run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShrineTribute);
+            float shrine = run.Shrine.Max * 0.5f;
+            run.Shrine.Set(shrine);
+            Assert.AreEqual(SiegeStage.Warmup, run.Stage);
+            for (int i = 0; i < T.TributeEvery; i++)
+            {
+                KillSpawned();
+                yield return null;
+            }
+            Assert.AreEqual(shrine, run.Shrine.Current, 0.01f, "mended before the wave");
+
+            SetStageEnds(0f);
+            for (float end = Time.realtimeSinceStartup + 10f; run.Stage != SiegeStage.Wave && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.AreEqual(SiegeStage.Wave, run.Stage);
+
+            // Two rounds, the second with a second stack. The wave's own enemies are still far from the shrine by the end.
+            foreach (float mend in new[] { T.TributeMend, T.TributeMend + T.TributeStack })
+            {
+                for (int i = 1; i <= T.TributeEvery; i++)
+                {
+                    Assert.AreEqual(shrine, run.Shrine.Current, 0.01f, "mended after " + (i - 1) + " kills");
+                    KillSpawned();
+                    yield return null;
+                }
+                shrine += mend;
+                Assert.AreEqual(shrine, run.Shrine.Current, 0.01f);
+                run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShrineTribute);
+            }
+
+            void KillSpawned()
+            {
+                SiegeEnemy enemy = run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(9f, 0f, 9f));
+                enemy.Health.Strike(Hit.Direct(1000f), me.gameObject);
+                Assert.IsTrue(enemy.Health.IsDead);
+            }
         }
     }
 }

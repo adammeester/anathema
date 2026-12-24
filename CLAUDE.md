@@ -59,7 +59,8 @@ online). When it disagrees with the code, trust the code.
 
 These are the designer's decisions. Follow them, and raise it if a request seems to conflict.
 
-- **No on-kill triggers.** Rounds are usually decided by the first kill, so payoffs must land during the fight.
+- **No on-kill triggers in PvP.** Rounds are usually decided by the first kill, so payoffs must land during the fight. This
+  covers every champion's kit and their arena upgrades. Siege is exempt: its run upgrades (`SiegeBoons`) may trigger on kills.
 - **No always-on riders on basic attacks**, such as a slow or an ally barrier on every hit. Tie utility to a combo
   step, an empowered hit, a resource or a cooldown.
 - **Leaps are invulnerable while airborne.** Call `SetAirborne(true)` on take-off and `SetAirborne(false)` on landing and

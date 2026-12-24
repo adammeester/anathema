@@ -151,7 +151,8 @@ namespace Anathema.Siege
         void OnDied(Health _, GameObject killer)
         {
             CancelAttack();
-            if (SiegeGame.Current != null) SiegeGame.Current.ServerEnemyDied(this);
+            if (SiegeGame.Current != null) SiegeGame.Current.ServerEnemyDied(this, killer);
+            if (killer != null && killer.TryGetComponent(out SiegeBoons boons)) boons.Killed(transform.position);
         }
 
         void RelayStrike(Hit hit, GameObject source, System.Action<bool> onResult)

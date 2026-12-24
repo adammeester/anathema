@@ -370,7 +370,8 @@ namespace Anathema.Net
                     SiegeBoon boon = SiegeBoonCatalog.Get(id);
                     int count = boons.Count(id);
                     var r = new Rect(x, y, width, row - 3f);
-                    SiegeRow(r, count > 1 ? $"{boon.Name}  x{count}" : boon.Name, boon.Slot, boon.Tint);
+                    string running = id == SiegeBoonCatalog.KillingSpree && boons.Spree > 0 ? $"  {boons.Spree}/{SiegeBoonTuning.SpreeMost}" : "";
+                    SiegeRow(r, count > 1 ? $"{boon.Name}  x{count}" : boon.Name + running, boon.Slot, boon.Tint);
                     if (canHover && r.Contains(mouse)) { tipTitle = boon.Name; tipText = boon.Description; tipTint = boon.Tint; tipY = r.y; }
                     y += row;
                 }

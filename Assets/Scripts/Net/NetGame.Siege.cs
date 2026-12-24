@@ -129,14 +129,21 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
-        public void SiegeSendDeath(int id) => SiegeSendInt(OpDeath, id);
-        public void SiegeSendHazardCancel(int id) => SiegeSendInt(OpHazardCancel, id);
-
-        void SiegeSendInt(byte op, int value)
+        // With the client whose kill it was: that player's upgrades may answer it on their own machine.
+        public void SiegeSendDeath(int id, ulong killer)
         {
             if (!SiegeListeners) return;
-            using FastBufferWriter w = SiegeWriter(op);
-            w.WriteValueSafe(value);
+            using FastBufferWriter w = SiegeWriter(OpDeath);
+            w.WriteValueSafe(id);
+            w.WriteValueSafe(killer);
+            SiegeToAll(w);
+        }
+
+        public void SiegeSendHazardCancel(int id)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpHazardCancel);
+            w.WriteValueSafe(id);
             SiegeToAll(w);
         }
 
@@ -240,7 +247,8 @@ namespace Anathema.Net
                 }
                 case OpDeath:
                     r.ReadValueSafe(out id);
-                    game.ReceiveDeath(id);
+                    r.ReadValueSafe(out ulong killer);
+                    game.ReceiveDeath(id, killer);
                     break;
                 case OpHazardCancel:
                     r.ReadValueSafe(out id);

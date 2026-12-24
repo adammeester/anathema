@@ -38,6 +38,12 @@ Every enemy attack marks the ground before it lands.
 
 A staggered boss can't act for 3 s and takes 40% more damage.
 
+## On-kill upgrades
+
+Cards marked KILL answer an enemy's death. The kill belongs to whoever lands the killing blow, and any damage of theirs
+counts: attacks, damage over time and other upgrades. Enemies that fall with their boss count for nobody. Elsewhere
+an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+
 ## Unlocks
 
 Runs unlock more upgrades and curses to be offered, never permanent power, so a new player is not weaker and the arena
@@ -64,6 +70,9 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   `CharacterController` or `Energy`.
 - **An ability with charges** must override `ChargeTimers` and time them with `CooldownFactor`, or cooldown upgrades won't
   reach it.
+- **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
+  decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
+  `SiegeBoons.Killed`.
 - **Card and curse texts are generated from the numbers.** Upgrade and curse ids travel between machines, and unlock bits
   are saved: add new ones at the end and never renumber them.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.

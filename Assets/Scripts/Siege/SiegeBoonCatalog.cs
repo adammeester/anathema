@@ -11,9 +11,10 @@ namespace Anathema.Siege
     public sealed class SiegeBoon
     {
         public const string Passive = "PASSIVE";
+        public const string Kill = "KILL"; // answers a kill; for any champion, like Passive, but drawn like a key of its own
 
         public readonly int Id;
-        public readonly string Name, Description, Slot; // Slot: LMB, RMB, Q, E, R, SPACE, F, EX or PASSIVE
+        public readonly string Name, Description, Slot; // Slot: LMB, RMB, Q, E, R, SPACE, F, EX, PASSIVE or KILL
         public readonly SiegeRarity Rarity;
         public readonly Color Tint;
         public readonly int MaxStacks;
@@ -73,6 +74,17 @@ namespace Anathema.Siege
         public const float OathDealt = 0.4f, OathTaken = 0.25f;
         public const int FlowEvery = 3;
         public const float FlowSeconds = 1.2f;
+
+        // Answers to a kill. A solo wave holds about 10 enemies at first and 35 near the end; a boss brings few.
+        public const int TributeEvery = 6;
+        public const float TributeMend = 10f, TributeStack = 6f;
+        public const float HarvestHeal = 4f, HarvestStack = 2f;
+        public const float SpreeBonus = 0.05f, SpreeSeconds = 5f;
+        public const int SpreeMost = 5;
+        public const float DreadRadius = 5f, DreadSeconds = 1.5f, DreadGap = 6f;
+        // The delay is what makes a chain of explosions ripple through a crowd instead of landing as one.
+        public const float RemainsDamage = 14f, RemainsRadius = 3f, RemainsDelay = 0.15f;
+        public const float MomentumSeconds = 0.7f;
     }
 
     // Every upgrade there is, and the drawing of a player's cards.
@@ -83,7 +95,8 @@ namespace Anathema.Siege
                          RendingWave = 7, ArcLightning = 8, Opportunist = 9, BreakersEye = 10, BloodRite = 11, LastBastion = 12,
                          ShrineSpark = 13, Quickstep = 14, Vigil = 15, PractisedHands = 16, ThornBurst = 17,
                          Overflow = 18, Skyfall = 19, WintersGrasp = 20, EchoingBlast = 21, ReapersCircle = 22, KeepersCovenant = 23,
-                         GlassOath = 24, KineticFlow = 25;
+                         GlassOath = 24, KineticFlow = 25,
+                         ShrineTribute = 26, GrimHarvest = 27, KillingSpree = 28, Dread = 29, VolatileRemains = 30, Momentum = 31;
 
         static readonly Color Steel = new Color(0.8f, 0.86f, 0.95f), Fire = new Color(1f, 0.5f, 0.15f), Frost = new Color(0.5f, 0.85f, 1f),
                               Earth = new Color(0.85f, 0.62f, 0.3f), Wind = new Color(0.7f, 1f, 0.8f), Gold = new Color(1f, 0.85f, 0.4f),
@@ -164,6 +177,20 @@ namespace Anathema.Siege
                 $"You deal {P(SiegeBoonTuning.OathDealt)} more damage and take {P(SiegeBoonTuning.OathTaken)} more damage.", SiegeProfile.CursedVictory);
             Rare(KineticFlow, "LMB", Wind, "Kinetic Flow",
                 $"Every {Nth(SiegeBoonTuning.FlowEvery)} LMB reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.FlowSeconds)} s.", SiegeProfile.SoloVictory);
+
+            // On-kill payoffs belong to this mode only. In the arena the first kill usually decides the round.
+            Common(ShrineTribute, SiegeBoon.Kill, 2, Gold, "Shrine Tribute",
+                $"Every {Nth(SiegeBoonTuning.TributeEvery)} kill mends the shrine by {N(SiegeBoonTuning.TributeMend)}. Second stack: +{N(SiegeBoonTuning.TributeStack)}.");
+            Common(GrimHarvest, SiegeBoon.Kill, 2, Blood, "Grim Harvest",
+                $"Each kill restores {N(SiegeBoonTuning.HarvestHeal)} healable health. Second stack: +{N(SiegeBoonTuning.HarvestStack)}.");
+            Common(KillingSpree, SiegeBoon.Kill, 1, Fire, "Killing Spree",
+                $"Each kill increases your damage by {P(SiegeBoonTuning.SpreeBonus)}, up to {P(SiegeBoonTuning.SpreeBonus * SiegeBoonTuning.SpreeMost)}. The bonus ends {N(SiegeBoonTuning.SpreeSeconds)} s after your last kill.");
+            Common(Dread, SiegeBoon.Kill, 1, Storm, "Dread",
+                $"Once every {N(SiegeBoonTuning.DreadGap)} s, a kill makes enemies within {N(SiegeBoonTuning.DreadRadius)} m of it flee for {N(SiegeBoonTuning.DreadSeconds)} s. Bosses ignore it.");
+            Rare(VolatileRemains, SiegeBoon.Kill, Fire, "Volatile Remains",
+                $"Enemies you kill explode: {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m. Enemies killed by an explosion explode as well.");
+            Rare(Momentum, SiegeBoon.Kill, Wind, "Momentum",
+                $"Each kill reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.MomentumSeconds)} s.");
             return list.ToArray();
         }
 
@@ -219,7 +246,7 @@ namespace Anathema.Siege
         // A card for a key this champion has nothing on would be a wasted pick.
         static bool Usable(SiegeBoons owned, string slot)
         {
-            if (slot == SiegeBoon.Passive) return true;
+            if (slot == SiegeBoon.Passive || slot == SiegeBoon.Kill) return true;
             Ability[] abilities = owned.GetComponents<Ability>();
             if (abilities.Length == 0) return true;
             foreach (Ability a in abilities)
