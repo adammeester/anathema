@@ -452,6 +452,7 @@ namespace Anathema.EditorTools
                     Quaternion turn = LaneFacing(lane, s);
                     float width = i == 0 ? 1.8f : 1.25f;
                     float top = Headroom(at, width * 0.5f, i == 0 ? 3.6f : Between(2.4f, 3.4f));
+                    if (ByShop(at, 3f)) top -= 0.8f; // its flame would reach over the shop's floor
                     At(s).Block(wall, at + Vector3.up * (top * 0.5f - 0.5f), turn, new Vector3(width, top + 1f, width), 0.12f);
                     At(s).Block(wallDark, at + Vector3.up * (top + 0.08f), turn, new Vector3(width + 0.25f, 0.22f, width + 0.25f), 0.06f);
                     At(s).Block(trim, at + Vector3.up * (top + 0.22f), turn, new Vector3(width * 0.7f, 0.14f, width * 0.7f), 0.04f);

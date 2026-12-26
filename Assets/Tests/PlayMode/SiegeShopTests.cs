@@ -503,6 +503,7 @@ namespace Anathema.Tests
             for (float x = SiegeMap.ShopRoom.xMin + 0.8f; x < SiegeMap.ShopRoom.xMax - 0.5f; x += 1.4f)
                 foreach (float slant in new[] { -40f, 0f, 40f })
                 {
+                    if (slant > 0f && x > SiegeMap.ShopRoom.xMax - 4f) continue; // that way lies the door
                     Vector3 way = Quaternion.Euler(0f, slant, 0f) * Vector3.forward;
                     MoveTo(new Vector3(x, 0f, counter - 3f));
                     Walk(way, 1.5f);

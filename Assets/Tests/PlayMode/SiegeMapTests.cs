@@ -60,13 +60,14 @@ namespace Anathema.Tests
         // Anywhere on the shop's side of the plaza's edge.
         static bool InShop(Vector3 p) => p.x < -SiegeMap.PlazaRadius && p.z > SiegeMap.ShopRoom.yMin - 1f && p.z < SiegeMap.ShopRoom.yMax + 1f;
 
-        // Walks as an enemy does, and is kept on the floor as one is. Returns how far it was, or more than `most` if it got stuck.
+        // Walks as an enemy does, and is kept on the floor as one is. Returns how far it was until it touched
+        // whoever stands at the goal, or more than `most` if it got stuck.
         static float Walk(Vector3 from, Vector3 goal, float radius, float most, Action<Vector3> each = null)
         {
             const float Step = 0.25f;
             Vector3 at = from;
             float walked = 0f;
-            for (; Vector3.Distance(at, goal) > 0.8f + radius * 0.5f && walked <= most; walked += Step)
+            for (; Vector3.Distance(at, goal) > 0.6f + radius && walked <= most; walked += Step)
             {
                 at = SiegeMap.Keep(Vector3.MoveTowards(at, SiegeMap.Next(at, goal), Step), radius);
                 each?.Invoke(at);
@@ -116,19 +117,24 @@ namespace Anathema.Tests
         [Test]
         public void Next_LeadsInAndOutOfTheShop([Values(0.4f, 0.8f, 1.2f)] float radius)
         {
-            var inside = new List<Vector3>();
-            var outside = new List<Vector3>();
+            var spots = new List<Vector3>();
             for (float x = -29f; x <= -8f; x += 0.7f)
                 for (float z = -11f; z <= 14f; z += 0.7f)
-                    if (SiegeMap.Inside(new Vector3(x, 0f, z), radius)) (InShop(new Vector3(x, 0f, z)) ? inside : outside).Add(new Vector3(x, 0f, z));
-            Assert.Greater(inside.Count, 60);
-            for (int i = 0; i < inside.Count; i++)
-                for (int o = i % 7; o < outside.Count; o += 7)
-                    foreach ((Vector3 from, Vector3 goal) in new[] { (inside[i], outside[o]), (outside[o], inside[i]) })
-                    {
-                        float most = Vector3.Distance(from, goal) + 14f;
-                        Assert.LessOrEqual(Walk(from, goal, radius, most), most, $"from {from} to {goal}");
-                    }
+                    if (SiegeMap.Inside(new Vector3(x, 0f, z), 0.4f)) spots.Add(new Vector3(x, 0f, z));
+            var middle = new Vector3((SiegeMap.ShopRoom.xMax - SiegeMap.PlazaRadius) * 0.5f, 0f, SiegeMap.ShopDoor.center.y);
+            int walks = 0, n = 0;
+            foreach (Vector3 from in spots)
+                foreach (Vector3 goal in spots)
+                {
+                    bool insideOut = InShop(from) != InShop(goal), byTheDoor = Vector3.Distance(from, middle) < 5f && Vector3.Distance(goal, middle) < 5f;
+                    if (!SiegeMap.Inside(from, radius) || !insideOut && !byTheDoor || !byTheDoor && n++ % 11 != 0) continue;
+                    // Hardly a detour from the plaza; the lane next door has to be left by its mouth first.
+                    bool byLane = Mathf.Min(from.x, goal.x) < -16f && Mathf.Min(from.z, goal.z) < -2f;
+                    float most = byLane ? 42f : Vector3.Distance(from, middle) + Vector3.Distance(middle, goal) + 4f;
+                    Assert.LessOrEqual(Walk(from, goal, radius, most), most, $"from {from} to {goal}");
+                    walks++;
+                }
+            Assert.Greater(walks, 2000);
         }
 
         [Test]
@@ -621,12 +627,12 @@ namespace Anathema.Tests
                 {
                     Put(me, at);
                     Vector3 way = Quaternion.Euler(0f, turn, 0f) * away;
-                    float falling = 0f;
+                    float falling = 0f, near = body.radius * 0.7f - 0.1f; // round a doorpost it comes closer to the lines of both walls
                     for (int tick = 0; tick < 150; tick++)
                     {
                         MovementSim.Step(body, ref falling, new Vector2(way.x, way.z), MovementSim.Gather(me.gameObject, 5f, -20f));
                         Vector3 now = me.transform.position;
-                        Assert.IsTrue(SiegeMap.Inside(now, body.radius - 0.15f), $"from {at} through the wall to {now}");
+                        Assert.IsTrue(SiegeMap.Inside(now, near), $"from {at} through the wall to {now}");
                         Assert.Less(Mathf.Abs(now.y), 0.3f, $"no floor at {now}");
                     }
                 }

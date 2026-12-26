@@ -199,25 +199,28 @@ namespace Anathema.Siege
             route.Clear();
             if (here != there)
             {
-                if (here == InShop)
-                {
-                    route.Add(AtDoor(InnerDoor, from));
-                    route.Add(AtDoor(OuterDoor, from));
-                }
-                else if (here >= 0)
+                if (here >= 0 && here != InShop)
                 {
                     for (int joint = leg; joint > 0; joint--) route.Add(Pass(here, joint, from));
                     route.Add(Pass(here, 0, from));
                 }
-                if (there == InShop)
+                if (here == InShop || there == InShop)
                 {
-                    route.Add(AtDoor(OuterDoor, from));
-                    route.Add(AtDoor(InnerDoor, from));
+                    route.Add(AtDoor(from));
+                    route.Add(AtDoor(goal));
                 }
-                else if (there >= 0)
+                if (there >= 0 && there != InShop)
                     for (int joint = 0; joint <= goalLeg; joint++) route.Add(Pass(there, joint, from));
             }
-            else if (here >= 0 && here != InShop)
+            else if (here == InShop)
+            {
+                if (InDoorway(from) || InDoorway(goal))
+                {
+                    route.Add(AtDoor(from));
+                    route.Add(AtDoor(goal));
+                }
+            }
+            else if (here >= 0)
             {
                 for (int joint = leg; joint > goalLeg; joint--) route.Add(Pass(here, joint, from));
                 for (int joint = leg + 1; joint <= goalLeg; joint++) route.Add(Pass(here, joint, from));
@@ -235,7 +238,8 @@ namespace Anathema.Siege
         {
             lane = -1;
             leg = 0;
-            if (p.magnitude <= PlazaRadius) return;
+            if (InDoorway(p)) lane = InShop;
+            if (InDoorway(p) || p.magnitude <= PlazaRadius) return;
             float best = float.MinValue;
             for (int i = 0; i < lanes.Length; i++)
                 for (int j = 0; j < lanes[i].Path.Length - 1; j++)
@@ -246,32 +250,46 @@ namespace Anathema.Siege
                     lane = i;
                     leg = j;
                 }
-            if (Mathf.Max(RoomIn(ShopRoom, p), RoomIn(ShopDoor, p)) > best) lane = InShop;
+            if (RoomIn(ShopRoom, p) > best) lane = InShop;
         }
 
-        // The shop's doorway is square, and a wide body aimed past its corner would press against the wall beside it for ever.
-        // So a straight way through it only counts if it keeps clear of both posts, on either side of the wall.
-        static readonly float InnerDoor = ShopRoom.xMax - CornerRoom, OuterDoor = CornerRoom - Mathf.Sqrt(PlazaRadius * PlazaRadius - ShopDoor.yMax * ShopDoor.yMax);
+        // The shop's doorway is square and as deep as its wall. A wide body aimed past one of its four corners would press
+        // against the wall beside it for ever, so the way in and out follows a line through the middle of it, between these two
+        // ends, and is only left for a straight one that keeps clear of the corners. The outer end is far enough into the plaza
+        // to have a clear way from there to anywhere along its edge.
+        static readonly float InnerDoor = ShopRoom.xMax - CornerRoom, OuterDoor = PlazaEdge(ShopDoor.yMax) + 2.4f;
 
-        static readonly float[] shopWall = { ShopRoom.xMax, OuterDoor - CornerRoom }; // its two sides, where the doorway goes through
+        static readonly Vector3[] doorPosts =
+        {
+            new Vector3(ShopRoom.xMax, 0f, ShopDoor.yMin), new Vector3(ShopRoom.xMax, 0f, ShopDoor.yMax),
+            new Vector3(PlazaEdge(ShopDoor.yMin), 0f, ShopDoor.yMin), new Vector3(PlazaEdge(ShopDoor.yMax), 0f, ShopDoor.yMax),
+        };
 
+        static float PlazaEdge(float z) => -Mathf.Sqrt(PlazaRadius * PlazaRadius - z * z);
+
+        static bool InDoorway(Vector3 p) => p.x > ShopRoom.xMax && p.x < OuterDoor && p.z >= ShopDoor.yMin && p.z <= ShopDoor.yMax;
+
+        // Where somebody at `p` joins or leaves the line through the doorway.
+        static Vector3 AtDoor(Vector3 p)
+        {
+            float x = InDoorway(p) ? p.x : ShopRoom.Contains(new Vector2(p.x, p.z)) ? InnerDoor : OuterDoor;
+            return new Vector3(x, 0f, Mathf.Clamp(p.z, ShopDoor.yMin + CornerRoom, ShopDoor.yMax - CornerRoom));
+        }
+
+        // Nothing in between, and no doorpost to catch on. A post that either end stands next to only counts if the way
+        // leads closer to it still. Once a way is clear it stays so to its end, or a body would turn back and forth on it.
         static bool Clear(Vector3 from, Vector3 to)
         {
             if (!Open(from, to)) return false;
-            if (ByShop(from) == ByShop(to)) return true;
-            foreach (float wall in shopWall)
+            foreach (Vector3 post in doorPosts)
             {
-                if (from.x < wall == to.x < wall) continue;
-                float z = Mathf.Lerp(from.z, to.z, (wall - from.x) / (to.x - from.x));
-                if (z < ShopDoor.yMin + CornerRoom - 0.25f || z > ShopDoor.yMax - CornerRoom + 0.25f) return false;
+                Vector3 way = to - from;
+                float along = Mathf.Clamp01(Vector3.Dot(post - from, way) / Mathf.Max(way.sqrMagnitude, 0.0001f));
+                float beside = Mathf.Min(Vector3.Distance(from, post), Vector3.Distance(to, post)) - 0.1f;
+                if (Vector3.Distance(from + way * along, post) < Mathf.Min(CornerRoom - 0.25f, beside)) return false;
             }
             return true;
         }
-
-        static bool ByShop(Vector3 p) => p.x < OuterDoor - CornerRoom && p.z >= ShopRoom.yMin && p.z <= ShopRoom.yMax;
-
-        // The point of the doorway nearest to `from`, as Pass does it for a lane.
-        static Vector3 AtDoor(float x, Vector3 from) => new Vector3(x, 0f, Mathf.Clamp(from.z, ShopDoor.yMin + CornerRoom, ShopDoor.yMax - CornerRoom));
 
         // The point nearest to `from` on the line across a lane at one of its bends (0: at its mouth in the plaza). Enemies
         // keep to their own side of the lane that way, instead of all squeezing through its middle.
