@@ -42,7 +42,7 @@ namespace Anathema.Abilities.Psyker
 
         bool Stave => PsykerUpgrade.HoldsStave(gameObject);
 
-        protected override float WindupDuration => Stave ? staveWindup : 0.15f;
+        protected override float WindupDuration => (Stave ? staveWindup : 0.15f) / AttackSpeed;
         protected override Color WindupColor => boltColor;
 
         public override string DisplayName => Stave ? "Stave Sweep" : "Warp Bolt";
@@ -108,7 +108,7 @@ namespace Anathema.Abilities.Psyker
                 if (distance > staveRange + 0.4f) continue; // a little allowance for the target's body
                 if (distance > 0.05f && Vector3.Angle(dir, to) > staveArc * 0.5f) continue;
 
-                Hit swing = Hit.Direct(staveDamage * swingScale * ChargedScale(h));
+                Hit swing = Hit.Direct(staveDamage * swingScale * ChargedScale(h)).AsBasic();
                 if (finisher) swing = swing.WithKnockback(to, staveKnockback, staveKnockbackDuration);
                 Health struckTarget = h;
                 hits++;
@@ -160,7 +160,8 @@ namespace Anathema.Abilities.Psyker
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.35f, 0.3f);
-            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit, ChargedScale);
+            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit, ChargedScale)
+                .WithRiders(Hit.Direct(0f).AsBasic());
         }
 
         // Passive: Warp Bolts hit Charged enemies harder.

@@ -20,6 +20,17 @@ namespace Anathema.Combat
 
         // Health bars are split into chunks of this much health (display only).
         public const float ChunkSize = 10f;
+        // Beyond what a champion has in the arena (Siege heroes and enemies) the chunks grow, or the marks would fill the bar.
+        static readonly float[] chunkSizes = { ChunkSize, 25f, 50f, 100f, 250f };
+        const int MostChunks = 32;
+
+        public static float ChunkFor(float max)
+        {
+            foreach (float size in chunkSizes)
+                if (max <= size * MostChunks) return size;
+            return max / MostChunks;
+        }
+
         // Share of max health (bonus max health included) that can be healable at once, so tanky characters get a
         // proportionally larger pool: 175 hp -> 52, 260 hp -> 78. Large enough that a healer's burst can undo a few
         // seconds of one attacker's damage; anything beyond it is still lost for good. One value for every character
@@ -208,7 +219,8 @@ namespace Anathema.Combat
         // equipment). Authority only; null outside that mode. Receives the source, which may be null.
         public Func<GameObject, float> HealScale;
 
-        // How much each point of any shield on this character soaks up (Siege: shields keep pace with levels). Authority only.
+        // How much each point of any shield on this character soaks up, the Bullgryn's raised slabshield included (Siege:
+        // shields keep pace with levels). The same on every copy.
         public float ShieldScale { get; set; } = 1f;
 
         // Structures only (the charge orb): when above zero, every landed hit costs exactly this much, whoever lands it
@@ -326,7 +338,11 @@ namespace Anathema.Combat
         public bool TakeDamage(float amount, GameObject source, bool aoe = false, float pierce = 0f, float shieldBreak = 1f, bool dot = false)
         {
             if (IsDead || amount <= 0f || !IsAuthority) return false;
-            return ApplyDamageLocal(amount, source, aoe, pierce, shieldBreak, dot);
+            // Set off by a basic attack or not, this is damage of its own (see ResolvingBasic).
+            bool basicBefore = ResolvingBasic;
+            ResolvingBasic = false;
+            try { return ApplyDamageLocal(amount, source, aoe, pierce, shieldBreak, dot); }
+            finally { ResolvingBasic = basicBefore; }
         }
 
         // The way an attack hurts someone: damage and its status effects as one unit. `onResult` (optional) is told
@@ -589,18 +605,20 @@ namespace Anathema.Combat
 
         // Healing abilities: restores recoverable (white) health only. Returns how much was actually healed (0 when
         // the heal had to be sent to the server, which applies and credits it). `source` is the healer, for credit.
-        public float Heal(float amount, GameObject source = null)
+        // `share`: the amount is a share of maximum health, or of health already lost or damage already dealt. Whatever
+        // HealScale stands for has raised those numbers, so it leaves such a heal alone.
+        public float Heal(float amount, GameObject source = null, bool share = false)
         {
             if (IsDead || Structure || amount <= 0f) return 0f;
             if (!IsAuthority)
             {
-                net.SendHeal(amount, false, source);
+                net.SendHeal(amount, false, source, share);
                 return 0f;
             }
 
             // A healing cut (Balefire's burst) sours healing (orbs, below, are unaffected).
             amount *= HealingMultiplier;
-            if (HealScale != null) amount *= Mathf.Max(0f, HealScale(source));
+            if (HealScale != null && !share) amount *= Mathf.Max(0f, HealScale(source));
             float healed = Mathf.Min(amount, Recoverable);
             Current += healed;
             Recoverable -= healed;

@@ -50,6 +50,9 @@ namespace Anathema.Abilities.Hospitaller
         static readonly Color AllyColor = new Color(1f, 0.9f, 0.5f, 0.9f);
         static readonly Color PenanceColor = new Color(0.75f, 0.08f, 0.1f, 0.95f);
 
+        // Attack speed makes the beam burn an enemy more often. The two charges and how long a beam holds stay as they are.
+        float TickEvery => tickInterval / AttackSpeed;
+
         class Link
         {
             public Health Target;
@@ -324,7 +327,7 @@ namespace Anathema.Abilities.Hospitaller
                 Penance = penance,
                 Until = Time.time + (penance && Has(HospitallerUpgrade.Judgement) ? HospitallerUpgrade.JudgementDuration : duration),
                 TakenAtStart = target.RoundDamageTaken,
-                NextTick = Time.time + tickInterval,
+                NextTick = Time.time + TickEvery,
                 DamageSeen = target.RoundDamageTaken,
                 BeamMaterial = VisualUtil.UnlitMaterial(ally ? AllyColor : penance ? PenanceColor : EnemyColor, 3002),
                 GlowMaterial = VisualUtil.UnlitMaterial(ally ? new Color(1f, 0.92f, 0.55f, 0.35f)
@@ -376,7 +379,7 @@ namespace Anathema.Abilities.Hospitaller
                     if (burn >= 1f)
                     {
                         HospitallerFx.Burst(l.Target.transform.position, 1.4f, PenanceColor, 0.4f, 1f);
-                        l.Target.Strike(Hit.Direct(burn), gameObject, landed => { if (landed) HitMarkerSound.Play(); });
+                        l.Target.Strike(Hit.Direct(burn).AsBasic(), gameObject, landed => { if (landed) HitMarkerSound.Play(); });
                     }
                 }
             }
@@ -452,7 +455,7 @@ namespace Anathema.Abilities.Hospitaller
             }
 
             if (Time.time < l.NextTick) return;
-            l.NextTick += tickInterval;
+            l.NextTick += TickEvery;
 
             float damage = tickDamage;
             Faith faith = Faith.For(gameObject);
@@ -461,7 +464,7 @@ namespace Anathema.Abilities.Hospitaller
                 damage *= HospitallerUpgrade.SearingLightScale;
             damage = BlessedSuffering.Scale(Health, damage);
 
-            l.Target.Strike(Hit.Direct(damage), gameObject, landed =>
+            l.Target.Strike(Hit.Direct(damage).AsBasic(), gameObject, landed =>
             {
                 if (!landed) return;
                 HitMarkerSound.Play();

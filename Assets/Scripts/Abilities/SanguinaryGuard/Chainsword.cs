@@ -82,7 +82,6 @@ namespace Anathema.Abilities.SanguinaryGuard
         public override string DisplayName => Weapon == GuardWeapon.EncarmineAxe ? "Encarmine Axe" : Weapon == GuardWeapon.GlaiveEncarmine ? "Glaive Encarmine" : "Power Sword";
         public override string KeyLabel => "LMB";
         public override bool ShowsEmpowered => vitae != null && (vitae.Full || Ascended);
-        protected override bool ScalesWithAttackSpeed => true;
 
         bool Ascended => wings != null && wings.Ascended;
 
@@ -149,6 +148,10 @@ namespace Anathema.Abilities.SanguinaryGuard
             curWindup = arc ? (justLanded ? landingArcWindup : arcWindup) : windupDuration;
             curSwing = arc ? arcSpinDuration + (Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.CrescentGap : 0f) : swingDuration;
             curRecover = arc ? arcRecover : recoverDuration;
+            // Red Thirst only shortens the cooldown; a Siege run's attack speed quickens the swing as well.
+            curWindup /= RunAttackSpeed;
+            curSwing /= RunAttackSpeed;
+            curRecover /= RunAttackSpeed;
             strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + curSwing;
             recoverEnd = swingEnd + curRecover;
@@ -228,7 +231,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             float dealt = SwingDamage;
             foreach (Health enemy in Mandrake.MandrakeKit.EnemiesInCone(Health, transform.position, dir, SwingRange, SwingDegrees).ToArray())
             {
-                enemy.Strike(Hit.Direct(dealt), gameObject, landed =>
+                enemy.Strike(Hit.Direct(dealt).AsBasic(), gameObject, landed =>
                 {
                     if (!landed || this == null) return;
                     if (energy != null) energy.Gain(energyPerHit);
@@ -337,7 +340,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             bool dancingBlade = dancing != null && GuardUpgrade.Has(gameObject, GuardUpgrade.DancingBlade);
             foreach (Health enemy in targets.ToArray())
             {
-                Hit hit = Hit.Direct(dealt).WithSlow(arcSlowDuration, slow);
+                Hit hit = Hit.Direct(dealt).AsBasic().WithSlow(arcSlowDuration, slow);
                 enemy.Strike(hit, gameObject, landed =>
                 {
                     if (!landed || this == null) return;
@@ -358,7 +361,7 @@ namespace Anathema.Abilities.SanguinaryGuard
                         if (first && vitae != null)
                         {
                             float back = vitae.TakePaidSinceArc() * arcBloodReturn;
-                            if (back > 0f) SanguinaryKit.Heal(gameObject, Health, back, feedsVitae: false);
+                            if (back > 0f) SanguinaryKit.Heal(gameObject, Health, back, feedsVitae: false, share: true);
                         }
                         MeleeSound.Impact(hits, at: transform.position);
                     }

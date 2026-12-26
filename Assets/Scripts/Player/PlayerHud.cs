@@ -9,7 +9,7 @@ namespace Anathema.Player
     // Bottom-centre HUD drawn with OnGUI. Health on the left, ability bar (cooldowns) centred, energy on the right.
     // Everything is laid out for a 1080p screen and scaled by screen height.
     [RequireComponent(typeof(Health))]
-    public class PlayerHud : MonoBehaviour
+    public partial class PlayerHud : MonoBehaviour
     {
         // Layout, in 1080p pixels.
         const float SlotSize = 92f;
@@ -22,7 +22,6 @@ namespace Anathema.Player
         const float BottomMargin = 30f;
         const float Frame = 4f;
         const float TooltipScale = 1.2f; // the Alt-hover ability tooltip, relative to the rest of the HUD
-        const float HealthSegmentSize = Health.ChunkSize; // health per chunk on the health bar
 
         static readonly Color Gold = new Color(0.86f, 0.70f, 0.30f);
         static readonly Color DarkGold = new Color(0.45f, 0.34f, 0.12f);
@@ -80,14 +79,14 @@ namespace Anathema.Player
             int ults = System.Array.FindAll(abilities, a => a.IsUltimate).Length;
             float abilityWidth = count > 0 ? count * slot + (count - 1) * gap + ults * 2f * ultGap : 0f;
             float centerX = Screen.width * 0.5f;
-            float bottom = Screen.height - BottomMargin * scale;
+            float bottom = Screen.height - BottomMargin * scale - SiegeLift();
             float barW = BarWidth * scale, barH = BarHeight * scale, barGap = BarGap * scale;
             float barY = bottom - barH - Frame * scale; // bars sit on the slots' baseline
 
             DrawBar(new Rect(centerX - abilityWidth * 0.5f - barGap - barW, barY, barW, barH),
                 health.Normalized, HealthColor,
                 $"{Mathf.FloorToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}", true,
-                health.Max, HealthSegmentSize, health.RecoverableNormalized);
+                health.Max, Health.ChunkFor(health.Max), health.RecoverableNormalized);
 
             if (energy != null)
             {
@@ -119,6 +118,7 @@ namespace Anathema.Player
 
             DrawPassives(centerX, slotY, abilityWidth);
             DrawPassiveStacks(centerX, slotY);
+            DrawXpBar(centerX, abilityWidth);
             DrawAllies();
             if (hovered != null) DrawAbilityTooltip(hovered, hoveredSlot);
         }
@@ -290,7 +290,12 @@ namespace Anathema.Player
                 string key = CharacterKey(p.gameObject);
                 bool dead = p.Health.IsDead || p.Health.Current <= 0f;
                 if (ally)
+                {
+                    float top = y;
                     DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, owned, dead, false);
+                    // Siege: their level, on the portrait's upper left corner.
+                    if (p.TryGetComponent(out Siege.SiegeHero hero)) DrawKeyPlate(new Vector2(30f * scale, top + 4f * scale), hero.Level.ToString(), !dead);
+                }
                 else
                     DrawAllyFrame(ref enemyY, name, key, p.Health.Current, p.Health.Max, 0f, 0f, owned, dead, true);
             }

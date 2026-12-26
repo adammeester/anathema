@@ -119,6 +119,12 @@ namespace Anathema.Abilities
         protected float CooldownFactor => CooldownScale * RunCooldownScale;
         float EffectiveCooldown => cooldown * CooldownFactor;
 
+        // How much faster this basic attack goes: its cooldown, wind-up and swing are all divided by it. 1 for everything else.
+        protected float AttackSpeed => ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
+        // The part of AttackSpeed that comes from a Siege run (levels and equipment); 1 in the arena. For what the arena's
+        // own bonuses leave alone: the Sanguinary Guard's swing timings, and the HUD's cooldown sweep.
+        public float RunAttackSpeed { get; set; } = 1f;
+
         // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
         // counts. Raised on the owner and on every replica (the server's copy included). Receives (ability, EX version).
         public static event System.Action<Ability, bool> Used;
@@ -140,7 +146,7 @@ namespace Anathema.Abilities
         // pip per charge along the top of the slot when ChargeCapacity > 1.
         public virtual int ChargeCapacity => 1;
         public virtual int ChargesReady => 0;
-        public virtual float CooldownNormalized => EffectiveCooldown > 0f ? Mathf.Clamp01(CooldownRemaining / EffectiveCooldown) : 0f;
+        public virtual float CooldownNormalized => EffectiveCooldown > 0f ? Mathf.Clamp01(CooldownRemaining * RunAttackSpeed / EffectiveCooldown) : 0f;
 
         protected virtual void Awake()
         {
@@ -413,8 +419,7 @@ namespace Anathema.Abilities
             if (ExBlocked) return;
 
             // Wind-up abilities hold the cooldown back until their effect lands (they call StartCooldown()).
-            float cooldownScale = ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
-            nextUseTime = CooldownStartsOnStrike ? float.PositiveInfinity : Time.time + EffectiveCooldown / cooldownScale;
+            nextUseTime = CooldownStartsOnStrike ? float.PositiveInfinity : Time.time + EffectiveCooldown / AttackSpeed;
             ExActivation = false;
             // Pinned to a sliding casket: a movement ability breaks free before it runs (the server is told first, so
             // the escape reaches it ahead of this ability's cue).
@@ -433,8 +438,10 @@ namespace Anathema.Abilities
             TickWindup();
         }
 
-        // True for basic attacks: their cooldown (and swing timings) speed up with attack speed bonuses such as Enraged.
-        protected virtual bool ScalesWithAttackSpeed => false;
+        // True for basic attacks: their cooldown speeds up with attack speed bonuses such as Enraged. The wind-up and swing
+        // are the ability's own to divide by AttackSpeed. In the arena only the Berserker, the Sanguinary Guard and the Ork
+        // Nob ever have such a bonus; in Siege everyone does.
+        protected virtual bool ScalesWithAttackSpeed => KeyLabel == "LMB";
 
         // True for abilities with a wind-up: the cooldown only begins when the ability calls StartCooldown().
         protected virtual bool CooldownStartsOnStrike => false;
@@ -467,7 +474,7 @@ namespace Anathema.Abilities
 
         protected void StartCooldown()
         {
-            nextUseTime = Time.time + EffectiveCooldown;
+            nextUseTime = Time.time + EffectiveCooldown / AttackSpeed;
         }
 
         // Puts the cooldown back to `seconds` from now, e.g. when a use that bypassed it (an add-on to something already

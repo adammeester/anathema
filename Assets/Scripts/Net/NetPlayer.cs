@@ -948,14 +948,14 @@ namespace Anathema.Net
 
         // --- Healing (any machine -> server) ------------------------------------------------------------------------
 
-        public void SendHeal(float amount, bool permanent, GameObject source)
+        public void SendHeal(float amount, bool permanent, GameObject source, bool share = false)
         {
             NetworkObjectReference reference = Reference(source, out bool hasSource);
-            HealServerRpc(amount, permanent, reference, hasSource);
+            HealServerRpc(amount, permanent, share, reference, hasSource);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        void HealServerRpc(float amount, bool permanent, NetworkObjectReference source, bool hasSource, RpcParams rpcParams = default)
+        void HealServerRpc(float amount, bool permanent, bool share, NetworkObjectReference source, bool hasSource, RpcParams rpcParams = default)
         {
             ulong sender = rpcParams.Receive.SenderClientId;
             GameObject healer = Resolve(source, hasSource);
@@ -966,7 +966,7 @@ namespace Anathema.Net
             if (!(self || ally) || amount <= 0f || amount > MaxHeal || health.IsDead) return;
 
             if (permanent) health.HealPermanent(amount, healer);
-            else health.Heal(amount, healer);
+            else health.Heal(amount, healer, share);
         }
 
         // Owner: this character pays `amount` of its own health for an ability (Health.Sacrifice). Only the owner may

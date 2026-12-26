@@ -101,7 +101,7 @@ namespace Anathema.Abilities.SkitariiRanger
         void FireRound()
         {
             roundsLeft--;
-            nextRoundTime = Time.time + burstInterval;
+            nextRoundTime = Time.time + burstInterval / AttackSpeed;
 
             // Read the aim fresh for every round, so sweeping the mouse mid-burst steers the later rounds.
             // (On replicas, MouseAim tracks the owner's synced aim point.)
@@ -145,7 +145,8 @@ namespace Anathema.Abilities.SkitariiRanger
             if (arc) go.name = "Arc Round";
             BurstTally tally = burstTally;
             go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir,
-                arc ? (System.Action<Health>)(target => OnArcHit(target, tally)) : target => OnHit(target, tally));
+                arc ? (System.Action<Health>)(target => OnArcHit(target, tally)) : target => OnHit(target, tally))
+                .WithRiders(Hit.Direct(0f).AsBasic());
         }
 
         void OnHit(Health target, BurstTally tally)
@@ -177,7 +178,7 @@ namespace Anathema.Abilities.SkitariiRanger
             if (best == null) return;
 
             RangerFx.Tracer(from + Vector3.up * 1.2f, best.transform.position + Vector3.up * 1.2f, 0.12f, RangerFx.Cyan, 0.2f);
-            best.Strike(Hit.Direct(damage * arcDamageFraction), gameObject, landed =>
+            best.Strike(Hit.Direct(damage * arcDamageFraction).AsBasic(), gameObject, landed =>
             {
                 if (!landed) return;
                 HitMarkerSound.Play();

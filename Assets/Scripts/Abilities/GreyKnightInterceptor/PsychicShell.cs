@@ -26,6 +26,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         float remaining;
         bool deals;
         bool fire;
+        bool basic; // fired by the left mouse button, not as the Overcharged Round
         float groundY;
         Action<int> onHits;
         float damageScale = 1f, radiusScale = 1f, panicSeconds;
@@ -35,7 +36,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         Material coreMaterial, glowMaterial;
 
         // `fire`: the Purifier Order. The blast ignites what it hits and leaves burning ground.
-        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f)
+        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, bool basic = false)
         {
             var go = new GameObject("Psychic Shell");
             go.transform.position = origin;
@@ -51,6 +52,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             shell.damageScale = damageScale;
             shell.radiusScale = radiusScale;
             shell.panicSeconds = panicSeconds;
+            shell.basic = basic;
             shell.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner);
             shell.Build();
         }
@@ -152,6 +154,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                     struck.Add(target);
                     float falloff = Mathf.Lerp(1f, MinFalloff, distance / BlastSize);
                     Hit blast = GreyKnightUpgrade.Ignited(owner, Hit.Direct(Damage * damageScale * falloff).AsAoe());
+                    if (basic) blast = blast.AsBasic();
                     if (panicSeconds > 0f) blast = blast.WithPanic(panicSeconds);
                     hits++; // counted when sent, for the impact sound
                     Action<int> reportLanded = onHits;

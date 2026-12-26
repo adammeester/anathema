@@ -68,7 +68,6 @@ namespace Anathema.Abilities.OrkNob
 
         public override string DisplayName => "Big Choppa";
         public override string KeyLabel => "LMB";
-        protected override bool ScalesWithAttackSpeed => true;
 
         // The next swing is the charged Krump.
         public bool Charged => IsReplica ? replicaCharged : charge >= 1f;
@@ -149,7 +148,7 @@ namespace Anathema.Abilities.OrkNob
             krump = ExActivation;
             if (!krump) backhand = !backhand;
 
-            speed = Enraged.AttackSpeedMultiplier(gameObject);
+            speed = AttackSpeed;
             curWindup = (krump ? krumpWindup : windupDuration) / speed;
             strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + swingDuration / speed;
@@ -186,7 +185,7 @@ namespace Anathema.Abilities.OrkNob
             foreach (Health enemy in NobKit.EnemiesInCone(Health, transform.position, dir, reach, arc).ToArray())
             {
                 bool marked = !enemy.Structure && Krumped.IsMarked(enemy.gameObject, gameObject);
-                Hit hit = Hit.Direct(marked ? dealt + krumpedBonusDamage : dealt);
+                Hit hit = Hit.Direct(marked ? dealt + krumpedBonusDamage : dealt).AsBasic();
                 if (charged) hit = hit.WithSilence(krumpSilence);
                 bool marks = charged && !enemy.Structure;
                 float heal = marked ? krumpedHeal : 0f;

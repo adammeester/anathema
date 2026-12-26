@@ -202,7 +202,7 @@ namespace Anathema.Abilities.Bullgryn
             for (int i = 0; i < slots.Length; i++)
                 if (Time.time >= slots[i]) { spentSlot = i; break; }
             if (spentSlot < 0) return false;
-            slots[spentSlot] = Time.time + rationCooldown;
+            slots[spentSlot] = Time.time + rationCooldown * RunCooldownScale;
             return true;
         }
 
@@ -217,7 +217,7 @@ namespace Anathema.Abilities.Bullgryn
             eatPoseUntil = Time.time + eatDuration;
             Sfx.PlayAt(Sfx.MeleeImpact, transform.position, 0.25f, 0.55f, 0.65f, 0.3f); // tearing into the ration
             // The heal is sent once, by the owner (it goes to the server when that is not this machine).
-            if (!IsReplica) Health.Heal(Health.Max * healFraction, gameObject);
+            if (!IsReplica) Health.Heal(Health.Max * healFraction, gameObject, share: true);
             Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.4f, 2.2f, 0.45f, BullgrynKit.Ration, 0.2f);
             Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 0.8f, 0.9f);
         }
@@ -313,7 +313,7 @@ namespace Anathema.Abilities.Bullgryn
 
         void ResolveGuardBreakOnAuthority(float blocked)
         {
-            bool breaks = stamina - blocked <= 0f;
+            bool breaks = stamina - blocked / Health.ShieldScale <= 0f;
             Blocked(blocked, breaks);
             if (breaks && guardBreakStagger > 0f) Stunned.Apply(gameObject, guardBreakStagger); // held by the server, forwarded to the owner
             if (Health.Net != null && Health.Net.IsSpawned) Health.Net.ServerShieldBlocked(blocked, breaks);
@@ -329,7 +329,7 @@ namespace Anathema.Abilities.Bullgryn
         {
             if (amount > 0f)
             {
-                stamina = Mathf.Max(0f, stamina - amount);
+                stamina = Mathf.Max(0f, stamina - amount / Health.ShieldScale);
                 if (grit != null) grit.AddBlocked(amount);
                 if (!IsReplica && energy != null) energy.Gain(amount * energyPerBlockedDamage);
                 arc.Flash();

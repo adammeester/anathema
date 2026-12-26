@@ -784,6 +784,7 @@ namespace Anathema.Tests
         {
             yield return StartSoloRun();
             SiegeGame run = SiegeGame.Current;
+            Object.DestroyImmediate(me.GetComponent<SiegeHero>()); // the kills would raise a level, and with it what is mended
             run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShrineTribute);
             float shrine = run.Shrine.Max * 0.5f;
             run.Shrine.Set(shrine);

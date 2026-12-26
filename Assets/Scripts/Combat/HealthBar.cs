@@ -20,7 +20,6 @@ namespace Anathema.Combat
 
         const float BorderSize = 0.03f;
         const float DividerSize = 0.02f;
-        const float SegmentSize = Health.ChunkSize; // health per chunk
         readonly System.Collections.Generic.List<Transform> dividers = new System.Collections.Generic.List<Transform>();
         float builtMax = -1f;
 
@@ -57,14 +56,14 @@ namespace Anathema.Combat
             e.localPosition = new Vector3(x, y, 0f);
         }
 
-        // Black dividers splitting the bar into chunks of `SegmentSize` health. Rebuilt if max health changes.
+        // Black dividers splitting the bar into chunks of health (Health.ChunkFor). Rebuilt if max health changes.
         void BuildDividers()
         {
             builtMax = health.Max;
             foreach (Transform d in dividers) if (d != null) Destroy(d.gameObject);
             dividers.Clear();
 
-            int segments = Mathf.Max(1, Mathf.RoundToInt(health.Max / SegmentSize));
+            int segments = Mathf.Max(1, Mathf.RoundToInt(health.Max / Health.ChunkFor(health.Max)));
             for (int i = 1; i < segments; i++)
             {
                 Transform d = CreateQuad("Divider", Color.black, 3003, -0.015f, DividerSize, thickness);

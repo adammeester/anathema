@@ -10,12 +10,17 @@ namespace Anathema.Siege
     // One player's growth during a run: experience, level, gold and equipment, and what they add up to. On that player's
     // object on every machine. The server's copy decides (Award, TrySpend) and sends the result with Changed(); the others
     // are told (Receive). Every copy works the bonuses out for itself from the same few numbers:
-    //   - The server's copy: damage dealt and taken, healing, shields.
+    //   - The server's copy: damage dealt and taken, healing.
     //   - The owner's copy: cooldowns.
-    //   - Every copy: maximum health, attack speed (swing timings are replayed) and movement speed (predicted).
+    //   - Every copy: maximum health, shields (a raised slabshield's stamina is tracked everywhere), attack speed (swing
+    //     timings are replayed) and movement speed (predicted).
     public class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
     {
         public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f;
+
+        // A crowd can fall within a few frames, so awards go out gathered, at most this often. The server's own numbers
+        // never wait. The repeat mends a message that arrived before this component existed on the other machine.
+        const float SendEvery = 0.25f, RepeatEvery = 4f;
 
         public int Xp { get; private set; }     // in total, over the whole run
         public int Gold { get; private set; }
@@ -31,11 +36,15 @@ namespace Anathema.Siege
         Health health;
         NetPlayer player;
         SiegeTrinkets trinkets;
+        float goldRest, xpRest; // server: parts of a point earned but not yet paid out
+        bool unsent;            // server: an award the other machines haven't been told of
+        float lastSent;
 
         void Awake()
         {
             health = GetComponent<Health>();
             player = GetComponent<NetPlayer>();
+            health.HealScale = HealReceivedScale;
             trinkets = gameObject.AddComponent<SiegeTrinkets>();
             Refresh();
         }
@@ -43,25 +52,43 @@ namespace Anathema.Siege
         void OnDestroy()
         {
             if (trinkets != null) Destroy(trinkets);
-            if (health != null) health.SetRunMaxHealth(0f);
-            foreach (Ability a in GetComponents<Ability>()) a.RunCooldownScale = 1f;
+            if (health != null)
+            {
+                health.SetRunMaxHealth(0f);
+                health.ShieldScale = 1f;
+                health.HealScale = null;
+            }
+            foreach (Ability a in GetComponents<Ability>()) a.RunCooldownScale = a.RunAttackSpeed = 1f;
+        }
+
+        void Update()
+        {
+            if (health.IsAuthority && Time.time >= lastSent + (unsent ? SendEvery : RepeatEvery)) Send();
         }
 
         public static SiegeHero Of(GameObject go) => go != null && go.TryGetComponent(out SiegeHero hero) ? hero : null;
 
         // --- Gaining and spending (server) ------------------------------------------------------------------------------
 
-        public void Award(int gold, int xp)
+        // Only whole points are paid out; the rest is kept for the next award, so a small share is never rounded away.
+        public void Award(float gold, float xp)
         {
-            if (gold <= 0 && xp <= 0) return;
-            Set(Xp + xp, Gold + gold);
-            Send();
+            const float Hair = 0.001f; // ten awards of 0.1 are a whole point, whatever the sum says
+            goldRest += Mathf.Max(0f, gold);
+            xpRest += Mathf.Max(0f, xp);
+            int wholeGold = Mathf.FloorToInt(goldRest + Hair), wholeXp = Mathf.FloorToInt(xpRest + Hair);
+            if (wholeGold == 0 && wholeXp == 0) return;
+            goldRest -= wholeGold;
+            xpRest -= wholeXp;
+            unsent = true;
+            Set(Xp + wholeXp, Gold + wholeGold);
         }
 
         // Takes the price if it can be paid. The caller changes the equipment and then calls Changed().
         public bool TrySpend(int gold)
         {
             if (gold < 0 || gold > Gold) return false;
+            if (unsent) Send(); // or the other machines would see the award and the price as one, smaller gain
             Gold -= gold;
             return true;
         }
@@ -73,12 +100,18 @@ namespace Anathema.Siege
             Send();
         }
 
-        void Send() => NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray());
+        void Send()
+        {
+            unsent = false;
+            lastSent = Time.time;
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray());
+        }
 
         // Other machines: the server's numbers.
         public void Receive(int xp, int gold, int[] items)
         {
             Items.Set(items);
+            Refresh();
             Set(xp, gold);
         }
 
@@ -88,9 +121,24 @@ namespace Anathema.Siege
             Xp = xp;
             Gold = gold;
             Level = SiegeLevels.LevelOf(xp);
-            Refresh();
+            if (Level != before) Refresh();
             if (moreXp > 0) Gained?.Invoke(this, Mathf.Max(0, moreGold), moreXp);
-            if (Level > before) LevelledUp?.Invoke(this, Level);
+            if (Level <= before) return;
+            ShowLevelUp();
+            LevelledUp?.Invoke(this, Level);
+        }
+
+        // On every machine, since each of them sees the level change: a pillar of light on the hero, whoever is looking.
+        static readonly Color LevelTint = new Color(1f, 0.82f, 0.35f);
+
+        void ShowLevelUp()
+        {
+            Vector3 at = transform.position;
+            SiegeFx.Play(SiegeFxKind.Beam, LevelTint, at + Vector3.up * 7f, 0.9f, 0.7f, at);
+            SiegeFx.Play(SiegeFxKind.Burst, LevelTint, at, 3f, 0.7f, default);
+            SiegeFx.Play(SiegeFxKind.Ring, Color.white, at, 1.8f, 0.45f, default);
+            Sfx.PlayAt(Sfx.MagicAttack2, at, 0.6f, 1.25f, 1.3f);
+            Sfx.PlayAt(Sfx.CounterHit, at, 0.35f, 1.35f, 1.4f);
         }
 
         // --- What it adds up to -----------------------------------------------------------------------------------------
@@ -100,10 +148,15 @@ namespace Anathema.Siege
         {
             Stats = SiegeLevels.Stats(Level) + Items.Total;
             health.SetRunMaxHealth(Stats.Health);
+            health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
             float cut = 1f - Mathf.Min(MaxCooldownReduction, Stats.CooldownReduction);
             foreach (Ability a in GetComponents<Ability>())
-                a.RunCooldownScale = (SiegeBoons.SlotOf(a) == "LMB" ? 1f : cut) * (boons != null ? boons.CooldownScale(a) : 1f);
+            {
+                bool basic = SiegeBoons.SlotOf(a) == "LMB";
+                a.RunCooldownScale = (basic ? 1f : cut) * (boons != null ? boons.CooldownScale(a) : 1f);
+                a.RunAttackSpeed = basic ? AttackSpeedMultiplier : 1f;
+            }
         }
 
         public float AttackSpeedMultiplier => 1f + Stats.AttackSpeed;
@@ -114,6 +167,17 @@ namespace Anathema.Siege
         {
             float scale = 1f - Mathf.Min(MaxArmour, Stats.Armour);
             return TryGetComponent(out SiegeBoons boons) ? scale * boons.TakenScale(source) : scale;
+        }
+
+        // Server: what a heal on this player is worth: as much as its healer's levels and equipment make of it. A heal
+        // nobody is named for is the player's own.
+        float HealReceivedScale(GameObject source) => Of(source) != null ? HealingScale(source) : HealingScale(gameObject);
+
+        // How much more `healer` restores with everything that isn't a share of something (see Health.Heal).
+        public static float HealingScale(GameObject healer)
+        {
+            SiegeHero hero = Of(healer);
+            return hero != null ? 1f + hero.Stats.AbilityDamage : 1f;
         }
 
         // Server: how much harder `source` hits `victim`, which is being hit right now.
