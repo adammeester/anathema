@@ -61,10 +61,12 @@ namespace Anathema.Siege
     }
 
     // The special effects of worn items, beside SiegeHero on every machine. Plain bonuses are SiegeStats and need nothing here.
-    // The work is split as in SiegeBoons: the server's copy deals damage, heals and pays gold; the owner's copy shortens
+    // The work is split as in SiegeBoons: the server's copy deals damage and heals; the owner's copy shortens
     // cooldowns; every copy counts uses and moves faster, which the owner's prediction and the server must agree on.
     //
-    // Nothing here can run away. Trinkets answer uses, kills, gold and basic hits, their own damage is never a basic hit, and
+    // The Lucky Coin is paid out where the gold is (SiegeHero.Award).
+    //
+    // Nothing here can run away. Trinkets answer uses, kills and basic hits, their own damage is never a basic hit, and
     // an enemy dies once. An upgrade that waits for any hit (Arc Lightning) may answer a trinket's, at most once per cooldown.
     public class SiegeTrinkets : MonoBehaviour, IMoveSpeedModifier
     {
@@ -78,7 +80,7 @@ namespace Anathema.Siege
         readonly List<Action> pending = new List<Action>(); // for the next Update: see OnDamageResolved
 
         int attacks, uses;
-        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil, coinOwed;
+        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil;
 
         static bool Authority => !NetGame.Online || NetGame.IsHost;
 
@@ -92,7 +94,6 @@ namespace Anathema.Siege
             if (TryGetComponent(out boons)) boons.Kill += OnKill;
             Ability.Used += OnUsed;
             Health.DamageResolved += OnDamageResolved;
-            SiegeHero.Gained += OnGained;
         }
 
         void OnDestroy()
@@ -100,7 +101,6 @@ namespace Anathema.Siege
             if (boons != null) boons.Kill -= OnKill;
             Ability.Used -= OnUsed;
             Health.DamageResolved -= OnDamageResolved;
-            SiegeHero.Gained -= OnGained;
         }
 
         public float MoveSpeedMultiplier => Time.time < quickUntil ? 1f + T.AnkletBonus : 1f;
@@ -195,18 +195,6 @@ namespace Anathema.Siege
             if (!Authority || health.IsDead || !Wears(SiegeItemCatalog.BoneCharm)) return;
             Fx(SiegeFxKind.Beam, Bone, at + Vector3.up, 0.15f, 0.25f, transform.position + Vector3.up);
             Barrier.Grant(gameObject, T.CharmBarrier, T.CharmSeconds, T.CharmCap, gameObject);
-        }
-
-        // Only what an enemy pays (which always comes with experience) counts, never the shop's refunds or this bonus itself.
-        // Fractions are kept: a swarmer's share is less than a coin.
-        void OnGained(SiegeHero who, int gold, int xp)
-        {
-            if (who != hero || !Authority || gold <= 0 || xp <= 0 || !Wears(SiegeItemCatalog.LuckyCoin)) return;
-            coinOwed += gold * T.CoinShare;
-            int whole = Mathf.FloorToInt(coinOwed + 0.001f);
-            if (whole <= 0) return;
-            coinOwed -= whole;
-            hero.Award(whole, 0);
         }
 
         // --- Over time ----------------------------------------------------------------------------------------------------

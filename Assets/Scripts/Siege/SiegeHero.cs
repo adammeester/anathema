@@ -74,6 +74,7 @@ namespace Anathema.Siege
         public void Award(float gold, float xp)
         {
             const float Hair = 0.001f; // ten awards of 0.1 are a whole point, whatever the sum says
+            if (xp > 0f && Items.Wears(SiegeItemCatalog.LuckyCoin)) gold *= 1f + SiegeTrinketTuning.CoinShare; // enemies always pay both
             goldRest += Mathf.Max(0f, gold);
             xpRest += Mathf.Max(0f, xp);
             int wholeGold = Mathf.FloorToInt(goldRest + Hair), wholeXp = Mathf.FloorToInt(xpRest + Hair);
@@ -83,6 +84,13 @@ namespace Anathema.Siege
             xpRest -= wholeXp;
             unsent = true;
             Set(Xp + wholeXp, Gold + wholeGold);
+        }
+
+        // Gold for something sold. The caller changes the equipment and then calls Changed().
+        public void Refund(int gold)
+        {
+            if (unsent) Send(); // or the other machines would take it for part of an award
+            Gold += Mathf.Max(0, gold);
         }
 
         // Takes the price if it can be paid. The caller changes the equipment and then calls Changed().

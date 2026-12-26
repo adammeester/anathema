@@ -71,7 +71,7 @@ namespace Anathema.Siege
         {
             if (Check(hero, item, Reach + Grace, out SiegeDeal deal) != SiegeRefusal.None) return;
             if (deal.Cost >= 0) hero.TrySpend(deal.Cost);
-            else hero.Award(-deal.Cost, 0);
+            else hero.Refund(-deal.Cost);
             hero.Items.Put(deal.Place, item);
             hero.Changed();
         }
@@ -82,7 +82,7 @@ namespace Anathema.Siege
             SiegeItem item = hero.Items.At(place);
             if (item == null || !hero.TryGetComponent(out Health health) || health.IsDead || !Within(hero.transform.position, Reach + Grace)) return;
             hero.Items.Put(place, SiegeItemCatalog.None);
-            hero.Award(item.SellValue, 0);
+            hero.Refund(item.SellValue);
             hero.Changed();
         }
     }
