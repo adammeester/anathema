@@ -10,18 +10,20 @@ using UnityEngine.SceneManagement;
 
 namespace Anathema.EditorTools
 {
-    // Builds Siege's own map: a ruined causeway city over a chasm. A round plaza for the shrine and the merchant, and three
-    // lanes to the gates, each in its own colour. Every measure that matters in play comes from SiegeMap.
+    // Builds Siege's own map: a ruined causeway city over a chasm. A round plaza for the shrine, three lanes to the gates,
+    // each in its own colour, and the merchant's lamplit room. Every measure that matters in play comes from SiegeMap.
     //
     // - The chasm is what tells players where they can't go, so the walls stay low: the camera looks down at 55 degrees from
     //   the bottom of the screen, and a wall there would hide whoever stands behind it (see Headroom). What really holds
     //   characters in is invisible and solid all the way out, so a leap can't find a landing spot beyond the edge either.
+    // - The merchant and what stands in the room are models (Art/siege_shop.py). The counter and the merchant are put there by
+    //   the game (SiegeShop.Build), from the prefab made here.
     // - All stonework is collected by Masonry into one mesh per material and part of the map, saved inside the scene: over a
     //   thousand stones in a few dozen objects.
     public static class SiegeSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/" + SiegeMap.Scene + ".unity";
-        const string MaterialDir = "Assets/Materials";
+        const string MaterialDir = "Assets/Materials", ModelDir = "Assets/Models", StallPrefab = "Assets/Resources/" + SiegeStall.Prefab + ".prefab";
 
         const float Half = SiegeMap.LaneWidth * 0.5f, Plaza = SiegeMap.PlazaRadius;
         const float Depth = -11f; // the floor of the chasm
@@ -29,6 +31,7 @@ namespace Anathema.EditorTools
         static System.Random random;
         static Transform root;
         static Material pavingA, pavingB, pavingC, padA, padB, mortar, wall, wallDark, trim, rock, chasm, iron, fire, pool;
+        static Material plankA, plankB, plankC, beam, rug;
         static Material[] inlay, cloth, flame;
 
         [MenuItem("Anathema/Rebuild Siege Map")]
@@ -37,6 +40,7 @@ namespace Anathema.EditorTools
             // Run from the command line, Unity starts in an untitled scene, and none can be made beside that.
             if (Application.isBatchMode) EditorSceneManager.OpenScene($"Assets/Scenes/{Net.NetGame.MenuScene}.unity");
             Scene previous = SceneManager.GetActiveScene();
+            BuildStallPrefab();
             BuildScene();
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
             NetSceneBuilder.RegisterScenes();
@@ -65,7 +69,7 @@ namespace Anathema.EditorTools
                 if (go.TryGetComponent(out Camera camera)) camera.backgroundColor = new Color(0.03f, 0.04f, 0.07f);
 
             BuildPlaza();
-            BuildShopPad();
+            BuildShop();
             for (int lane = 0; lane < SiegeMap.Lanes; lane++) BuildLane(lane);
             BuildChasm();
             BuildEdges();
@@ -112,23 +116,28 @@ namespace Anathema.EditorTools
                 foreach (float at in new[] { 6.6f, 9.4f, 11.8f, 14.5f }) Chevron(stone, lane, at, 0.8f);
 
                 float from = AngleOf(LanePoint(lane, 16f, 0f)) + MouthAngle, to = from + 360f / SiegeMap.Lanes - 2f * MouthAngle;
-                for (float a = from + 3f; a < to - 3f;)
-                {
-                    float next = Mathf.Min(a + Between(5f, 9f), to - 3f);
-                    Vector3 at = Polar(Vector3.zero, (a + next) * 0.5f, Plaza + 0.35f);
-                    Arc(At(a), wall, Vector3.zero, a + 0.1f, next - 0.1f, Plaza, Plaza + 0.7f, -0.2f, Headroom(at, 0.35f, Between(0.75f, 1.25f)), 0.08f, 3);
-                    Rubble(At(a), Polar(Vector3.zero, a + Between(0f, 4f), Plaza - 0.4f), 2);
-                    a = next;
-                }
                 Arc(stone, wallDark, Vector3.zero, from - 2f, to + 2f, Plaza, Plaza + 0.85f, Depth, -0.1f, 0f, 24);
-                // The floor is darker along the wall, but not across the lanes' mouths.
-                Vector3 Shade(int i, float radius) => Polar(Vector3.up * 0.05f, Mathf.Lerp(from, to, i / 18f), radius);
-                Color Dark(int i) => new Color(0f, 0f, 0f, 0.45f * Mathf.Clamp01(Mathf.Min(i, 18 - i) / 3f));
-                for (int i = 0; i < 18; i++) stone.Fade(pool, Shade(i, 14.8f), Shade(i + 1, 14.8f), Shade(i, Plaza), Shade(i + 1, Plaza), Dark(i), Dark(i + 1));
+                foreach ((float start, float stop) in Edge(from, to))
+                {
+                    for (float a = start + 3f; a < stop - 3f;)
+                    {
+                        float next = Mathf.Min(a + Between(5f, 9f), stop - 3f);
+                        Vector3 at = Polar(Vector3.zero, (a + next) * 0.5f, Plaza + 0.35f);
+                        Arc(At(a), wall, Vector3.zero, a + 0.1f, next - 0.1f, Plaza, Plaza + 0.7f, -0.2f, Headroom(at, 0.35f, Between(0.75f, 1.25f)), 0.08f, 3);
+                        Rubble(At(a), Polar(Vector3.zero, a + Between(0f, 4f), Plaza - 0.4f), 2);
+                        a = next;
+                    }
+                    // The floor is darker along the wall, but not across the lanes' mouths and the shop's door.
+                    int steps = Mathf.CeilToInt((stop - start) / 5f);
+                    Vector3 Shade(int i, float radius) => Polar(Vector3.up * 0.05f, Mathf.Lerp(start, stop, i / (float)steps), radius);
+                    Color Dark(int i) => new Color(0f, 0f, 0f, 0.45f * Mathf.Clamp01(Mathf.Min(i, steps - i) / 3f));
+                    for (int i = 0; i < steps; i++) stone.Fade(pool, Shade(i, 14.8f), Shade(i + 1, 14.8f), Shade(i, Plaza), Shade(i + 1, Plaza), Dark(i), Dark(i + 1));
+                }
                 for (float a = from + 6f; a < to; a += 12.5f)
                 {
                     stone = At(a);
                     Vector3 at = Polar(Vector3.zero, a, Plaza + 1.35f);
+                    if (ByShop(at, 1.5f)) continue;
                     stone.Block(wallDark, Polar(Vector3.zero, a, Plaza + 1.2f) + Vector3.up * (Depth * 0.5f - 0.6f), Facing(a), new Vector3(1.7f, -Depth - 1.2f, 1.4f), 0.15f);
                     BrokenColumn(stone, at, 0.55f, -1f, Headroom(at, 0.6f, Between(1.4f, 5.2f)), wall);
                 }
@@ -137,6 +146,7 @@ namespace Anathema.EditorTools
                 foreach (float off in new[] { -24f, 24f })
                 {
                     float a = (from + to) * 0.5f + off;
+                    if (ByShop(Polar(Vector3.zero, a, 14.6f), 4f)) a = (from + to) * 0.5f - 2f; // not in the shop's door
                     Vector3 at = Polar(Vector3.zero, a, 14.6f);
                     stone = At(a);
                     stone.Drum(wall, at, 1f, 0.95f, 0f, 0.6f, 12, 0.08f, Between(0f, 30f));
@@ -169,29 +179,197 @@ namespace Anathema.EditorTools
         // Half the angle a lane's mouth takes out of the plaza's edge.
         static readonly float MouthAngle = Mathf.Asin(Half / Plaza) * Mathf.Rad2Deg;
 
-        // The merchant's stall is put here by the game itself (SiegeShop.Build), facing the shrine.
-        static void BuildShopPad()
+        // The plaza's edge between two lanes, less the shop's door.
+        static IEnumerable<(float start, float stop)> Edge(float from, float to)
         {
-            var stone = new Masonry("Shop Pad");
-            Vector3 at = SiegeMap.Shop;
-            float around = AngleOf(at);
-            Arc(stone, wallDark, at, 0f, 360f, 0f, SiegeMap.ShopPad, 0f, 0.06f, 0f, 48);
-            Arc(stone, trim, at, 0f, 360f, SiegeMap.ShopPad - 0.35f, SiegeMap.ShopPad - 0.05f, 0f, 0.08f, 0.02f, 48);
-            for (int i = 0; i < 16; i++)
-                Arc(stone, i % 2 == 0 ? padA : padB, at, around + i * 22.5f + 0.4f, around + i * 22.5f + 22.1f, 2.45f, SiegeMap.ShopPad - 0.4f, 0f, 0.07f, 0.03f, 4);
-            Arc(stone, trim, at, 0f, 360f, 2.15f, 2.4f, 0f, 0.08f, 0.02f, 40);
-            for (int i = 0; i < 8; i++)
-                Arc(stone, i % 2 == 0 ? padB : padA, at, around + i * 45f + 0.8f, around + i * 45f + 44.2f, 0.1f, 2.1f, 0f, 0.07f, 0.03f, 6);
-            // Lanterns on the edge of the plaza behind it, the only warm light away from the shrine.
-            foreach (float off in new[] { -17f, 17f })
+            float DoorPost(float z) => from + Mathf.Repeat(AngleOf(new Vector3(PlazaX(z), 0f, z)) - from, 360f);
+            float top = DoorPost(SiegeMap.ShopDoor.yMax), bottom = DoorPost(SiegeMap.ShopDoor.yMin);
+            if (top > to) return new[] { (from, to) };
+            return new[] { (from, top), (bottom, to) };
+        }
+
+        // Where the plaza's left edge is at this height of the screen.
+        static float PlazaX(float z) => -Mathf.Sqrt(Plaza * Plaza - z * z);
+
+        static bool ByShop(Vector3 p, float distance)
+        {
+            Rect room = SiegeMap.ShopRoom;
+            return p.x > room.xMin - distance && p.x < PlazaX(0f) + distance && p.z > room.yMin - distance && p.z < room.yMax + SiegeMap.ShopBack + distance;
+        }
+
+        // --- The shop ---------------------------------------------------------------------------------------------------------
+
+        const float Ledge = 0.65f; // goods stand on a step along the left and the front wall, just outside the floor
+
+        // Open to the sky like the rest of the ruin, so that the camera sees in. Its walls are high at the back and come down
+        // towards the camera; the one on the camera's side is a parapet. Boards, lamplight and red cloth set it apart from the
+        // cold stone outside.
+        static void BuildShop()
+        {
+            Rect room = SiegeMap.ShopRoom, door = SiegeMap.ShopDoor;
+            const float Thick = 0.8f, Tall = 4.4f;
+            float left = room.xMin - Ledge, front = room.yMin - Ledge, right = room.xMax, back = room.yMax + SiegeMap.ShopBack, middle = room.center.x;
+            var floor = new Masonry("Shop Floor");
+            var walls = new Masonry("Shop Walls");
+
+            // Boards from wall to wall, in rows of uneven lengths.
+            Tile(floor, mortar, left, front, right, back, -0.04f, -0.04f, 0f);
+            for (float z = front; z < back - 0.05f; z += 0.47f)
+                for (float x = left - Between(0f, 1.5f); x < right - 0.05f;)
+                {
+                    float next = x + Between(1.7f, 3.4f);
+                    if (next > right - 0.6f) next = right;
+                    Tile(floor, Pick(plankA, plankB, plankA, plankB, plankC), Mathf.Max(x, left) + 0.015f, z + 0.015f, next - 0.015f, Mathf.Min(z + 0.47f, back) - 0.015f, 0f, Between(0.005f, 0.03f), 0.02f);
+                    x = next;
+                }
+            // The step along two walls, edged with brass.
+            Tile(floor, beam, left, front, room.xMin, room.yMax + 0.4f, 0f, 0.2f, 0.03f);
+            Tile(floor, beam, room.xMin, front, right, room.yMin, 0f, 0.2f, 0.03f);
+            Tile(floor, trim, room.xMin - 0.09f, room.yMin - 0.09f, room.xMin, room.yMax + 0.4f, 0.1f, 0.22f, 0.02f);
+            Tile(floor, trim, room.xMin, room.yMin - 0.09f, right, room.yMin, 0.1f, 0.22f, 0.02f);
+
+            // Stone in the doorway, following the plaza's edge, and a carpet from there to the counter.
+            const int Rows = 3;
+            for (int i = 0; i < Rows; i++)
             {
-                Vector3 post = Polar(Vector3.zero, around + off, Plaza + 0.9f);
-                stone.Block(wall, post + Vector3.up * 0.9f, Facing(around + off), new Vector3(1.1f, 2.2f, 1.1f), 0.12f);
-                Brazier(stone, post + Vector3.up * 2f, fire);
-                Shine("Torch Light", post + Vector3.up * 3f - post.normalized * 3.5f, new Color(1f, 0.7f, 0.36f), 12f, 1.7f);
+                float z0 = Mathf.Lerp(door.yMin, door.yMax, i / (float)Rows), z1 = Mathf.Lerp(door.yMin, door.yMax, (i + 1f) / Rows);
+                floor.Slab(i % 2 == 0 ? padA : padB, new[] { new Vector3(right + 0.2f, 0f, z0 + 0.02f), new Vector3(PlazaX(z0) - 0.03f, 0f, z0 + 0.02f) },
+                    new[] { new Vector3(right + 0.2f, 0f, z1 - 0.02f), new Vector3(PlazaX(z1) - 0.03f, 0f, z1 - 0.02f) }, -0.05f, 0.03f, 0.03f);
             }
-            stone.Glow(pool, at + Vector3.up * 0.09f, SiegeMap.ShopPad + 1f, new Color(1f, 0.66f, 0.3f), 0.16f);
-            stone.Emit(root);
+            Tile(floor, trim, right - 0.14f, door.yMin, right + 0.18f, door.yMax, -0.05f, 0.05f, 0.03f);
+            Rug(floor, middle - 1.3f, 0.95f, right - 0.4f, 3.05f);
+            Rug(floor, middle - 2.3f, 3.35f, middle + 2.3f, room.yMax - 0.12f);
+            floor.Glow(pool, new Vector3(middle, 0.07f, 3.4f), 6f, new Color(1f, 0.62f, 0.26f), 0.2f);
+            floor.Glow(pool, new Vector3(PlazaX(0f) + 0.3f, 0.07f, door.center.y), 4.6f, new Color(1f, 0.62f, 0.26f), 0.3f);
+
+            // What it all stands on: a tower rising out of the chasm, with a cellar somebody lives in.
+            Tile(walls, wallDark, left - Thick, front - Thick, right + 0.1f, back + Thick, Depth, -0.06f, 0f);
+            Tile(walls, wallDark, right, door.yMin - 1.2f, PlazaX(0f) + 0.6f, back + Thick, Depth, -0.06f, 0f);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = Mathf.Lerp(left - 0.2f, right - 0.5f, i / 4f), face = front - Thick;
+                walls.Block(wallDark, new Vector3(x, Depth * 0.5f - 0.7f, face - 0.4f), Quaternion.identity, new Vector3(1.1f, -Depth - 1.4f, 1f), 0.15f);
+                if (i == 4) break;
+                x += (right - left) * 0.125f;
+                walls.Block(wall, new Vector3(x, -3.1f, face - 0.02f), Quaternion.identity, new Vector3(1.15f, 1.9f, 0.2f), 0.06f);
+                walls.Block(wall, new Vector3(x, -2.15f, face - 0.02f), Quaternion.Euler(0f, 0f, 45f), new Vector3(0.82f, 0.82f, 0.2f), 0.06f);
+                walls.Block(fire, new Vector3(x, -3.15f, face - 0.1f), Quaternion.identity, new Vector3(0.7f, 1.6f, 0.1f), 0f);
+                walls.Block(fire, new Vector3(x, -2.35f, face - 0.1f), Quaternion.Euler(0f, 0f, 45f), new Vector3(0.5f, 0.5f, 0.1f), 0f);
+                walls.Block(iron, new Vector3(x, -2.9f, face - 0.17f), Quaternion.identity, new Vector3(0.07f, 2.2f, 0.06f), 0f);
+                foreach (float y in new[] { -3.5f, -2.7f }) walls.Block(iron, new Vector3(x, y, face - 0.17f), Quaternion.identity, new Vector3(0.8f, 0.07f, 0.06f), 0f);
+                walls.Glow(pool, new Vector3(x, -2.9f, face - 0.7f), 1.8f, new Color(1f, 0.6f, 0.25f), 0.25f);
+            }
+
+            // The walls, course on course. `height` is given along the wall.
+            void Course(Vector3 from, Vector3 to, Vector3 outward, Func<float, float> height)
+            {
+                const float High = 0.72f;
+                float length = Vector3.Distance(from, to);
+                Vector3 along = (to - from) / length;
+                for (int row = 0; row * High < Tall; row++)
+                    for (float s = row % 2 == 0 ? 0f : -0.7f; s < length;)
+                    {
+                        float next = s + Between(1.2f, 1.9f);
+                        if (next > length - 0.7f) next = length;
+                        float a = Mathf.Max(s, 0f), y = row * High, top = Mathf.Min(y + High, height((a + next) * 0.5f) + Between(-0.12f, 0.12f));
+                        s = next;
+                        if (top < y + 0.2f) continue;
+                        float worn = Between(0f, 0.06f);
+                        walls.Slab(Pick(wall, wall, wallDark), new[] { from + along * (a + 0.02f) + outward * worn, from + along * (next - 0.02f) + outward * worn },
+                            new[] { from + along * (a + 0.02f) + outward * Thick, from + along * (next - 0.02f) + outward * Thick }, y == 0f ? -0.2f : y + 0.02f, top, 0.06f);
+                    }
+            }
+            Course(new Vector3(left - Thick, 0f, back), new Vector3(right + Thick, 0f, back), Vector3.forward, s => Tall);
+            float deep = back - front;
+            Course(new Vector3(left, 0f, front), new Vector3(left, 0f, back), Vector3.left, s => Mathf.Lerp(1.1f, Tall, s / deep));
+            Course(new Vector3(right, 0f, door.yMax + 1.2f), new Vector3(right, 0f, back), Vector3.right, s => Tall - 0.4f);
+            for (float x = left - Thick; x < right + 0.2f;)
+            {
+                float next = Mathf.Min(x + Between(1.5f, 2.6f), right + 0.3f);
+                Tile(walls, wall, x + 0.03f, front - Thick, next - 0.03f, front, -0.2f, Headroom(new Vector3((x + next) * 0.5f, 0f, front - Thick * 0.5f), 0.3f, Between(0.75f, 0.95f)), 0.08f);
+                x = next;
+            }
+            // Timber against the back wall: posts, and a beam along its top.
+            foreach (float x in new[] { left + 0.15f, middle - 2.95f, middle + 2.95f, right - 0.15f })
+                walls.Block(beam, new Vector3(x, Tall * 0.5f, back - 0.05f), Quaternion.identity, new Vector3(0.3f, Tall, 0.3f), 0.04f);
+            walls.Block(beam, new Vector3(middle, Tall - 0.35f, back - 0.06f), Quaternion.identity, new Vector3(right - left, 0.34f, 0.34f), 0.05f);
+
+            // Beside the door a tower with a fire on it and the merchant's sign, to be seen from the plaza; on the camera's side
+            // of it only a stump, since a hero passes behind that.
+            Vector3 post = new Vector3(right + 0.8f, 0f, door.yMax + 0.75f);
+            const float High = 5f;
+            walls.Block(wall, post + Vector3.up * (High * 0.5f - 0.5f), Quaternion.identity, new Vector3(1.6f, High + 1f, 1.5f), 0.14f);
+            foreach (float y in new[] { 0.35f, High * 0.62f }) walls.Block(trim, post + Vector3.up * y, Quaternion.identity, new Vector3(1.7f, 0.16f, 1.6f), 0.05f);
+            walls.Block(wallDark, post + Vector3.up * (High + 0.1f), Quaternion.identity, new Vector3(1.95f, 0.3f, 1.85f), 0.08f);
+            walls.Block(trim, post + Vector3.up * (High + 0.3f), Quaternion.identity, new Vector3(1.1f, 0.18f, 1.1f), 0.05f);
+            Brazier(walls, post + Vector3.up * (High + 0.38f), fire, 1.4f);
+            Vector3 stump = new Vector3(right + 0.65f, 0f, door.yMin - 0.55f);
+            walls.Block(wall, stump + Vector3.up * 0.1f, Quaternion.identity, new Vector3(1.3f, 1.1f, 1f), 0.12f);
+            Brazier(walls, stump + new Vector3(0f, 0.62f, -0.15f), fire, 0.75f);
+            Brazier(walls, new Vector3(left - Thick * 0.5f, 1.05f, front - Thick * 0.5f), fire, 0.8f);
+
+            floor.Emit(root);
+            walls.Emit(root);
+
+            // The models face +Z as they come; most of these look at the camera instead.
+            Furniture("ShopSign", new Vector3(post.x, 4.25f, door.yMax), 180f);
+            Furniture("ShopShelf", new Vector3(left + 1.6f, 0f, back - 0.65f), 180f);
+            Furniture("ShopArmoury", new Vector3(right - 1.42f, 0f, back - 0.65f), 180f);
+            Furniture("ShopStock", new Vector3(left + 1.55f, 0f, room.yMax + 0.05f), 180f);
+            Furniture("ShopRack", new Vector3(right - 1.3f, 0f, room.yMax + 0.1f), 180f);
+            Furniture("ShopTable", new Vector3(room.xMin - 0.02f, 0.2f, 2.1f), 90f);
+            Furniture("ShopLowStock", new Vector3(left + 3.4f, 0.2f, room.yMin - 0.02f), 0f);
+            Furniture("ShopLowStock", new Vector3(right - 2f, 0.2f, room.yMin - 0.02f), 0f);
+
+            Color lamp = new Color(1f, 0.68f, 0.36f);
+            Shine("Shop Light", new Vector3(middle - 2.4f, 3.6f, 1.6f), lamp, 10f, 1.5f);
+            Shine("Shop Door Light", new Vector3(PlazaX(0f) + 0.2f, 3.8f, door.center.y), lamp, 9f, 1.5f);
+        }
+
+        // A stone or a board square to the screen.
+        static void Tile(Masonry stone, Material material, float x0, float z0, float x1, float z1, float bottom, float top, float bevel) =>
+            stone.Slab(material, new[] { new Vector3(x0, 0f, z0), new Vector3(x1, 0f, z0) }, new[] { new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1) }, bottom, top, bevel);
+
+        static void Rug(Masonry stone, float x0, float z0, float x1, float z1)
+        {
+            Tile(stone, trim, x0, z0, x1, z1, 0f, 0.042f, 0.01f);
+            Tile(stone, rug, x0 + 0.12f, z0 + 0.12f, x1 - 0.12f, z1 - 0.12f, 0f, 0.052f, 0f);
+            Tile(stone, trim, x0 + 0.3f, z0 + 0.3f, x1 - 0.3f, z1 - 0.3f, 0f, 0.056f, 0f);
+            Tile(stone, rug, x0 + 0.36f, z0 + 0.36f, x1 - 0.36f, z1 - 0.36f, 0f, 0.06f, 0f);
+        }
+
+        static void Furniture(string model, Vector3 at, float turn)
+        {
+            Transform place = new GameObject(model).transform;
+            place.SetParent(root, false);
+            place.SetPositionAndRotation(at, Quaternion.Euler(0f, turn, 0f));
+            GameObject shown = Model(model, place);
+            foreach (Renderer r in shown.GetComponentsInChildren<Renderer>()) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+        }
+
+        // Keeps the turn it was imported with, which makes up for Blender's axes.
+        static GameObject Model(string name, Transform parent)
+        {
+            string path = $"{ModelDir}/{name}.fbx";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null) throw new FileNotFoundException("Run Art/siege_shop.py first", path);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+            model.name = name;
+            return model;
+        }
+
+        // The counter with the merchant behind it: the origin is on the floor at the middle of the counter's front, which faces +Z.
+        static void BuildStallPrefab()
+        {
+            var stall = new GameObject("Stall");
+            Model("ShopStall", stall.transform);
+            Transform keeper = new GameObject(SiegeStall.Merchant).transform;
+            keeper.SetParent(stall.transform, false);
+            keeper.localPosition = new Vector3(0f, 0f, -1.85f);
+            Model("Shopkeeper", keeper);
+            Directory.CreateDirectory(Path.GetDirectoryName(StallPrefab));
+            PrefabUtility.SaveAsPrefabAsset(stall, StallPrefab);
+            UnityEngine.Object.DestroyImmediate(stall);
         }
 
         // --- The lanes --------------------------------------------------------------------------------------------------------
@@ -353,12 +531,23 @@ namespace Anathema.EditorTools
         static void BuildEdges()
         {
             const float Thick = 30f, Low = -1f, High = 8f;
-            void Wall(Vector3 inner, Vector3 outward, float from, float to)
+            // `spread`: how much further it reaches to both sides with every metre of its thickness. Near the shop it is only as
+            // thick as leaves the room free; Fill makes up for the rest.
+            void Wall(Vector3 inner, Vector3 outward, float from, float to, float spread = 0f)
             {
+                float thick = Thick;
+                while (thick > 0.5f && ReachesIntoShop(inner, outward, from - spread * thick, to + spread * thick, thick)) thick -= 0.25f;
                 var box = Solid("Edge").AddComponent<BoxCollider>();
                 box.transform.SetPositionAndRotation(inner, Quaternion.LookRotation(outward));
-                box.center = new Vector3((from + to) * 0.5f, (Low + High) * 0.5f, Thick * 0.5f);
-                box.size = new Vector3(to - from, High - Low, Thick);
+                box.center = new Vector3((from + to) * 0.5f, (Low + High) * 0.5f, thick * 0.5f);
+                box.size = new Vector3(to - from + 2f * spread * thick, High - Low, thick);
+            }
+            void Fill(float x0, float z0, float x1, float z1)
+            {
+                var box = Solid("Edge").AddComponent<BoxCollider>();
+                box.transform.position = new Vector3((x0 + x1) * 0.5f, 0f, (z0 + z1) * 0.5f);
+                box.center = Vector3.up * (Low + High) * 0.5f;
+                box.size = new Vector3(x1 - x0, High - Low, z1 - z0);
             }
 
             var ground = Solid("Ground").AddComponent<BoxCollider>();
@@ -391,16 +580,56 @@ namespace Anathema.EditorTools
                     else Wall(path[leg + 1], along, -Half - Thick, Half + Thick);
                 }
 
-                // The plaza's edge as far as the next lane. Next to a mouth the walls are only as wide as the edge itself.
-                const int Pieces = 12;
-                float from = AngleOf(path[1]) + MouthAngle, step = (360f / SiegeMap.Lanes - 2f * MouthAngle) / Pieces;
-                for (int i = 0; i < Pieces; i++)
+                // The plaza's edge as far as the next lane. Next to an opening the walls are only as wide as the edge itself.
+                float mouth = AngleOf(path[1]) + MouthAngle;
+                foreach ((float start, float stop) in Edge(mouth, mouth + 360f / SiegeMap.Lanes - 2f * MouthAngle))
                 {
-                    float half = (i == 0 || i == Pieces - 1 ? Plaza : Plaza + Thick) * Mathf.Tan(step * 0.5f * Mathf.Deg2Rad);
-                    Vector3 outward = Polar(Vector3.zero, from + (i + 0.5f) * step, 1f);
-                    Wall(outward * Plaza, outward, -half, half);
+                    int pieces = Mathf.CeilToInt((stop - start) / 7.5f);
+                    float step = (stop - start) / pieces, slant = Mathf.Tan(step * 0.5f * Mathf.Deg2Rad);
+                    for (int i = 0; i < pieces; i++)
+                    {
+                        Vector3 outward = Polar(Vector3.zero, start + (i + 0.5f) * step, 1f);
+                        Wall(outward * Plaza, outward, -Plaza * slant, Plaza * slant, i == 0 || i == pieces - 1 ? 0f : slant);
+                    }
                 }
             }
+
+            // Round the shop: behind the counter, to the left, beside the door, and in columns down to the lane below it.
+            Rect room = SiegeMap.ShopRoom, door = SiegeMap.ShopDoor;
+            Fill(room.xMin, room.yMax, PlazaX(door.yMax), room.yMax + Thick);
+            Fill(room.xMin - Thick, room.yMin, room.xMin, room.yMax + Thick);
+            Fill(room.xMax, door.yMax, PlazaX(door.yMax), room.yMax);
+            const float Column = 0.8f;
+            for (float x = room.xMax; x > room.xMin - Thick; x -= Column) Down(x - Column, x, room.yMin);
+            for (float x = room.xMax, end = PlazaX(door.yMin); x < end; x += Column) Down(x, Mathf.Min(x + Column, end), door.yMin);
+
+            void Down(float x0, float x1, float top)
+            {
+                float z = top;
+                bool Free(float x) => !SiegeMap.Inside(new Vector3(x, 0f, z - 0.1f), -0.04f);
+                while (top - z < Thick && Free(x0) && Free((x0 + x1) * 0.5f) && Free(x1)) z -= 0.1f;
+                if (z < top) Fill(x0, z, x1, top);
+            }
+        }
+
+        // Whether a wall this wide and thick would stand on the floor of the shop or in its doorway: two rectangles overlap
+        // unless one of their four directions tells them apart.
+        static bool ReachesIntoShop(Vector3 inner, Vector3 outward, float from, float to, float thick)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, outward);
+            Vector3[] box = { inner + right * from, inner + right * to, inner + right * from + outward * thick, inner + right * to + outward * thick };
+            foreach (Rect floor in new[] { SiegeMap.ShopRoom, SiegeMap.ShopDoor })
+            {
+                Vector3[] corners = { new Vector3(floor.xMin, 0f, floor.yMin), new Vector3(floor.xMax, 0f, floor.yMin), new Vector3(floor.xMin, 0f, floor.yMax), new Vector3(floor.xMax, 0f, floor.yMax) };
+                if (!Array.Exists(new[] { Vector3.right, Vector3.forward, right, outward }, Apart)) return true;
+
+                bool Apart(Vector3 way)
+                {
+                    float[] a = Array.ConvertAll(box, p => Vector3.Dot(p, way)), b = Array.ConvertAll(corners, p => Vector3.Dot(p, way));
+                    return Mathf.Max(a) < Mathf.Min(b) + 0.02f || Mathf.Max(b) < Mathf.Min(a) + 0.02f;
+                }
+            }
+            return false;
         }
 
         // How much longer the wall on this side of a lane is than its middle line, where the lane bends.
@@ -606,6 +835,11 @@ namespace Anathema.EditorTools
             rock = Stone("SiegeRock", new Color(0.13f, 0.135f, 0.16f));
             chasm = Stone("SiegeChasm", new Color(0.03f, 0.035f, 0.055f));
             iron = Stone("SiegeIron", new Color(0.12f, 0.12f, 0.14f));
+            plankA = Stone("SiegePlankA", new Color(0.3f, 0.195f, 0.118f));
+            plankB = Stone("SiegePlankB", new Color(0.245f, 0.153f, 0.09f));
+            plankC = Stone("SiegePlankC", new Color(0.345f, 0.23f, 0.142f));
+            beam = Stone("SiegeBeam", new Color(0.21f, 0.13f, 0.08f));
+            rug = Stone("SiegeRug", new Color(0.3f, 0.045f, 0.05f));
             fire = Unlit("SiegeFire", new Color(1f, 0.78f, 0.4f), -1);
             pool = Unlit("SiegePool", Color.white, 2960); // under every marked attack and the drifting mist
 
