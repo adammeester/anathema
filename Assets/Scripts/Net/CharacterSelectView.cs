@@ -469,7 +469,7 @@ namespace Anathema.Net
             go.transform.SetParent(GameObject.Find("CharacterSelectStage").transform, true);
         }
 
-        static Bounds Measure(GameObject model)
+        public static Bounds Measure(GameObject model)
         {
             var renderers = model.GetComponentsInChildren<Renderer>();
             Bounds b = new Bounds(model.transform.position + Vector3.up, Vector3.one);
