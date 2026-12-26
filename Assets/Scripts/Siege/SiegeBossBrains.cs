@@ -142,7 +142,7 @@ namespace Anathema.Siege
             {
                 case Move.Channel:
                     channelAt = Time.time + ChannelCooldown;
-                    Channel(30f, 45f, Pause);
+                    Channel(30f, 30f, Pause);
                     break;
                 case Move.Call:
                     callAt = Time.time + CallCooldown;
@@ -197,7 +197,7 @@ namespace Anathema.Siege
             {
                 Spec = LineTo(Toward(target), LanceReach, 1.4f, 1.2f).Tinted(HazardSpec.Heavy),
                 Damage = 28f,
-                ShrineDamage = 30f,
+                ShrineDamage = 20f,
                 Heavy = true,
                 Interruptible = false,
                 Recovery = 1.6f,
@@ -286,7 +286,7 @@ namespace Anathema.Siege
             {
                 if (!Me.WalkTo(ShrineAt, ShrineReach) || !MayAct) return;
                 ShrineStruck();
-                Slam(ShrineAt, 1.2f, 30f, 2.2f); // no faster in the second phase: the shrine can't dodge
+                Slam(ShrineAt, 1.2f, 22f, 2.2f); // no faster in the second phase: the shrine can't dodge
                 return;
             }
 
@@ -298,7 +298,7 @@ namespace Anathema.Siege
                 {
                     case Move.Channel:
                         channelAt = Time.time + ChannelCooldown;
-                        Channel(30f, 40f, 0f);
+                        Channel(30f, 28f, 0f);
                         return;
                     case Move.Rings:
                         ringsAt = Time.time + RingsCooldown;
@@ -320,7 +320,7 @@ namespace Anathema.Siege
             if (move == Move.Slam)
             {
                 swings = 0;
-                Slam(target, Quick(1.2f), 18f, 1.8f);
+                Slam(target, Quick(1.2f), 14f, 1.8f);
                 return;
             }
             swings++;
@@ -347,7 +347,7 @@ namespace Anathema.Siege
         void SlamNearest()
         {
             NetPlayer player = Nearest(7f);
-            if (player != null) Slam(player.transform.position, 1.1f, 18f, 1.8f);
+            if (player != null) Slam(player.transform.position, 1.1f, 14f, 1.8f);
         }
 
         void Slam(Vector3 target, float windup, float shrineDamage, float recovery)
@@ -374,7 +374,7 @@ namespace Anathema.Siege
             {
                 Spec = circle,
                 Damage = 32f,
-                ShrineDamage = 14f,
+                ShrineDamage = 10f,
                 Heavy = true,
                 Interruptible = false,
                 Recovery = 2f,

@@ -500,7 +500,7 @@ namespace Anathema.Tests
             float Kind(SiegeEnemyKind kind, bool elite = false) => SiegeRewards.Gold(kind, elite, 5, 1);
             Assert.Greater(Kind(SiegeEnemyKind.Marksman), Kind(SiegeEnemyKind.Swarmer));
             Assert.Greater(Kind(SiegeEnemyKind.Brute), 2f * Kind(SiegeEnemyKind.Marksman));
-            Assert.Greater(Kind(SiegeEnemyKind.Brute, true), 2f * Kind(SiegeEnemyKind.Brute));
+            Assert.Greater(Kind(SiegeEnemyKind.Brute, true), Kind(SiegeEnemyKind.Brute));
             Assert.Greater(Kind(SiegeEnemyKind.BossBreaker), 5f * Kind(SiegeEnemyKind.Brute));
 
             // The aim, reached whatever the plans hold: so much gold, and the level that comes with it, by the end of a wave.

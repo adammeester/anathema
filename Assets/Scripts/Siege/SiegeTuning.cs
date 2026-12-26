@@ -45,7 +45,7 @@ namespace Anathema.Siege
     // Every number that shapes a run, apart from what heroes gain (SiegeLevels, SiegeRewards, SiegeItemCatalog) and what each
     // attack does (the brains). PvE only: nothing here reaches the arena modes.
     //
-    // The scale they are set against: by the last wave a hero deals 3 to 4 times the damage of the first and has a good twice
+    // The scale they are set against: by the last wave a hero deals 5 to 7 times the damage of the first and has a good twice
     // the health. An ordinary wave should last 50 to 80 seconds and a whole run 20 to 30 minutes, breaks included.
     public static class SiegeTuning
     {
@@ -74,7 +74,7 @@ namespace Anathema.Siege
         // --- Risks ------------------------------------------------------------------------------------------------------
 
         public const float EliteHealth = 2.5f;       // times an ordinary brute's
-        public const float EliteBounty = 3f;         // its bounty, in ordinary brutes' worth of gold
+        public const float EliteBounty = 1.5f;       // its bounty, in ordinary brutes' worth of gold; with the kill, 45% of wave 6's pay, 24% of wave 14's
         public const float RelicBonus = 0.2f;        // gold and experience each relic adds to every kill; relics add up
         public const float HoldRadius = 3f, HoldSeconds = 18f;
         public const float HoldReward = 0.3f, HoldPenalty = 0.1f; // shares of the shrine's maximum health
@@ -83,8 +83,8 @@ namespace Anathema.Siege
 
         // It has to outlast one respawn with nobody defending it, which for a lone player is every time they fall.
         public const float ShrineHealth = 1200f;
-        public const float GruntShrineDamage = 0.5f;   // share of an ordinary enemy's shrine damage that counts: they come in crowds
-        public const float ShrineDamagePerWave = 0.03f; // slower than what heroes face: the shrine doesn't level up
+        public const float GruntShrineDamage = 0.17f;  // share of an ordinary enemy's shrine damage that counts: they come in crowds
+        public const float ShrineDamagePerWave = 0.02f; // slower than what heroes face: the shrine doesn't level up
 
         // --- How a wave grows -------------------------------------------------------------------------------------------
 
@@ -103,10 +103,11 @@ namespace Anathema.Siege
         public const int MaxAlive = 26;              // the rest wait at the gates
 
         public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
-        public const float DamagePerWave = 0.09f;    // added to every enemy's damage each wave, following heroes' health
+        public const float DamagePerWave = 0.2f;     // added to every enemy's damage each wave: faster than heroes' health grows,
+                                                     // because they kill faster too and wear armour
 
         const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
-        const float BreakerHealth = 2200f, HeraldHealth = 3600f, TyrantHealth = 6000f; // for one player, on their own wave
+        const float BreakerHealth = 2200f, HeraldHealth = 3600f, TyrantHealth = 6500f; // for one player, on their own wave
 
         // Turning a boss's heavy blow aside (a counter, i-frames) or interrupting its channel leaves it open this long.
         public const float StaggerSeconds = 3f, StaggerDamage = 1.4f;

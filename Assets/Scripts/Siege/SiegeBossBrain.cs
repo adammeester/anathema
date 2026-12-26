@@ -10,10 +10,11 @@ namespace Anathema.Siege
     // bombardment, the channel, and turning on the shrine. Runs on the server only, like every brain.
     //
     // The numbers in the brains are before the framework's growth over the waves (SiegeTuning.DamageGrowth): they are chosen
-    // so that no single blow takes more than about 45 health with it.
+    // so that the heaviest single blow takes about a quarter of a hero's health with it: 60 on wave 5, 85 on wave 10 and 125
+    // on wave 15.
     public abstract class SiegeBossBrain : SiegeBrain
     {
-        protected const float ShrineEvery = 14f; // seconds between turns on the shrine while players keep it busy
+        protected const float ShrineEvery = 20f; // seconds between turns on the shrine while players keep it busy
         const float InTheWay = 5f;               // closer than this, a player stops it on its way down a lane
 
         struct Timed
@@ -141,7 +142,7 @@ namespace Anathema.Siege
         // --- The shrine ----------------------------------------------------------------------------------------------------
 
         // Every so often, and whenever nobody is near enough to fight, it goes for the shrine: a boss nobody deals with ends
-        // the run in about a minute, which still leaves a lone player time to fall and come back. Out in a lane the shrine is a
+        // the run in two to three minutes, which leaves a lone player time to fall and come back. Out in a lane the shrine is a
         // long walk away: it sets off, but doesn't let anyone standing next to it hack at its back all the way there.
         protected bool TurnsOnShrine(NetPlayer player) =>
             player == null || ShrineDue && (Flat(At, ShrineAt) < SiegeMap.PlazaRadius || Flat(At, player.transform.position) > InTheWay);

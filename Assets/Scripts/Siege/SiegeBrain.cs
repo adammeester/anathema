@@ -83,7 +83,7 @@ namespace Anathema.Siege
             Me.Begin(new SiegeAttack
             {
                 Spec = HazardSpec.Cone(At, Toward(target), 2.1f, 80f, 0.45f),
-                Damage = 6f,
+                Damage = 8f,
                 ShrineDamage = 4f,
                 Recovery = 0.75f,
             });
@@ -106,7 +106,7 @@ namespace Anathema.Siege
                 Me.Begin(new SiegeAttack
                 {
                     Spec = LineTo(Toward(shrine), Flat(At, shrine), 0.35f, 1f),
-                    Damage = 12f, // anyone who steps into the line of fire is hit too
+                    Damage = 16f, // anyone who steps into the line of fire is hit too
                     ShrineDamage = 7f,
                     Recovery = 1.8f,
                 });
@@ -125,7 +125,7 @@ namespace Anathema.Siege
             {
                 Spec = LineTo(aim, Range + 3f, 0.3f, 0.9f),
                 Recovery = 1.6f,
-                Struck = () => Game.Shoot(Me, aim, 12f, 20f, Range + 3f, 0.25f),
+                Struck = () => Game.Shoot(Me, aim, 16f, 20f, Range + 3f, 0.25f),
             });
         }
     }
@@ -142,7 +142,7 @@ namespace Anathema.Siege
             Me.Begin(new SiegeAttack
             {
                 Spec = HazardSpec.Circle(from + aim * 1.8f, 2.4f, 1.1f).Tinted(HazardSpec.Heavy),
-                Damage = 24f,
+                Damage = 30f,
                 ShrineDamage = 20f,
                 Heavy = true,
                 Recovery = 1.4f,

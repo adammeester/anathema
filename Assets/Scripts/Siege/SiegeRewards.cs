@@ -18,7 +18,7 @@ namespace Anathema.Siege
         const float BossGold = 250f, BossGoldPerWave = 10f;
         const float XpPerGold = 0.95f;                     // level 6 by the end of wave 5, 11 by wave 10, 15 by wave 15
         const float Marksman = 2f, Brute = 5f;             // in swarmers' worth, as a wave is bought
-        const float Elite = 3f;                            // times an ordinary one of its kind
+        const float Elite = 1.2f;                          // times an ordinary one of its kind
 
         // For one player, exactly. This is what is handed out; SiegeHero keeps the fractions until they make a point.
         public static float Gold(SiegeEnemyKind kind, bool elite, int wave, int players)
