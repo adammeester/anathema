@@ -16,11 +16,11 @@ Use the `add-character` skill for a new champion and the `change-ability` skill 
 | `Assets/Scripts/Net/` | `NetGame` (session, lobby, rounds), `NetPlayer` (per-character sync), `CharacterSelectView` (roster and tooltip text) |
 | `Assets/Scripts/Upgrades/` | Between-round upgrades; each character's list is registered in `UpgradeCatalog` |
 | `Assets/Resources/Stats/<Character>.json` | Live tuning values |
-| `Assets/Editor/` | `ArenaSceneBuilder` (assembles players and arenas), `NetSceneBuilder` (online prefabs and scenes), `SiegeSceneBuilder` (the Siege map), `BuildTools` |
+| `Assets/Editor/` | `ArenaSceneBuilder` (assembles players and arenas), `NetSceneBuilder` (online prefabs and scenes), `BuildTools` |
 | `Assets/Tests/PlayMode/` | Tests |
 | `Art/*.py`, `Tools/IconRender/` | Blender model scripts; ability icon generator and renderer |
 | `Docs/`, `README.md` | Character designs, movement netcode, detailed kit and arena notes |
-| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to three players, with its own map, levels, shop and equipment: `Docs/Siege.md` |
+| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to three players: `Docs/Siege.md` |
 
 The README is detailed but partly out of date (controls, layout, some ability keys and numbers, and who owns health
 online). When it disagrees with the code, trust the code.
@@ -34,13 +34,11 @@ online). When it disagrees with the code, trust the code.
 - **Prefabs, player objects and scenes are generated.** Edit `ArenaSceneBuilder` / `NetSceneBuilder`, not the `.prefab`
   or `.unity` files, then rebuild from the Anathema menu. Adding, removing or reordering ability components needs
   **Anathema > Rebuild Online Setup**: network cues identify an ability by its component index.
-- **Rebuild Online Setup also rewrites the Menu, the Siege map and every Versus scene**, giving diffs of tens of thousands of lines.
+- **Rebuild Online Setup also rewrites the Menu and every Versus scene**, giving diffs of tens of thousands of lines.
   Those scenes contain no character, so for a character-only change just the prefabs matter. Point this out before
   committing.
 - **Tooltips are hand-written** in `CharacterSelectView.Roster`, numbers included. Nothing derives them from the JSON.
 - **Every new file under `Assets/` needs its `.meta`** committed with it. Let Unity create them; delete them with the file.
-- **Basic attacks grow in Siege.** An LMB marks its hits `Hit.AsBasic()` and divides its timings by `AttackSpeed`. Both do
-  nothing in the arena.
 - All wind-ups go through `Ability.BeginWindup` (or the simple `WindupDuration` form). Don't write a separate timer.
 
 ## Online model
@@ -62,7 +60,7 @@ online). When it disagrees with the code, trust the code.
 These are the designer's decisions. Follow them, and raise it if a request seems to conflict.
 
 - **No on-kill triggers in PvP.** Rounds are usually decided by the first kill, so payoffs must land during the fight. This
-  covers every champion's kit and their arena upgrades. Siege is exempt: its run upgrades (`SiegeBoons`) and trinkets may trigger on kills.
+  covers every champion's kit and their arena upgrades. Siege is exempt: its run upgrades (`SiegeBoons`) may trigger on kills.
 - **No always-on riders on basic attacks**, such as a slow or an ally barrier on every hit. Tie utility to a combo
   step, an empowered hit, a resource or a cooldown.
 - **Leaps are invulnerable while airborne.** Call `SetAirborne(true)` on take-off and `SetAirborne(false)` on landing and
