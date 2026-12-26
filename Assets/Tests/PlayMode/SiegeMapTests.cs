@@ -893,6 +893,7 @@ namespace Anathema.Tests
             "Sorcerer", "KhorneBerserker", "GreyKnight", "Bullgryn")] string champion)
         {
             yield return StartRun(champion);
+            me.GetComponent<SiegeHero>().GrantRanks(); // everything learned, at the longest reach ranks give it
             var aim = me.GetComponent<MouseAim>();
             var body = me.GetComponent<CharacterController>();
             Time.timeScale = 5f;
