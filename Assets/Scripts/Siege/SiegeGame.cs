@@ -297,7 +297,7 @@ namespace Anathema.Siege
                 queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
             if (Risk == SiegeRisk.HoldGround)
             {
-                HoldPoint = SiegeMap.HoldPoint(random);
+                HoldPoint = SiegeMap.HoldPoint(random, BreachMask);
                 HoldProgress = 0f;
             }
             riskDone = false;

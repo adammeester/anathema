@@ -359,7 +359,11 @@ namespace Anathema.Net
             if (game.Stage == SiegeStage.Warmup)
                 for (int i = 0; i < SiegeMap.Lanes; i++)
                     if ((game.BreachMask & (1 << i)) != 0)
-                        SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), new Color(1f, 0.45f, 0.25f, 0.65f + 0.35f * SiegePulse(5f)), false);
+                        {
+                        Color lane = SiegeMap.LaneColor(i);
+                        lane.a = 0.65f + 0.35f * SiegePulse(5f);
+                        SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), lane, false);
+                    }
             if (game.Stage != SiegeStage.Wave) return;
 
             if (game.HoldActive)

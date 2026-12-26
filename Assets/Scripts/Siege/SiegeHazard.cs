@@ -84,8 +84,8 @@ namespace Anathema.Siege
         int id;
         float start;
         Transform fill;
-        Material baseMaterial, fillMaterial;
-        Mesh mesh;
+        Material baseMaterial, fillMaterial, frontMaterial;
+        Mesh mesh, frontMesh;
 
         public static SiegeHazard Show(int id, SiegeEnemy owner, HazardSpec spec, SiegeAttack attack)
         {
@@ -123,18 +123,25 @@ namespace Anathema.Siege
         {
             mesh = BuildMesh(Spec);
             Color c = Spec.Tint;
-            baseMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0.2f), 2995);
-            fillMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0.42f), 2996);
-            Layer("Area", baseMaterial, 0f);
-            fill = Layer("Fill", fillMaterial, 0.01f);
+            // A blow the whole map is under has no edge to step over, so its mark is only a haze: the floor and everything on it
+            // must stay readable. A bright front sweeping outward shows the time left instead.
+            bool everywhere = Spec.Shape == HazardShape.Circle && Spec.Length > SiegeMap.PlazaRadius;
+            baseMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, everywhere ? 0.07f : 0.2f), 2995);
+            fillMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, everywhere ? 0.1f : 0.42f), 2996);
+            Layer("Area", baseMaterial, mesh, 0f);
+            fill = Layer("Fill", fillMaterial, mesh, 0.01f);
+            if (!everywhere) return;
+            frontMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0.7f), 2997);
+            frontMesh = BuildMesh(HazardSpec.Ring(Spec.Origin, Spec.Length * 0.97f, Spec.Length, Spec.Windup));
+            Layer("Front", frontMaterial, frontMesh, 0.02f).SetParent(fill, false);
         }
 
-        Transform Layer(string layerName, Material material, float y)
+        Transform Layer(string layerName, Material material, Mesh shape, float y)
         {
             var go = new GameObject(layerName);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = Vector3.up * y;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshFilter>().sharedMesh = shape;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -229,6 +236,8 @@ namespace Anathema.Siege
             if (mesh != null) Destroy(mesh);
             if (baseMaterial != null) Destroy(baseMaterial);
             if (fillMaterial != null) Destroy(fillMaterial);
+            if (frontMesh != null) Destroy(frontMesh);
+            if (frontMaterial != null) Destroy(frontMaterial);
         }
     }
 }

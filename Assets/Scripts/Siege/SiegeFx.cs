@@ -31,7 +31,7 @@ namespace Anathema.Siege
             else if (spec.Shape == HazardShape.Cone)
                 Play(SiegeFxKind.Ring, spec.Tint, spec.Origin + spec.Direction.normalized * spec.Length * 0.5f, spec.Length * 0.5f, 0.2f, default);
             else
-                Play(SiegeFxKind.Burst, spec.Tint, spec.Origin, spec.Length, 0.3f, default);
+                Play(spec.Length > SiegeMap.PlazaRadius ? SiegeFxKind.Ring : SiegeFxKind.Burst, spec.Tint, spec.Origin, spec.Length, 0.3f, default); // a burst the size of the map hides it
             bool big = spec.Length > 3f;
             Sfx.PlayAt(big ? Sfx.HammerSmash : Sfx.MeleeSlash, spec.Origin, big ? 0.5f : 0.25f);
         }
