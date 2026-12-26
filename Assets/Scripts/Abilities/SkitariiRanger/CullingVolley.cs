@@ -57,7 +57,7 @@ namespace Anathema.Abilities.SkitariiRanger
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.SkitariiUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.SkitariiUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.SkitariiUltimate);
         }
 

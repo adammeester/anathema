@@ -7,14 +7,15 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // One player's growth during a run: experience, level, gold and equipment, and what they add up to. On that player's
-    // object on every machine. The server's copy decides (Award, TrySpend) and sends the result with Changed(); the others
-    // are told (Receive). Every copy works the bonuses out for itself from the same few numbers:
+    // One player's growth during a run: experience, level, gold, equipment and ability ranks (SiegeHero.Ranks.cs), and what
+    // they add up to. On that player's object on every machine. The server's copy decides (Award, TrySpend, ServerLearn) and
+    // sends the result with Changed(); the others are told (Receive). Every copy works the bonuses out for itself from the
+    // same few numbers:
     //   - The server's copy: damage dealt and taken, healing.
     //   - The owner's copy: cooldowns.
     //   - Every copy: maximum health, shields (a raised slabshield's stamina is tracked everywhere), attack speed (swing
     //     timings are replayed) and movement speed (predicted).
-    public class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
+    public partial class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
     {
         public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f;
 
@@ -44,6 +45,7 @@ namespace Anathema.Siege
         {
             health = GetComponent<Health>();
             player = GetComponent<NetPlayer>();
+            FindRanked();
             health.HealScale = HealReceivedScale;
             trinkets = gameObject.AddComponent<SiegeTrinkets>();
             Refresh();
@@ -58,11 +60,13 @@ namespace Anathema.Siege
                 health.ShieldScale = 1f;
                 health.HealScale = null;
             }
+            RemoveRanks();
             foreach (Ability a in GetComponents<Ability>()) a.RunCooldownScale = a.RunAttackSpeed = 1f;
         }
 
         void Update()
         {
+            if (health.IsMine) ReadLearnKeys();
             if (health.IsAuthority && Time.time >= lastSent + (unsent ? SendEvery : RepeatEvery)) Send();
         }
 
@@ -113,13 +117,14 @@ namespace Anathema.Siege
         {
             unsent = false;
             lastSent = Time.time;
-            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray());
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks);
         }
 
         // Other machines: the server's numbers.
-        public void Receive(int xp, int gold, int[] items)
+        public void Receive(int xp, int gold, int[] items, int packedRanks)
         {
             Items.Set(items);
+            for (int i = 0; i < SiegeRanks.Count; i++) SetRank(i, SiegeRanks.Unpack(packedRanks, i));
             Refresh();
             Set(xp, gold);
         }
@@ -159,11 +164,12 @@ namespace Anathema.Siege
             health.SetRunMaxHealth(Stats.Health);
             health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
+            ApplyRanks();
             float cut = 1f - Mathf.Min(MaxCooldownReduction, Stats.CooldownReduction);
             foreach (Ability a in GetComponents<Ability>())
             {
                 bool basic = SiegeBoons.SlotOf(a) == "LMB";
-                a.RunCooldownScale = (basic ? 1f : cut) * (boons != null ? boons.CooldownScale(a) : 1f);
+                a.RunCooldownScale = (basic ? 1f : cut) * RankCooldown(a) * (boons != null ? boons.CooldownScale(a) : 1f);
                 a.RunAttackSpeed = basic ? AttackSpeedMultiplier : 1f;
             }
         }

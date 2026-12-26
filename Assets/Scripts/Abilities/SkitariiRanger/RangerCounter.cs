@@ -18,7 +18,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
             if (attacker == null) return;
             var shot = GetComponent<TransuranicShot>();
-            if (shot == null) return;
+            if (shot == null || shot.RunLocked) return;
 
             Vector3 toAttacker = attacker.transform.position - transform.position;
             shot.CounterShot(toAttacker, chargeFraction);

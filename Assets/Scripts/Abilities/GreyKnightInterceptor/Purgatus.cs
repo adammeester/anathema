@@ -53,7 +53,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.GreyKnightUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.GreyKnightUltimateReady, () => ReadyCost(energyCost));
 
             telegraphDisc = CreateDisc("Purgatus Telegraph", telegraphColor);
             chargeDisc = CreateDisc("Purgatus Charge", chargeColor);

@@ -205,17 +205,20 @@ namespace Anathema.Siege
         const float SameSlotWeight = 0.2f; // a second card for a key that is already on offer
 
         // Server: `count` different cards this player can take, fewer only when nothing else is left. Commons come up more
-        // often; `rareOnly` draws rares, and commons only once those run out.
+        // often; `rareOnly` draws rares, and commons only once those run out. A card that only improves abilities the hero
+        // hasn't learned comes after all the others.
         public static int[] Roll(SiegeBoons owned, int count, uint unlocks, bool rareOnly, System.Random random)
         {
-            var pool = new List<SiegeBoon>();
+            List<SiegeBoon> pool = new List<SiegeBoon>(), later = new List<SiegeBoon>();
             foreach (SiegeBoon boon in all)
-                if ((boon.Unlock & ~unlocks) == 0 && (owned == null || (owned.Count(boon.Id) < boon.MaxStacks && Usable(owned, boon.Slot)))) pool.Add(boon);
+                if ((boon.Unlock & ~unlocks) == 0 && (owned == null || (owned.Count(boon.Id) < boon.MaxStacks && Usable(owned, boon.Slot))))
+                    (owned == null || Learned(owned, boon) ? pool : later).Add(boon);
 
             var cards = new List<int>();
             var slots = new HashSet<string>();
-            while (cards.Count < count && pool.Count > 0)
+            while (cards.Count < count && pool.Count + later.Count > 0)
             {
+                if (pool.Count == 0) (pool, later) = (later, pool);
                 bool rares = rareOnly && pool.Exists(b => b.Rarity == SiegeRarity.Rare);
                 float total = 0f;
                 foreach (SiegeBoon boon in pool) total += Weight(boon);
@@ -254,6 +257,30 @@ namespace Anathema.Siege
             foreach (Ability a in abilities)
                 if (slot == "EX" ? a.ExCost > 0f || a.ExSibling != null : SiegeBoons.SlotOf(a) == slot) return true;
             return false;
+        }
+
+        // Whether the hero has learned any ability this card does something for.
+        static bool Learned(SiegeBoons owned, SiegeBoon boon)
+        {
+            foreach (Ability a in owned.GetComponents<Ability>())
+                if (!a.RunLocked && Improves(boon, a)) return true;
+            return owned.GetComponent<Ability>() == null;
+        }
+
+        static bool Improves(SiegeBoon boon, Ability ability)
+        {
+            string slot = SiegeBoons.SlotOf(ability);
+            switch (boon.Id)
+            {
+                case PractisedHands: return slot == "Q" || slot == "E";
+                case Quickstep: case KineticFlow: case Momentum: return slot == "Q" || slot == "E" || slot == "R";
+            }
+            switch (boon.Slot)
+            {
+                case SiegeBoon.Passive: case SiegeBoon.Kill: return true;
+                case "EX": return ability.ExCost > 0f || ability.ExSibling != null;
+                default: return boon.Slot == slot;
+            }
         }
     }
 }

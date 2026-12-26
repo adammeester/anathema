@@ -185,7 +185,7 @@ namespace Anathema.Abilities.Mandrake
         protected override void Update()
         {
             returnedThisFrame = false;
-            if (!IsReplica && markActive && Input.GetKeyDown(KeyCode.Q) && !Health.IsDead) TryReturn();
+            if (!IsReplica && markActive && Input.GetKeyDown(KeyCode.Q) && !KeyTaken("Q") && !Health.IsDead) TryReturn();
 
             base.Update();
 

@@ -180,6 +180,7 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeTuning.PlayerTeam, NetPlayer.Local.Health.Team);
             Assert.IsFalse(FogOfWar.Enabled);
             float health = NetPlayer.Local.Health.Max;
+            Hero.GrantRanks(1); // a boss's rare cards are mostly for abilities, and those have to be known
 
             Time.timeScale = 20f;
             var stages = new HashSet<SiegeStage>();
@@ -494,6 +495,7 @@ namespace Anathema.Tests
             Time.timeScale = 4f;
 
             GameObject go = NetPlayer.Local.gameObject;
+            go.GetComponent<SiegeHero>().GrantRanks(); // all of them learned, at their highest rank
             var start = new Vector3(0f, 0.1f, -8f);
             Vector3 ahead = Vector3.back;
             // Aim is the mouse seen through the camera, which means nothing in a headless run: hold it on the first enemy.

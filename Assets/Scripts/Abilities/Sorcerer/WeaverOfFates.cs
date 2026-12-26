@@ -33,7 +33,7 @@ namespace Anathema.Abilities.Sorcerer
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.SorcererUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.SorcererUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.SorcererUltimateSelf);
             Voice.Preload(Voice.SorcererUltimateTarget);
         }

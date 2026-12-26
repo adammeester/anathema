@@ -22,12 +22,8 @@ namespace Anathema.Player
         float xpGainAt = -10f, levelUpAt = -10f;
         int levelSeen;
 
-        // How far everything at the bottom moves up, in screen pixels.
-        float SiegeLift()
-        {
-            if (siege == null && !TryGetComponent(out siege)) return 0f;
-            return XpLift * scale;
-        }
+        // Everything at the bottom moves up by XpLift during a run.
+        bool InSiege => siege != null || TryGetComponent(out siege);
 
         void FollowXp()
         {
@@ -44,7 +40,13 @@ namespace Anathema.Player
             if (Time.time - xpGainAt > XpHold) xpShown = Mathf.MoveTowards(xpShown, now, Time.deltaTime * Mathf.Max(0.5f, (now - xpShown) * 4f));
         }
 
-        void DrawXpBar(float centerX, float width)
+        public static Rect XpRect(float width, float height, bool[] ultimates)
+        {
+            float s = height / 1080f, w = AbilityWidth(ultimates) * s;
+            return new Rect((width - w) * 0.5f, height - (XpBarCentre + XpBarHeight * 0.5f) * s, w, XpBarHeight * s);
+        }
+
+        void DrawXpBar(float width)
         {
             if (siege == null)
             {
@@ -57,7 +59,7 @@ namespace Anathema.Player
             float k = XpBarHeight * 0.5f * scale / HudArt.BarHalfHeight;
             art.PrepareXp(k, width / k, BadgeRadius * scale / HudArt.BadgeRadius);
 
-            var r = new Rect(centerX - width * 0.5f, Screen.height - (XpBarCentre + XpBarHeight * 0.5f) * scale, width, XpBarHeight * scale);
+            Rect r = XpRect(Screen.width, Screen.height, Ultimates);
             var anchor = new Vector2(r.x, r.center.y);
             Rect mask = art.XpMask.Place(anchor, k);
             float shown = Mathf.Clamp01(xpShown - siege.Level), full = siege.LevelProgress;
@@ -73,7 +75,7 @@ namespace Anathema.Player
                 siege.Level >= SiegeLevels.MaxLevel ? "MAX LEVEL" : $"{SiegeLevels.Into(siege.Xp)} / {SiegeLevels.Cost(siege.Level)} XP",
                 Mathf.RoundToInt(16f * scale), FontStyle.Bold, Color.white);
 
-            DrawLevelBadge(new Vector2(r.x - BadgeOffset * scale, Screen.height - BadgeCentre * scale), levelled);
+            DrawLevelBadge(BadgeRect(Screen.width, Screen.height, Ultimates).center, levelled);
         }
 
         // Swells and shines on a new level, then settles.

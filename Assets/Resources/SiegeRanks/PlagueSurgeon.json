@@ -1,0 +1,10 @@
+{
+  "abilities": {
+    "PestilentFly": { "enemyDamagePerSecond": 0.15, "allyHealPerSecond": 0.15, "cooldown": -0.04 },
+    "PoxFlask": { "damage": 0.2, "splashRadius": 0.06, "cooldown": -0.05 },
+    "PlagueCloud": { "damagePerSecond": 0.15, "healPerSecond": 0.15, "radius": 0.05 },
+    "PestilentBurst": { "burstDamage": 0.2, "burstPanic": 0.06, "cooldown": -0.05 },
+    "WingedEscape": { "range": 0.05, "cooldown": -0.06 },
+    "WardOfPlague": { "wardStrength": 0.35, "wardDuration": 0.1 }
+  }
+}

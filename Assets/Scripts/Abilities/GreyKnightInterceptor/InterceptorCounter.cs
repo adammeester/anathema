@@ -70,7 +70,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             Vector3 destination = FindDestination();
             marker.transform.position = destination + Vector3.up * 0.05f;
 
-            if (Input.GetMouseButtonDown(0))
+            if (Input.GetMouseButtonDown(0) && !KeyTaken("LMB"))
             {
                 swallowClick = true;
                 Teleport(destination);

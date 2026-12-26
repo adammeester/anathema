@@ -88,7 +88,7 @@ namespace Anathema.Abilities.KhorneBerserker
             base.Awake();
             controller = GetComponent<CharacterController>();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.BerserkerUltimateReady, () => Cost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.BerserkerUltimateReady, () => ReadyCost(Cost));
             Voice.Preload(Voice.BerserkerUltimate);
             pose = new LimbPose(transform.Find("Model"), BoneNames);
 

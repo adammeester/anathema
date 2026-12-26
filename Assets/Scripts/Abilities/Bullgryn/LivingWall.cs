@@ -71,7 +71,7 @@ namespace Anathema.Abilities.Bullgryn
 
         protected override bool IsTriggered()
         {
-            if (CanShove) return Input.GetKeyDown(KeyCode.R) || Input.GetMouseButtonDown(1);
+            if (CanShove) return Input.GetKeyDown(KeyCode.R) || (Input.GetMouseButtonDown(1) && !KeyTaken("RMB"));
             if (wall != null || BullgrynKit.Busy(gameObject)) return false;
             if (TryGetComponent(out BullCharge charge) && charge.IsCharging) return false;
             return Input.GetKeyDown(KeyCode.R) && energy != null && energy.Current >= energyCost;

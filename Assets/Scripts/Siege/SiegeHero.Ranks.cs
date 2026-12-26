@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text;
+using Anathema.Abilities;
+using Anathema.Combat;
+using Anathema.Net;
+using Anathema.Player;
+using UnityEngine;
+
+namespace Anathema.Siege
+{
+    // The hero's ability ranks (rules in SiegeRanks). The server's copy grants them; every copy applies them to its own
+    // abilities, since the owner times cooldowns, the server deals the damage and the others replay ranges and durations.
+    public partial class SiegeHero
+    {
+        const int BasicBit = 1 << SiegeRanks.Count; // the left button in `heldKeys`, next to the slots
+
+        readonly int[] ranks = new int[SiegeRanks.Count];
+        readonly bool[] present = new bool[SiegeRanks.Count]; // the keys this champion has an ability on
+        readonly float[] learnedAt = new float[SiegeRanks.Count];
+        int ultimate; // index of the key that follows the ultimate's rules
+        int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
+
+        // One number a rank improves on one ability.
+        sealed class Improved
+        {
+            public Ability On;
+            public int Slot;
+            public SiegeRankTable.Gain Gain;
+            public FieldInfo Field;
+            public float Was;               // without the rank
+            public float Wrote = float.NaN; // what the rank left in the field, to notice anything else changing it
+            public float Scale = 1f;
+        }
+
+        readonly List<Improved> improved = new List<Improved>();
+
+        // --- What is known ----------------------------------------------------------------------------------------------------
+
+        public bool HasSlot(int slot) => present[slot];
+        public bool IsUltimate(int slot) => slot == ultimate;
+        public int MaxRankOf(int slot) => SiegeRanks.MaxRankOf(IsUltimate(slot));
+        public int RankOf(int slot) => ranks[slot];
+        public int PackedRanks => SiegeRanks.Pack(ranks); // as they are sent
+        // The basic attack, and anything else that takes no points, is always known.
+        public bool Knows(string slot) => SiegeRanks.IndexOf(slot) is int i && (i < 0 || !present[i] || ranks[i] > 0);
+        // How long ago the last rank came, for the flash on its icon.
+        public float SinceLearned(int slot) => learnedAt[slot] > 0f ? Time.time - learnedAt[slot] : float.PositiveInfinity;
+
+        // The hero level the next rank needs, 0 when there is none left.
+        public int NextRankLevel(int slot) => ranks[slot] < MaxRankOf(slot) ? SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1) : 0;
+
+        // Whether a point has been spent yet.
+        public bool HasLearned
+        {
+            get
+            {
+                for (int i = 0; i < SiegeRanks.Count; i++) if (ranks[i] > SiegeRanks.FreeRank(i)) return true;
+                return false;
+            }
+        }
+
+        public int Points
+        {
+            get
+            {
+                int spent = 0;
+                for (int i = 0; i < SiegeRanks.Count; i++) spent += Mathf.Max(0, ranks[i] - SiegeRanks.FreeRank(i));
+                return Mathf.Max(0, Level - spent);
+            }
+        }
+
+        public bool CanLearn(int slot) => present[slot] && Points > 0 && ranks[slot] < MaxRankOf(slot) && Level >= NextRankLevel(slot)
+            && (SiegeGame.Current == null || !SiegeGame.Current.Finished);
+
+        // --- Spending ---------------------------------------------------------------------------------------------------------
+
+        // The owner's machine (or the server for its own player): asks for the next rank on this key.
+        public void AskLearn(int slot)
+        {
+            if (!CanLearn(slot)) return;
+            int request = SiegeRanks.Request(slot, ranks[slot] + 1);
+            if (health.IsAuthority) ServerLearn(request);
+            else if (NetGame.Instance != null) NetGame.Instance.SiegeSendLearn(request);
+        }
+
+        // Server: grants a request if it is for exactly the next rank and the hero has the point and the level for it.
+        public bool ServerLearn(int request)
+        {
+            int slot = SiegeRanks.RequestSlot(request);
+            if (slot >= SiegeRanks.Count || SiegeRanks.RequestRank(request) != ranks[slot] + 1 || !CanLearn(slot)) return false;
+            SetRank(slot, ranks[slot] + 1);
+            Changed();
+            return true;
+        }
+
+        // Server: every ability at `rank` (or its highest, if lower), whatever the level and points. For tests and probes.
+        public void GrantRanks(int rank = SiegeRanks.MaxRank)
+        {
+            for (int i = 0; i < SiegeRanks.Count; i++)
+                if (present[i]) SetRank(i, Mathf.Clamp(rank, SiegeRanks.FreeRank(i), MaxRankOf(i)));
+            Changed();
+        }
+
+        void SetRank(int slot, int rank)
+        {
+            if (rank > ranks[slot])
+            {
+                learnedAt[slot] = Time.time;
+                if (player != null && player.IsOwner) Sfx.PlayAt(Sfx.CounterHit, transform.position, 0.4f, 1.6f, 1.7f);
+            }
+            ranks[slot] = rank;
+        }
+
+        // --- Keys and clicks (the owner's machine) ----------------------------------------------------------------------------
+
+        // Ctrl and an ability's key spend a point on it, and so does a click on the plus above its icon. Neither may also use
+        // the ability, now or while the key stays down, so whatever is pressed here belongs to this until it is let go of.
+        void ReadLearnKeys()
+        {
+            for (int i = 0; i < SiegeRanks.Count; i++)
+                if (!Held(i)) heldKeys &= ~(1 << i);
+            if (!Input.GetMouseButton(0)) heldKeys &= ~BasicBit;
+
+            if (Clicking(out int clicked))
+            {
+                heldKeys |= BasicBit;
+                AskLearn(clicked);
+            }
+            if (!Spending) return;
+            for (int i = 0; i < SiegeRanks.Count; i++)
+            {
+                if (!present[i] || !Pressed(i)) continue;
+                heldKeys |= 1 << i;
+                AskLearn(i);
+            }
+        }
+
+        // Ability.RunKeyTaken. Abilities may read their keys before this component does in a frame, so it answers from the
+        // keys themselves as well as from what is remembered.
+        bool KeyTaken(string slot)
+        {
+            if (slot == "LMB") return (heldKeys & BasicBit) != 0 || Clicking(out _);
+            int i = SiegeRanks.IndexOf(slot);
+            return i >= 0 && ((heldKeys & (1 << i)) != 0 || Spending);
+        }
+
+        bool Spending => (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && Points > 0 && !NetGame.SiegeKeysBusy;
+
+        bool Clicking(out int slot)
+        {
+            slot = -1;
+            return Input.GetMouseButtonDown(0) && !NetGame.MenuOpen && TryGetComponent(out PlayerHud hud) && hud.PointerOnLearnButton(out slot);
+        }
+
+        static readonly KeyCode[] keys = { KeyCode.Mouse1, KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.Space, KeyCode.F };
+        static bool Held(int slot) => Input.GetKey(keys[slot]);
+        static bool Pressed(int slot) => Input.GetKeyDown(keys[slot]);
+
+        // --- Applying them ----------------------------------------------------------------------------------------------------
+
+        void FindRanked()
+        {
+            SiegeRankTable table = SiegeRankTable.For(gameObject);
+            ultimate = SiegeRanks.IndexOf(table.Ultimate);
+            foreach (Ability a in GetComponents<Ability>())
+            {
+                int slot = SiegeRanks.IndexOf(SiegeBoons.SlotOf(a));
+                if (slot < 0) continue;
+                present[slot] = true;
+                a.RunKeyTaken = KeyTaken;
+                if (!table.Abilities.TryGetValue(a.GetType().Name, out var gains)) continue;
+                foreach (SiegeRankTable.Gain gain in gains)
+                    if (SiegeRankTable.FindField(a.GetType(), gain.Field) is FieldInfo field)
+                        improved.Add(new Improved { On = a, Slot = slot, Gain = gain, Field = field });
+            }
+            foreach (Ability a in GetComponents<Ability>())
+                if (SiegeBoons.SlotOf(a) == "LMB") a.RunKeyTaken = KeyTaken;
+            for (int i = 0; i < SiegeRanks.Count; i++) ranks[i] = SiegeRanks.FreeRank(i);
+        }
+
+        // Fields are changed by ratio, so anything else that scales the same one combines with the rank in either order.
+        void ApplyRanks()
+        {
+            foreach (Ability a in GetComponents<Ability>()) a.RunLocked = !Knows(SiegeBoons.SlotOf(a));
+            foreach (Improved i in improved)
+                if (!i.Gain.IsCooldown) Rescale(i, ScaleAt(i.Gain, ranks[i.Slot]));
+        }
+
+        void RemoveRanks()
+        {
+            foreach (Improved i in improved)
+                if (!i.Gain.IsCooldown && i.On != null) Rescale(i, 1f);
+            foreach (Ability a in GetComponents<Ability>())
+            {
+                a.RunLocked = false;
+                a.RunKeyTaken = null;
+            }
+        }
+
+        static void Rescale(Improved i, float scale)
+        {
+            i.Was = Unranked(i);
+            i.Scale = scale;
+            float value = i.Was * scale;
+            i.Field.SetValue(i.On, i.Field.FieldType == typeof(int) ? Mathf.RoundToInt(value) : (object)value);
+            i.Wrote = Read(i);
+        }
+
+        // The number as it would be without its rank. What anything else has made of the field since stays in it.
+        static float Unranked(Improved i)
+        {
+            float now = Read(i);
+            return now == i.Wrote ? i.Was : now / i.Scale;
+        }
+
+        static float Read(Improved i) => System.Convert.ToSingle(i.Field.GetValue(i.On));
+
+        static float ScaleAt(SiegeRankTable.Gain gain, int rank) => 1f + gain.Share * Mathf.Max(0, rank - 1);
+
+        float RankCooldown(Ability a)
+        {
+            foreach (Improved i in improved)
+                if (i.On == a && i.Gain.IsCooldown) return ScaleAt(i.Gain, ranks[i.Slot]);
+            return 1f;
+        }
+
+        // --- Words ------------------------------------------------------------------------------------------------------------
+
+        // What the next rank of this key changes: "Rank 2: damage 16 > 18.4, cooldown 5 s > 4.8 s". The numbers are the
+        // ability's own, as its tooltip gives them: without what hero levels and equipment add to every ability.
+        public string DescribeNext(int slot)
+        {
+            int next = ranks[slot] + 1;
+            if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";
+            var text = new StringBuilder($"Rank {next}: ");
+            if (next == 1) text.Append(IsUltimate(slot) ? "unlocks the ultimate" : "unlocks the ability");
+            else
+            {
+                bool first = true;
+                foreach (Improved i in improved)
+                {
+                    if (i.Slot != slot) continue;
+                    float own = Unranked(i);
+                    text.Append(first ? "" : ", ").Append(i.Gain.Ex ? "EX " : "").Append(SiegeRanks.Words(i.Gain.Field)).Append(' ')
+                        .Append(SiegeRanks.Value(i.Gain.Field, own * ScaleAt(i.Gain, next - 1))).Append(" > ")
+                        .Append(SiegeRanks.Value(i.Gain.Field, own * ScaleAt(i.Gain, next)));
+                    first = false;
+                }
+            }
+            text.Append('.');
+            if (Level < NextRankLevel(slot)) text.Append($" Requires hero level {NextRankLevel(slot)}.");
+            return text.ToString();
+        }
+    }
+}

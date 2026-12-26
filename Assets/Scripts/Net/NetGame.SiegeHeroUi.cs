@@ -37,7 +37,9 @@ namespace Anathema.Net
             // A boss can be worth more than one level: the line names what all of them gave.
             int before = Mathf.Min(siegeLevelShown, level - 1);
             siegeLevelUpTitle = $"LEVEL {level}";
-            siegeLevelUpLine = SiegeLevels.Describe(level - before, "\n"); // one line would run into the side panels at 4:3
+            int points = level - before;
+            // Two lines: a single one would run into the side panels at 4:3.
+            siegeLevelUpLine = $"+{Plural(points, "ability point")}, {SiegeLevels.Describe(points, "\n")}";
             siegeLevelUpAt = Time.time;
             siegeLevelShown = level;
         }

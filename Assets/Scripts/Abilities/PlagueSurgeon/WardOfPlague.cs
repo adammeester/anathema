@@ -41,7 +41,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.PlagueSurgeonUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.PlagueSurgeonUltimateReady, () => ReadyCost(energyCost));
         }
 
         protected override bool IsTriggered()
