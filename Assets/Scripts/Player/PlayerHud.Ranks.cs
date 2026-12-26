@@ -181,6 +181,13 @@ namespace Anathema.Player
             return siege.RankOf(slot) == 0 ? "  ·  NOT LEARNED" : $"  ·  RANK {siege.RankOf(slot)} OF {siege.MaxRankOf(slot)}";
         }
 
+        // The roster's numbers are the arena's, which are those of the first rank: say so once they no longer hold.
+        string StatsTag(Ability ability)
+        {
+            int slot = siege != null ? SiegeRanks.IndexOf(SiegeBoons.SlotOf(ability)) : -1;
+            return slot >= 0 && siege.RankOf(slot) > 1 ? "Rank 1: " : "";
+        }
+
         string RankText(Ability ability)
         {
             int slot = siege != null ? SiegeRanks.IndexOf(SiegeBoons.SlotOf(ability)) : -1;

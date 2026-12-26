@@ -169,7 +169,7 @@ namespace Anathema.Player
             string tag = (ex ? "EX ABILITY" : info != null && info.ultimate ? "ULTIMATE" : "ABILITY") + RankTag(ability);
             string ranks = RankText(ability);
             string description = info != null ? info.description : "";
-            string stats = info != null ? info.stats : "";
+            string stats = info != null ? StatsTag(ability) + info.stats : "";
 
             float ts = scale * TooltipScale;
             float tipW = 460f * ts, pad = 14f * ts, textW = tipW - pad * 2f;

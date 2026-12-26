@@ -180,6 +180,7 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeTuning.PlayerTeam, NetPlayer.Local.Health.Team);
             Assert.IsFalse(FogOfWar.Enabled);
             float health = NetPlayer.Local.Health.Max;
+            Hero.GrantRanks(1); // a boss's rare cards are mostly for abilities, and those have to be known
 
             Time.timeScale = 20f;
             var stages = new HashSet<SiegeStage>();
