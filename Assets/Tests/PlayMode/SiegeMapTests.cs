@@ -36,17 +36,119 @@ namespace Anathema.Tests
         {
             Assert.AreEqual(3, SiegeMap.Lanes);
             Assert.That(SiegeMap.LaneWidth, Is.InRange(9f, 10f));
-            Assert.That(SiegeMap.Shop.magnitude, Is.InRange(9f, 12f));
-            Assert.IsTrue(SiegeMap.Inside(SiegeMap.Shop, SiegeMap.ShopPad));
             var names = new HashSet<string>();
             for (int i = 0; i < SiegeMap.Lanes; i++)
             {
                 Assert.IsTrue(names.Add(SiegeMap.LaneName(i)));
                 Assert.That(SiegeMap.Gate(i).magnitude, Is.InRange(45f, SiegeMap.Reach));
                 Assert.AreEqual(120f, Vector3.Angle(SiegeMap.Path(i)[1], SiegeMap.Path((i + 1) % SiegeMap.Lanes)[1]), 0.1f);
-                Assert.Greater(FromLane(SiegeMap.Shop, i), SiegeMap.LaneWidth * 0.5f + 3f, "enemies would march past the merchant");
+                foreach (Vector3 corner in ShopCorners) Assert.Greater(FromLane(corner, i), SiegeMap.LaneWidth * 0.5f + 1.5f, "the shop stands in " + SiegeMap.LaneName(i));
                 Assert.Less(Vector3.Angle(SiegeMap.GateFacing(i), -SiegeMap.Gate(i)), 30f);
             }
+        }
+
+        static IEnumerable<Vector3> ShopCorners
+        {
+            get
+            {
+                Rect room = SiegeMap.ShopRoom;
+                foreach (float x in new[] { room.xMin, room.xMax })
+                    foreach (float z in new[] { room.yMin, room.yMax }) yield return new Vector3(x, 0f, z);
+            }
+        }
+
+        // Anywhere on the shop's side of the plaza's edge.
+        static bool InShop(Vector3 p) => p.x < -SiegeMap.PlazaRadius && p.z > SiegeMap.ShopRoom.yMin - 1f && p.z < SiegeMap.ShopRoom.yMax + 1f;
+
+        // Walks as an enemy does, and is kept on the floor as one is. Returns how far it was until it touched
+        // whoever stands at the goal, or more than `most` if it got stuck.
+        static float Walk(Vector3 from, Vector3 goal, float radius, float most, Action<Vector3> each = null)
+        {
+            const float Step = 0.25f;
+            Vector3 at = from;
+            float walked = 0f;
+            for (; Vector3.Distance(at, goal) > 0.6f + radius && walked <= most; walked += Step)
+            {
+                at = SiegeMap.Keep(Vector3.MoveTowards(at, SiegeMap.Next(at, goal), Step), radius);
+                each?.Invoke(at);
+            }
+            return walked;
+        }
+
+        [Test]
+        public void TheShop_IsARoomOfItsOwn_WithOneWayIn()
+        {
+            Rect room = SiegeMap.ShopRoom, door = SiegeMap.ShopDoor;
+            Assert.That(room.width, Is.InRange(9f, 12f));
+            Assert.That(room.height + SiegeMap.ShopBack, Is.InRange(9f, 12f));
+            Assert.AreEqual(5f, door.height, 0.5f);
+            foreach (Vector3 corner in ShopCorners) Assert.Greater(corner.magnitude, SiegeMap.PlazaRadius + 1f, "it reaches into the plaza");
+
+            // Three heroes at the counter, all in buying range of the middle of it.
+            for (int i = -1; i <= 1; i++)
+            {
+                var hero = new Vector3(SiegeMap.Shop.x + i * 1.6f, 0f, room.yMax - 0.55f);
+                Assert.IsTrue(SiegeMap.Inside(hero, 0.5f));
+                Assert.Less(Vector3.Distance(hero, SiegeMap.Shop), SiegeShop.Reach);
+            }
+
+            // In through the door in a straight line; through a wall from everywhere else round it.
+            var threshold = new Vector3(room.xMax - 1f, 0f, door.center.y);
+            Assert.IsTrue(SiegeMap.Open(new Vector3(-12f, 0f, door.center.y), threshold));
+            Assert.IsTrue(SiegeMap.Inside(new Vector3((room.xMax - SiegeMap.PlazaRadius) * 0.5f, 0f, door.center.y), 1.2f), "a boss doesn't fit through");
+            Assert.IsFalse(SiegeMap.Open(new Vector3(-13f, 0f, 9f), SiegeMap.Shop));
+            Assert.IsFalse(SiegeMap.Open(new Vector3(-15f, 0f, -5f), SiegeMap.Shop));
+            Assert.IsFalse(SiegeMap.Open(SiegeMap.Path(1)[1], SiegeMap.Shop));
+            foreach (Vector3 way in new[] { Vector3.left, Vector3.back, Vector3.forward })
+                Assert.Less(SiegeMap.Run(SiegeMap.Shop, way, 30f, 0.5f), 7f, "it is open to the " + way);
+        }
+
+        [Test]
+        public void TheWalkToTheShop_TakesLessThanSixSeconds()
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                float walked = Walk(Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * SiegeMap.SpawnRing, SiegeMap.Shop, 0.5f, 60f);
+                Assert.Less(walked / 5f, 6f);
+            }
+        }
+
+        // The doorway is where a wide body could catch: every way between the two sides of it, however close to its posts.
+        [Test]
+        public void Next_LeadsInAndOutOfTheShop([Values(0.4f, 0.8f, 1.2f)] float radius)
+        {
+            var spots = new List<Vector3>();
+            for (float x = -29f; x <= -8f; x += 0.7f)
+                for (float z = -11f; z <= 14f; z += 0.7f)
+                    if (SiegeMap.Inside(new Vector3(x, 0f, z), 0.4f)) spots.Add(new Vector3(x, 0f, z));
+            var middle = new Vector3((SiegeMap.ShopRoom.xMax - SiegeMap.PlazaRadius) * 0.5f, 0f, SiegeMap.ShopDoor.center.y);
+            int walks = 0, n = 0;
+            foreach (Vector3 from in spots)
+                foreach (Vector3 goal in spots)
+                {
+                    bool insideOut = InShop(from) != InShop(goal), byTheDoor = Vector3.Distance(from, middle) < 5f && Vector3.Distance(goal, middle) < 5f;
+                    if (!SiegeMap.Inside(from, radius) || !insideOut && !byTheDoor || !byTheDoor && n++ % 11 != 0) continue;
+                    // Hardly a detour from the plaza; the lane next door has to be left by its mouth first.
+                    bool byLane = Mathf.Min(from.x, goal.x) < -16f && Mathf.Min(from.z, goal.z) < -2f;
+                    float most = byLane ? 42f : Vector3.Distance(from, middle) + Vector3.Distance(middle, goal) + 4f;
+                    Assert.LessOrEqual(Walk(from, goal, radius, most), most, $"from {from} to {goal}");
+                    walks++;
+                }
+            Assert.Greater(walks, 2000);
+        }
+
+        [Test]
+        public void NobodyOnTheWayToTheShrine_GoesThroughTheShop()
+        {
+            for (float x = -54f; x <= 54f; x += 2f)
+                for (float z = -54f; z <= 54f; z += 2f)
+                {
+                    var from = new Vector3(x, 0f, z);
+                    if (SiegeMap.Inside(from, 0.8f) && !InShop(from))
+                        Walk(from, SiegeMap.Shrine, 0.8f, 80f, at => Assert.IsFalse(InShop(at), $"from {from} by way of {at}"));
+                }
+            var random = new System.Random(5);
+            for (int i = 0; i < 60; i++) Assert.IsFalse(InShop(SiegeMap.HoldPoint(random)));
         }
 
         [Test]
@@ -78,7 +180,7 @@ namespace Anathema.Tests
         [Test]
         public void Next_LeadsFromAnywhere_ToAnywhere([Values(0.5f, 1.1f)] float radius)
         {
-            var goals = new List<Vector3> { new Vector3(0f, 0f, -SiegeMap.SpawnRing), SiegeMap.Shop };
+            var goals = new List<Vector3> { new Vector3(0f, 0f, -SiegeMap.SpawnRing), SiegeMap.Shop, new Vector3(-27f, 0f, 0f) };
             for (int i = 0; i < SiegeMap.Lanes; i++)
             {
                 Vector3 along = SiegeMap.GateFacing(i), side = Vector3.Cross(Vector3.up, along);
@@ -277,7 +379,8 @@ namespace Anathema.Tests
                 Collider[] there = Physics.OverlapCapsule(at + Vector3.up * (radius + 0.05f), at + Vector3.up * (radius + 3f), radius);
                 Assert.IsEmpty(there, what + " is blocked by " + string.Join(", ", Array.ConvertAll(there, c => c.name)));
             }
-            Clear("the shop", SiegeMap.Shop, SiegeMap.ShopPad);
+            Clear("the counter", SiegeMap.Shop, 1.2f);
+            Clear("the shop's door", new Vector3((SiegeMap.ShopRoom.xMax - SiegeMap.PlazaRadius) * 0.5f, 0f, SiegeMap.ShopDoor.center.y), 2.3f);
             for (int i = 0; i < 12; i++) Clear("the spawn ring", Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * SiegeMap.SpawnRing, 0.6f);
             for (int i = 0; i < SiegeMap.Lanes; i++)
             {
@@ -322,6 +425,7 @@ namespace Anathema.Tests
                         Vector3 at = e.transform.position;
                         int lane = walking[e];
                         Assert.IsTrue(SiegeMap.Inside(at, e.Radius - 0.05f), $"{kind} left the floor at {at}");
+                        Assert.IsFalse(SiegeMap.ShopRoom.Contains(new Vector2(at.x, at.z)), $"{kind} went shopping at {at}");
                         if (at.magnitude > SiegeMap.PlazaRadius + 1f)
                             Assert.Less(Vector3.Angle(at, SiegeMap.Path(lane)[1]), 30f, $"{kind} strayed from {SiegeMap.LaneName(lane)} to {at}");
                         float limit = LaneLength(lane) / SiegeTuning.SpeedOf(kind) * slack;
@@ -388,9 +492,57 @@ namespace Anathema.Tests
             }
         }
 
+        // The shop is no refuge: a hero at the counter can be got at, and what followed them in finds its way out again.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator APlayerInTheShop_IsFound_ByEveryKind()
+        {
+            yield return StartRun();
+            Time.timeScale = 6f;
+            var corner = new Vector3(SiegeMap.ShopRoom.xMin + 0.6f, 0f, SiegeMap.ShopRoom.yMax - 0.6f);
+            foreach (SiegeEnemyKind kind in Enum.GetValues(typeof(SiegeEnemyKind)))
+            {
+                Put(me, corner);
+                SiegeEnemy e = run.SpawnEnemy(kind, false, SiegeMap.Path(1)[1]);
+                var brain = new Follower();
+                typeof(SiegeEnemy).GetProperty("Brain", Any).SetValue(e, brain);
+                brain.Attach(e);
+                float speed = SiegeTuning.SpeedOf(kind);
+                for (Func<bool> on = Within(45f / speed * 1.3f, 40f); on() && Vector3.Distance(e.transform.position, me.transform.position) > 3f;) yield return null;
+                Assert.Less(Vector3.Distance(e.transform.position, me.transform.position), 3f, $"{kind} got stuck at {e.transform.position} on the way in");
+                Put(me, new Vector3(3f, 0f, -5f));
+                for (Func<bool> on = Within(35f / speed * 1.3f, 40f); on() && Vector3.Distance(e.transform.position, me.transform.position) > 3f;) yield return null;
+                Assert.Less(Vector3.Distance(e.transform.position, me.transform.position), 3f, $"{kind} got stuck at {e.transform.position} on the way out");
+                e.Health.TakeDamage(100000f, null, true);
+                yield return null;
+            }
+
+            // Left to itself, a marksman with a wall between them comes round to where it can shoot.
+            Put(me, corner);
+            SiegeEnemy marksman = run.SpawnEnemy(SiegeEnemyKind.Marksman, false, new Vector3(-15.8f, 0f, -1.5f));
+            Assert.IsFalse(SiegeMap.Open(marksman.transform.position, me.transform.position));
+            for (Func<bool> on = Within(8f, 20f); on() && !SiegeMap.Open(marksman.transform.position, me.transform.position);) yield return null;
+            Assert.IsTrue(SiegeMap.Open(marksman.transform.position, me.transform.position), "still behind the wall at " + marksman.transform.position);
+        }
+
         // Places right up against the edge of the floor, and the way out of it there.
+        const int EdgesPerLane = 7, EdgesByShop = 7;
+
         static IEnumerable<(Vector3 at, Vector3 away)> Edges(float radius)
         {
+            Rect room = SiegeMap.ShopRoom, door = SiegeMap.ShopDoor;
+            foreach (Vector3 p in new[]
+                     {
+                         new Vector3(room.xMin - 4f, 0f, 1f), new Vector3(room.xMin - 4f, 0f, room.yMax + 4f), // a side wall, a corner
+                         new Vector3(SiegeMap.Shop.x, 0f, room.yMax + 4f),                                     // over the counter
+                         new Vector3(room.xMax + 0.3f, 0f, room.yMax - 0.3f),                                  // inside, beside the door
+                         new Vector3(SiegeMap.Shop.x, 0f, room.yMin - 4f),                                     // the wall towards the camera
+                         new Vector3(room.xMax + 0.8f, 0f, door.yMax + 0.5f),                                  // in the doorway
+                         new Vector3(-17.3f, 0f, door.yMax + 2f),                                              // outside, beside the door
+                     })
+            {
+                Vector3 at = SiegeMap.Keep(p, radius);
+                yield return (at, (p - at).normalized);
+            }
             for (int lane = 0; lane < SiegeMap.Lanes; lane++)
             {
                 IReadOnlyList<Vector3> path = SiegeMap.Path(lane);
@@ -475,15 +627,34 @@ namespace Anathema.Tests
                 {
                     Put(me, at);
                     Vector3 way = Quaternion.Euler(0f, turn, 0f) * away;
-                    float falling = 0f;
+                    float falling = 0f, near = body.radius * 0.7f - 0.1f; // round a doorpost it comes closer to the lines of both walls
                     for (int tick = 0; tick < 150; tick++)
                     {
                         MovementSim.Step(body, ref falling, new Vector2(way.x, way.z), MovementSim.Gather(me.gameObject, 5f, -20f));
                         Vector3 now = me.transform.position;
-                        Assert.IsTrue(SiegeMap.Inside(now, body.radius - 0.15f), $"from {at} through the wall to {now}");
+                        Assert.IsTrue(SiegeMap.Inside(now, near), $"from {at} through the wall to {now}");
                         Assert.Less(Mathf.Abs(now.y), 0.3f, $"no floor at {now}");
                     }
                 }
+        }
+
+        // Walked for real, against the scene's own walls, from the far side of the shrine.
+        [UnityTest]
+        public IEnumerator TheWalkToTheCounter_EndsInBuyingRange()
+        {
+            yield return StartRun("Bullgryn");
+            me.GetComponent<PlayerMovement>().enabled = false;
+            var body = me.GetComponent<CharacterController>();
+            Put(me, new Vector3(0f, 0f, -SiegeMap.SpawnRing));
+            float falling = 0f, seconds = 0f;
+            while (!run.Shop.InReach(me.transform.position) && seconds < 20f)
+            {
+                Vector3 way = SiegeMap.Next(me.transform.position, SiegeMap.Shop) - me.transform.position;
+                MovementSim.Step(body, ref falling, new Vector2(way.x, way.z).normalized, MovementSim.Gather(me.gameObject, 5f, -20f));
+                seconds += MovementSim.Dt;
+            }
+            Assert.Less(seconds, 6f, "got no further than " + me.transform.position);
+            Debug.Log($"[report] shrine to counter in {seconds:0.0} s at 5 m/s");
         }
 
         // Whatever slips through all the same is put back by the movement step.
@@ -522,7 +693,7 @@ namespace Anathema.Tests
                 int n = 0;
                 foreach ((Vector3 at, Vector3 away) in Edges(0.7f))
                 {
-                    if (n++ >= SiegeMap.Lanes * 7 / 3) break; // one lane has every kind of edge
+                    if (n++ >= EdgesByShop + EdgesPerLane) break; // one lane has every kind of edge
                     foreach (bool ex in new[] { false, true })
                         foreach (float facing in new[] { 1f, -1f })
                         {

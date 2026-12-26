@@ -262,7 +262,7 @@ namespace Anathema.Net
             Camera cam = Camera.main;
             if (game.Shop == null || cam == null || Event.current.type != EventType.Repaint) return;
             // Over the coin on its roof, but always below what is stacked at the top of the screen.
-            Vector3 s = cam.WorldToScreenPoint(game.Shop.transform.position + Vector3.up * 6f);
+            Vector3 s = cam.WorldToScreenPoint(game.Shop.Sign);
             const float width = 172f, height = 50f;
             var box = new Rect(Mathf.Clamp(s.x / uiScale - width * 0.5f, 320f, w - 320f - width), Mathf.Clamp((Screen.height - s.y) / uiScale - height, 176f, 760f), width, height);
             if (!game.Shop.InReach(hero.transform.position))

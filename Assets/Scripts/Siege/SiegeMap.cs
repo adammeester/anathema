@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // The ground a run is fought on: a round plaza with the shrine in its middle, and three walled lanes leading out to the
-    // gates the enemy comes through. Everything beyond is a drop. The scene is built from the same numbers
-    // (SiegeSceneBuilder), so what players see and what enemies walk on can't disagree.
+    // The ground a run is fought on: a round plaza with the shrine in its middle, three walled lanes leading out to the gates
+    // the enemy comes through, and the merchant's room off its side. Everything beyond is a drop. The scene is built from the
+    // same numbers (SiegeSceneBuilder), so what players see and what enemies walk on can't disagree.
     //
     // Angles are in degrees, anticlockwise from the right-hand side of the screen: 90 is the top, away from the camera.
     public static class SiegeMap
@@ -16,9 +16,19 @@ namespace Anathema.Siege
         public const float PlazaRadius = 17f;
         public const float SpawnRing = 5f; // players start (and come back) this far from the shrine
 
-        // Between two lanes, so the enemy never marches through it. The ground is kept clear for ShopPad round it.
-        public static readonly Vector3 Shop = Round(150f, 10.5f);
-        public const float ShopPad = 5f;
+        // --- The shop -------------------------------------------------------------------------------------------------------
+
+        // A room of its own between the blue and the green lane, off the enemy's way but no shelter from it. It stands square
+        // to the screen: customers come in through its right-hand side, and the counter runs along the top, so the merchant
+        // looks over it at the camera and nothing tall is ever between the camera and a hero. The floor ends at the counter.
+        // Seen from above: x runs to the right, y is the world's z.
+        public static readonly Rect ShopRoom = Rect.MinMaxRect(-28.2f, -1.5f, -18.2f, 5.5f);
+        public const float ShopBack = 3f; // from the front of the counter to the wall behind the merchant
+        // The way in, from well inside the room to well inside the plaza. What shows of it is the short passage between them.
+        public static readonly Rect ShopDoor = Rect.MinMaxRect(-22f, -0.5f, -12.5f, 4.5f);
+        // Where a customer stands, and which way the counter faces them.
+        public static readonly Vector3 Shop = new Vector3(ShopRoom.center.x, 0f, ShopRoom.yMax - 1.3f);
+        public static readonly Vector3 ShopFacing = Vector3.back;
 
         // --- Lanes ----------------------------------------------------------------------------------------------------------
 
@@ -85,8 +95,12 @@ namespace Anathema.Siege
             float room = PlazaRadius - p.magnitude;
             foreach (Lane lane in lanes)
                 for (int leg = 0; leg < lane.Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lane, leg, p));
-            return room;
+            return Mathf.Max(room, RoomIn(ShopRoom, p), RoomIn(ShopDoor, p));
         }
+
+        static readonly Rect[] shopFloor = { ShopRoom, ShopDoor };
+
+        static float RoomIn(Rect floor, Vector3 p) => Mathf.Min(p.x - floor.xMin, floor.xMax - p.x, p.z - floor.yMin, floor.yMax - p.z);
 
         static float RoomInLeg(Lane lane, int leg, Vector3 p)
         {
@@ -108,6 +122,11 @@ namespace Anathema.Siege
             p.y = 0f;
             if (Inside(p, radius)) return p;
             Vector3 best = Vector3.ClampMagnitude(p, PlazaRadius - radius);
+            foreach (Rect floor in shopFloor)
+            {
+                var kept = new Vector3(Mathf.Clamp(p.x, floor.xMin + radius, floor.xMax - radius), 0f, Mathf.Clamp(p.z, floor.yMin + radius, floor.yMax - radius));
+                if ((kept - p).sqrMagnitude < (best - p).sqrMagnitude) best = kept;
+            }
             foreach (Lane lane in lanes)
                 for (int leg = 0; leg < lane.Path.Length - 1; leg++)
                 {
@@ -167,26 +186,39 @@ namespace Anathema.Siege
         static readonly List<Vector3> route = new List<Vector3>();
 
         // The next point to head for on the way from one place to another: the goal itself when nothing stands between. The
-        // lanes only meet in the plaza, so the way is known: out of this one, bend by bend, and into the other. Heads for the
-        // furthest point of it in plain sight.
+        // lanes and the shop only meet in the plaza, so the way is known: out of this one, bend by bend, and into the other.
+        // Heads for the furthest point of it in plain sight.
         public static Vector3 Next(Vector3 from, Vector3 goal)
         {
             from.y = 0f;
             goal = Keep(goal, 0.4f);
-            if (Open(from, goal)) return goal;
+            if (Clear(from, goal)) return goal;
 
             Locate(from, out int here, out int leg);
             Locate(goal, out int there, out int goalLeg);
             route.Clear();
             if (here != there)
             {
-                if (here >= 0)
+                if (here >= 0 && here != InShop)
                 {
                     for (int joint = leg; joint > 0; joint--) route.Add(Pass(here, joint, from));
                     route.Add(Pass(here, 0, from));
                 }
-                if (there >= 0)
+                if (here == InShop || there == InShop)
+                {
+                    route.Add(AtDoor(from));
+                    route.Add(AtDoor(goal));
+                }
+                if (there >= 0 && there != InShop)
                     for (int joint = 0; joint <= goalLeg; joint++) route.Add(Pass(there, joint, from));
+            }
+            else if (here == InShop)
+            {
+                if (InDoorway(from) || InDoorway(goal))
+                {
+                    route.Add(AtDoor(from));
+                    route.Add(AtDoor(goal));
+                }
             }
             else if (here >= 0)
             {
@@ -195,16 +227,19 @@ namespace Anathema.Siege
             }
 
             for (int i = route.Count - 1; i > 0; i--)
-                if (Open(from, route[i])) return route[i];
+                if (Clear(from, route[i])) return route[i];
             return route.Count > 0 ? route[0] : goal;
         }
+
+        const int InShop = Lanes; // where Locate finds a point that is in no lane but in the shop
 
         // Which lane (-1: the plaza) and which straight part of it a point is on.
         static void Locate(Vector3 p, out int lane, out int leg)
         {
             lane = -1;
             leg = 0;
-            if (p.magnitude <= PlazaRadius) return;
+            if (InDoorway(p)) lane = InShop;
+            if (InDoorway(p) || p.magnitude <= PlazaRadius) return;
             float best = float.MinValue;
             for (int i = 0; i < lanes.Length; i++)
                 for (int j = 0; j < lanes[i].Path.Length - 1; j++)
@@ -215,6 +250,45 @@ namespace Anathema.Siege
                     lane = i;
                     leg = j;
                 }
+            if (RoomIn(ShopRoom, p) > best) lane = InShop;
+        }
+
+        // The shop's doorway is square and as deep as its wall. A wide body aimed past one of its four corners would press
+        // against the wall beside it for ever, so the way in and out follows a line through the middle of it, between these two
+        // ends, and is only left for a straight one that keeps clear of the corners. The outer end is far enough into the plaza
+        // to have a clear way from there to anywhere along its edge.
+        static readonly float InnerDoor = ShopRoom.xMax - CornerRoom, OuterDoor = PlazaEdge(ShopDoor.yMax) + 2.4f;
+
+        static readonly Vector3[] doorPosts =
+        {
+            new Vector3(ShopRoom.xMax, 0f, ShopDoor.yMin), new Vector3(ShopRoom.xMax, 0f, ShopDoor.yMax),
+            new Vector3(PlazaEdge(ShopDoor.yMin), 0f, ShopDoor.yMin), new Vector3(PlazaEdge(ShopDoor.yMax), 0f, ShopDoor.yMax),
+        };
+
+        static float PlazaEdge(float z) => -Mathf.Sqrt(PlazaRadius * PlazaRadius - z * z);
+
+        static bool InDoorway(Vector3 p) => p.x > ShopRoom.xMax && p.x < OuterDoor && p.z >= ShopDoor.yMin && p.z <= ShopDoor.yMax;
+
+        // Where somebody at `p` joins or leaves the line through the doorway.
+        static Vector3 AtDoor(Vector3 p)
+        {
+            float x = InDoorway(p) ? p.x : ShopRoom.Contains(new Vector2(p.x, p.z)) ? InnerDoor : OuterDoor;
+            return new Vector3(x, 0f, Mathf.Clamp(p.z, ShopDoor.yMin + CornerRoom, ShopDoor.yMax - CornerRoom));
+        }
+
+        // Nothing in between, and no doorpost to catch on. A post that either end stands next to only counts if the way
+        // leads closer to it still. Once a way is clear it stays so to its end, or a body would turn back and forth on it.
+        static bool Clear(Vector3 from, Vector3 to)
+        {
+            if (!Open(from, to)) return false;
+            foreach (Vector3 post in doorPosts)
+            {
+                Vector3 way = to - from;
+                float along = Mathf.Clamp01(Vector3.Dot(post - from, way) / Mathf.Max(way.sqrMagnitude, 0.0001f));
+                float beside = Mathf.Min(Vector3.Distance(from, post), Vector3.Distance(to, post)) - 0.1f;
+                if (Vector3.Distance(from + way * along, post) < Mathf.Min(CornerRoom - 0.25f, beside)) return false;
+            }
+            return true;
         }
 
         // The point nearest to `from` on the line across a lane at one of its bends (0: at its mouth in the plaza). Enemies

@@ -90,6 +90,8 @@ namespace Anathema.Tests
         }
 
         Vector3 Counter => run.Shop.transform.position + run.Shop.transform.forward * 2.4f;
+        // The corner of the room by the door, out of the server's reach too.
+        Vector3 TooFar => new Vector3(SiegeMap.ShopRoom.xMax - 0.8f, 0f, SiegeMap.ShopRoom.yMin + 0.8f);
 
         void MoveTo(Vector3 at)
         {
@@ -267,7 +269,7 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeRefusal.TooPoor, run.Shop.Check(hero, Item("sword", 2).Id, out _));
             Assert.AreEqual(SiegeRefusal.NotSold, run.Shop.Check(hero, 9999, out _));
 
-            MoveTo(run.Shop.transform.position + run.Shop.transform.forward * (SiegeShop.Reach + 2f));
+            MoveTo(TooFar);
             Assert.AreEqual(SiegeRefusal.TooFar, run.Shop.Check(hero, Item("sword").Id, out _));
             Buy(Item("sword"));
             Unchanged("too far");
@@ -275,7 +277,7 @@ namespace Anathema.Tests
             MoveTo(Counter);
             Buy(Item("sword"));
             Assert.AreEqual(50, hero.Gold);
-            MoveTo(run.Shop.transform.position + run.Shop.transform.forward * (SiegeShop.Reach + 2f));
+            MoveTo(TooFar);
             game.SiegeSendSell(0);
             Assert.AreEqual(50, hero.Gold, "sold from afar");
 
@@ -490,24 +492,27 @@ namespace Anathema.Tests
         // --- The stall ------------------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(240000)]
-        public IEnumerator TheStall_TrapsNobody()
+        public IEnumerator TheCounter_KeepsCustomersOnTheirSide_AndTrapsNobody()
         {
             yield return StartRun();
-            Assert.IsNull(run.Shop.GetComponentInChildren<Health>());
+            Assert.IsNull(run.Shop.GetComponentInChildren<Health>(), "the merchant can be attacked");
+            Assert.IsNull(run.Shop.GetComponentInChildren<Collider>(), "something in the shop's own objects is solid");
             me.GetComponent<PlayerMovement>().enabled = false;
             var controller = me.GetComponent<CharacterController>();
-            Vector3 stall = run.Shop.transform.position;
-            for (int i = 0; i < 12; i++)
-            {
-                Vector3 side = Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward;
-                MoveTo(stall + side * 5f);
-                Walk(-side, 1.5f);
-                Vector3 pressed = me.transform.position;
-                Assert.Less(pressed.y, 0.6f, "climbed the stall from side " + i);
-                Assert.IsFalse(run.Shop.GetComponent<Collider>().bounds.Contains(pressed) && run.Shop.GetComponent<BoxCollider>().ClosestPoint(pressed + Vector3.up) == pressed + Vector3.up, "inside the stall from side " + i);
-                Walk(side, 0.7f);
-                Assert.Greater(Vector3.Distance(pressed, me.transform.position), 2f, "couldn't walk away again from side " + i);
-            }
+            float counter = SiegeMap.ShopRoom.yMax;
+            for (float x = SiegeMap.ShopRoom.xMin + 0.8f; x < SiegeMap.ShopRoom.xMax - 0.5f; x += 1.4f)
+                foreach (float slant in new[] { -40f, 0f, 40f })
+                {
+                    if (slant > 0f && x > SiegeMap.ShopRoom.xMax - 4f) continue; // that way lies the door
+                    Vector3 way = Quaternion.Euler(0f, slant, 0f) * Vector3.forward;
+                    MoveTo(new Vector3(x, 0f, counter - 3f));
+                    Walk(way, 1.5f);
+                    Vector3 pressed = me.transform.position;
+                    Assert.Less(pressed.y, 0.6f, "climbed the counter at " + x);
+                    Assert.Less(pressed.z, counter, "went behind the counter at " + x);
+                    Walk(-way, 0.7f);
+                    Assert.Greater(Vector3.Distance(pressed, me.transform.position), 2f, "couldn't walk away again from " + pressed);
+                }
 
             void Walk(Vector3 way, float seconds)
             {
@@ -515,20 +520,40 @@ namespace Anathema.Tests
                 for (float t = 0f; t < seconds; t += MovementSim.Dt)
                     MovementSim.Step(controller, ref fall, new Vector2(way.x, way.z), new MoveContext { CanSteer = true, Speed = 6f, Gravity = -20f });
             }
+        }
 
-            // Every kind of enemy with the stall squarely between it and the shrine.
-            MoveTo(new Vector3(0f, 0f, -20f));
-            Time.timeScale = 6f;
-            foreach (SiegeEnemyKind kind in Enum.GetValues(typeof(SiegeEnemyKind)))
+        // The merchant's bones move when he sells something, and he looks at whoever is there.
+        [UnityTest]
+        public IEnumerator TheMerchant_WatchesHisCustomer_AndTossesACoinForASale()
+        {
+            yield return StartRun(1000);
+            var stall = run.Shop.GetComponent<SiegeStall>();
+            Assert.IsNotNull(stall);
+            Transform Bone(string name) => Array.Find(stall.GetComponentsInChildren<Transform>(), t => t.name == name && t.parent.name != stall.name);
+            Transform head = Bone("Head"), coin = Array.Find(stall.GetComponentsInChildren<Transform>(), t => t.name == "Coin" && t.parent.name == "Hand_R");
+            Assert.IsNotNull(head);
+            Assert.IsNotNull(coin);
+
+            void Stand(float x) => MoveTo(new Vector3(SiegeMap.Shop.x + x, 0f, SiegeMap.ShopRoom.yMax - 1f));
+            IEnumerator Settle()
             {
-                SiegeEnemy enemy = SiegeEnemy.Create(++nextEnemy, kind, false, stall + (stall - SiegeMap.Shrine).normalized * 5f, 500f, true);
-                enemy.enabled = false;
-                float started = Time.time;
-                while (!enemy.WalkTo(SiegeMap.Shrine, 4.5f) && Time.time - started < 40f) yield return null;
-                Assert.Less(Time.time - started, 40f, kind + " never got past the stall");
-                Object.Destroy(enemy.gameObject);
-                yield return null;
+                for (float until = Time.time + 1.2f; Time.time < until;) yield return null;
             }
+            Stand(-3f);
+            yield return Settle();
+            Quaternion left = head.rotation;
+            Stand(3f);
+            yield return Settle();
+            Assert.Greater(Quaternion.Angle(left, head.rotation), 45f, "his head doesn't follow a customer");
+
+            float rest = coin.position.y, top = rest;
+            Buy(Item("sword"));
+            for (float until = Time.time + 1.2f; Time.time < until;)
+            {
+                yield return null;
+                top = Mathf.Max(top, coin.position.y);
+            }
+            Assert.Greater(top - rest, 0.5f, "he didn't notice the sale");
         }
 
         [UnityTest, Timeout(120000)]
@@ -559,7 +584,7 @@ namespace Anathema.Tests
             yield return null;
             Assert.AreSame(Item("staff"), hero.Items.At(0));
 
-            MoveTo(run.Shop.transform.position + run.Shop.transform.forward * (SiegeShop.Reach + 1.5f));
+            MoveTo(TooFar);
             yield return null;
             yield return null;
             Assert.IsFalse(Open(), "still open after walking away");

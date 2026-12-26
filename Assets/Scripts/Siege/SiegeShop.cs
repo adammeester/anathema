@@ -4,8 +4,9 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // The merchant's stall near the shrine. A player standing within Reach can open it and buy, at any time in a run. It is
-    // scenery to everyone: it blocks the way, and having no Health it can't be attacked.
+    // The merchant's counter, in a room of its own off the plaza. A player standing within Reach of the spot in front of it can
+    // open it and buy, at any time in a run. It is scenery to everyone: the floor ends at the counter (SiegeMap.ShopRoom), and
+    // having no Health it can't be attacked.
     public class SiegeShop : MonoBehaviour
     {
         public const float Reach = 4f;
@@ -14,19 +15,14 @@ namespace Anathema.Siege
         // stand inside the ring on their own screen.
         const float Grace = 1f;
 
-        // The part nobody can walk through. One plain box round the whole stall, so there is no nook to be caught in.
-        static readonly Vector3 SolidCentre = new Vector3(0f, 1.5f, -0.2f), SolidSize = new Vector3(4.4f, 3f, 2.9f);
+        // Where the screen shows the key and the merchant's name: over the roof, clear of the merchant.
+        public Vector3 Sign => transform.position + new Vector3(0f, 5.4f, SiegeMap.ShopBack);
 
-        // Run on every machine. Faces the shrine.
+        // Run on every machine. `at` is where customers stand; the counter is behind it and faces them.
         public static SiegeShop Build(Vector3 at)
         {
             var go = new GameObject("Siege Shop");
-            Vector3 front = SiegeMap.Shrine - at;
-            front.y = 0f;
-            go.transform.SetPositionAndRotation(at, front.sqrMagnitude > 0.01f ? Quaternion.LookRotation(front) : Quaternion.identity);
-            var solid = go.AddComponent<BoxCollider>();
-            solid.center = SolidCentre;
-            solid.size = SolidSize;
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(SiegeMap.ShopFacing));
             var shop = go.AddComponent<SiegeShop>();
             if (!NetGame.IsDedicated) go.AddComponent<SiegeStall>().Build(shop);
             return shop;
