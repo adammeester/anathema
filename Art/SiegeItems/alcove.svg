@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 180">
+<defs>
+<radialGradient id="lit" cx="0.5" cy="0.62" r="0.62"><stop offset="0" stop-color="#6b5334"/><stop offset="0.5" stop-color="#35291d"/><stop offset="1" stop-color="#100d0c"/></radialGradient>
+<linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b443b"/><stop offset="1" stop-color="#262220"/></linearGradient>
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57452e"/><stop offset="1" stop-color="#1b1511"/></linearGradient>
+</defs>
+<rect width="100" height="180" fill="url(#stone)"/>
+<g stroke="#15120f" stroke-width="1" opacity="0.8"><path d="M0,18 H100"/><path d="M9,18 V0 M91,18 V0"/><path d="M0,36 H100"/><path d="M5,36 V18 M95,36 V18"/><path d="M0,54 H100"/><path d="M9,54 V36 M91,54 V36"/><path d="M0,72 H100"/><path d="M5,72 V54 M95,72 V54"/><path d="M0,90 H100"/><path d="M9,90 V72 M91,90 V72"/><path d="M0,108 H100"/><path d="M5,108 V90 M95,108 V90"/><path d="M0,126 H100"/><path d="M9,126 V108 M91,126 V108"/><path d="M0,144 H100"/><path d="M5,144 V126 M95,144 V126"/><path d="M0,162 H100"/><path d="M9,162 V144 M91,162 V144"/></g>
+<path d="M12,180 V52 Q12,8 50,8 Q88,8 88,52 V180 Z" fill="#0c0a09"/>
+<path d="M14.5,180 V52 Q14.5,10.5 50,10.5 Q85.5,10.5 85.5,52 V180 Z" fill="url(#lit)" stroke="#8a6528" stroke-width="1.3"/>
+<path d="M14.5,152 H85.5 V180 H14.5 Z" fill="url(#floor)"/>
+<path d="M14.5,152 H85.5" stroke="#8a6528" stroke-width="0.8" opacity="0.7"/>
+<ellipse cx="50" cy="168" rx="30" ry="7" fill="#000" opacity="0.4"/>
+</svg>

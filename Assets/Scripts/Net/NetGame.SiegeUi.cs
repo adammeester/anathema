@@ -137,7 +137,7 @@ namespace Anathema.Net
             SiegeWorldLabel(new Rect(p.x - 180f, p.y + 26f, 360f, 30f), text, 20, color);
         }
 
-        // A solid triangle pointing right.
+        // An arrowhead pointing right, slim and notched: an even triangle would seem to point three ways at once.
         static Texture2D BuildArrow()
         {
             const int size = 64;
@@ -145,9 +145,9 @@ namespace Anathema.Net
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                float half = (size - 6 - x) * 0.5f; // of the triangle's height at this column
-                float edge = half - Mathf.Abs(y - (size - 1) * 0.5f);
-                t.SetPixel(x, y, new Color(1f, 1f, 1f, x < 4 ? 0f : Mathf.Clamp01(edge)));
+                float off = Mathf.Abs(y - (size - 1) * 0.5f), half = (size - 6 - x) * 0.4f; // half: of its height at this column
+                float notch = 4f + 20f * Mathf.Clamp01(1f - off / 22f);
+                t.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Min(half - off, x - notch))));
             }
             t.Apply();
             return t;

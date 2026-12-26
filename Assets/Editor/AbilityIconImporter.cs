@@ -3,13 +3,14 @@ using UnityEngine;
 
 namespace Anathema.EditorTools
 {
-    // Import settings for the painted ability icons (Assets/Resources/AbilityIcons, rendered by Tools/IconRender):
+    // Import settings for the painted icons rendered by Tools/IconRender (Assets/Resources/AbilityIcons and SiegeItems):
     // uncompressed so the dark gradients don't band, with mipmaps so they stay smooth drawn smaller than 256px.
     public class AbilityIconImporter : AssetPostprocessor
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').Contains("/Resources/AbilityIcons/")) return;
+            string path = assetPath.Replace('\\', '/');
+            if (!path.Contains("/Resources/AbilityIcons/") && !path.Contains("/Resources/SiegeItems/")) return;
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
             importer.alphaIsTransparency = true;

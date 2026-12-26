@@ -2580,6 +2580,7 @@ namespace Anathema.Net
 
         void UpdateGameMenu()
         {
+            if (UpdateSiegePanel()) return; // Esc closed Siege's shop or inventory
             if (!MatchLive && phase != Phase.Over)
             {
                 if (menuOpen) CloseGameMenu();
