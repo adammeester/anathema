@@ -1,10 +1,10 @@
 {
   "abilities": {
     "SanctusPulse": { "totalHeal": 0.15, "rechargeTime": -0.04 },
-    "BlindingRadiance": { "damage": 0.2, "knockbackDistance": 0.08, "cooldown": -0.05 },
-    "DoveStrike": { "damage": 0.2, "rootSeconds": 0.06, "rechargeTime": -0.04, "ex": { "exDamage": 0.2 } },
+    "BlindingRadiance": { "damage": 0.4, "knockbackDistance": 0.08, "cooldown": -0.05 },
+    "DoveStrike": { "damage": 0.4, "rootSeconds": 0.06, "rechargeTime": -0.07, "ex": { "exDamage": 0.4 } },
     "Absolution": { "radius": 0.06, "cooldown": -0.06 },
-    "MartyrsGrace": { "heal": 0.15, "smiteDamage": 0.15, "cooldown": -0.04 },
-    "Martyrdom": { "burstBaseDamage": 0.35, "burstMaxDamage": 0.35, "duration": 0.15 }
+    "MartyrsGrace": { "heal": 0.15, "smiteDamage": 0.25, "cooldown": -0.04 },
+    "Martyrdom": { "burstBaseDamage": 0.5, "burstMaxDamage": 0.5, "duration": 0.15 }
   }
 }

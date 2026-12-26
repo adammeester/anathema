@@ -14,7 +14,7 @@ namespace Anathema.Siege
     // on wave 15.
     public abstract class SiegeBossBrain : SiegeBrain
     {
-        protected const float ShrineEvery = 20f; // seconds between turns on the shrine while players keep it busy
+        protected const float ShrineEvery = 24f; // seconds between turns on the shrine while players keep it busy
         const float InTheWay = 5f;               // closer than this, a player stops it on its way down a lane
 
         struct Timed

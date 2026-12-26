@@ -591,6 +591,217 @@ namespace Anathema.Tests
             }
         }
 
+        // A shove presses a body closer to scenery than it would walk. It has to find its way out again: one that can't leaves
+        // the wave without an end.
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ShovedAgainstScenery_EveryKindWalksOn()
+        {
+            yield return StartRun();
+            yield return KillMe();
+            Time.timeScale = 6f;
+            SetSiege("Stage", SiegeStage.Wave);
+            var solid = new List<(Vector3 from, Vector3 at)>();
+            foreach ((Vector3 at, Vector3 away) in Edges(1.1f)) solid.Add((at, at + away));
+            var round = new List<Vector3> { SiegeMap.Shrine };
+            foreach (CapsuleCollider c in Object.FindObjectsByType<CapsuleCollider>())
+                if (c.name == "Cover") round.Add(c.transform.position);
+            Assert.AreEqual(7, round.Count);
+            var stuck = new List<string>();
+            int shoved = 0;
+            foreach ((SiegeEnemyKind kind, bool elite) in new[] { (SiegeEnemyKind.Swarmer, false), (SiegeEnemyKind.Marksman, false), (SiegeEnemyKind.Brute, false), (SiegeEnemyKind.Brute, true) })
+                for (int turn = 0; turn < 360; turn += 45)
+                {
+                    var enemies = new Dictionary<SiegeEnemy, Vector3>();
+                    foreach (Vector3 at in round)
+                    {
+                        Vector3 from = at + Quaternion.Euler(0f, turn, 0f) * Vector3.back * 4f;
+                        if (SiegeMap.Open(from, at)) Shove(from, at);
+                    }
+                    // Walls: straight at them and at a slant, along them into whatever corner comes.
+                    if (turn % 90 == 0 && turn != 180)
+                        foreach ((Vector3 from, Vector3 at) in solid) Shove(from, from + Quaternion.Euler(0f, turn == 0 ? 0f : turn == 90 ? 60f : -60f, 0f) * (at - from));
+                    void Shove(Vector3 from, Vector3 at)
+                    {
+                        SiegeEnemy e = run.SpawnEnemy(kind, elite, from);
+                        Knockback.Force(e.gameObject, at - from, 14f, 0.4f);
+                        enemies[e] = at;
+                    }
+                    for (float until = Time.time + 0.6f; Time.time < until;) yield return null;
+                    shoved += enemies.Count;
+                    var stopped = new Dictionary<SiegeEnemy, Vector3>();
+                    foreach (SiegeEnemy e in enemies.Keys) stopped[e] = e.transform.position;
+                    for (Func<bool> on = Within(5f, 5f); stopped.Count > 0 && on();)
+                    {
+                        run.Shrine.Set(run.Shrine.Max);
+                        foreach (SiegeEnemy e in new List<SiegeEnemy>(stopped.Keys))
+                            if (e.Attacking || Vector3.Distance(e.transform.position, stopped[e]) > 1f) stopped.Remove(e);
+                        yield return null;
+                    }
+                    foreach (SiegeEnemy e in stopped.Keys) stuck.Add($"{(elite ? "elite " : "")}{kind} at {e.transform.position}, {Vector3.Distance(e.transform.position, enemies[e]):0.00} m from the middle of what it hit");
+                    foreach (SiegeEnemy e in enemies.Keys) e.Health.TakeDamage(100000f, null, true);
+                    yield return null;
+                }
+            Assert.Greater(shoved, 100);
+            Assert.IsEmpty(stuck, $"{stuck.Count} of {shoved} stay where they are:\n{string.Join("\n", stuck)}");
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator OrbsDroppedBesideScenery_CanBePickedUp()
+        {
+            yield return StartRun();
+            Put(me, new Vector3(0f, 0f, -6f));
+            int seen = 0;
+            foreach (CapsuleCollider c in Object.FindObjectsByType<CapsuleCollider>())
+            {
+                if (c.name != "Cover") continue;
+                for (int turn = 0; turn < 360; turn += 45)
+                {
+                    Vector3 at = c.transform.position + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * 1.65f;
+                    if (!SiegeMap.Inside(at, 0.8f)) continue;
+                    run.SpawnEnemy(SiegeEnemyKind.Brute, true, at).Health.TakeDamage(100000f, null, true);
+                    foreach (HealingOrb orb in HealingOrb.All)
+                    {
+                        // As near as a player's body can come to it.
+                        Vector3 off = orb.BasePosition - c.transform.position;
+                        off.y = 0f;
+                        Assert.Greater(off.magnitude, c.radius + 0.5f - 0.6f, $"an orb lies in the drum at {c.transform.position}");
+                        Assert.IsTrue(SiegeMap.Inside(orb.BasePosition, 0.4f), $"an orb lies off the floor at {orb.BasePosition}");
+                        seen++;
+                    }
+                    HealingOrb.ClearAll();
+                    yield return null;
+                }
+            }
+            Assert.Greater(seen, 60);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AMarksmanWithSceneryInTheWay_WalksUntilItHasAShot()
+        {
+            yield return StartRun();
+            Time.timeScale = 3f;
+            CapsuleCollider drum = Array.Find(Object.FindObjectsByType<CapsuleCollider>(), c => c.name == "Cover");
+            foreach ((Vector3 at, float radius) in new[] { (SiegeMap.Shrine, SiegeShrine.Radius), (drum.transform.position, drum.radius) })
+            {
+                // Along the wall for the drum, so both have floor to stand on.
+                Vector3 way = at == SiegeMap.Shrine ? Vector3.forward : Vector3.Cross(Vector3.up, at.normalized);
+                Put(me, at - way * 3f);
+                SiegeEnemy e = run.SpawnEnemy(SiegeEnemyKind.Marksman, false, at + way * 5f);
+                Assert.IsTrue(SiegeMap.Inside(at - way * 3f, 0.5f) && SiegeMap.Open(at - way * 3f, at + way * 5f));
+                int shots = 0;
+                bool was = false;
+                for (Func<bool> on = Within(20f, 30f); shots < 2 && on();)
+                {
+                    yield return null;
+                    if (e.Attacking && !was)
+                    {
+                        Vector3 from = e.transform.position, line = me.transform.position - from;
+                        line.y = 0f;
+                        float along = Mathf.Clamp(Vector3.Dot(at - from, line.normalized), 0f, line.magnitude);
+                        Assert.Greater(Vector3.Distance(from + line.normalized * along, at), radius + 0.2f, $"it shoots into what stands at {at} from {from}");
+                        shots++;
+                    }
+                    was = e.Attacking;
+                }
+                Assert.AreEqual(2, shots, $"no shot past what stands at {at}, from {e.transform.position}");
+                e.Health.TakeDamage(100000f, null, true);
+                yield return null;
+            }
+        }
+
+        // Four walls round a spot, near enough that whatever stands there can hardly turn.
+        static GameObject Cage(Vector3 at, float room)
+        {
+            var cage = new GameObject("Cage");
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 side = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
+                var wall = new GameObject("Wall").AddComponent<BoxCollider>();
+                wall.transform.SetParent(cage.transform);
+                wall.transform.SetPositionAndRotation(at + side * (room + 0.1f) + Vector3.up, Quaternion.LookRotation(side));
+                wall.size = new Vector3(room * 2f + 0.4f, 4f, 0.2f);
+            }
+            Physics.SyncTransforms();
+            return cage;
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AnEnemyThatCannotGetOut_IsPutBackOnItsWay()
+        {
+            yield return StartRun();
+            yield return KillMe();
+            Time.timeScale = 4f;
+            SetSiege("Stage", SiegeStage.Wave);
+            var caged = new Dictionary<SiegeEnemy, Vector3>();
+            var cages = new List<GameObject>();
+            int lane = 0;
+            foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute, SiegeEnemyKind.BossBreaker })
+            {
+                Vector3 at = SiegeMap.Path(lane++ % SiegeMap.Lanes)[1] * (kind == SiegeEnemyKind.BossBreaker ? 0.7f : 1f);
+                SiegeEnemy e = run.SpawnEnemy(kind, false, at);
+                cages.Add(Cage(at, e.Radius + 0.15f));
+                caged[e] = at;
+            }
+            float began = Time.time;
+            for (Func<bool> on = Within(9f, 20f); on();)
+            {
+                run.Shrine.Set(run.Shrine.Max);
+                foreach (SiegeEnemy e in caged.Keys) Assert.Less(Vector3.Distance(e.transform.position, caged[e]), 1f, $"{e.Kind} got out after {Time.time - began:0.0} s");
+                yield return null;
+            }
+            for (Func<bool> on = Within(4f, 20f); on();) yield return null;
+            foreach (SiegeEnemy e in caged.Keys)
+            {
+                float moved = Vector3.Distance(e.transform.position, caged[e]);
+                if (e.IsBoss) Assert.Less(moved, 1f, "a boss was moved");
+                else Assert.Greater(moved, 1.4f, e.Kind + " is still in there");
+                Assert.IsTrue(SiegeMap.Inside(e.transform.position, e.Radius - 0.05f), $"{e.Kind} was put at {e.transform.position}");
+            }
+            var left = new List<SiegeEnemy>(caged.Keys);
+            left.RemoveAll(e => e.IsBoss);
+            for (Func<bool> on = Within(40f, 40f); left.Count > 0 && on();)
+            {
+                run.Shrine.Set(run.Shrine.Max);
+                left.RemoveAll(e => e.Attacking);
+                yield return null;
+            }
+            Assert.IsEmpty(left.ConvertAll(e => $"{e.Kind} at {e.transform.position}"), "didn't go on to the shrine");
+            foreach (GameObject cage in cages) Object.Destroy(cage);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AnEnemyThatStandsStillOnPurpose_IsLeftAlone()
+        {
+            yield return StartRun();
+            Time.timeScale = 4f;
+            SetSiege("Stage", SiegeStage.Wave);
+            Put(me, new Vector3(0f, 0f, -9f));
+            // One shoots at the player, one is stunned, one is rooted, and a crowd has more bodies than fit round the shrine.
+            var from = new Vector3(6f, 0f, -14f);
+            SiegeEnemy marksman = run.SpawnEnemy(SiegeEnemyKind.Marksman, false, from);
+            SiegeEnemy stunned = run.SpawnEnemy(SiegeEnemyKind.Brute, false, SiegeMap.Path(0)[1]);
+            SiegeEnemy rooted = run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Path(1)[1]);
+            var all = new List<SiegeEnemy> { marksman, stunned, rooted };
+            for (int i = 0; i < 26; i++) all.Add(run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, Quaternion.Euler(0f, i * 13.8f, 0f) * Vector3.forward * 5.5f));
+            var was = new Dictionary<SiegeEnemy, Vector3>();
+            foreach (SiegeEnemy e in all) was[e] = e.transform.position;
+            Vector3 stunnedAt = stunned.transform.position, rootedAt = rooted.transform.position;
+            for (Func<bool> on = Within(25f, 40f); on();)
+            {
+                run.Shrine.Set(run.Shrine.Max);
+                Stunned.Apply(stunned.gameObject, 1f);
+                Rooted.Apply(rooted.gameObject, 1f);
+                yield return null;
+                foreach (SiegeEnemy e in all)
+                {
+                    Assert.Less(Vector3.Distance(e.transform.position, was[e]), 1.2f, $"{e.Kind} {all.IndexOf(e)} jumped from {was[e]} to {e.transform.position}");
+                    was[e] = e.transform.position;
+                }
+            }
+            Assert.Less(Vector3.Distance(stunned.transform.position, stunnedAt), 0.5f);
+            Assert.Less(Vector3.Distance(rooted.transform.position, rootedAt), 0.5f);
+        }
+
         // The player stands with their back to one wall after another while each boss does what it does.
         [UnityTest, Timeout(180000)]
         public IEnumerator Bosses_NeverChargeOffTheFloor([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant)] SiegeEnemyKind kind)

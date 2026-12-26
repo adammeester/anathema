@@ -83,7 +83,7 @@ namespace Anathema.Siege
             Me.Begin(new SiegeAttack
             {
                 Spec = HazardSpec.Cone(At, Toward(target), 2.1f, 80f, 0.45f),
-                Damage = 8f,
+                Damage = 10f,
                 ShrineDamage = 4f,
                 Recovery = 0.75f,
             });
@@ -106,7 +106,7 @@ namespace Anathema.Siege
                 Me.Begin(new SiegeAttack
                 {
                     Spec = LineTo(Toward(shrine), Flat(At, shrine), 0.35f, 1f),
-                    Damage = 16f, // anyone who steps into the line of fire is hit too
+                    Damage = 12f, // anyone who steps into the line of fire is hit too
                     ShrineDamage = 7f,
                     Recovery = 1.8f,
                 });
@@ -115,9 +115,12 @@ namespace Anathema.Siege
 
             Vector3 target = player.transform.position;
             float distance = Flat(target, At);
-            bool clear = SiegeMap.Open(At, target); // not round the corner of a lane
-            if (distance < TooClose && !Me.Recovering) Me.Walk(-Toward(target));
-            else if (distance > Range || !clear) Me.WalkTo(target, clear ? Range : TooClose);
+            // Not round the corner of a lane, and not into the shrine or a fallen drum: from there it would shoot at that for
+            // ever, and a wave lasts as long as anyone in it.
+            bool clear = SiegeMap.Open(At, target) && !Me.Blocked(Toward(target), distance);
+            if (!clear) Me.WalkTo(target, 0f); // until it has a shot, however near they are
+            else if (distance > Range) Me.WalkTo(target, Range);
+            else if (distance < TooClose && !Me.Recovering) Me.Walk(-Toward(target));
             if (!Me.Ready || distance > Range || !clear) return;
 
             Vector3 aim = Toward(target);
@@ -125,7 +128,7 @@ namespace Anathema.Siege
             {
                 Spec = LineTo(aim, Range + 3f, 0.3f, 0.9f),
                 Recovery = 1.6f,
-                Struck = () => Game.Shoot(Me, aim, 16f, 20f, Range + 3f, 0.25f),
+                Struck = () => Game.Shoot(Me, aim, 12f, 20f, Range + 3f, 0.25f),
             });
         }
     }

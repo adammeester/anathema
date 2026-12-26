@@ -380,7 +380,15 @@ namespace Anathema.Siege
             for (int i = 0; i < count; i++)
             {
                 float a = i * Mathf.PI * 2f / count;
-                Vector3 point = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.2f;
+                Vector3 way = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), point = at;
+                // Closer to the body where a wall or scenery is in the way: nobody could pick it up in there.
+                for (float far = 1.2f; far > 0.1f; far -= 0.4f)
+                {
+                    Vector3 spot = at + way * far;
+                    if (!SiegeMap.Inside(spot, 0.5f) || Physics.CheckSphere(spot + Vector3.up, 0.5f, ~(1 << SiegeEnemy.Layer), QueryTriggerInteraction.Ignore)) continue;
+                    point = spot;
+                    break;
+                }
                 point.y = 0.1f;
                 int id = nextOrb++;
                 HealingOrb.Spawn(id, point, OrbKind.Health, SiegeTuning.OrbHeal);

@@ -142,7 +142,7 @@ namespace Anathema.Siege
             {
                 case Move.Channel:
                     channelAt = Time.time + ChannelCooldown;
-                    Channel(30f, 30f, Pause);
+                    Channel(26f, 26f, Pause);
                     break;
                 case Move.Call:
                     callAt = Time.time + CallCooldown;
@@ -168,7 +168,7 @@ namespace Anathema.Siege
                     Lance(target);
                     break;
                 default:
-                    Volley(target, 5, 12f, 0.9f, 1.8f, Pause, true);
+                    Volley(target, 5, 10f, 0.9f, 1.8f, Pause, true);
                     break;
             }
         }
@@ -196,8 +196,8 @@ namespace Anathema.Siege
             Act(new SiegeAttack
             {
                 Spec = LineTo(Toward(target), LanceReach, 1.4f, 1.2f).Tinted(HazardSpec.Heavy),
-                Damage = 28f,
-                ShrineDamage = 20f,
+                Damage = 24f,
+                ShrineDamage = 17f,
                 Heavy = true,
                 Interruptible = false,
                 Recovery = 1.6f,
@@ -207,14 +207,14 @@ namespace Anathema.Siege
         // Two rounds, the second under wherever everyone has moved to.
         void Bombard()
         {
-            List<SiegeAttack> first = Blasts(3, 24f, 1.2f);
+            List<SiegeAttack> first = Blasts(3, 20f, 1.2f);
             if (first.Count == 0) return;
             first[0].Recovery = 1.8f;
             Act(first[0], Pause);
             for (int i = 1; i < first.Count; i++) Extra(first[i]);
             After(0.9f, () =>
             {
-                foreach (SiegeAttack blast in Blasts(2, 24f, 1.2f)) Extra(blast);
+                foreach (SiegeAttack blast in Blasts(2, 20f, 1.2f)) Extra(blast);
             });
         }
 
@@ -286,7 +286,7 @@ namespace Anathema.Siege
             {
                 if (!Me.WalkTo(ShrineAt, ShrineReach) || !MayAct) return;
                 ShrineStruck();
-                Slam(ShrineAt, 1.2f, 22f, 2.2f); // no faster in the second phase: the shrine can't dodge
+                Slam(ShrineAt, 1.2f, 19f, 2.2f); // no faster in the second phase: the shrine can't dodge
                 return;
             }
 
@@ -298,7 +298,7 @@ namespace Anathema.Siege
                 {
                     case Move.Channel:
                         channelAt = Time.time + ChannelCooldown;
-                        Channel(30f, 28f, 0f);
+                        Channel(30f, 24f, 0f);
                         return;
                     case Move.Rings:
                         ringsAt = Time.time + RingsCooldown;
@@ -310,8 +310,8 @@ namespace Anathema.Siege
                         return;
                     case Move.Charge:
                         // In the second phase it comes out of the charge swinging.
-                        bool charged = fury ? TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 0.25f, SlamNearest)
-                            : TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 1.6f);
+                        bool charged = fury ? TryCharge(target, 14f, 2.6f, 18f, 24f, Quick(1f), 0.25f, SlamNearest)
+                            : TryCharge(target, 14f, 2.6f, 18f, 24f, Quick(1f), 1.6f);
                         chargeAt = Time.time + (charged ? ChargeCooldown : 1.5f);
                         if (charged) return;
                         break;
@@ -320,7 +320,7 @@ namespace Anathema.Siege
             if (move == Move.Slam)
             {
                 swings = 0;
-                Slam(target, Quick(1.2f), 14f, 1.8f);
+                Slam(target, Quick(1.2f), 12f, 1.8f);
                 return;
             }
             swings++;
@@ -347,7 +347,7 @@ namespace Anathema.Siege
         void SlamNearest()
         {
             NetPlayer player = Nearest(7f);
-            if (player != null) Slam(player.transform.position, 1.1f, 14f, 1.8f);
+            if (player != null) Slam(player.transform.position, 1.1f, 12f, 1.8f);
         }
 
         void Slam(Vector3 target, float windup, float shrineDamage, float recovery)
@@ -374,13 +374,13 @@ namespace Anathema.Siege
             {
                 Spec = circle,
                 Damage = 32f,
-                ShrineDamage = 10f,
+                ShrineDamage = 9f,
                 Heavy = true,
                 Interruptible = false,
                 Recovery = 2f,
                 Riders = KnockFrom(At, 3f),
             });
-            Extra(new SiegeAttack { Spec = ring, Damage = 24f, Interruptible = false });
+            Extra(new SiegeAttack { Spec = ring, Damage = 21f, Interruptible = false });
         }
 
         public const float RingSafe = 4f, RingOuter = 10.5f;

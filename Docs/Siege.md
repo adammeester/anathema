@@ -166,6 +166,10 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   from it.
 - **The shrine must survive one respawn.** A lone player who falls leaves it undefended for 20 s, on boss waves too.
   `SiegeBossTests` checks that; run it after changing `ShrineHealth`, the respawn or what enemies do to the shrine.
+- **A wave ends with its last enemy, so none may get stuck.** An ordinary enemy that has tried to walk for 10 s without moving
+  a metre or attacking is put on the nearest open floor with a clear way on (`SiegeEnemy.FreeIfStuck`). Bosses are left out,
+  and so is whoever is stunned, rooted or waiting behind others. An enemy that attacks counts as fine, so an attack that can
+  never land needs its own check: a marksman walks on until no scenery is in its line of fire. `SiegeMapTests` covers both.
 - **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
   bits are saved: add new ones at the end and never renumber them.
 - **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).

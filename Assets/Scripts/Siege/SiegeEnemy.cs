@@ -271,6 +271,68 @@ namespace Anathema.Siege
             Vector3 p = transform.position;
             p.y = 0f;
             transform.position = SiegeMap.Keep(p, Radius);
+            if (!IsBoss) FreeIfStuck();
+        }
+
+        // --- Getting stuck --------------------------------------------------------------------------------------------------
+
+        // A wave lasts until its last enemy is dead, so one that can't get anywhere, maybe where nobody sees it, would hold up
+        // the run for good. Counted only while it tries to walk somewhere: not while it shoots, or is stunned or rooted.
+        const float StuckSeconds = 10f, StuckDistance = 1f;
+        Vector3 stuckAt, walkingTo;
+        float stuckFor;
+        bool walking;
+
+        void FreeIfStuck()
+        {
+            if (Attacking || (transform.position - stuckAt).sqrMagnitude > StuckDistance * StuckDistance)
+            {
+                stuckAt = transform.position;
+                stuckFor = 0f;
+            }
+            else if (walking && !Queueing()) stuckFor += Time.deltaTime;
+            walking = false;
+            if (stuckFor < StuckSeconds) return;
+            stuckFor = 0f;
+            if (OpenFloor(out Vector3 spot)) transform.position = spot;
+        }
+
+        // Up against another enemy that is closer to where this one is going, as when a crowd stands round the shrine.
+        bool Queueing()
+        {
+            float mine = (walkingTo - transform.position).sqrMagnitude;
+            foreach (SiegeEnemy other in All)
+            {
+                if (other == this || other == null || other.Health.IsDead) continue;
+                float room = Radius + other.Radius + 0.3f;
+                if ((other.transform.position - transform.position).sqrMagnitude < room * room && (walkingTo - other.transform.position).sqrMagnitude < mine) return true;
+            }
+            return false;
+        }
+
+        // The nearest spot in plain sight with room for it and a clear way on from there.
+        bool OpenFloor(out Vector3 spot)
+        {
+            Vector3 from = transform.position;
+            for (float far = 1.5f; far < 10f; far += 0.75f)
+                for (int turn = 0; turn < 360; turn += 30)
+                {
+                    spot = from + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * far;
+                    if (!SiegeMap.Inside(spot, Radius) || !SiegeMap.Open(from, spot)) continue;
+                    Vector3 way = SiegeMap.Next(spot, walkingTo) - spot;
+                    way.y = 0f;
+                    if (!Crowded(spot) && !Blocked(spot, way.normalized, Mathf.Min(way.magnitude, 3f))) return true;
+                }
+            spot = from;
+            return false;
+        }
+
+        // Scenery or anybody else within its own width.
+        bool Crowded(Vector3 spot)
+        {
+            foreach (Collider c in Physics.OverlapSphere(spot + Vector3.up, Mathf.Min(Radius + 0.1f, 0.9f), ~0, QueryTriggerInteraction.Ignore))
+                if (!c.transform.IsChildOf(transform)) return true;
+            return false;
         }
 
         const float Probe = 1.5f;
@@ -292,20 +354,22 @@ namespace Anathema.Siege
                             && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
             Vector3 way = SiegeMap.Next(transform.position, point) - transform.position;
             way.y = 0f;
-            Walk(way.normalized, speedScale);
+            walking = Walk(way.normalized, speedScale);
+            walkingTo = point;
             probe = Probe;
             throughShrine = false;
             return false;
         }
 
-        public void Walk(Vector3 direction, float speedScale = 1f)
+        // Returns whether it was free to move, not whether it got anywhere.
+        public bool Walk(Vector3 direction, float speedScale = 1f)
         {
-            if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return;
+            if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
                           * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = speed * Time.deltaTime;
-            if (step <= 0f) return;
+            if (step <= 0f) return false;
 
             Vector3 heading = Steer(direction);
             Vector3 push = Vector3.zero;
@@ -321,6 +385,7 @@ namespace Anathema.Siege
             if (!Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
             if (heading.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(heading), 540f * Time.deltaTime);
+            return true;
         }
 
         // Straight on if the way is clear, otherwise the nearest clear angle, keeping to one side so it doesn't dither.
@@ -345,15 +410,21 @@ namespace Anathema.Siege
         }
 
         // Scenery only: champions and other enemies don't count.
-        public bool Blocked(Vector3 direction, float distance)
+        public bool Blocked(Vector3 direction, float distance) => Blocked(transform.position, direction, distance);
+
+        bool Blocked(Vector3 from, Vector3 direction, float distance)
         {
             if (direction.sqrMagnitude < 0.0001f) return true;
             float r = Mathf.Min(Radius, 0.7f) * 0.9f;
-            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 1f, r, direction, hits, distance, ~(1 << Layer), QueryTriggerInteraction.Ignore);
+            from += Vector3.up;
+            int count = Physics.SphereCastNonAlloc(from, r, direction, hits, distance, ~(1 << Layer), QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 if (hits[i].collider.GetComponentInParent<Health>() != null) continue;
                 if (throughShrine && hits[i].collider.TryGetComponent(out SiegeShrine _)) continue;
+                // A shove can press a wide body closer to scenery than it would walk. Only the ways further in are closed to it
+                // then: if all of them were, it would stay there for good.
+                if (hits[i].distance <= 0f && Vector3.Dot(direction, hits[i].collider.ClosestPoint(from) - from) <= 0f) continue;
                 return true;
             }
             return false;

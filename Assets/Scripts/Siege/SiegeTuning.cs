@@ -83,7 +83,7 @@ namespace Anathema.Siege
 
         // It has to outlast one respawn with nobody defending it, which for a lone player is every time they fall.
         public const float ShrineHealth = 1200f;
-        public const float GruntShrineDamage = 0.17f;  // share of an ordinary enemy's shrine damage that counts: they come in crowds
+        public const float GruntShrineDamage = 0.16f;  // share of an ordinary enemy's shrine damage that counts: they come in crowds
         public const float ShrineDamagePerWave = 0.02f; // slower than what heroes face: the shrine doesn't level up
 
         // --- How a wave grows -------------------------------------------------------------------------------------------
@@ -107,7 +107,7 @@ namespace Anathema.Siege
                                                      // because they kill faster too and wear armour
 
         const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
-        const float BreakerHealth = 2200f, HeraldHealth = 3600f, TyrantHealth = 6500f; // for one player, on their own wave
+        const float BreakerHealth = 2200f, HeraldHealth = 3300f, TyrantHealth = 5400f; // for one player, on their own wave
 
         // Turning a boss's heavy blow aside (a counter, i-frames) or interrupting its channel leaves it open this long.
         public const float StaggerSeconds = 3f, StaggerDamage = 1.4f;
