@@ -3,7 +3,7 @@
     "AxeToss": { "damage": 0.15, "bleedDamagePerSecond": 0.15, "cooldown": -0.04 },
     "AxeRush": { "damage": 0.15, "cooldown": -0.05 },
     "WhirlingCarnage": { "ex": { "damagePerTick": 0.15, "cooldown": -0.04 } },
-    "KhornesContempt": { "damage": 0.2, "range": 0.05, "silenceDuration": 0.08, "cooldown": -0.05 },
+    "KhornesContempt": { "damage": 0.2, "silenceDuration": 0.08, "cooldown": -0.05 },
     "Maim": { "damage": 0.2, "maimDuration": 0.1, "ex": { "nailsDuration": 0.08 } },
     "BerserkerCounter": { "retaliationDamage": 0.15, "healFraction": 0.1, "cooldown": -0.04 },
     "BloodForTheBloodGod": { "damage": 0.35, "bleedDamagePerSecond": 0.35, "stunDuration": 0.12 }
