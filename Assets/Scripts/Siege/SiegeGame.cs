@@ -172,18 +172,44 @@ namespace Anathema.Siege
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, false);
         }
 
-        // Glows while the wave being fought (or about to start) comes through it.
+        static Mesh gateGlow;
+        static Material gateMaterial;
+
+        // Glows while the wave being fought (or about to start) comes through it: a curtain of light in the doorway, and more of
+        // it spilling down the lane, since the camera sees the floor better than the doorway. In the red of danger rather than
+        // the lane's own colour, which its fires show at all times. The gate itself is part of the scene.
         void BuildGate(int lane)
         {
-            var root = new GameObject("Gate " + lane).transform;
-            root.SetParent(transform, false);
-            root.SetPositionAndRotation(SiegeMap.Gate(lane), Quaternion.LookRotation(SiegeMap.GateFacing(lane)));
-            var rock = new Color(0.16f, 0.14f, 0.16f);
-            SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(-2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, 12f, 9f));
-            SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, -12f, -9f));
-            Transform glow = SiegeBody.Part(root, PrimitiveType.Cube, Color.red, new Vector3(0f, 1.6f, -0.9f), new Vector3(3.8f, 3f, 0.1f));
-            var r = glow.GetComponent<Renderer>();
-            r.sharedMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.25f, 0.1f, 0.6f));
+            if (gateGlow == null)
+            {
+                const float Half = SiegeMap.LaneWidth * 0.5f - 0.3f, Spill = 8f, Height = 3.4f, Floor = 0.1f; // under marked attacks
+                gateGlow = new Mesh
+                {
+                    name = "Siege Gate Glow",
+                    vertices = new[]
+                    {
+                        new Vector3(-Half, Floor, 0f), new Vector3(Half, Floor, 0f), new Vector3(-Half, Floor, Spill), new Vector3(Half, Floor, Spill),
+                        new Vector3(-Half, Floor, 0f), new Vector3(Half, Floor, 0f), new Vector3(-Half, Height, 0f), new Vector3(Half, Height, 0f),
+                    },
+                    colors = new[]
+                    {
+                        new Color(1f, 1f, 1f, 0.5f), new Color(1f, 1f, 1f, 0.5f), new Color(1f, 1f, 1f, 0f), new Color(1f, 1f, 1f, 0f),
+                        new Color(1f, 1f, 1f, 0.9f), new Color(1f, 1f, 1f, 0.9f), new Color(1f, 1f, 1f, 0.25f), new Color(1f, 1f, 1f, 0.25f),
+                    },
+                    triangles = new[] { 0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7 },
+                };
+                gateGlow.RecalculateBounds();
+                gateMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.25f, 0.1f), 2990);
+            }
+            var go = new GameObject("Gate " + lane);
+            go.transform.SetParent(transform, false);
+            Vector3 facing = SiegeMap.GateFacing(lane);
+            go.transform.SetPositionAndRotation(SiegeMap.Path(lane)[SiegeMap.Path(lane).Count - 1] + facing * 0.1f, Quaternion.LookRotation(facing));
+            go.AddComponent<MeshFilter>().sharedMesh = gateGlow;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = gateMaterial;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
             gates.Add(r);
         }
 

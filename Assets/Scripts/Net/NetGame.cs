@@ -24,7 +24,8 @@ namespace Anathema.Net
         public static readonly string[] ArenaScenes = { "Versus", "Versus_Shrine", "Versus_Crucible", "Versus_Hoarfrost" };
         static int lastArenaIndex = -1;
 
-        public static bool IsArenaScene(string sceneName) => System.Array.IndexOf(ArenaScenes, sceneName) >= 0;
+        // Siege's map is one too, but never comes up in the rotation above.
+        public static bool IsArenaScene(string sceneName) => sceneName == Siege.SiegeMap.Scene || System.Array.IndexOf(ArenaScenes, sceneName) >= 0;
 
         // Random arena, never the same one twice in a row. Only arenas actually in this build are considered (an arena
         // missing from the build would fail to load and leave the match stuck on Loading).

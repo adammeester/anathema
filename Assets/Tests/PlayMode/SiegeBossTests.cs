@@ -149,9 +149,10 @@ namespace Anathema.Tests
             Assert.AreEqual(7f, SiegeBossBrain.RunBefore(new Vector3(0f, 0f, -10f), Vector3.forward, 13f, Vector3.zero, 3f), 0.01f);
             Assert.AreEqual(13f, SiegeBossBrain.RunBefore(new Vector3(4f, 0f, -10f), Vector3.forward, 13f, Vector3.zero, 3f), 0.01f);
             Assert.AreEqual(13f, SiegeBossBrain.RunBefore(new Vector3(0f, 0f, -10f), Vector3.back, 13f, Vector3.zero, 3f), 0.01f);
-            Assert.AreEqual(5f, SiegeBossBrain.RunInside(new Vector3(20f, 0f, 0f), Vector3.right, 13f, 25f), 0.01f);
-            Assert.AreEqual(13f, SiegeBossBrain.RunInside(new Vector3(20f, 0f, 0f), Vector3.left, 13f, 25f), 0.01f);
-            Assert.AreEqual(0f, SiegeBossBrain.RunInside(new Vector3(26f, 0f, 0f), Vector3.right, 13f, 25f), 0.01f);
+            var nearWall = new Vector3(SiegeMap.PlazaRadius - 3f, 0f, 0f);
+            Assert.AreEqual(3f, SiegeMap.Run(nearWall, Vector3.right, 13f), 0.01f);
+            Assert.AreEqual(2f, SiegeMap.Run(nearWall, Vector3.right, 13f, 1f), 0.01f);
+            Assert.AreEqual(13f, SiegeMap.Run(nearWall, Vector3.left, 13f), 0.01f);
         }
     }
 

@@ -52,7 +52,7 @@ namespace Anathema.Siege
         {
             position.y = 0f;
             var go = new GameObject("Siege " + kind) { layer = Layer };
-            Vector3 inward = -position;
+            Vector3 inward = SiegeMap.Next(position, SiegeMap.Shrine) - position;
             go.transform.SetPositionAndRotation(position, inward.sqrMagnitude > 0.01f ? Quaternion.LookRotation(inward) : Quaternion.identity);
             var enemy = go.AddComponent<SiegeEnemy>();
             enemy.Id = id;
@@ -267,7 +267,7 @@ namespace Anathema.Siege
             else if (!Attacking && !Staggered && !Stunned.IsStunned(gameObject) && !Petrified.IsActive(gameObject)) Brain.Tick();
             else if (Attacking) Brain.TickDuringAttack();
 
-            // Whatever shoved it, it never leaves the floor or the arena.
+            // Whatever shoved it, it never leaves the floor.
             Vector3 p = transform.position;
             p.y = 0f;
             transform.position = SiegeMap.Keep(p, Radius);
@@ -279,7 +279,8 @@ namespace Anathema.Siege
         float detourSide = 1f, detourUntil, probe = Probe;
         bool throughShrine;
 
-        // Walks toward a point, round scenery and without stacking on other enemies. Returns true once within `stop`.
+        // Walks toward a point, by way of the lanes (SiegeMap.Next), round scenery and without stacking on other enemies.
+        // Returns true once within `stop`.
         public bool WalkTo(Vector3 point, float stop, float speedScale = 1f)
         {
             Vector3 to = point - transform.position;
@@ -289,7 +290,9 @@ namespace Anathema.Siege
             probe = Mathf.Min(Probe, to.magnitude);
             throughShrine = SiegeGame.Current != null && SiegeGame.Current.Shrine != null
                             && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
-            Walk(to.normalized, speedScale);
+            Vector3 way = SiegeMap.Next(transform.position, point) - transform.position;
+            way.y = 0f;
+            Walk(way.normalized, speedScale);
             probe = Probe;
             throughShrine = false;
             return false;

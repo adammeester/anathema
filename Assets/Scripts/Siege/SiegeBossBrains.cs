@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // Wave 4. Walks up and swings: two quick cleaves, then a slow slam that leaves it wide open. Someone who keeps their
+    // The first. Walks up and swings: two quick cleaves, then a slow slam that leaves it wide open. Someone who keeps their
     // distance is charged instead. Between them they teach the rules every later boss relies on: leave the marked ground,
     // turn the orange blows aside, and strike while it recovers.
     public class BreakerBrain : SiegeBossBrain
@@ -81,7 +81,7 @@ namespace Anathema.Siege
         }
     }
 
-    // Wave 8. Stays out of reach and fills the floor: a volley to stand between, blasts to walk out of, swarmers to clear,
+    // The second. Stays out of reach and fills the floor: a volley to stand between, blasts to walk out of, swarmers to clear,
     // and a channel somebody has to stop. Closing in on it is rewarded: it is left with a lance and a slow shockwave, both of
     // which can be turned aside.
     public class HeraldBrain : SiegeBossBrain
@@ -127,6 +127,11 @@ namespace Anathema.Siege
 
             Vector3 target = player.transform.position;
             float distance = Flat(target, At);
+            if (!SiegeMap.Open(At, target))
+            {
+                Me.WalkTo(target, Close); // round the corner of a lane: nothing it has would reach them
+                return;
+            }
             if (!MayAct)
             {
                 if (distance < Near) Me.Walk(Retreat(At, target));
@@ -168,13 +173,20 @@ namespace Anathema.Siege
             }
         }
 
-        // Straight away from the player, bending back inwards near the wall so it can't be pinned there.
+        // Away from the player, along the nearest way that has floor left to back off over, so it can't be pinned to a wall:
+        // up and down a lane, round the edge of the plaza, and past the player when there is nothing behind it.
         public static Vector3 Retreat(Vector3 at, Vector3 from)
         {
+            const float Behind = 4f;
             at.y = from.y = 0f;
             Vector3 away = (at - from).sqrMagnitude > 0.01f ? (at - from).normalized : Vector3.forward;
-            Vector3 way = away - at.normalized * (1.4f * Mathf.InverseLerp(13f, 20f, at.magnitude));
-            return way.magnitude > 0.5f ? way.normalized : Vector3.Cross(Vector3.up, away);
+            for (float angle = 0f; angle < 180f; angle += 15f)
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    Vector3 way = Quaternion.Euler(0f, angle * side, 0f) * away;
+                    if (SiegeMap.Inside(at + way * Behind, 1f)) return way;
+                }
+            return -away;
         }
 
         // Its answer to someone in its face, and what it wears the shrine down with. Heavy, so stepping into the line with a
@@ -183,7 +195,7 @@ namespace Anathema.Siege
         {
             Act(new SiegeAttack
             {
-                Spec = HazardSpec.Line(At, Toward(target), LanceReach, 1.4f, 1.2f).Tinted(HazardSpec.Heavy),
+                Spec = LineTo(Toward(target), LanceReach, 1.4f, 1.2f).Tinted(HazardSpec.Heavy),
                 Damage = 28f,
                 ShrineDamage = 30f,
                 Heavy = true,
@@ -214,7 +226,7 @@ namespace Anathema.Siege
             {
                 Vector3 spoke = Quaternion.Euler(0f, 360f * i / count, 0f) * Toward(ShrineAt);
                 float room = Me.Radius + 1.6f;
-                Vector3 at = Me.Blocked(spoke, room) ? At + spoke * 0.5f : At + spoke * room;
+                Vector3 at = SiegeMap.Keep(Me.Blocked(spoke, room) ? At + spoke * 0.5f : At + spoke * room, 0.5f);
                 var mark = new SiegeAttack
                 {
                     Spec = CircleAt(at, 0.8f, 1.2f).Tinted(CallTint),
@@ -227,7 +239,7 @@ namespace Anathema.Siege
         }
     }
 
-    // Wave 12. Everything the first two taught, from one enemy: blade work up close, a charge and a volley at range, and a
+    // The last. Everything the first two taught, from one enemy: blade work up close, a charge and a volley at range, and a
     // pair of rings that is stepped into and then out of. Below half health it speeds up, chains its blows and channels.
     public class TyrantBrain : SiegeBossBrain
     {
@@ -279,7 +291,8 @@ namespace Anathema.Siege
             }
 
             Vector3 target = player.transform.position;
-            Move move = Choose(Flat(target, At), Time.time >= chargeAt, Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt, swings);
+            bool clear = SiegeMap.Open(At, target); // no volley round the corner of a lane
+            Move move = Choose(Flat(target, At), Time.time >= chargeAt, clear && Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt, swings);
             if (MayAct)
                 switch (move)
                 {
@@ -297,10 +310,10 @@ namespace Anathema.Siege
                         return;
                     case Move.Charge:
                         // In the second phase it comes out of the charge swinging.
-                        bool clear = fury ? TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 0.25f, SlamNearest)
+                        bool charged = fury ? TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 0.25f, SlamNearest)
                             : TryCharge(target, 14f, 2.6f, 18f, 27f, Quick(1f), 1.6f);
-                        chargeAt = Time.time + (clear ? ChargeCooldown : 1.5f);
-                        if (clear) return;
+                        chargeAt = Time.time + (charged ? ChargeCooldown : 1.5f);
+                        if (charged) return;
                         break;
                 }
             if (!Me.WalkTo(target, Melee, fury ? 1.2f : 1f) || !MayAct) return;
