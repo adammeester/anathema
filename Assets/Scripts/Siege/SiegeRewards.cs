@@ -1,4 +1,5 @@
 using Anathema.Net;
+using UnityEngine;
 
 namespace Anathema.Siege
 {
@@ -9,13 +10,14 @@ namespace Anathema.Siege
         public static int GoldOf(SiegeEnemyKind kind, bool elite, int wave, int players) => 0;
         public static int XpOf(SiegeEnemyKind kind, bool elite, int wave, int players) => 0;
 
-        // Server: an enemy fell.
-        public static void Pay(SiegeEnemy enemy, int wave)
+        // Server: an enemy fell. `scale`: what the relics taken so far make of an award; `bounty`: gold on top of it.
+        public static void Pay(SiegeEnemy enemy, int wave, float scale = 1f, int bounty = 0)
         {
             int players = NetPlayer.All.Count;
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && p.TryGetComponent(out SiegeHero hero))
-                    hero.Award(GoldOf(enemy.Kind, enemy.Elite, wave, players), XpOf(enemy.Kind, enemy.Elite, wave, players));
+                    hero.Award(Mathf.RoundToInt(GoldOf(enemy.Kind, enemy.Elite, wave, players) * scale) + bounty,
+                        Mathf.RoundToInt(XpOf(enemy.Kind, enemy.Elite, wave, players) * scale));
         }
     }
 }

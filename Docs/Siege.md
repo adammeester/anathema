@@ -1,30 +1,73 @@
 # Siege
 
-A co-op mode for one to three players: defend a shrine through 12 waves, choosing an upgrade after each one. Champions
-play exactly as they do in the arena. A run is meant to take 20 to 30 minutes.
+A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
+from every kill, buy equipment at a shop on the map, and choose upgrades after the first two bosses. A run is meant to
+take 20 to 30 minutes.
+
+Champions start a run exactly as they are in the arena. Everything they gain lasts for that run only.
 
 Enemies are nameless placeholders built from primitives. No names or text in this mode refer to the Warhammer setting.
+
+Numbers marked * are being balanced: the constants named beside them are what counts.
 
 ## Playing it
 
 - **Alone:** main menu > SIEGE (SOLO) > pick a champion > START RUN. No name, server or connection is needed.
 - **Together:** host or join a lobby as usual; the leader picks SIEGE as the game mode and everyone readies up.
 
+## The map
+
+The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, each to the gate its enemies come
+through. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all three
+(`SiegeTuning.OpenGates`). During the break, arrows point to the gates of the coming wave.
+
+The shop stands on the plaza between two lanes, off the enemy's way.
+
 ## A run
 
-1. **Warmup** (5 s): arrows show which breaches the wave will use.
-2. **Wave:** the run is lost when the shrine's health reaches 0. A fallen player returns after 8 s on wave 1, and 1 s later on each wave after it.
-3. **Upgrade:** each player chooses one of three cards. Players are healed between waves.
-4. **Vote:** the players choose the next wave's risk. Boss waves have no vote.
+A run is 15 waves (`WaveCount`). Every fifth (`BossEvery`) is a boss wave: the Breaker on 5, the Herald on 10 and the
+Tyrant on 15. Between two waves:
+
+1. **Upgrades**, after waves 5 and 10 only. Each player chooses two, one after the other, from three cards each. The first
+   three are all rare.
+2. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
+3. **Break** of 20 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
+   starts at once when every living player has. Alone, that is one press.
+
+Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
+a share of maximum health (`OrbHeal`).
+
+**The run is lost only when the shrine's health reaches 0.** A fallen player returns beside the shrine after 20 s
+(`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep their level,
+gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+
+## Risks
 
 | Risk | What it adds | What it pays |
 | --- | --- | --- |
 | Steady | Nothing | Nothing |
-| Elite Hunt | An elite enemy (2.5x health) | Two upgrades instead of one |
-| Relic | A curse for the rest of the run | Rare upgrades only at the next choice |
-| Hold Ground | Stand on a marked spot for 18 s in total | Shrine +30% health, or -10% if not held |
+| Elite Hunt | An elite brute (`EliteHealth`) | A bounty of gold for every player when it falls (`EliteBounty`), on top of its normal reward |
+| Relic | A curse for the rest of the run | More gold and experience from every kill for the rest of the run (`RelicBonus`). Relics add up |
+| Hold Ground | Stand on a marked spot for a time (`HoldSeconds`) | The shrine is mended (`HoldReward`), or hurt if the ground isn't held (`HoldPenalty`) |
 
-Bosses come at waves 4 (the Breaker), 8 (the Herald) and 12 (the Tyrant).
+## Levels, gold and experience
+
+Every kill pays every player in full, whoever landed it. Larger parties face more enemies, so each kill pays less and
+heroes grow at the same pace alone and together. What a wave pays is in `SiegeRewards`; what a level costs and gives is in
+`SiegeLevels`. Each level adds maximum health, attack damage, ability damage and attack speed.
+
+A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
+`HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
+
+## Shop and equipment
+
+Walk up to the shop (`SiegeShop.Reach`) and press `B` to trade, also during a wave. `I` shows what is worn, anywhere.
+Buying equips the item at once; there is no bag. A hero has one place each for a weapon, helmet, armour, gloves and
+necklace, and two each for rings and trinkets.
+
+Items come in three tiers. A better tier of an item that is already worn costs the difference, and an item that is sold or
+replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
+effect instead.
 
 ## Reading attacks
 
@@ -36,7 +79,7 @@ Every enemy attack marks the ground before it lands.
 | Orange | A heavy blow. Can't be interrupted, but a counter or i-frames through it **stagger** a boss |
 | Purple | A channel over the whole arena. Stun or silence the boss to stop it and stagger it |
 
-A staggered boss can't act for 3 s and takes 40% more damage.
+A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more damage (`StaggerDamage`).
 
 ## On-kill upgrades
 
@@ -53,19 +96,31 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 
 | File (`Assets/Scripts/`) | What |
 | --- | --- |
-| `Siege/SiegeTuning.cs` | Waves, enemies, bosses' health and all timings |
-| `Siege/SiegeGame.cs` | The director: stages, spawning, votes, returns, win and loss |
+| `Siege/SiegeTuning.cs` | Waves, enemies, risks, the shrine, bosses' health and all timings |
+| `Siege/SiegeGame.cs` | The director: stages, spawning, votes, readiness, returns, win and loss |
+| `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
+| `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
-| `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs` | Moves bosses share; each boss's attacks and numbers |
+| `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
+| `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
+| `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
+| `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
+| `Siege/SiegeShop.cs`, `SiegeTrinkets.cs` | The shop on the map, buying and selling; what trinkets do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
 | `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
-| `Net/NetGame.Siege.cs`, `NetGame.SiegeUi.cs` | Starting a run and its messages; everything it draws |
+| `Net/NetGame.Siege.cs` | Starting a run and its messages |
+| `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
+| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | The level panel; the equipment grid and the shop's panel |
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
+- **The server owns a hero's growth.** It sends experience, gold and item ids; every machine works out the bonuses from
+  those by itself.
+- **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
+  healed, never replaced, when they return. A retry removes and adds them.
 - **An ability works on enemies if it only needs a `Health` on another team.** Don't assume a victim has a `NetPlayer`, a
   `CharacterController` or `Energy`.
 - **An ability with charges** must override `ChargeTimers` and time them with `CooldownFactor`, or cooldown upgrades won't
@@ -73,8 +128,13 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
   `SiegeBoons.Killed`.
-- **Card and curse texts are generated from the numbers.** Upgrade and curse ids travel between machines, and unlock bits
-  are saved: add new ones at the end and never renumber them.
+- **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
+  from it.
+- **The shrine must survive one respawn.** A lone player who falls leaves it undefended for 20 s, on boss waves too.
+  `SiegeBossTests` checks that; run it after changing `ShrineHealth`, the respawn or what enemies do to the shrine.
+- **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
+  bits are saved: add new ones at the end and never renumber them.
+- **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 
 ## Known limits

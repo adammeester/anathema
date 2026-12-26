@@ -11,7 +11,7 @@ namespace Anathema.Siege
             switch (kind)
             {
                 case SiegeEnemyKind.BossBreaker: return "The Breaker leads the attack";
-                case SiegeEnemyKind.BossHerald: return "The Herald calls the breaches open";
+                case SiegeEnemyKind.BossHerald: return "The Herald calls the gates open";
                 default: return "The Tyrant comes for the shrine";
             }
         }

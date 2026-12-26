@@ -3,17 +3,26 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // Siege: one to three players defend a shrine against waves from the breaches in the arena wall, choosing an upgrade
-    // after every wave. The enemies are nameless placeholders built from primitives, and nothing in this mode names the
-    // setting, so models and lore can be swapped in later without touching the rules.
-    public enum SiegeStage : byte { Warmup, Wave, Boons, Vote, Won, Lost }
+    // Siege: one to three players defend a shrine against waves from the gates at the ends of the lanes. Between waves they
+    // spend the gold their kills earned, and every boss that falls lets them choose upgrades for the rest of the run. The
+    // enemies are nameless placeholders built from primitives, and nothing in this mode names the setting, so models and lore
+    // can be swapped in later without touching the rules.
+    public enum SiegeStage : byte
+    {
+        Warmup, // the break before a wave: shopping, until the countdown ends or everyone is ready
+        Wave,
+        Boons,  // upgrade cards, after a boss wave
+        Vote,   // the risk of the coming wave
+        Won,
+        Lost,
+    }
 
     // What the players voted to take on for the next wave.
     public enum SiegeRisk : byte
     {
         Steady,     // nothing extra, and nothing extra earned
-        EliteHunt,  // a much tougher enemy joins the wave; everyone chooses a second upgrade afterwards
-        Relic,      // a curse for the rest of the run; the next upgrade choice holds rare ones only
+        EliteHunt,  // a much tougher enemy joins the wave, carrying a bounty for every player
+        Relic,      // a curse for the rest of the run, and more gold and experience from every kill for as long
         HoldGround, // a marked spot to hold during the wave: held, the shrine is mended; lost, the shrine is hurt
     }
 
@@ -33,35 +42,99 @@ namespace Anathema.Siege
         public bool Elite;
     }
 
-    // Every number that shapes a run. PvE only: nothing here reaches the arena modes.
+    // Every number that shapes a run, apart from what heroes gain (SiegeLevels, SiegeRewards, SiegeItemCatalog) and what each
+    // attack does (the brains). PvE only: nothing here reaches the arena modes.
+    //
+    // The scale they are set against: by the last wave a hero deals 3 to 4 times the damage of the first and has a good twice
+    // the health. An ordinary wave should last 50 to 80 seconds and a whole run 20 to 30 minutes, breaks included.
     public static class SiegeTuning
     {
         public const int PlayerTeam = 1, EnemyTeam = 2;
         public const int MaxPlayers = 3;
 
-        public const int WaveCount = 12;
-        public const float WarmupSeconds = 5f;
-        public const float BoonSeconds = 30f;
+        // --- The run ----------------------------------------------------------------------------------------------------
+
+        public const int WaveCount = 15;
+        public const int BossEvery = 5;              // every so many waves ends with a boss, and upgrade cards follow it
+
+        public const float FirstBreakSeconds = 10f;  // before wave 1, when there is nothing to spend yet
+        public const float BreakSeconds = 20f;       // before every other wave; cut short once everyone is ready
         public const float VoteSeconds = 15f;
-        public const int BoonChoices = 3;
+        public const float BoonSeconds = 40f;        // for all of a player's picks together
 
-        public const float ShrineHealth = 600f;
-        public const float WaveHeal = 0.35f;         // share of max health every player gets back after a wave
-        public const float RespawnSeconds = 8f, RespawnPerWave = 1f;
+        public const int BoonPicks = 2;              // upgrades each player takes after a boss, one after the other
+        public const int BoonChoices = 3;            // cards to choose each one from
+        public const int RarePicks = 1;              // the first so many picks offer rare upgrades only
 
-        public const int MaxAlive = 26;
-        public const float SpawnInterval = 1.1f;
+        public const float RespawnSeconds = 20f;     // from falling to standing at the shrine again, on every wave
+        public const float WaveHeal = 0.35f;         // share of maximum health every standing player gets back after a wave
+        public const float OrbHeal = 0.12f;          // share of maximum health one healing orb restores
+        public const int EliteOrbs = 2, BossOrbs = 4; // how many they drop
 
-        public const float HoldRadius = 3f, HoldSeconds = 18f, HoldReward = 0.3f, HoldPenalty = 0.1f;
+        // --- Risks ------------------------------------------------------------------------------------------------------
+
+        public const float EliteHealth = 2.5f;       // times an ordinary brute's
+        public const float EliteBounty = 3f;         // its bounty, in ordinary brutes' worth of gold
+        public const float RelicBonus = 0.2f;        // gold and experience each relic adds to every kill; relics add up
+        public const float HoldRadius = 3f, HoldSeconds = 18f;
+        public const float HoldReward = 0.3f, HoldPenalty = 0.1f; // shares of the shrine's maximum health
+
+        // --- The shrine -------------------------------------------------------------------------------------------------
+
+        // It has to outlast one respawn with nobody defending it, which for a lone player is every time they fall.
+        public const float ShrineHealth = 1200f;
+        public const float GruntShrineDamage = 0.5f;   // share of an ordinary enemy's shrine damage that counts: they come in crowds
+        public const float ShrineDamagePerWave = 0.03f; // slower than what heroes face: the shrine doesn't level up
+
+        // --- How a wave grows -------------------------------------------------------------------------------------------
+
+        // A wave is bought from a budget. More of it means more enemies, each worth gold and experience.
+        public const float BudgetFirst = 14f, BudgetPerWave = 3.2f;
+        public const float BossBudget = 0.4f;        // share of its budget a boss wave spends on the boss's escort
+        const int SwarmerCost = 1, MarksmanCost = 2, BruteCost = 5;
+        // The share of the budget each kind takes once it is common, the first wave it is seen on, and how many waves it
+        // takes to get from one to the other. Swarmers fill the rest.
+        const float MarksmanShare = 0.26f, BruteShare = 0.36f;
+        const int MarksmanFrom = 2, BruteFrom = 3, MixWaves = 3;
+
+        // An ordinary wave comes in evenly over this long however many there are, so it can't be over sooner; a boss's escort
+        // is spread over most of the fight.
+        public const float SpawnSeconds = 35f, SpawnSecondsPerWave = 1f, EscortSeconds = 60f;
+        public const int MaxAlive = 26;              // the rest wait at the gates
+
+        public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
+        public const float DamagePerWave = 0.09f;    // added to every enemy's damage each wave, following heroes' health
+
+        const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
+        const float BreakerHealth = 2200f, HeraldHealth = 3600f, TyrantHealth = 6000f; // for one player, on their own wave
 
         // Turning a boss's heavy blow aside (a counter, i-frames) or interrupting its channel leaves it open this long.
         public const float StaggerSeconds = 3f, StaggerDamage = 1.4f;
 
-        public static bool IsBossWave(int wave) => wave % 4 == 0;
+        // ----------------------------------------------------------------------------------------------------------------
+
+        public static bool IsBossWave(int wave) => wave % BossEvery == 0;
         public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker;
 
+        // How many bosses have fallen once this many waves are cleared.
+        public static int BossesBy(int waves) => waves / BossEvery;
+
         public static SiegeEnemyKind BossOf(int wave) =>
-            wave <= 4 ? SiegeEnemyKind.BossBreaker : wave <= 8 ? SiegeEnemyKind.BossHerald : SiegeEnemyKind.BossTyrant;
+            (SiegeEnemyKind)Mathf.Min((int)SiegeEnemyKind.BossBreaker + (wave - 1) / BossEvery, (int)SiegeEnemyKind.BossTyrant);
+
+        // The picks offering rare upgrades only come first: that is what a boss's fall is worth.
+        public static bool RareChoice(int picksLeft) => picksLeft > BoonPicks - RarePicks;
+
+        // The last wave ends the run, so there is nothing left to choose for.
+        public static bool UpgradesAfter(int wave) => IsBossWave(wave) && wave < WaveCount;
+
+        // The first wave from `wave` on that upgrade cards follow, or 0 when there is none left.
+        public static int NextUpgradeWave(int wave)
+        {
+            for (; wave < WaveCount; wave++)
+                if (UpgradesAfter(wave)) return wave;
+            return 0;
+        }
 
         // More players face more enemies rather than tougher ones; only bosses gain health with the party.
         public static float CountScale(int players) => 1f + 0.6f * (Mathf.Max(1, players) - 1);
@@ -69,19 +142,23 @@ namespace Anathema.Siege
 
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
-            float growth = 1f + 0.04f * (wave - 1);
+            float growth = 1f + HealthPerWave * (wave - 1);
             switch (kind)
             {
-                case SiegeEnemyKind.Swarmer: return 32f * growth;
-                case SiegeEnemyKind.Marksman: return 44f * growth;
-                case SiegeEnemyKind.Brute: return 180f * growth;
-                case SiegeEnemyKind.BossBreaker: return 1300f * BossHealthScale(players);
-                case SiegeEnemyKind.BossHerald: return 1700f * BossHealthScale(players);
-                default: return 2400f * BossHealthScale(players);
+                case SiegeEnemyKind.Swarmer: return SwarmerHealth * growth;
+                case SiegeEnemyKind.Marksman: return MarksmanHealth * growth;
+                case SiegeEnemyKind.Brute: return BruteHealth * growth;
+                case SiegeEnemyKind.BossBreaker: return BreakerHealth * BossHealthScale(players);
+                case SiegeEnemyKind.BossHerald: return HeraldHealth * BossHealthScale(players);
+                default: return TyrantHealth * BossHealthScale(players);
             }
         }
 
-        public static float DamageGrowth(int wave) => 1f + 0.03f * (wave - 1);
+        public static float DamageGrowth(int wave) => 1f + DamagePerWave * (wave - 1);
+
+        // How much of an attack's shrine damage goes through.
+        public static float ShrineDamageScale(int wave, bool boss) =>
+            (1f + ShrineDamagePerWave * (wave - 1)) * (boss ? 1f : GruntShrineDamage);
 
         public static float SpeedOf(SiegeEnemyKind kind)
         {
@@ -94,25 +171,45 @@ namespace Anathema.Siege
             }
         }
 
-        static int Cost(SiegeEnemyKind kind) => kind == SiegeEnemyKind.Brute ? 5 : kind == SiegeEnemyKind.Marksman ? 2 : 1;
+        // The gold a hunted elite carries for every player, on top of what it pays as a kill.
+        public static float BountyOf(int wave, int players) =>
+            EliteBounty * SiegeRewards.GoldOf(SiegeEnemyKind.Brute, false, wave, players);
 
-        // The enemies of one wave, in the order they come through the breaches.
+        // Which gates a wave comes through, a bit per lane: one, then two of them in turn, and from the first boss on all.
+        public static int OpenGates(int wave)
+        {
+            int open = wave == 1 ? 1 : wave < BossEvery ? 2 : SiegeMap.Lanes, mask = 0;
+            for (int i = 0; i < Mathf.Min(open, SiegeMap.Lanes); i++) mask |= 1 << (wave + i) % SiegeMap.Lanes;
+            return mask;
+        }
+
+        // Seconds between one enemy of a wave and the next.
+        public static float SpawnInterval(int wave, int enemies) =>
+            (IsBossWave(wave) ? EscortSeconds : SpawnSeconds + SpawnSecondsPerWave * (wave - 1)) / Mathf.Max(1, enemies);
+
+        static int Bought(float budget, float share, int from, int cost, int wave) =>
+            wave < from ? 0 : Mathf.Max(1, Mathf.RoundToInt(budget * share * Mathf.Min(1f, (wave - from + 1f) / MixWaves) / cost));
+
+        // The enemies of one wave, in the order they come through the gates. How many of each kind is fixed, so a wave is worth
+        // the same every time; only their order is random. A boss always comes first.
         public static List<SiegeSpawn> Plan(int wave, int players, float countScale, System.Random random)
         {
-            var plan = new List<SiegeSpawn>();
             bool boss = IsBossWave(wave);
-            if (boss) plan.Add(new SiegeSpawn { Kind = BossOf(wave) });
+            float budget = (BudgetFirst + BudgetPerWave * (wave - 1)) * CountScale(players) * countScale * (boss ? BossBudget : 1f);
+            int brutes = Bought(budget, BruteShare, BruteFrom, BruteCost, wave);
+            int marksmen = Bought(budget, MarksmanShare, MarksmanFrom, MarksmanCost, wave);
+            int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * BruteCost - marksmen * MarksmanCost) / SwarmerCost));
 
-            float budget = (8f + 3f * wave) * CountScale(players) * countScale * (boss ? 0.4f : 1f);
-            while (budget >= 1f)
+            var plan = new List<SiegeSpawn>();
+            for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });
+            for (int i = 0; i < marksmen; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Marksman });
+            for (int i = 0; i < swarmers; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Swarmer });
+            for (int i = plan.Count - 1; i > 0; i--)
             {
-                double roll = random.NextDouble();
-                SiegeEnemyKind kind = wave >= 3 && roll < 0.12 ? SiegeEnemyKind.Brute
-                    : wave >= 2 && roll < 0.35 ? SiegeEnemyKind.Marksman : SiegeEnemyKind.Swarmer;
-                if (Cost(kind) > budget) kind = SiegeEnemyKind.Swarmer;
-                budget -= Cost(kind);
-                plan.Add(new SiegeSpawn { Kind = kind });
+                int j = random.Next(i + 1);
+                (plan[i], plan[j]) = (plan[j], plan[i]);
             }
+            if (boss) plan.Insert(0, new SiegeSpawn { Kind = BossOf(wave) });
             return plan;
         }
     }

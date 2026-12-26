@@ -16,11 +16,11 @@ Use the `add-character` skill for a new champion and the `change-ability` skill 
 | `Assets/Scripts/Net/` | `NetGame` (session, lobby, rounds), `NetPlayer` (per-character sync), `CharacterSelectView` (roster and tooltip text) |
 | `Assets/Scripts/Upgrades/` | Between-round upgrades; each character's list is registered in `UpgradeCatalog` |
 | `Assets/Resources/Stats/<Character>.json` | Live tuning values |
-| `Assets/Editor/` | `ArenaSceneBuilder` (assembles players and arenas), `NetSceneBuilder` (online prefabs and scenes), `BuildTools` |
+| `Assets/Editor/` | `ArenaSceneBuilder` (assembles players and arenas), `NetSceneBuilder` (online prefabs and scenes), `SiegeSceneBuilder` (the Siege map), `BuildTools` |
 | `Assets/Tests/PlayMode/` | Tests |
 | `Art/*.py`, `Tools/IconRender/` | Blender model scripts; ability icon generator and renderer |
 | `Docs/`, `README.md` | Character designs, movement netcode, detailed kit and arena notes |
-| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to three players: `Docs/Siege.md` |
+| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to three players, with its own map, levels, shop and equipment: `Docs/Siege.md` |
 
 The README is detailed but partly out of date (controls, layout, some ability keys and numbers, and who owns health
 online). When it disagrees with the code, trust the code.

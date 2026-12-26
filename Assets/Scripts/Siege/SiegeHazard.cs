@@ -221,7 +221,7 @@ namespace Anathema.Siege
                 }
             }
             if (attack.ShrineDamage > 0f && game.Shrine != null && Spec.Contains(game.Shrine.transform.position, SiegeShrine.Radius + 0.3f))
-                game.DamageShrine(attack.ShrineDamage);
+                game.DamageShrine(attack.ShrineDamage, owner != null && owner.IsBoss);
         }
 
         void OnDestroy()

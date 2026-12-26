@@ -242,12 +242,15 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator Boss_UsesItsAttacks_WithinTheDamageLimit([Values(4, 8, 12)] int wave)
+        public IEnumerator Boss_UsesItsAttacks_WithinTheDamageLimit([Values(5, 10, 15)] int wave)
         {
             yield return StartRun();
+            // As sturdy as heroes should be by then: enemies' damage grows in step with that.
+            float growth = SiegeTuning.DamageGrowth(wave);
+            me.SetRunMaxHealth(me.Max * (growth - 1f));
             SiegeEnemy boss = Face(wave);
             // The last boss starts just above its second phase, so both are seen.
-            if (wave == 12) boss.Health.Strike(Hit.Direct(boss.Health.Max * 0.45f), me.gameObject, null, true);
+            if (wave == 15) boss.Health.Strike(Hit.Direct(boss.Health.Max * 0.45f), me.gameObject, null, true);
 
             float worst = 0f, nearest = float.MaxValue;
             int blows = 0;
@@ -270,25 +273,25 @@ namespace Anathema.Tests
                 if (run.Shrine.Current < run.Shrine.Max) shrineHurt = true;
                 run.Shrine.Set(run.Shrine.Max);
                 nearest = Mathf.Min(nearest, new Vector2(boss.transform.position.x, boss.transform.position.z).magnitude);
-                if (wave == 12 && Time.time - began > 25f && boss.Health.Normalized > 0.5f)
+                if (wave == 15 && Time.time - began > 25f && boss.Health.Normalized > 0.5f)
                     boss.Health.Strike(Hit.Direct(boss.Health.Max * 0.1f), me.gameObject, null, true);
                 yield return null;
             }
 
-            string report = $"wave {wave}: {blows} blows, worst {worst:0.0}, marked: {string.Join(", ", seen)}";
+            string report = $"wave {wave}: {blows} blows, worst {worst:0.0} of {me.Max:0}, marked: {string.Join(", ", seen)}";
             Debug.Log(report);
-            string[] expected = wave == 4 ? new[] { "Cone", "Circle heavy" }
-                : wave == 8 ? new[] { "Line", "Circle", "Circle channel" }
+            string[] expected = wave == 5 ? new[] { "Cone", "Circle heavy" }
+                : wave == 10 ? new[] { "Line", "Circle", "Circle channel" }
                 : new[] { "Cone", "Ring", "Circle heavy", "Circle channel" };
             foreach (string attack in expected) Assert.IsTrue(seen.Contains(attack), "never used: " + attack + " (" + report + ")");
             Assert.Greater(blows, 0, report);
-            Assert.LessOrEqual(worst, 46f, report);
+            Assert.LessOrEqual(worst, 36f * growth, report);
             Assert.IsTrue(shrineHurt, "the shrine was never threatened; " + report);
             Assert.GreaterOrEqual(nearest, SiegeShrine.Radius, "it walked into the shrine");
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator WithEveryoneDown_TheShrineOutlastsARespawn([Values(4, 8, 12)] int wave)
+        public IEnumerator WithEveryoneDown_TheShrineOutlastsARespawn([Values(5, 10, 15)] int wave)
         {
             yield return StartRun();
             SiegeEnemy boss = Face(wave);
@@ -304,17 +307,45 @@ namespace Anathema.Tests
 
             for (Func<bool> on = Within(40f, 12f); run.Shrine.Normalized >= 1f && on();) yield return null;
             Assert.Less(run.Shrine.Normalized, 1f, "a boss with nobody to fight left the shrine alone");
-            float respawn = SiegeTuning.RespawnSeconds + SiegeTuning.RespawnPerWave * (wave - 1);
-            for (Func<bool> on = Within(respawn, 12f); on();) yield return null;
-            Debug.Log($"wave {wave}: shrine at {run.Shrine.Normalized:P0} after {respawn} s undefended");
+            for (Func<bool> on = Within(SiegeTuning.RespawnSeconds, 12f); on();) yield return null;
+            Debug.Log($"[report] wave {wave}: shrine at {run.Shrine.Normalized:P0} after {SiegeTuning.RespawnSeconds} s with the boss alone");
             Assert.That(run.Shrine.Normalized, Is.InRange(0.5f, 0.95f));
+        }
+
+        // The real wave, escort and all, left alone just when it is at its fullest: the worst moment for a lone player to fall.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WithEveryoneDown_MidWave_TheShrineOutlastsARespawn([Values(5, 10, 15)] int wave)
+        {
+            yield return StartRun();
+            SetSiege("Wave", wave);
+            SetSiege("StageEnds", 0f);
+            Time.timeScale = 6f;
+            for (Func<bool> on = Within(30f, 15f); on();)
+            {
+                me.ResetHealth();
+                run.Shrine.Set(run.Shrine.Max);
+                yield return null;
+            }
+            Assert.AreEqual(SiegeStage.Wave, run.Stage);
+            for (Func<bool> on = Within(5f, 5f); !me.IsDead && on();)
+            {
+                me.Strike(Hit.Direct(100000f), run.Boss.gameObject, null, true);
+                yield return null;
+            }
+            Assert.IsTrue(me.IsDead);
+            int near = SiegeEnemy.All.Count;
+            for (Func<bool> on = Within(SiegeTuning.RespawnSeconds + 2f, 15f); me.IsDead && !run.Finished && on();) yield return null;
+            Debug.Log($"[report] wave {wave}: shrine at {run.Shrine.Normalized:P0} after a respawn with {near} to {SiegeEnemy.All.Count} enemies about");
+            Assert.IsFalse(run.Finished, "one fall ended the run");
+            Assert.IsFalse(me.IsDead);
+            Assert.GreaterOrEqual(run.Shrine.Normalized, 0.15f);
         }
 
         [UnityTest, Timeout(120000)]
         public IEnumerator StunningTheChannel_StopsIt_AndLeavesTheBossOpen()
         {
             yield return StartRun();
-            SiegeEnemy boss = Face(8);
+            SiegeEnemy boss = Face(10);
             Time.timeScale = 6f;
             for (Func<bool> on = Within(60f, 20f); !Channelling && on();)
             {
@@ -333,7 +364,7 @@ namespace Anathema.Tests
         public IEnumerator PassingThroughAHeavyBlow_StaggersTheBoss()
         {
             yield return StartRun();
-            SiegeEnemy boss = Face(4);
+            SiegeEnemy boss = Face(5);
             me.Invulnerable = true;
             Time.timeScale = 6f;
             for (Func<bool> on = Within(60f, 20f); !boss.Staggered && on();) yield return null;
@@ -344,7 +375,7 @@ namespace Anathema.Tests
         public IEnumerator Staggered_EverythingItHadMarkedIsCalledOff()
         {
             yield return StartRun();
-            SiegeEnemy boss = Face(8);
+            SiegeEnemy boss = Face(10);
             Time.timeScale = 4f;
             for (Func<bool> on = Within(40f, 15f); Hazards.Length < 3 && on();) yield return null;
             Assert.GreaterOrEqual(Hazards.Length, 3, "it never marked several places at once");

@@ -14,6 +14,73 @@ using UnityEngine.TestTools;
 
 namespace Anathema.Tests
 {
+    // How a run is laid out: which waves bring bosses and upgrades, and what each wave is made of. No session needed.
+    public class SiegeRunRuleTests
+    {
+        [Test]
+        public void Bosses_ComeEveryFewWaves_EachOnce_AndTheLastWaveIsOne()
+        {
+            var bosses = new List<SiegeEnemyKind>();
+            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
+                if (SiegeTuning.IsBossWave(wave)) bosses.Add(SiegeTuning.BossOf(wave));
+            CollectionAssert.AreEqual(new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant }, bosses);
+            Assert.IsTrue(SiegeTuning.IsBossWave(SiegeTuning.WaveCount));
+            Assert.AreEqual(0, SiegeTuning.BossesBy(SiegeTuning.BossEvery - 1));
+            Assert.AreEqual(1, SiegeTuning.BossesBy(SiegeTuning.BossEvery));
+            Assert.AreEqual(3, SiegeTuning.BossesBy(SiegeTuning.WaveCount));
+        }
+
+        [Test]
+        public void Upgrades_FollowEveryBossButTheLast()
+        {
+            var after = new List<int>();
+            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
+                if (SiegeTuning.UpgradesAfter(wave)) after.Add(wave);
+            CollectionAssert.AreEqual(new[] { 5, 10 }, after);
+            Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(1));
+            Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(5));
+            Assert.AreEqual(10, SiegeTuning.NextUpgradeWave(6));
+            Assert.AreEqual(0, SiegeTuning.NextUpgradeWave(11));
+        }
+
+        // What a wave pays follows from what is in it, so its make-up must not depend on luck, and must never jump.
+        [Test]
+        public void Waves_AreTheSameEveryTime_AndGrowSmoothly([Values(1, 2, 3)] int players)
+        {
+            int before = 0;
+            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
+            {
+                List<SiegeSpawn> plan = SiegeTuning.Plan(wave, players, 1f, new System.Random(1)), again = SiegeTuning.Plan(wave, players, 1f, new System.Random(2));
+                foreach (SiegeEnemyKind kind in System.Enum.GetValues(typeof(SiegeEnemyKind)))
+                    Assert.AreEqual(plan.FindAll(s => s.Kind == kind).Count, again.FindAll(s => s.Kind == kind).Count, $"{kind} on wave {wave}");
+                if (SiegeTuning.IsBossWave(wave))
+                {
+                    Assert.AreEqual(SiegeTuning.BossOf(wave), plan[0].Kind);
+                    Assert.AreEqual(1, plan.FindAll(s => SiegeTuning.IsBoss(s.Kind)).Count);
+                    continue;
+                }
+                Assert.IsFalse(plan.Exists(s => SiegeTuning.IsBoss(s.Kind)));
+                Assert.GreaterOrEqual(plan.Count, before * 0.85f, "wave " + wave);
+                if (before > 0) Assert.LessOrEqual(plan.Count, before * 1.6f + 1f, "wave " + wave);
+                before = plan.Count;
+            }
+            Assert.Greater(before, SiegeTuning.Plan(1, players, 1f, new System.Random(1)).Count * 1.5f);
+        }
+
+        [Test]
+        public void Gates_OpenOneByOne_AndEveryWaveHasOne()
+        {
+            int all = (1 << SiegeMap.Lanes) - 1;
+            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
+            {
+                int open = SiegeTuning.OpenGates(wave);
+                Assert.AreNotEqual(0, open);
+                Assert.AreEqual(open, open & all, "a gate that isn't there");
+                if (wave >= SiegeTuning.BossEvery) Assert.AreEqual(all, open);
+            }
+        }
+    }
+
     // Siege played alone through the real flow: menu, champion select, the run and a retry. A solo run is a hosted
     // session, so this covers the server's side of co-op too; what a second machine is shown needs a real client.
     public class SiegeRunTests
@@ -87,6 +154,17 @@ namespace Anathema.Tests
             Assert.IsNotNull(SiegeGame.Current);
         }
 
+        SiegeGame Run => SiegeGame.Current;
+        static SiegeHero Hero => SiegeHero.Of(NetPlayer.Local.gameObject);
+
+        // Skips what is left of the break.
+        IEnumerator IntoTheWave()
+        {
+            SetSiege("StageEnds", 0f);
+            for (float end = Time.realtimeSinceStartup + 10f; Run.Stage != SiegeStage.Wave && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.AreEqual(SiegeStage.Wave, Run.Stage);
+        }
+
         static void KillEverything()
         {
             foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
@@ -101,11 +179,12 @@ namespace Anathema.Tests
             Assert.AreEqual(1, NetPlayer.All.Count);
             Assert.AreEqual(SiegeTuning.PlayerTeam, NetPlayer.Local.Health.Team);
             Assert.IsFalse(FogOfWar.Enabled);
+            float health = NetPlayer.Local.Health.Max;
 
             Time.timeScale = 20f;
             var stages = new HashSet<SiegeStage>();
             var bosses = new HashSet<SiegeEnemyKind>();
-            int picks = 0;
+            var picks = new List<int>(); // the wave each upgrade was chosen after
             for (float end = Time.realtimeSinceStartup + 200f; !run.Finished && Time.realtimeSinceStartup < end;)
             {
                 stages.Add(run.Stage);
@@ -115,19 +194,36 @@ namespace Anathema.Tests
                 KillEverything();
                 if (run.Stage == SiegeStage.Boons && run.Choosing)
                 {
+                    Assert.AreEqual(SiegeTuning.BoonChoices, run.MyOffers.Length);
                     Assert.AreEqual(run.MyOffers.Length, new HashSet<int>(run.MyOffers).Count, "the same card twice");
-                    run.ChooseBoon(picks % run.MyOffers.Length);
-                    picks++;
+                    if (SiegeTuning.RareChoice(run.MyPicksLeft))
+                        foreach (int id in run.MyOffers) Assert.AreEqual(SiegeRarity.Rare, SiegeBoonCatalog.Get(id).Rarity);
+                    run.ChooseBoon(picks.Count % run.MyOffers.Length);
+                    picks.Add(run.Wave);
                 }
-                if (run.Stage == SiegeStage.Vote && run.MyVote < 0) run.CastVote(run.Wave % run.VoteOptions.Count);
+                if (run.Stage == SiegeStage.Vote)
+                {
+                    Assert.IsFalse(SiegeTuning.IsBossWave(run.Wave), "a vote before a boss");
+                    if (run.MyVote < 0) run.CastVote(run.Wave % run.VoteOptions.Count);
+                }
+                if (run.Stage == SiegeStage.Warmup && !run.MyReady) run.ToggleReady();
                 yield return null;
             }
             Assert.AreEqual(SiegeStage.Won, run.Stage);
             Assert.AreEqual(SiegeTuning.WaveCount, run.Result.WavesCleared);
             Assert.AreEqual(3, bosses.Count);
-            Assert.GreaterOrEqual(picks, SiegeTuning.WaveCount - 1);
+            Assert.AreEqual(3, run.Result.BossesKilled);
+            CollectionAssert.AreEqual(new[] { 5, 5, 10, 10 }, picks);
+            Assert.AreEqual(4, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
             Assert.IsTrue(stages.Contains(SiegeStage.Vote));
             Assert.AreEqual("Over", Phase);
+
+            // Something to lose with the retry, whatever the run itself paid.
+            Hero.Award(700, 3000);
+            Hero.Items.Set(new[] { 0 });
+            Hero.Changed();
+            Assert.Greater(Hero.Level, 1);
+            Assert.Greater(NetPlayer.Local.Health.Max, health);
 
             Time.timeScale = 1f;
             Call("ChooseRematch");
@@ -137,6 +233,233 @@ namespace Anathema.Tests
             Assert.AreEqual(1, SiegeGame.Current.Wave);
             Assert.AreEqual(1f, SiegeGame.Current.Shrine.Normalized, 0.001f);
             Assert.IsFalse(NetPlayer.Local.Health.IsDead);
+
+            // A fresh hero: nothing of the last run is left on them.
+            Assert.AreEqual(1, NetPlayer.Local.GetComponents<SiegeHero>().Length);
+            Assert.AreEqual(1, Hero.Level);
+            Assert.AreEqual(0, Hero.Xp);
+            Assert.AreEqual(0, Hero.Gold);
+            Assert.IsTrue(System.Array.TrueForAll(Hero.Items.ToArray(), id => id == SiegeItemCatalog.None));
+            Assert.AreEqual(0, SiegeGame.Current.GoldEarned(Hero));
+            Assert.AreEqual(health, NetPlayer.Local.Health.Max, 0.01f);
+            Assert.AreEqual(health, NetPlayer.Local.Health.Current, 0.01f);
+            Assert.IsEmpty(NetPlayer.Local.GetComponent<SiegeBoons>().Taken);
+        }
+
+        // Falls on the boss wave, which ends at once: the choices that follow are still theirs, and the time isn't cut short.
+        // Or on wave 1, which goes on without them.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AFallenPlayer_IsBackAtTheShrineAfterTheirTime_WithEverythingTheyOwn([Values(false, true)] bool waveEnds)
+        {
+            yield return StartRun("Psyker");
+            if (waveEnds) SetSiege("Wave", SiegeTuning.BossEvery);
+            yield return IntoTheWave();
+            NetPlayer me = NetPlayer.Local;
+            Hero.Award(321, 900);
+            int[] items = Hero.Items.ToArray();
+            items[0] = 0;
+            Hero.Items.Set(items);
+            Hero.Changed();
+            int level = Hero.Level, gold = Hero.Gold, xp = Hero.Xp;
+            float health = me.Health.Max;
+            Assert.Greater(level, 1);
+
+            var controller = me.GetComponent<CharacterController>();
+            controller.enabled = false;
+            me.transform.position = new Vector3(9f, 0.1f, 9f);
+            controller.enabled = true;
+            yield return null;
+            Assert.IsTrue(me.Health.TakeDamage(100000f, null, true));
+            Assert.IsTrue(me.Health.IsDead);
+            float fell = Time.time;
+            Assert.AreEqual(SiegeTuning.RespawnSeconds, Run.ReturnIn(manager.LocalClientId), 0.01f);
+
+            Time.timeScale = 4f;
+            var stages = new List<SiegeStage>();
+            int picks = 0;
+            while (me.Health.IsDead && Time.time < fell + SiegeTuning.RespawnSeconds + 5f)
+            {
+                Run.Shrine.Set(Run.Shrine.Max);
+                if (!stages.Contains(Run.Stage)) stages.Add(Run.Stage);
+                Assert.AreEqual(fell + SiegeTuning.RespawnSeconds - Time.time, Run.ReturnIn(manager.LocalClientId), 0.05f);
+                if (waveEnds && Run.Stage == SiegeStage.Wave) KillEverything();
+                if (Run.Stage == SiegeStage.Boons && Run.Choosing)
+                {
+                    Run.ChooseBoon(0);
+                    picks++;
+                }
+                if (Run.Stage == SiegeStage.Vote && Run.MyVote < 0) Run.CastVote(0);
+                yield return null;
+            }
+            Assert.IsFalse(me.Health.IsDead, "never came back");
+            Assert.That(Time.time - fell, Is.InRange(SiegeTuning.RespawnSeconds, SiegeTuning.RespawnSeconds + 0.5f));
+            CollectionAssert.AreEqual(waveEnds ? new[] { SiegeStage.Wave, SiegeStage.Boons, SiegeStage.Vote, SiegeStage.Warmup } : new[] { SiegeStage.Wave }, stages);
+            Assert.AreEqual(waveEnds ? SiegeTuning.BoonPicks : 0, picks);
+
+            Vector3 off = me.transform.position - SiegeMap.Shrine;
+            off.y = 0f;
+            Assert.AreEqual(SiegeMap.SpawnRing, off.magnitude, 0.5f, "not at the shrine");
+            Assert.GreaterOrEqual(me.Health.Max, health);
+            Assert.AreEqual(me.Health.Max, me.Health.Current, 0.01f);
+            // The wave they cleared still paid them while they were down.
+            Assert.GreaterOrEqual(Hero.Level, level);
+            Assert.GreaterOrEqual(Hero.Xp, xp);
+            Assert.GreaterOrEqual(Hero.Gold, gold);
+            Assert.AreEqual(0, Hero.Items.ToArray()[0]);
+            Assert.AreEqual(1, Run.MyDeaths);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ReadyingUp_StartsTheWaveEarly_AndOnlyTheLivingAreAwaited()
+        {
+            yield return StartRun("Psyker");
+            Assert.AreEqual(SiegeStage.Warmup, Run.Stage);
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.FirstBreakSeconds - 1f, SiegeTuning.FirstBreakSeconds));
+            SetSiege("StageEnds", float.MaxValue);
+
+            // A second player who isn't really there: the server only looks at who is in the list, standing and ready.
+            const ulong Friend = 7;
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"), new Vector3(4f, 0f, 0f), Quaternion.identity);
+            go.SetActive(false);
+            NetPlayer friend = go.GetComponent<NetPlayer>();
+            typeof(NetworkBehaviour).GetProperty("OwnerClientId").SetValue(friend, Friend);
+            NetPlayer.All.Add(friend);
+            try
+            {
+                Run.ToggleReady();
+                Assert.IsTrue(Run.MyReady);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "didn't wait for the other player");
+
+                Run.ToggleReady();
+                Assert.IsFalse(Run.MyReady);
+                Run.ServerReady(Friend, true);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "started without this player");
+
+                // They fall, or change their mind and leave: neither holds up the rest.
+                Run.ServerReady(Friend, false);
+                friend.Health.TakeDamage(100000f, null, true);
+                Assert.IsTrue(friend.Health.IsDead);
+                Run.ToggleReady();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(SiegeStage.Wave, Run.Stage, "waited for the fallen");
+                Assert.IsEmpty(Run.Ready);
+                Run.ServerReady(Friend, true);
+                Assert.IsEmpty(Run.Ready, "ready for a wave that is already on");
+            }
+            finally
+            {
+                NetPlayer.All.Remove(friend);
+                Object.Destroy(go);
+            }
+
+            // The next break starts from nothing again, lasts its full time and has nobody in it who is standing.
+            Run.PlayerLeft(Friend);
+            for (float end = Time.realtimeSinceStartup + 60f; Run.Stage != SiegeStage.Warmup && Time.realtimeSinceStartup < end;)
+            {
+                Time.timeScale = 20f;
+                NetPlayer.Local.Health.Invulnerable = true;
+                Run.Shrine.Set(Run.Shrine.Max);
+                KillEverything();
+                if (Run.Stage == SiegeStage.Vote && Run.MyVote < 0) Run.CastVote(0);
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.AreEqual(2, Run.Wave);
+            Assert.IsFalse(Run.MyReady);
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.BreakSeconds - 1.5f, SiegeTuning.BreakSeconds));
+            NetPlayer.Local.Health.Invulnerable = false;
+            NetPlayer.Local.Health.TakeDamage(100000f, null, true);
+            Run.ToggleReady();
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "started with nobody standing");
+        }
+
+        // Paid through the run's own deaths. The scale and the bounty are measured against what a kill pays without them.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ABounty_AndARelic_PayOut()
+        {
+            yield return StartRun("Psyker");
+            yield return IntoTheWave();
+            int brute = SiegeRewards.GoldOf(SiegeEnemyKind.Brute, false, 1, 1);
+            Assert.AreEqual(brute, Paid(false).gold, 1f); // a point either way: awards needn't be whole
+            Assert.AreEqual(1f, Run.RewardScale);
+
+            // Only the elite of a hunt carries one, and only once.
+            int elite = SiegeRewards.GoldOf(SiegeEnemyKind.Brute, true, 1, 1);
+            Assert.AreEqual(elite, Paid(true).gold, 1f);
+            SetSiege("Risk", SiegeRisk.EliteHunt);
+            Assert.IsTrue(Run.HuntActive);
+            Assert.AreEqual(brute * SiegeTuning.EliteBounty, Run.Bounty, 1f);
+            Assert.AreEqual(brute, Paid(false).gold, 1f);
+            Assert.AreEqual(elite + Run.Bounty, Paid(true).gold, 1f);
+            Assert.IsFalse(Run.HuntActive);
+            Assert.AreEqual(elite, Paid(true).gold, 1f);
+
+            // Two relics: two curses, and every kill pays more from now on.
+            typeof(SiegeGame).GetMethod("SetCurses", Any).Invoke(Run, new object[] { 5u });
+            float scale = 1f + 2f * SiegeTuning.RelicBonus;
+            Assert.AreEqual(scale, Run.RewardScale, 0.001f);
+            (int gold, int xp) = Paid(false);
+            Assert.AreEqual(brute * scale, gold, 1.5f);
+            Assert.AreEqual(SiegeRewards.XpOf(SiegeEnemyKind.Brute, false, 1, 1) * scale, xp, 1.5f);
+
+            (int gold, int xp) Paid(bool hunted)
+            {
+                int goldBefore = Hero.Gold, xpBefore = Hero.Xp;
+                SiegeEnemy enemy = Run.SpawnEnemy(SiegeEnemyKind.Brute, hunted, new Vector3(9f, 0f, 9f));
+                enemy.Health.Strike(Hit.Direct(100000f), NetPlayer.Local.gameObject, null, true);
+                Assert.IsTrue(enemy.Health.IsDead);
+                return (Hero.Gold - goldBefore, Hero.Xp - xpBefore);
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AnElitesOrbs_HealAShareOfTheHerosHealth()
+        {
+            yield return StartRun("Psyker");
+            Hero.Award(0, 5000);
+            Health me = NetPlayer.Local.Health;
+            Run.SpawnEnemy(SiegeEnemyKind.Brute, true, new Vector3(9f, 0f, 9f)).Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
+            Assert.AreEqual(SiegeTuning.EliteOrbs, HealingOrb.All.Count);
+            me.TakeDamage(me.Max * 0.5f, null, true);
+            float before = me.Current;
+            HealingOrb.Collect(HealingOrb.All[0].Id, true);
+            Assert.AreEqual(me.Max * SiegeTuning.OrbHeal, me.Current - before, 0.1f);
+        }
+
+        // What another machine makes of the state it is sent. The way there needs a real client.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheStateMessage_CarriesReadinessAndReturnTimes()
+        {
+            yield return StartRun("Psyker");
+            SetSiege("StageEnds", Time.time + 12f);
+            Run.Ready.Add(7);
+            Run.Ready.Add(9);
+            Run.Votes[7] = 2;
+            Run.VoteOptions.Add(SiegeRisk.Relic);
+            ((Dictionary<ulong, float>)typeof(SiegeGame).GetField("returnsAt", Any).GetValue(Run))[manager.LocalClientId] = Time.time + 14f;
+
+            var go = new GameObject("Other machine");
+            var copy = go.AddComponent<SiegeGame>();
+            typeof(SiegeGame).GetProperty("Shrine", Any).SetValue(copy, SiegeShrine.Build(Vector3.up * 50f, SiegeTuning.ShrineHealth));
+            var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+            Run.WriteState(ref writer);
+            using (var reader = new FastBufferReader(writer, Unity.Collections.Allocator.Temp))
+            {
+                copy.ReceiveState(reader);
+                Assert.IsTrue(copy.Ready.SetEquals(new ulong[] { 7, 9 }));
+                Assert.AreEqual(2, copy.Votes[7]);
+                Assert.AreEqual(SiegeRisk.Relic, copy.VoteOptions[0]);
+                Assert.AreEqual(12f, copy.StageRemaining, 0.1f);
+                Assert.AreEqual(14f, copy.ReturnIn(manager.LocalClientId), 0.1f);
+                Assert.AreEqual(1, copy.MyDeaths);
+            }
+            writer.Dispose();
+            Object.DestroyImmediate(copy.Shrine.gameObject);
+            Object.DestroyImmediate(go);
         }
 
         [UnityTest, Timeout(300000)]
