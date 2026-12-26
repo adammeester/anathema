@@ -144,7 +144,7 @@ namespace Anathema.Siege
 
         // --- Being hurt -------------------------------------------------------------------------------------------------
 
-        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
 
         void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
 
@@ -270,11 +270,9 @@ namespace Anathema.Siege
             // Whatever shoved it, it never leaves the floor or the arena.
             Vector3 p = transform.position;
             p.y = 0f;
-            if (p.magnitude > ArenaLimit) p = p.normalized * ArenaLimit;
-            transform.position = p;
+            transform.position = SiegeMap.Keep(p, Radius);
         }
 
-        const float ArenaLimit = 26.5f;
         const float Probe = 1.5f;
         static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
         static readonly RaycastHit[] hits = new RaycastHit[16];

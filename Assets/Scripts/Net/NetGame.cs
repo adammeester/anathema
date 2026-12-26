@@ -119,10 +119,10 @@ namespace Anathema.Net
         public static bool MenuOpen => Instance != null && Instance.menuOpen;
         // The menu, or a surrender vote waiting on this player, needs the cursor shown.
         public static bool WantsCursor => Instance != null && (Instance.menuOpen || Instance.MyVotePending
-            || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Choosing));
+            || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
         // Mouse/keys belong to the UI right now (menu open, or the pointer is on the vote panel's buttons).
         public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
-            || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Choosing));
+            || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
 
         bool dedicated;
 
@@ -1254,7 +1254,7 @@ namespace Anathema.Net
             {
                 if (dedicated) Debug.Log($"[Server] Everyone is ready: starting a {UsedSeats()}-player match.");
                 phase = Phase.Loading;
-                manager.SceneManager.LoadScene(SiegeMode ? Siege.SiegeTuning.Arena : PickArenaScene(), LoadSceneMode.Single);
+                manager.SceneManager.LoadScene(SiegeMode ? Siege.SiegeMap.Scene : PickArenaScene(), LoadSceneMode.Single);
             }
         }
 

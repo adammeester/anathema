@@ -38,7 +38,6 @@ namespace Anathema.Siege
     {
         public const int PlayerTeam = 1, EnemyTeam = 2;
         public const int MaxPlayers = 3;
-        public const string Arena = "Versus";
 
         public const int WaveCount = 12;
         public const float WarmupSeconds = 5f;
@@ -49,9 +48,6 @@ namespace Anathema.Siege
         public const float ShrineHealth = 600f;
         public const float WaveHeal = 0.35f;         // share of max health every player gets back after a wave
         public const float RespawnSeconds = 8f, RespawnPerWave = 1f;
-        public const float SpawnRing = 5f;           // players start (and come back) this far from the shrine
-        public const float BreachDistance = 25f;
-        public static readonly float[] BreachAngles = { 90f, 210f, 330f };
 
         public const int MaxAlive = 26;
         public const float SpawnInterval = 1.1f;

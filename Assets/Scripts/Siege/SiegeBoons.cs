@@ -59,7 +59,6 @@ namespace Anathema.Siege
         {
             Ability.Used -= OnUsed;
             Health.DamageResolved -= OnDamageResolved;
-            foreach (Ability a in GetComponents<Ability>()) a.RunCooldownScale = 1f;
         }
 
         public void Take(int boon)
@@ -67,11 +66,13 @@ namespace Anathema.Siege
             SiegeBoon known = SiegeBoonCatalog.Get(boon);
             if (known == null || Count(boon) >= known.MaxStacks) return;
             taken.Add(boon);
-            if (boon != SiegeBoonCatalog.PractisedHands) return;
-            float scale = 1f - Stacked(boon, T.HandsCut, T.HandsStack);
-            foreach (Ability a in GetComponents<Ability>())
-                if (SlotOf(a) == "Q" || SlotOf(a) == "E") a.RunCooldownScale = scale;
+            if (TryGetComponent(out SiegeHero hero)) hero.Refresh();
         }
+
+        // What these upgrades leave of an ability's cooldown. SiegeHero applies it together with levels and equipment.
+        public float CooldownScale(Ability ability) =>
+            Has(SiegeBoonCatalog.PractisedHands) && (SlotOf(ability) == "Q" || SlotOf(ability) == "E")
+                ? 1f - Stacked(SiegeBoonCatalog.PractisedHands, T.HandsCut, T.HandsStack) : 1f;
 
         // Server: everything on a timer starts the wave ready.
         public void WaveStarted() => Array.Clear(readyAt, 0, readyAt.Length);
@@ -222,6 +223,9 @@ namespace Anathema.Siege
 
         // --- Kills --------------------------------------------------------------------------------------------------------
 
+        // For the effects of worn items (SiegeTrinkets), under the same rules as Killed.
+        public event Action<Vector3> Kill;
+
         // Kills in a row that Killing Spree counts, 0 once it has lapsed.
         public int Spree => Time.time < spreeUntil ? spree : 0;
 
@@ -230,6 +234,7 @@ namespace Anathema.Siege
         // The server gets here in the middle of a hit being resolved, so anything that touches other enemies waits.
         public void Killed(Vector3 at)
         {
+            Kill?.Invoke(at);
             if (Has(SiegeBoonCatalog.KillingSpree))
             {
                 int before = Spree;

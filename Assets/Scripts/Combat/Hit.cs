@@ -78,6 +78,7 @@ namespace Anathema.Combat
         public float Damage;
         public bool Aoe;
         public bool Dot;
+        public bool Basic;        // from a basic attack (LMB); Siege levels and equipment raise those separately
         public float Pierce;
         public float ShieldBreak;
         public HitRider Rider0, Rider1, Rider2;
@@ -90,6 +91,7 @@ namespace Anathema.Combat
         public Hit AsDot() { Dot = true; return this; }
 
         public Hit AsAoe() { Aoe = true; return this; }
+        public Hit AsBasic() { Basic = true; return this; }
         public Hit WithPierce(float pierce) { Pierce = pierce; return this; }
         public Hit WithShieldBreak(float factor) { ShieldBreak = factor; return this; }
 
@@ -171,6 +173,7 @@ namespace Anathema.Combat
             serializer.SerializeValue(ref Damage);
             serializer.SerializeValue(ref Aoe);
             serializer.SerializeValue(ref Dot);
+            serializer.SerializeValue(ref Basic);
             serializer.SerializeValue(ref Pierce);
             serializer.SerializeValue(ref ShieldBreak);
             serializer.SerializeNetworkSerializable(ref Rider0);

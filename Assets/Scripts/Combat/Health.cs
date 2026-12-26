@@ -201,6 +201,16 @@ namespace Anathema.Combat
         // Set round damage that was already scaled when it was dealt, and only lands now (the Nob's 'Ard as Nails).
         [NonSerialized] public bool DamageAlreadyScaled; // only true for a moment, so it has no place in the prefabs
 
+        // True while a hit from a basic attack is being resolved here, for DamageScale. Damage over time never counts as one.
+        public bool ResolvingBasic { get; private set; }
+
+        // Scales every heal that reaches this character (Heal; orbs are unaffected) by who gave it (Siege: levels and
+        // equipment). Authority only; null outside that mode. Receives the source, which may be null.
+        public Func<GameObject, float> HealScale;
+
+        // How much each point of any shield on this character soaks up (Siege: shields keep pace with levels). Authority only.
+        public float ShieldScale { get; set; } = 1f;
+
         // Structures only (the charge orb): when above zero, every landed hit costs exactly this much, whoever lands it
         // and however hard it hits, so breaking it is a matter of hits landed rather than damage dealt.
         public float FixedHitDamage { get; set; }
@@ -291,6 +301,22 @@ namespace Anathema.Combat
             if (!IsDead) Current = Mathf.Clamp(Current + delta, 1f, maxHealth);
         }
 
+        // Extra maximum health from a Siege run's levels and equipment, kept apart from the upgrades' so neither overwrites
+        // the other. Set on every copy.
+        float runMaxHealth;
+
+        public void SetRunMaxHealth(float bonus)
+        {
+            float delta = bonus - runMaxHealth;
+            if (Mathf.Approximately(delta, 0f)) return;
+
+            runMaxHealth = bonus;
+            maxHealth += delta;
+            if (IsDead) return;
+            Current = Mathf.Clamp(Current + Mathf.Max(0f, delta), 1f, maxHealth);
+            Recoverable = Mathf.Clamp(Recoverable, 0f, maxHealth - Current);
+        }
+
         // Entry point for everything that hurts a character. Online it decides where the damage is actually applied.
         // `pierce` (0-1) is the share of the victim's armour this hit ignores; `shieldBreak` multiplies how much of a
         // shield (Absorber) the hit uses up (1.5 = it burns through shields 50% faster).
@@ -355,7 +381,13 @@ namespace Anathema.Combat
             float recoverableBefore = Recoverable;
             bool savesBefore = lastStandUsed || lethalSaveUsed;
 
-            if (!ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot)) return false;
+            // Put back afterwards: a hit can set off another one while it is being resolved.
+            bool basicBefore = ResolvingBasic;
+            ResolvingBasic = hit.Basic && !hit.Dot;
+            bool landed;
+            try { landed = ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot); }
+            finally { ResolvingBasic = basicBefore; }
+            if (!landed) return false;
             // A landed hit from whoever lit this character's balefire sets it off (before this hit's own riders, so the
             // hit that lights it doesn't burst it).
             if (!IsDead && !hit.Dot) Balefire.OnStruck(gameObject, source);
@@ -495,12 +527,13 @@ namespace Anathema.Combat
                 if (StatusAbsorber != null || BarrierAbsorber != null || BonusAbsorber != null || Absorber != null)
                 {
                     float breaker = Mathf.Max(1f, shieldBreak);
-                    amount *= breaker;
+                    float soak = Mathf.Max(0.01f, ShieldScale);
+                    amount *= breaker / soak;
                     if (StatusAbsorber != null) amount = StatusAbsorber(amount, source);
                     if (amount > 0f && BarrierAbsorber != null) amount = BarrierAbsorber(amount, source);
                     if (amount > 0f && BonusAbsorber != null) amount = BonusAbsorber(amount, source);
                     if (amount > 0f && Absorber != null) amount = Absorber(amount, source);
-                    amount /= breaker;
+                    amount *= soak / breaker;
                     if (amount <= 0f) return true;
                 }
             }
@@ -567,6 +600,7 @@ namespace Anathema.Combat
 
             // A healing cut (Balefire's burst) sours healing (orbs, below, are unaffected).
             amount *= HealingMultiplier;
+            if (HealScale != null) amount *= Mathf.Max(0f, HealScale(source));
             float healed = Mathf.Min(amount, Recoverable);
             Current += healed;
             Recoverable -= healed;

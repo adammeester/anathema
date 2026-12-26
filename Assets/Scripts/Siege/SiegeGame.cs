@@ -22,6 +22,7 @@ namespace Anathema.Siege
         public float StageRemaining => Mathf.Max(0f, StageEnds - Time.time);
         public int EnemiesLeft { get; private set; }          // still to come included
         public SiegeShrine Shrine { get; private set; }
+        public SiegeShop Shop { get; private set; }
         public SiegeRisk Risk { get; private set; }           // taken on for this wave
         public uint Curses { get; private set; }              // bit per SiegeCurses entry in play
         public SiegeModifiers Modifiers { get; private set; } = SiegeModifiers.None;
@@ -123,16 +124,20 @@ namespace Anathema.Siege
             FogOfWar.Enabled = false;
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, true);
 
-            Shrine = SiegeShrine.Build(Vector3.zero, SiegeTuning.ShrineHealth);
+            Shrine = SiegeShrine.Build(SiegeMap.Shrine, SiegeTuning.ShrineHealth);
             Shrine.transform.SetParent(transform, true);
-            for (int i = 0; i < SiegeTuning.BreachAngles.Length; i++) BuildBreach(i);
+            Shop = SiegeShop.Build(SiegeMap.Shop);
+            Shop.transform.SetParent(transform, true);
+            for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
 
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p == null) continue;
+                foreach (SiegeHero old in p.GetComponents<SiegeHero>()) DestroyImmediate(old);
                 foreach (SiegeBoons old in p.GetComponents<SiegeBoons>()) DestroyImmediate(old);
-                SiegeBoons boons = p.gameObject.AddComponent<SiegeBoons>();
-                if (authority) p.Health.DamageScale = boons.TakenScale;
+                p.gameObject.AddComponent<SiegeBoons>();
+                SiegeHero hero = p.gameObject.AddComponent<SiegeHero>();
+                if (authority) p.Health.DamageScale = hero.TakenScale;
             }
 
             EnterStage(SiegeStage.Warmup, SiegeTuning.WarmupSeconds);
@@ -158,6 +163,7 @@ namespace Anathema.Siege
             {
                 if (p == null) continue;
                 p.Health.DamageScale = null;
+                foreach (SiegeHero hero in p.GetComponents<SiegeHero>()) Destroy(hero);
                 foreach (SiegeBoons b in p.GetComponents<SiegeBoons>()) Destroy(b);
             }
             foreach (GameObject go in switchedOff)
@@ -166,19 +172,12 @@ namespace Anathema.Siege
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, false);
         }
 
-        public static Vector3 BreachPosition(int index)
-        {
-            float a = SiegeTuning.BreachAngles[index] * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SiegeTuning.BreachDistance;
-        }
-
         // Glows while the wave being fought (or about to start) comes through it.
-        void BuildBreach(int index)
+        void BuildGate(int lane)
         {
-            Vector3 at = BreachPosition(index);
-            var root = new GameObject("Breach " + index).transform;
+            var root = new GameObject("Gate " + lane).transform;
             root.SetParent(transform, false);
-            root.SetPositionAndRotation(at, Quaternion.LookRotation(-at));
+            root.SetPositionAndRotation(SiegeMap.Gate(lane), Quaternion.LookRotation(SiegeMap.GateFacing(lane)));
             var rock = new Color(0.16f, 0.14f, 0.16f);
             SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(-2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, 12f, 9f));
             SiegeBody.Part(root, PrimitiveType.Cube, rock, new Vector3(2.3f, 1.6f, -0.6f), new Vector3(1.1f, 3.4f, 1.2f), new Vector3(0f, -12f, -9f));
@@ -253,9 +252,7 @@ namespace Anathema.Siege
                 queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
             if (Risk == SiegeRisk.HoldGround)
             {
-                // Between the shrine and the arena wall, clear of the barricades that stand on the four main axes.
-                float a = (random.Next(4) * 90f + 45f) * Mathf.Deg2Rad;
-                HoldPoint = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 12f;
+                HoldPoint = SiegeMap.HoldPoint(random);
                 HoldProgress = 0f;
                 holdDone = false;
             }
@@ -286,10 +283,10 @@ namespace Anathema.Siege
             SiegeSpawn next = queue[0];
             queue.RemoveAt(0);
 
-            do nextBreach = (nextBreach + 1) % SiegeTuning.BreachAngles.Length;
+            do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
             while ((BreachMask & (1 << nextBreach)) == 0);
-            Vector3 at = BreachPosition(nextBreach);
-            at += Vector3.Cross(Vector3.up, at.normalized) * UnityEngine.Random.Range(-1.5f, 1.5f);
+            Vector3 at = SiegeMap.Gate(nextBreach);
+            at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
             SpawnEnemy(next.Kind, next.Elite, at);
         }
 
@@ -307,6 +304,7 @@ namespace Anathema.Siege
         public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
+            SiegeRewards.Pay(enemy, Wave);
             RemoveEnemy(enemy);
             if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.IsBoss ? 4 : 2);
             if (!enemy.IsBoss) return;
@@ -583,6 +581,36 @@ namespace Anathema.Siege
         }
 
         public void ServerUnlocks(ulong client, uint mask) => unlocks[client] = mask;
+
+        // --- Gold, levels and the shop ------------------------------------------------------------------------------------------
+
+        static SiegeHero HeroOf(ulong client)
+        {
+            NetPlayer player = PlayerOf(client);
+            return player != null ? SiegeHero.Of(player.gameObject) : null;
+        }
+
+        // Other machines: what the server says this player has.
+        public void ReceiveHero(ulong client, int xp, int gold, int[] items)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (hero != null) hero.Receive(xp, gold, items);
+        }
+
+        public void ServerBuy(ulong client, int item)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (authority && !Finished && hero != null) Shop.ServerBuy(hero, item);
+        }
+
+        public void ServerSell(ulong client, int place)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (authority && !Finished && hero != null) Shop.ServerSell(hero, place);
+        }
+
+        // A player is done with the break between waves (or has changed their mind).
+        public void ServerReady(ulong client, bool ready) { }
 
         static NetPlayer PlayerOf(ulong client)
         {

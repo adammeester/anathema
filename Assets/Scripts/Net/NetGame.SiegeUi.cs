@@ -186,6 +186,8 @@ namespace Anathema.Net
                 DrawSiegePointers(w, h, game);
                 DrawSiegeTop(w, game);
                 DrawSiegeDown(w, game);
+                DrawSiegeHero(w, h, game);
+                DrawSiegeShop(w, h, game);
                 if (game.Stage == SiegeStage.Boons) DrawBoons(w, h, game);
                 else if (game.Stage == SiegeStage.Vote) DrawVote(w, h, game);
                 DrawSiegeList(w, game); // over the cards' shade: what is already owned bears on the choice
@@ -297,9 +299,9 @@ namespace Anathema.Net
         void DrawSiegePointers(float w, float h, SiegeGame game)
         {
             if (game.Stage == SiegeStage.Warmup)
-                for (int i = 0; i < SiegeTuning.BreachAngles.Length; i++)
+                for (int i = 0; i < SiegeMap.Lanes; i++)
                     if ((game.BreachMask & (1 << i)) != 0)
-                        SiegePointer(w, h, SiegeGame.BreachPosition(i) + Vector3.up * 1.5f, "BREACH", new Color(1f, 0.45f, 0.25f, 0.65f + 0.35f * SiegePulse(5f)), false);
+                        SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), new Color(1f, 0.45f, 0.25f, 0.65f + 0.35f * SiegePulse(5f)), false);
             if (game.Stage != SiegeStage.Wave) return;
 
             if (game.HoldActive)

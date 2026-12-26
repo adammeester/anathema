@@ -291,6 +291,7 @@ namespace Anathema.Tests
             me = go.GetComponent<Health>();
             yield return null;
             boons = go.AddComponent<SiegeBoons>();
+            go.AddComponent<SiegeHero>(); // applies what the upgrades do to cooldowns
             foreach (int id in owned) boons.Take(id);
         }
 
@@ -485,6 +486,7 @@ namespace Anathema.Tests
             Use("R");
             Assert.AreEqual(1f + T.StepBonus, boons.MoveSpeedMultiplier, 0.001f);
 
+            Object.DestroyImmediate(me.GetComponent<SiegeHero>());
             Object.DestroyImmediate(boons);
             Assert.AreEqual(1f, grab.RunCooldownScale);
             Use("Q"); // no longer listening: nothing throws
@@ -499,6 +501,7 @@ namespace Anathema.Tests
             me = go.GetComponent<Health>();
             yield return null;
             boons = go.AddComponent<SiegeBoons>();
+            go.AddComponent<SiegeHero>();
             Ability charged = me.GetComponents<Ability>().First(a => SiegeBoons.SlotOf(a) == "E");
             Assert.Greater(charged.ChargeCapacity, 1, "this test needs an ability with charges on E");
             PropertyInfo recharge = charged.GetType().GetProperty("Recharge", Any);

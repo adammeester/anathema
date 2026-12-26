@@ -68,7 +68,7 @@ namespace Anathema.Net
             float angle = (-90f + 360f * index / Mathf.Max(1, count)) * Mathf.Deg2Rad;
             var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             rotation = Quaternion.LookRotation(outward);
-            return outward * SiegeTuning.SpawnRing + Vector3.up * 0.1f;
+            return SiegeMap.Shrine + outward * SiegeMap.SpawnRing + Vector3.up * 0.1f;
         }
 
         // Server: the run is over; the result screen is SiegeGame's to draw.
@@ -86,8 +86,8 @@ namespace Anathema.Net
         // "siege": server -> clients, "siegeAsk": client -> server; both start with one of these. Enemy snapshots go
         // unreliably on "siegeSnap", since the next one replaces a lost one.
 
-        const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10;
-        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4;
+        const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11;
+        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7;
 
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {
@@ -220,6 +220,18 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
+        // A player's experience, gold and equipment: to everyone, since every copy works out its own bonuses from them.
+        public void SiegeSendHero(ulong client, int xp, int gold, int[] items)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegeWriter(OpHero);
+            w.WriteValueSafe(client);
+            w.WriteValueSafe(xp);
+            w.WriteValueSafe(gold);
+            w.WriteValueSafe(items);
+            SiegeToAll(w);
+        }
+
         public void SiegeSendReturn(ulong client)
         {
             using FastBufferWriter w = SiegeWriter(OpReturn);
@@ -310,6 +322,13 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int boon);
                     game.TakeBoon(client, boon);
                     break;
+                case OpHero:
+                    r.ReadValueSafe(out ulong heroClient);
+                    r.ReadValueSafe(out int xp);
+                    r.ReadValueSafe(out int gold);
+                    r.ReadValueSafe(out int[] items);
+                    game.ReceiveHero(heroClient, xp, gold, items);
+                    break;
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
                     break;
@@ -387,6 +406,25 @@ namespace Anathema.Net
             else SiegeAskInt(AskVote, option);
         }
 
+        public void SiegeSendBuy(int item)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerBuy(manager.LocalClientId, item);
+            else SiegeAskInt(AskBuy, item);
+        }
+
+        // `place`: an index into SiegeInventory.Places.
+        public void SiegeSendSell(int place)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerSell(manager.LocalClientId, place);
+            else SiegeAskInt(AskSell, place);
+        }
+
+        public void SiegeSendReady(bool ready)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerReady(manager.LocalClientId, ready);
+            else SiegeAskInt(AskReady, ready ? 1 : 0);
+        }
+
         public void SiegeSendUnlocks(uint mask)
         {
             if (dedicated) return;
@@ -408,12 +446,18 @@ namespace Anathema.Net
             SiegeGame game = SiegeGame.Current;
             if (!manager.IsServer || game == null) return;
             r.ReadValueSafe(out byte op);
-            if (op == AskPick || op == AskVote || op == AskUnlocks)
+            if (op != AskHit && op != AskStatus)
             {
                 r.ReadValueSafe(out int value);
-                if (op == AskPick) game.ServerPick(sender, value);
-                else if (op == AskVote) game.ServerVote(sender, value);
-                else game.ServerUnlocks(sender, unchecked((uint)value));
+                switch (op)
+                {
+                    case AskPick: game.ServerPick(sender, value); break;
+                    case AskVote: game.ServerVote(sender, value); break;
+                    case AskUnlocks: game.ServerUnlocks(sender, unchecked((uint)value)); break;
+                    case AskBuy: game.ServerBuy(sender, value); break;
+                    case AskSell: game.ServerSell(sender, value); break;
+                    case AskReady: game.ServerReady(sender, value != 0); break;
+                }
                 return;
             }
 
