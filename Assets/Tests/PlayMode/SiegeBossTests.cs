@@ -246,7 +246,7 @@ namespace Anathema.Tests
         public IEnumerator Boss_UsesItsAttacks_WithinTheDamageLimit([Values(5, 10, 15)] int wave)
         {
             yield return StartRun();
-            // As sturdy as heroes should be by then: enemies' damage grows in step with that.
+            // Sturdy enough to live through a few of its blows however far enemies' damage has grown.
             float growth = SiegeTuning.DamageGrowth(wave);
             me.SetRunMaxHealth(me.Max * (growth - 1f));
             SiegeEnemy boss = Face(wave);
