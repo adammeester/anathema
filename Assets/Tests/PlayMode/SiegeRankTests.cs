@@ -330,11 +330,10 @@ namespace Anathema.Tests
                     Assert.AreNotEqual(SiegeRanks.Value(gain.Field, own), SiegeRanks.Value(gain.Field, own * (1f + gain.Share)), $"{entry.Key}.{gain.Field}: a rank that shows no difference");
                 }
             }
-            // Every key there is something on. Two champions have a key without: the Bullgryn's ultimate is his wall on R, and
-            // the Berserker's prefab carries nothing on R.
+            // Every key there is something on. Only the Bullgryn has one without: his ultimate is the wall on R, so F is empty.
             string[] expected = SiegeRanks.Slots.Where(k => abilities.Any(a => SiegeBoons.SlotOf(a) == k)).ToArray();
             CollectionAssert.AreEquivalent(expected, keys);
-            Assert.AreEqual(champion == "Bullgryn" || champion == "KhorneBerserker" ? 5 : 6, expected.Length);
+            Assert.AreEqual(champion == "Bullgryn" ? 5 : 6, expected.Length);
             for (int i = 0; i < SiegeRanks.Count; i++) Assert.AreEqual(expected.Contains(SiegeRanks.Slots[i]), hero.HasSlot(i), SiegeRanks.Slots[i]);
 
             hero.GrantRanks(1);
