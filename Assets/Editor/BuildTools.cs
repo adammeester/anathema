@@ -14,7 +14,7 @@ namespace Anathema.EditorTools
         const string OutputExe = "Builds/Anathema/Anathema.exe";
         const string ServerExe = "Builds/AnathemaServer/AnathemaServer.exe";
 
-        // Menu first (it is the entry scene), then every online arena NetGame can pick, then the offline training ground.
+        // Menu first (it is the entry scene), then every online arena NetGame can pick, Siege's map and the offline training ground.
         // Built from NetGame.ArenaScenes so a new arena can't be left out of the build again.
         static readonly string[] Scenes = BuildSceneList();
 
@@ -22,6 +22,7 @@ namespace Anathema.EditorTools
         {
             var list = new System.Collections.Generic.List<string> { $"Assets/Scenes/{NetGame.MenuScene}.unity" };
             foreach (string arena in NetGame.ArenaScenes) list.Add($"Assets/Scenes/{arena}.unity");
+            list.Add($"Assets/Scenes/{Siege.SiegeMap.Scene}.unity");
             list.Add("Assets/Scenes/Arena.unity");
             return list.ToArray();
         }

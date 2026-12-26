@@ -38,6 +38,10 @@ namespace Anathema.Siege
             return to.sqrMagnitude > 0.0001f ? to.normalized : Me.transform.forward;
         }
 
+        // Marked ground in a straight line. It ends where the floor does, as anything fired down it would.
+        protected HazardSpec LineTo(Vector3 direction, float reach, float width, float windup) =>
+            HazardSpec.Line(At, direction, SiegeMap.Run(At, direction, reach), width, windup);
+
         // The nearest living player within `range` (null if none). Someone in stealth isn't seen.
         protected NetPlayer Nearest(float range)
         {
@@ -101,7 +105,7 @@ namespace Anathema.Siege
                 if (!Me.WalkTo(shrine, Range - 1f) || !Me.Ready) return;
                 Me.Begin(new SiegeAttack
                 {
-                    Spec = HazardSpec.Line(At, Toward(shrine), Flat(At, shrine), 0.35f, 1f),
+                    Spec = LineTo(Toward(shrine), Flat(At, shrine), 0.35f, 1f),
                     Damage = 12f, // anyone who steps into the line of fire is hit too
                     ShrineDamage = 7f,
                     Recovery = 1.8f,
@@ -111,14 +115,15 @@ namespace Anathema.Siege
 
             Vector3 target = player.transform.position;
             float distance = Flat(target, At);
+            bool clear = SiegeMap.Open(At, target); // not round the corner of a lane
             if (distance < TooClose && !Me.Recovering) Me.Walk(-Toward(target));
-            else if (distance > Range) Me.WalkTo(target, Range);
-            if (!Me.Ready || distance > Range) return;
+            else if (distance > Range || !clear) Me.WalkTo(target, clear ? Range : TooClose);
+            if (!Me.Ready || distance > Range || !clear) return;
 
             Vector3 aim = Toward(target);
             Me.Begin(new SiegeAttack
             {
-                Spec = HazardSpec.Line(At, aim, Range + 3f, 0.3f, 0.9f),
+                Spec = LineTo(aim, Range + 3f, 0.3f, 0.9f),
                 Recovery = 1.6f,
                 Struck = () => Game.Shoot(Me, aim, 12f, 20f, Range + 3f, 0.25f),
             });

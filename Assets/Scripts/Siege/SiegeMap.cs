@@ -1,51 +1,244 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // The ground a run is fought on: where everything stands, how enemies find their way, and where the edges are. The scene
-    // is built from the same numbers (SiegeSceneBuilder), so the two can't disagree.
+    // The ground a run is fought on: a round plaza with the shrine in its middle, and three walled lanes leading out to the
+    // gates the enemy comes through. Everything beyond is a drop. The scene is built from the same numbers
+    // (SiegeSceneBuilder), so what players see and what enemies walk on can't disagree.
+    //
+    // Angles are in degrees, anticlockwise from the right-hand side of the screen: 90 is the top, away from the camera.
     public static class SiegeMap
     {
-        public const string Scene = "Versus";
+        public const string Scene = "Siege";
 
         public static readonly Vector3 Shrine = Vector3.zero;
-        public static readonly Vector3 Shop = new Vector3(-7f, 0f, 7f);
+        public const float PlazaRadius = 17f;
         public const float SpawnRing = 5f; // players start (and come back) this far from the shrine
+
+        // Between two lanes, so the enemy never marches through it. The ground is kept clear for ShopPad round it.
+        public static readonly Vector3 Shop = Round(150f, 10.5f);
+        public const float ShopPad = 5f;
 
         // --- Lanes ----------------------------------------------------------------------------------------------------------
 
         public const int Lanes = 3;
-        static readonly float[] angles = { 90f, 210f, 330f };
+        public const float LaneWidth = 9.5f;
+        const float Half = LaneWidth * 0.5f;
+        const float Straight = 27f, Bent = 24f; // from the shrine to the bend, and on from there to the gate
+        const float Mouth = 15f;                // on a lane's middle line, just inside the plaza
+        const float GateDepth = 1.8f;           // enemies appear this far in front of the lane's end
+        public const float Reach = 53f;         // no floor lies further from the shrine than this
+
+        sealed class Lane
+        {
+            public string Name;
+            public Color Color;
+            public Vector3[] Path; // the middle line, from the shrine to the lane's end
+        }
+
+        // The two lower lanes bend towards the sides of the screen, which shows more of them at once.
+        static readonly Lane[] lanes =
+        {
+            Lay("BLUE LANE", new Color(0.25f, 0.55f, 1f), 90f, 74f),
+            Lay("GREEN LANE", new Color(0.3f, 0.9f, 0.4f), 210f, 194f),
+            Lay("GOLD LANE", new Color(1f, 0.85f, 0.25f), 330f, 346f),
+        };
+
+        static Lane Lay(string name, Color color, float angle, float bentAngle) => new Lane
+        {
+            Name = name,
+            Color = color,
+            Path = new[] { Vector3.zero, Round(angle, Straight), Round(angle, Straight) + Round(bentAngle, Bent) },
+        };
+
+        static Vector3 Round(float angle, float distance) =>
+            new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad)) * distance;
+
+        // The middle line of a lane, from the shrine to its end.
+        public static IReadOnlyList<Vector3> Path(int lane) => lanes[lane].Path;
 
         // Where a lane's enemies appear, on its middle line.
         public static Vector3 Gate(int lane)
         {
-            float a = angles[lane] * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 25f;
+            Vector3[] path = lanes[lane].Path;
+            return path[path.Length - 1] + GateFacing(lane) * GateDepth;
         }
 
-        public static string LaneName(int lane) => "BREACH";
+        // The way an enemy standing in the gate faces: down the lane.
+        public static Vector3 GateFacing(int lane)
+        {
+            Vector3[] path = lanes[lane].Path;
+            return (path[path.Length - 2] - path[path.Length - 1]).normalized;
+        }
 
-        // The way an enemy standing in the gate faces.
-        public static Vector3 GateFacing(int lane) => (Shrine - Gate(lane)).normalized;
+        public static string LaneName(int lane) => lanes[lane].Name;
+        public static Color LaneColor(int lane) => lanes[lane].Color;
 
-        // --- Finding the way --------------------------------------------------------------------------------------------------
+        // --- Where the floor ends ---------------------------------------------------------------------------------------------
 
-        // The next point to head for on the way from one place to another: the goal itself when nothing stands between.
-        public static Vector3 Next(Vector3 from, Vector3 goal) => goal;
+        // How far a point is from the edge of the floor: negative outside. Never more than the real distance, so one can
+        // always go that far in any direction.
+        static float Room(Vector3 p)
+        {
+            p.y = 0f;
+            float room = PlazaRadius - p.magnitude;
+            foreach (Lane lane in lanes)
+                for (int leg = 0; leg < lane.Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lane, leg, p));
+            return room;
+        }
+
+        static float RoomInLeg(Lane lane, int leg, Vector3 p)
+        {
+            Vector3 from = lane.Path[leg], along = lane.Path[leg + 1] - from;
+            float length = along.magnitude;
+            along /= length;
+            float t = Vector3.Dot(p - from, along);
+            bool last = leg == lane.Path.Length - 2;
+            float side = (p - from - along * Mathf.Clamp(t, 0f, last ? t : length)).magnitude;
+            return last ? Mathf.Min(Half - side, length - t) : Half - side; // the gate end is flat, a bend is round
+        }
+
+        // A body of this radius can stand here, scenery aside.
+        public static bool Inside(Vector3 p, float radius = 0f) => Room(p) >= radius - 0.01f;
 
         // The nearest place to `p` that a body of this radius can stand on, scenery aside.
         public static Vector3 Keep(Vector3 p, float radius)
         {
             p.y = 0f;
-            return p.magnitude > 26.5f ? p.normalized * 26.5f : p;
+            if (Inside(p, radius)) return p;
+            Vector3 best = Vector3.ClampMagnitude(p, PlazaRadius - radius);
+            foreach (Lane lane in lanes)
+                for (int leg = 0; leg < lane.Path.Length - 1; leg++)
+                {
+                    Vector3 from = lane.Path[leg], along = lane.Path[leg + 1] - from;
+                    float length = along.magnitude;
+                    along /= length;
+                    bool last = leg == lane.Path.Length - 2;
+                    float t = Vector3.Dot(p - from, along);
+                    Vector3 middle = from + along * Mathf.Clamp(t, 0f, last ? length - radius : length);
+                    Vector3 side = p - middle;
+                    if (last && t > length - radius) side -= along * Vector3.Dot(side, along);
+                    Vector3 kept = middle + Vector3.ClampMagnitude(side, Half - radius);
+                    if ((kept - p).sqrMagnitude < (best - p).sqrMagnitude) best = kept;
+                }
+            return best;
         }
 
-        // A place worth holding, for the Hold Ground risk.
-        public static Vector3 HoldPoint(System.Random random)
+        // How far a body can go in a straight line before it leaves the floor, up to `want`. Scenery aside.
+        public static float Run(Vector3 from, Vector3 direction, float want, float radius = 0f)
         {
-            float a = (random.Next(4) * 90f + 45f) * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 12f;
+            float gone = 0f;
+            for (float next = 0f; next < want;)
+            {
+                float room = Room(from + direction * next) - radius;
+                if (room < -0.01f) return gone;
+                gone = next;
+                next += Mathf.Max(room, 0.2f);
+            }
+            return Room(from + direction * want) - radius < -0.01f ? gone : want;
+        }
+
+        // Nothing but floor lies between the two points. (Bodies are at least 0.4 wide, so one pressed against a wall passes.)
+        public static bool Open(Vector3 from, Vector3 to)
+        {
+            Vector3 way = to - from;
+            way.y = 0f;
+            float distance = way.magnitude;
+            return distance < 0.01f || Run(from, way / distance, distance, 0.35f) >= distance;
+        }
+
+        // Players: every leap and blink looks for clear ground to land on, and everything round the floor is solid, so nobody
+        // should ever end up out there. This is for whatever slips through. It is part of the movement step the owner and the
+        // server share, so both put the character back in the same place and nothing is corrected.
+        public static void HoldInside(CharacterController body)
+        {
+            Vector3 at = body.transform.position;
+            if (SiegeGame.Current == null || Inside(at)) return;
+            Vector3 kept = Keep(at, body.radius);
+            kept.y = at.y;
+            Player.MovementSim.Place(body, body.transform, kept);
+        }
+
+        // --- Finding the way --------------------------------------------------------------------------------------------------
+
+        const float CornerRoom = 1.5f; // walk past corners at this distance: room enough for a boss
+
+        static readonly List<Vector3> route = new List<Vector3>();
+
+        // The next point to head for on the way from one place to another: the goal itself when nothing stands between. The
+        // lanes only meet in the plaza, so the way is known: out of this one, bend by bend, and into the other. Heads for the
+        // furthest point of it in plain sight.
+        public static Vector3 Next(Vector3 from, Vector3 goal)
+        {
+            from.y = 0f;
+            goal = Keep(goal, 0.4f);
+            if (Open(from, goal)) return goal;
+
+            Locate(from, out int here, out int leg);
+            Locate(goal, out int there, out int goalLeg);
+            route.Clear();
+            if (here != there)
+            {
+                if (here >= 0)
+                {
+                    for (int joint = leg; joint > 0; joint--) route.Add(Pass(here, joint, from));
+                    route.Add(Pass(here, 0, from));
+                }
+                if (there >= 0)
+                    for (int joint = 0; joint <= goalLeg; joint++) route.Add(Pass(there, joint, from));
+            }
+            else if (here >= 0)
+            {
+                for (int joint = leg; joint > goalLeg; joint--) route.Add(Pass(here, joint, from));
+                for (int joint = leg + 1; joint <= goalLeg; joint++) route.Add(Pass(here, joint, from));
+            }
+
+            for (int i = route.Count - 1; i > 0; i--)
+                if (Open(from, route[i])) return route[i];
+            return route.Count > 0 ? route[0] : goal;
+        }
+
+        // Which lane (-1: the plaza) and which straight part of it a point is on.
+        static void Locate(Vector3 p, out int lane, out int leg)
+        {
+            lane = -1;
+            leg = 0;
+            if (p.magnitude <= PlazaRadius) return;
+            float best = float.MinValue;
+            for (int i = 0; i < lanes.Length; i++)
+                for (int j = 0; j < lanes[i].Path.Length - 1; j++)
+                {
+                    float room = RoomInLeg(lanes[i], j, p);
+                    if (room <= best) continue;
+                    best = room;
+                    lane = i;
+                    leg = j;
+                }
+        }
+
+        // The point nearest to `from` on the line across a lane at one of its bends (0: at its mouth in the plaza). Enemies
+        // keep to their own side of the lane that way, instead of all squeezing through its middle.
+        static Vector3 Pass(int lane, int joint, Vector3 from)
+        {
+            Vector3[] path = lanes[lane].Path;
+            Vector3 along = path[joint + 1] - path[joint];
+            Vector3 middle = path[joint];
+            if (joint == 0) middle = along.normalized * Mouth;
+            else along = along.normalized + (path[joint] - path[joint - 1]).normalized;
+            Vector3 across = Vector3.Cross(Vector3.up, along).normalized;
+            return middle + across * Mathf.Clamp(Vector3.Dot(from - middle, across), CornerRoom - Half, Half - CornerRoom);
+        }
+
+        // --- The Hold Ground risk -----------------------------------------------------------------------------------------------
+
+        // A place worth holding: just inside a lane, where its enemies have to pass. `laneMask`: a bit per lane to choose from.
+        public static Vector3 HoldPoint(System.Random random, int laneMask = ~0)
+        {
+            var open = new List<int>();
+            for (int i = 0; i < Lanes; i++)
+                if ((laneMask & 1 << i) != 0) open.Add(i);
+            return lanes[open.Count > 0 ? open[random.Next(open.Count)] : random.Next(Lanes)].Path[1].normalized * (PlazaRadius + 5f);
         }
     }
 }

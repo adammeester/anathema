@@ -1,0 +1,555 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using Anathema.Abilities;
+using Anathema.Combat;
+using Anathema.Net;
+using Anathema.Player;
+using Anathema.Siege;
+using NUnit.Framework;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Anathema.Tests
+{
+    // The shape of the map and finding the way through it: plain functions, no scene needed.
+    public class SiegeMapRuleTests
+    {
+        static float FromLane(Vector3 p, int lane)
+        {
+            IReadOnlyList<Vector3> path = SiegeMap.Path(lane);
+            float best = float.MaxValue;
+            for (int i = 0; i + 1 < path.Count; i++)
+            {
+                Vector3 leg = path[i + 1] - path[i];
+                best = Mathf.Min(best, Vector3.Distance(p, path[i] + leg * Mathf.Clamp01(Vector3.Dot(p - path[i], leg) / leg.sqrMagnitude)));
+            }
+            return best;
+        }
+
+        [Test]
+        public void ThreeLanes_EvenlySpread_AndTheShopOffAllOfThem()
+        {
+            Assert.AreEqual(3, SiegeMap.Lanes);
+            Assert.That(SiegeMap.LaneWidth, Is.InRange(9f, 10f));
+            Assert.That(SiegeMap.Shop.magnitude, Is.InRange(9f, 12f));
+            Assert.IsTrue(SiegeMap.Inside(SiegeMap.Shop, SiegeMap.ShopPad));
+            var names = new HashSet<string>();
+            for (int i = 0; i < SiegeMap.Lanes; i++)
+            {
+                Assert.IsTrue(names.Add(SiegeMap.LaneName(i)));
+                Assert.That(SiegeMap.Gate(i).magnitude, Is.InRange(45f, SiegeMap.Reach));
+                Assert.AreEqual(120f, Vector3.Angle(SiegeMap.Path(i)[1], SiegeMap.Path((i + 1) % SiegeMap.Lanes)[1]), 0.1f);
+                Assert.Greater(FromLane(SiegeMap.Shop, i), SiegeMap.LaneWidth * 0.5f + 3f, "enemies would march past the merchant");
+                Assert.Less(Vector3.Angle(SiegeMap.GateFacing(i), -SiegeMap.Gate(i)), 30f);
+            }
+        }
+
+        [Test]
+        public void Keep_BringsAnyPointBack_ToTheNearestFloor()
+        {
+            var floor = new List<Vector3>();
+            for (float x = -60f; x <= 60f; x += 1.5f)
+                for (float z = -60f; z <= 60f; z += 1.5f)
+                    if (SiegeMap.Inside(new Vector3(x, 0f, z), 1f)) floor.Add(new Vector3(x, 0f, z));
+            Assert.Greater(floor.Count, 500);
+            for (float x = -80f; x <= 80f; x += 2.3f)
+                for (float z = -80f; z <= 80f; z += 2.3f)
+                    foreach (float radius in new[] { 0f, 0.5f, 1f })
+                    {
+                        var p = new Vector3(x, 3f, z);
+                        Vector3 kept = SiegeMap.Keep(p, radius);
+                        Assert.AreEqual(0f, kept.y);
+                        p.y = 0f;
+                        Assert.IsTrue(SiegeMap.Inside(kept, radius), $"{p} was put at {kept}, radius {radius}");
+                        if (SiegeMap.Inside(p, radius)) Assert.Less(Vector3.Distance(p, kept), 0.001f, $"{p} was fine where it was");
+                        if (radius < 1f) continue;
+                        float nearest = float.MaxValue;
+                        foreach (Vector3 f in floor) nearest = Mathf.Min(nearest, Vector3.Distance(p, f));
+                        Assert.LessOrEqual(Vector3.Distance(p, kept), nearest + 0.05f, $"{p} was put further away than needed");
+                    }
+        }
+
+        // Every way between a grid of points and the places that matter, walked in steps of half a metre.
+        [Test]
+        public void Next_LeadsFromAnywhere_ToAnywhere([Values(0.5f, 1.1f)] float radius)
+        {
+            var goals = new List<Vector3> { new Vector3(0f, 0f, -SiegeMap.SpawnRing), SiegeMap.Shop };
+            for (int i = 0; i < SiegeMap.Lanes; i++)
+            {
+                Vector3 along = SiegeMap.GateFacing(i), side = Vector3.Cross(Vector3.up, along);
+                goals.Add(SiegeMap.Gate(i));
+                goals.Add(Vector3.Lerp(SiegeMap.Path(i)[1], SiegeMap.Path(i)[2], 0.5f) + side * 4f);
+                goals.Add(SiegeMap.HoldPoint(new System.Random(1), 1 << i));
+            }
+            for (float x = -54f; x <= 54f; x += 4f)
+                for (float z = -54f; z <= 54f; z += 4f)
+                {
+                    var from = new Vector3(x, 0f, z);
+                    if (!SiegeMap.Inside(from, radius)) continue;
+                    foreach (Vector3 goal in goals)
+                    {
+                        Vector3 at = from;
+                        float walked = 0f;
+                        while (Vector3.Distance(at, goal) > 1f && walked < 130f)
+                        {
+                            at = SiegeMap.Keep(Vector3.MoveTowards(at, SiegeMap.Next(at, goal), 0.5f), radius); // as an enemy is kept
+                            walked += 0.5f;
+                        }
+                        Assert.Less(walked, 130f, $"from {from} to {goal}: stuck at {at}");
+                        Assert.Less(walked, from.magnitude + goal.magnitude + 8f, $"from {from} to {goal}: went a long way round");
+                    }
+                }
+        }
+
+        [Test]
+        public void Open_LooksDownALane_ButNotIntoAnother()
+        {
+            for (int i = 0; i < SiegeMap.Lanes; i++)
+            {
+                Assert.IsTrue(SiegeMap.Open(SiegeMap.Shrine, SiegeMap.Path(i)[1]));
+                Assert.IsTrue(SiegeMap.Open(SiegeMap.Path(i)[1], SiegeMap.Gate(i)));
+                int next = (i + 1) % SiegeMap.Lanes;
+                Assert.IsFalse(SiegeMap.Open(SiegeMap.Gate(i), SiegeMap.Gate(next)));
+                Assert.IsFalse(SiegeMap.Open(SiegeMap.Path(i)[1], SiegeMap.Path(next)[1]));
+            }
+        }
+
+        [Test]
+        public void HoldPoint_IsInOneOfTheGivenLanes()
+        {
+            var random = new System.Random(3);
+            for (int i = 0; i < SiegeMap.Lanes; i++)
+                for (int n = 0; n < 10; n++)
+                    Assert.Less(FromLane(SiegeMap.HoldPoint(random, 1 << i), i), 0.1f);
+        }
+    }
+
+    // The built scene against those rules, then enemies and champions in it in a real solo run.
+    public class SiegeMapTests
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        NetGame game;
+        NetworkManager manager;
+        SiegeGame run;
+        Health me;
+
+        object Field(string name) => typeof(NetGame).GetField(name, Any).GetValue(game);
+        void SetField(string name, object value) => typeof(NetGame).GetField(name, Any).SetValue(game, value);
+        void Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
+        string Phase => Field("phase").ToString();
+        void SetSiege(string property, object value) => typeof(SiegeGame).GetProperty(property, Any).SetValue(run, value);
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Clear();
+            SceneManager.LoadScene(NetGame.MenuScene);
+            yield return null;
+            yield return null;
+            game = NetGame.Instance;
+            manager = game.GetComponent<NetworkManager>();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            SiegeProfile.Clear();
+            SiegeProfile.Prefix = SiegeProfile.RealPrefix;
+            if (manager != null) manager.Shutdown();
+            yield return null;
+            yield return null;
+            if (game != null) Object.Destroy(game.gameObject);
+            Scene last = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(SceneManager.CreateScene("After the map " + Time.frameCount));
+            yield return SceneManager.UnloadSceneAsync(last);
+        }
+
+        // A run held in its first countdown, so the only enemies are the ones a test brings.
+        IEnumerator StartRun(string champion = "Psyker")
+        {
+            Call("StartSolo");
+            Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
+            int index = Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_" + champion));
+            Assert.GreaterOrEqual(index, 0);
+            Call("SetMyCharacter", index);
+            yield return null;
+            Call("SetMyReady", true);
+            for (float end = Time.realtimeSinceStartup + 20f; Phase != "Playing" && Time.realtimeSinceStartup < end;)
+            {
+                if (Phase == "Prep")
+                {
+                    SetField("countdownEnd", 0f);
+                    if ((bool)Field("prepLocked")) SetField("prepGoTime", 0f);
+                }
+                yield return null;
+            }
+            Assert.AreEqual("Playing", Phase);
+            run = SiegeGame.Current;
+            me = NetPlayer.Local.Health;
+            me.Invulnerable = true;
+            SetSiege("StageEnds", float.MaxValue);
+            // The mouse means nothing in a headless run.
+            me.GetComponent<MouseAim>().enabled = false;
+        }
+
+        // Out of the fight, and not coming back.
+        IEnumerator KillMe()
+        {
+            me.Invulnerable = false;
+            for (float end = Time.realtimeSinceStartup + 5f; !me.IsDead && Time.realtimeSinceStartup < end;)
+            {
+                me.TakeDamage(100000f, null, true);
+                yield return null;
+            }
+            Assert.IsTrue(me.IsDead);
+            var returns = (Dictionary<ulong, float>)typeof(SiegeGame).GetField("returnsAt", Any).GetValue(run);
+            returns[manager.LocalClientId] = Time.time + 100000f;
+        }
+
+        static void Put(Health who, Vector3 at) => MovementSim.Place(who.GetComponent<CharacterController>(), who.transform, at + Vector3.up * 0.1f);
+
+        // Loops run until a game time or a real one, never for a number of frames: headless frames are far shorter.
+        static Func<bool> Within(float gameSeconds, float realSeconds)
+        {
+            float gameEnd = Time.time + gameSeconds, realEnd = Time.realtimeSinceStartup + realSeconds;
+            return () => Time.time < gameEnd && Time.realtimeSinceStartup < realEnd;
+        }
+
+        // --- The scene -----------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void TheMap_IsNotAnArena()
+        {
+            Assert.IsTrue(Application.CanStreamedLevelBeLoaded(SiegeMap.Scene), "not in the build settings");
+            CollectionAssert.DoesNotContain(NetGame.ArenaScenes, SiegeMap.Scene, "the arena modes would play on it");
+        }
+
+        // Its colliders agree with SiegeMap everywhere: open where there is floor, solid for far longer than any leap where
+        // there is none.
+        [UnityTest]
+        public IEnumerator TheScene_IsOpenOnTheFloor_AndSolidRoundIt()
+        {
+            yield return SceneManager.LoadSceneAsync(SiegeMap.Scene);
+            Physics.SyncTransforms();
+            var found = new Collider[8];
+            var wrong = new List<string>();
+            int open = 0, solid = 0, covered = 0;
+            for (float x = -75f; x <= 75f; x += 0.7f)
+                for (float z = -75f; z <= 75f; z += 0.7f)
+                {
+                    var p = new Vector3(x, 0f, z);
+                    int count = Physics.OverlapSphereNonAlloc(p + Vector3.up, 0.45f, found);
+                    if (SiegeMap.Inside(p, 0.55f))
+                    {
+                        if (!Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out RaycastHit floor, 2f) || Mathf.Abs(floor.point.y) > 0.01f) wrong.Add("no floor at " + p);
+                        if (count == 0) open++;
+                        else if (Array.TrueForAll(found, c => c == null || Array.IndexOf(found, c) >= count || c.name == "Cover")) covered++;
+                        else wrong.Add("blocked at " + p);
+                    }
+                    else if (Vector3.Distance(p, SiegeMap.Keep(p, 0f)) is float away && away > 0.1f && away < 22f)
+                    {
+                        if (count > 0) solid++;
+                        else wrong.Add("open at " + p + ", " + away + " m out");
+                    }
+                }
+            Assert.IsEmpty(wrong, wrong.Count + ": " + string.Join("; ", wrong.GetRange(0, Mathf.Min(12, wrong.Count))));
+            Assert.Greater(open, 2000);
+            Assert.Greater(solid, 5000);
+            Assert.That(covered, Is.InRange(6, 120), "a few small covers, no more");
+        }
+
+        [UnityTest]
+        public IEnumerator TheShop_TheSpawnRing_AndTheHoldPoints_AreClear()
+        {
+            yield return SceneManager.LoadSceneAsync(SiegeMap.Scene);
+            Physics.SyncTransforms();
+            void Clear(string what, Vector3 at, float radius)
+            {
+                Assert.IsTrue(SiegeMap.Inside(at, radius), what + " reaches over the edge");
+                Collider[] there = Physics.OverlapCapsule(at + Vector3.up * (radius + 0.05f), at + Vector3.up * (radius + 3f), radius);
+                Assert.IsEmpty(there, what + " is blocked by " + string.Join(", ", Array.ConvertAll(there, c => c.name)));
+            }
+            Clear("the shop", SiegeMap.Shop, SiegeMap.ShopPad);
+            for (int i = 0; i < 12; i++) Clear("the spawn ring", Quaternion.Euler(0f, i * 30f, 0f) * Vector3.forward * SiegeMap.SpawnRing, 0.6f);
+            for (int i = 0; i < SiegeMap.Lanes; i++)
+            {
+                Clear("a hold point", SiegeMap.HoldPoint(new System.Random(1), 1 << i), SiegeTuning.HoldRadius);
+                Clear("a gate", SiegeMap.Gate(i), 1.4f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ARun_IsPlayedOnIt_WithThePlayerOnTheSpawnRing()
+        {
+            yield return StartRun();
+            Assert.AreEqual(SiegeMap.Scene, SceneManager.GetActiveScene().name);
+            Vector3 at = me.transform.position;
+            Assert.AreEqual(SiegeMap.SpawnRing, new Vector2(at.x, at.z).magnitude, 1f);
+        }
+
+        // --- Enemies ---------------------------------------------------------------------------------------------------------
+
+        static float LaneLength(int lane) => SiegeMap.Path(lane)[1].magnitude + Vector3.Distance(SiegeMap.Path(lane)[1], SiegeMap.Gate(lane));
+
+        // With nobody to fight, each walks its own lane to the shrine and starts on it. `slack`: against walking there in a
+        // straight line at full speed.
+        IEnumerator March(SiegeEnemyKind[] kinds, float slack)
+        {
+            yield return StartRun();
+            yield return KillMe();
+            Time.timeScale = 6f;
+            foreach (SiegeEnemyKind kind in kinds)
+            {
+                run.Shrine.Set(run.Shrine.Max);
+                float began = Time.time, slowest = 0f;
+                var walking = new Dictionary<SiegeEnemy, int>();
+                for (int lane = 0; lane < SiegeMap.Lanes; lane++) walking[run.SpawnEnemy(kind, false, SiegeMap.Gate(lane))] = lane;
+                SetSiege("Stage", SiegeStage.Wave); // the shrine can't be hurt between waves
+                float near = kind == SiegeEnemyKind.Marksman || kind == SiegeEnemyKind.BossHerald ? 13f : 5f;
+                while (walking.Count > 0)
+                {
+                    foreach (SiegeEnemy e in new List<SiegeEnemy>(walking.Keys))
+                    {
+                        Assert.IsNotNull(e, kind + " vanished");
+                        Vector3 at = e.transform.position;
+                        int lane = walking[e];
+                        Assert.IsTrue(SiegeMap.Inside(at, e.Radius - 0.05f), $"{kind} left the floor at {at}");
+                        if (at.magnitude > SiegeMap.PlazaRadius + 1f)
+                            Assert.Less(Vector3.Angle(at, SiegeMap.Path(lane)[1]), 30f, $"{kind} strayed from {SiegeMap.LaneName(lane)} to {at}");
+                        float limit = LaneLength(lane) / SiegeTuning.SpeedOf(kind) * slack;
+                        Assert.Less(Time.time - began, limit, $"{kind} in {SiegeMap.LaneName(lane)} got no further than {at}");
+                        if (at.magnitude > near) continue;
+                        slowest = Mathf.Max(slowest, Time.time - began);
+                        walking.Remove(e);
+                    }
+                    yield return null;
+                }
+                for (Func<bool> on = Within(15f, 6f); run.Shrine.Normalized >= 1f && on();) yield return null;
+                Assert.Less(run.Shrine.Normalized, 1f, kind + " did nothing to the shrine");
+                Debug.Log($"[report] {kind}: gate to shrine in {slowest:0.0} s");
+                SetSiege("Stage", SiegeStage.Warmup); // or the wave would be won, and the player brought back
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
+                    if (e != null && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
+                yield return null;
+            }
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator EveryKind_WalksItsLane_FromEveryGate()
+        {
+            yield return March(new[] { SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute }, 1.3f);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator EveryBoss_WalksItsLane_FromEveryGate([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant)] SiegeEnemyKind boss)
+        {
+            yield return March(new[] { boss }, 2f); // it may stop to attack on the way
+        }
+
+        sealed class Follower : SiegeBrain
+        {
+            public override void Tick() => Me.WalkTo(NetPlayer.Local.transform.position, 2f);
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator FromDeepInOneLane_APlayerDeepInAnotherIsFound()
+        {
+            yield return StartRun();
+            Time.timeScale = 6f;
+            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+            {
+                Put(me, SiegeMap.Gate(lane));
+                var hunting = new List<SiegeEnemy>();
+                for (int other = 0; other < SiegeMap.Lanes; other++)
+                {
+                    if (other == lane) continue;
+                    SiegeEnemy e = run.SpawnEnemy(SiegeEnemyKind.Brute, false, SiegeMap.Gate(other));
+                    var brain = new Follower();
+                    typeof(SiegeEnemy).GetProperty("Brain", Any).SetValue(e, brain);
+                    brain.Attach(e);
+                    hunting.Add(e);
+                }
+                float limit = LaneLength(0) * 2f / SiegeTuning.SpeedOf(SiegeEnemyKind.Brute) * 1.25f;
+                for (Func<bool> on = Within(limit, 40f); on() && hunting.Exists(e => Vector3.Distance(e.transform.position, me.transform.position) > 4f);) yield return null;
+                foreach (SiegeEnemy e in hunting)
+                {
+                    Assert.Less(Vector3.Distance(e.transform.position, me.transform.position), 4f, $"got stuck at {e.transform.position} on the way to {SiegeMap.LaneName(lane)}");
+                    e.Health.TakeDamage(100000f, null, true);
+                }
+                yield return null;
+            }
+        }
+
+        // Places right up against the edge of the floor, and the way out of it there.
+        static IEnumerable<(Vector3 at, Vector3 away)> Edges(float radius)
+        {
+            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+            {
+                IReadOnlyList<Vector3> path = SiegeMap.Path(lane);
+                Vector3 along = -SiegeMap.GateFacing(lane), side = Vector3.Cross(Vector3.up, along);
+                foreach (Vector3 p in new[]
+                         {
+                             path[1] + side * 9f, path[1] - side * 9f,                       // both sides of the bend
+                             Vector3.Lerp(path[1], path[2], 0.6f) + side * 9f, path[2] - side * 9f, // halfway, and a corner of the gate
+                             path[2] + along * 9f,                                           // the gate itself
+                             Quaternion.Euler(0f, 17.5f, 0f) * path[1].normalized * 24f,     // where the lane meets the plaza
+                             Quaternion.Euler(0f, 60f, 0f) * path[1].normalized * 24f,       // between two lanes
+                         })
+                {
+                    Vector3 at = SiegeMap.Keep(p, radius);
+                    yield return (at, (p - at).normalized);
+                }
+            }
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator Shoves_NeverPushAnythingOffTheFloor()
+        {
+            yield return StartRun();
+            Time.timeScale = 3f;
+            foreach ((Vector3 at, Vector3 away) in Edges(0.6f))
+            {
+                Put(me, at);
+                var shoved = new List<SiegeEnemy>
+                {
+                    run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at), run.SpawnEnemy(SiegeEnemyKind.Brute, false, at),
+                };
+                yield return null;
+                foreach (float turn in new[] { 0f, 60f, -60f })
+                {
+                    Vector3 way = Quaternion.Euler(0f, turn, 0f) * away;
+                    Knockback.Force(me.gameObject, way, 14f, 0.4f);
+                    foreach (SiegeEnemy e in shoved) Knockback.Force(e.gameObject, way, 14f, 0.4f);
+                    for (float until = Time.time + 0.6f; Time.time < until;)
+                    {
+                        yield return null;
+                        Assert.IsTrue(SiegeMap.Inside(me.transform.position, 0.1f), $"the player was shoved from {at} to {me.transform.position}");
+                    }
+                    foreach (SiegeEnemy e in shoved) Assert.IsTrue(SiegeMap.Inside(e.transform.position, 0.1f), $"{e.Kind} was shoved from {at} to {e.transform.position}");
+                }
+                foreach (SiegeEnemy e in shoved) e.Health.TakeDamage(100000f, null, true);
+            }
+        }
+
+        // The player stands with their back to one wall after another while each boss does what it does.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator Bosses_NeverChargeOffTheFloor([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant)] SiegeEnemyKind kind)
+        {
+            yield return StartRun();
+            Time.timeScale = 6f;
+            SiegeEnemy boss = run.SpawnEnemy(kind, false, SiegeMap.Gate(0));
+            var seen = new HashSet<string>();
+            foreach ((Vector3 at, Vector3 away) in Edges(0.6f))
+            {
+                Put(me, at);
+                boss.transform.position = SiegeMap.Keep(at - away * 7f, boss.Radius);
+                for (Func<bool> on = Within(7f, 3f); on();)
+                {
+                    run.Shrine.Set(run.Shrine.Max);
+                    Assert.IsTrue(SiegeMap.Inside(boss.transform.position, boss.Radius - 0.05f), $"it left the floor at {boss.transform.position}");
+                    foreach (SiegeHazard h in Object.FindObjectsByType<SiegeHazard>()) seen.Add(h.Spec.Shape.ToString());
+                    yield return null;
+                }
+            }
+            Assert.Greater(seen.Count, 1, "it hardly fought: " + string.Join(", ", seen));
+        }
+
+        // --- Players ---------------------------------------------------------------------------------------------------------
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator WalkingAtTheWalls_ThePlayerStaysInside()
+        {
+            yield return StartRun("Bullgryn");
+            me.GetComponent<PlayerMovement>().enabled = false; // stepped by hand
+            var body = me.GetComponent<CharacterController>();
+            foreach ((Vector3 at, Vector3 away) in Edges(1.5f))
+                for (int turn = -80; turn <= 80; turn += 40)
+                {
+                    Put(me, at);
+                    Vector3 way = Quaternion.Euler(0f, turn, 0f) * away;
+                    float falling = 0f;
+                    for (int tick = 0; tick < 150; tick++)
+                    {
+                        MovementSim.Step(body, ref falling, new Vector2(way.x, way.z), MovementSim.Gather(me.gameObject, 5f, -20f));
+                        Vector3 now = me.transform.position;
+                        Assert.IsTrue(SiegeMap.Inside(now, body.radius - 0.15f), $"from {at} through the wall to {now}");
+                        Assert.Less(Mathf.Abs(now.y), 0.3f, $"no floor at {now}");
+                    }
+                }
+        }
+
+        // Whatever slips through all the same is put back by the movement step.
+        [UnityTest]
+        public IEnumerator OutsideTheMap_OneStepBringsThePlayerBack()
+        {
+            yield return StartRun();
+            me.GetComponent<PlayerMovement>().enabled = false;
+            var body = me.GetComponent<CharacterController>();
+            foreach ((Vector3 at, Vector3 away) in Edges(0.6f))
+            {
+                Vector3 outside = at + away * 6f;
+                Put(me, outside);
+                float falling = 0f;
+                MovementSim.Step(body, ref falling, Vector2.zero, MovementSim.Gather(me.gameObject, 5f, -20f));
+                Assert.IsTrue(SiegeMap.Inside(me.transform.position, 0.2f), $"left at {me.transform.position}");
+                Assert.Less(Vector3.Distance(me.transform.position, outside), 7f, "not the nearest way back");
+            }
+            yield return null;
+        }
+
+        // Every ability that moves its champion, used right at the edge, out over it and back from it.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator LeapingAtTheWalls_ThePlayerStaysInside([Values("Psyker", "SanguinaryGuard", "SkitariiRanger", "Mandrake", "PlagueSurgeon",
+            "Sorcerer", "KhorneBerserker", "GreyKnight", "Bullgryn")] string champion)
+        {
+            yield return StartRun(champion);
+            var aim = me.GetComponent<MouseAim>();
+            var body = me.GetComponent<CharacterController>();
+            Time.timeScale = 5f;
+            int used = 0, caught = 0;
+            float furthest = 0f;
+            foreach (Ability ability in me.GetComponents<Ability>())
+            {
+                if (ability.MovementRange <= 0f) continue;
+                int n = 0;
+                foreach ((Vector3 at, Vector3 away) in Edges(0.7f))
+                {
+                    if (n++ >= SiegeMap.Lanes * 7 / 3) break; // one lane has every kind of edge
+                    foreach (bool ex in new[] { false, true })
+                        foreach (float facing in new[] { 1f, -1f })
+                        {
+                            Put(me, at);
+                            typeof(MouseAim).GetProperty("AimDirection").SetValue(aim, away * facing);
+                            typeof(MouseAim).GetProperty("AimPoint").SetValue(aim, at + away * (facing * ability.MovementRange));
+                            me.transform.rotation = Quaternion.LookRotation(away * facing);
+                            ability.ReplayActivate(ex);
+                            used++;
+                            bool outside = false;
+                            for (float until = Time.time + 1.6f; Time.time < until;)
+                            {
+                                yield return null;
+                                furthest = Mathf.Max(furthest, Vector3.Distance(me.transform.position, at));
+                                if (!ability.CarriesCharacter && !SiegeMap.Inside(me.transform.position)) outside = true;
+                            }
+                            ability.ReplayCancel();
+                            if (outside) caught++;
+                            yield return null;
+                            Assert.IsTrue(SiegeMap.Inside(me.transform.position, body.radius - 0.2f),
+                                $"{ability.GetType().Name}{(ex ? " EX" : "")} from {at} ended at {me.transform.position}");
+                        }
+                }
+            }
+            Assert.Greater(used, 0, champion + " has nothing to leap with");
+            Assert.Greater(furthest, 2f, "it never moved");
+            Debug.Log($"[report] {champion}: {used} leaps, furthest {furthest:0.0} m, caught outside {caught} times");
+        }
+    }
+}

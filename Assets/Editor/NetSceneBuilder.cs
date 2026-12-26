@@ -11,8 +11,8 @@ using UnityEngine.SceneManagement;
 
 namespace Anathema.EditorTools
 {
-    // Builds everything the online game needs: the two networked player prefabs (Resources/Net), the Menu scene and
-    // the Versus scene (the online arena), then registers the scenes in the build settings.
+    // Builds everything the online game needs: the networked player prefabs (Resources/Net), the Menu scene, the Versus
+    // scenes (the online arenas) and Siege's map (SiegeSceneBuilder), then registers the scenes in the build settings.
     // Runs once automatically if any of it is missing; re-run from Anathema > Rebuild Online Setup.
     // The offline training scene (Arena.unity) is left alone.
     [InitializeOnLoad]
@@ -44,6 +44,7 @@ namespace Anathema.EditorTools
                 if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
                 bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(GreyKnightPrefab) || !File.Exists(BerserkerPrefab) || !File.Exists(PlagueSurgeonPrefab) || !File.Exists(PsykerPrefab) || !File.Exists(SkitariiRangerPrefab) || !File.Exists(HospitallerPrefab) || !File.Exists(MandrakePrefab) || !File.Exists(BullgrynPrefab) || !File.Exists(SorcererPrefab) || !File.Exists(SanguinaryGuardPrefab) || !File.Exists(OrkNobPrefab);
                 if (missing && File.Exists("Assets/Models/GreyKnight.fbx")) BuildAll();
+                else if (!File.Exists(SiegeSceneBuilder.ScenePath)) SiegeSceneBuilder.Build();
             };
         }
 
@@ -71,10 +72,21 @@ namespace Anathema.EditorTools
             BuildVersusScene(ShrinePath, ArenaSceneBuilder.MapShrine);
             BuildVersusScene(CruciblePath, ArenaSceneBuilder.MapCrucible);
             BuildVersusScene(HoarfrostPath, ArenaSceneBuilder.MapHoarfrost);
+            SiegeSceneBuilder.BuildScene();
             BuildMenuScene();
 
             if (previous.IsValid()) SceneManager.SetActiveScene(previous);
 
+            RegisterScenes();
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("Online setup built: Menu, Versus and Siege scenes and player prefabs. Open Assets/Scenes/Menu.unity and press Play.");
+        }
+
+        // Puts every scene of the game in the build settings.
+        internal static void RegisterScenes()
+        {
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(MenuPath, true),
@@ -82,12 +94,9 @@ namespace Anathema.EditorTools
                 new EditorBuildSettingsScene(ShrinePath, true),
                 new EditorBuildSettingsScene(CruciblePath, true),
                 new EditorBuildSettingsScene(HoarfrostPath, true),
+                new EditorBuildSettingsScene(SiegeSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(TrainingPath, true)
             };
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("Online setup built: Menu + Versus scenes and player prefabs. Open Assets/Scenes/Menu.unity and press Play.");
         }
 
         static Scene NewScratchScene()

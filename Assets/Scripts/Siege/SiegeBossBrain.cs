@@ -9,12 +9,12 @@ namespace Anathema.Siege
     // What the bosses have in common: chained and timed blows, extra marked ground, the charge, the volley, the
     // bombardment, the channel, and turning on the shrine. Runs on the server only, like every brain.
     //
-    // The numbers in the brains are before the framework's growth, which adds 9%, 21% and 33% by waves 4, 8 and 12: they
-    // are chosen so that no single blow takes more than about 45 health by then.
+    // The numbers in the brains are before the framework's growth over the waves (SiegeTuning.DamageGrowth): they are chosen
+    // so that no single blow takes more than about 45 health with it.
     public abstract class SiegeBossBrain : SiegeBrain
     {
         protected const float ShrineEvery = 14f; // seconds between turns on the shrine while players keep it busy
-        const float ArenaEdge = 25f;             // no marked ground and no charge goes past this
+        const float InTheWay = 5f;               // closer than this, a player stops it on its way down a lane
 
         struct Timed
         {
@@ -141,8 +141,10 @@ namespace Anathema.Siege
         // --- The shrine ----------------------------------------------------------------------------------------------------
 
         // Every so often, and whenever nobody is near enough to fight, it goes for the shrine: a boss nobody deals with ends
-        // the run in about a minute, which still leaves a lone player time to fall and come back.
-        protected bool TurnsOnShrine(NetPlayer player) => player == null || ShrineDue;
+        // the run in about a minute, which still leaves a lone player time to fall and come back. Out in a lane the shrine is a
+        // long walk away: it sets off, but doesn't let anyone standing next to it hack at its back all the way there.
+        protected bool TurnsOnShrine(NetPlayer player) =>
+            player == null || ShrineDue && (Flat(At, ShrineAt) < SiegeMap.PlazaRadius || Flat(At, player.transform.position) > InTheWay);
 
         protected void ShrineStruck() => shrineAt = Time.time + ShrineEvery;
 
@@ -166,7 +168,7 @@ namespace Anathema.Siege
             float distance = Flat(target, At), run = ClearRun(aim, Mathf.Min(distance + 3f, reach));
             if (run + Me.Radius < distance) return false;
 
-            HazardSpec marked = HazardSpec.Line(At, aim, run + Me.Radius, width, windup).Tinted(HazardSpec.Heavy);
+            HazardSpec marked = LineTo(aim, run + Me.Radius, width, windup).Tinted(HazardSpec.Heavy);
             var attack = new SiegeAttack
             {
                 Spec = marked,
@@ -228,7 +230,7 @@ namespace Anathema.Siege
 
         float ClearRun(Vector3 aim, float want)
         {
-            want = RunInside(At, aim, want, ArenaEdge);
+            want = SiegeMap.Run(At, aim, want, Me.Radius);
             want = RunBefore(At, aim, want, ShrineAt, SiegeShrine.Radius + Me.Radius + 0.1f);
             for (; want > 0f; want -= 0.5f)
                 if (!Me.Blocked(aim, want)) return want;
@@ -243,15 +245,6 @@ namespace Anathema.Siege
             float along = Vector3.Dot(to, direction), offSqr = to.sqrMagnitude - along * along;
             if (along <= 0f || offSqr >= clearance * clearance) return want;
             return Mathf.Clamp(along - Mathf.Sqrt(clearance * clearance - offSqr), 0f, want);
-        }
-
-        // How far one can go before leaving a circle of `limit` round the arena's centre.
-        public static float RunInside(Vector3 from, Vector3 direction, float want, float limit)
-        {
-            from.y = 0f;
-            float b = Vector3.Dot(from, direction), inside = limit * limit - from.sqrMagnitude, root = b * b + inside;
-            if (root <= 0f) return 0f;
-            return Mathf.Clamp(-b + Mathf.Sqrt(root), 0f, want);
         }
 
         // --- The volley ------------------------------------------------------------------------------------------------------
@@ -281,7 +274,7 @@ namespace Anathema.Siege
 
         SiegeAttack Bolt(Vector3 direction, float damage, float windup) => new SiegeAttack
         {
-            Spec = HazardSpec.Line(At, direction, BoltRange, BoltRadius * 2f, windup),
+            Spec = LineTo(direction, BoltRange, BoltRadius * 2f, windup),
             Struck = () => Game.Shoot(Me, direction, damage, BoltSpeed, BoltRange, BoltRadius),
         };
 
@@ -314,21 +307,22 @@ namespace Anathema.Siege
         public static List<Vector3> BlastPoints(List<Vector3> players, int strays, System.Random random)
         {
             var points = new List<Vector3>();
-            foreach (Vector3 p in players) TryPlace(points, p);
+            foreach (Vector3 p in players) TryPlace(points, p, true);
             if (points.Count == 0) return points;
             for (int tries = strays * 8; strays > 0 && tries > 0; tries--)
             {
                 float angle = (float)random.NextDouble() * 360f, distance = BlastSpacing + (float)random.NextDouble() * 2.5f;
                 Vector3 near = players[random.Next(players.Count)];
-                if (TryPlace(points, near + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance)) strays--;
+                if (TryPlace(points, near + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance, false)) strays--;
             }
             return points;
         }
 
-        static bool TryPlace(List<Vector3> points, Vector3 at)
+        // A stray blast has to land on the floor to count for anything; one aimed at a player goes wherever they are.
+        static bool TryPlace(List<Vector3> points, Vector3 at, bool aimed)
         {
             at.y = 0f;
-            if (at.magnitude > ArenaEdge) return false;
+            if (!aimed && !SiegeMap.Inside(at)) return false;
             foreach (Vector3 other in points)
                 if (Flat(other, at) < BlastSpacing) return false;
             points.Add(at);
@@ -340,11 +334,12 @@ namespace Anathema.Siege
         bool channelling;
         float nextBeam;
 
-        // The whole arena fills with purple from the shrine outwards. A stun, silence or panic ends it and staggers the boss;
-        // left alone it hurts everyone and the shrine, and no counter helps. Survivable, but not twice in a row.
+        // The whole map fills with purple from the shrine outwards, out to the gates: there is no running from it. A stun,
+        // silence or panic ends it and staggers the boss; left alone it hurts everyone and the shrine, and no counter helps.
+        // Survivable, but not twice in a row.
         protected void Channel(float damage, float shrineDamage, float pause)
         {
-            HazardSpec all = HazardSpec.Circle(ShrineAt, 27f, 4f).Tinted(HazardSpec.Channel);
+            HazardSpec all = HazardSpec.Circle(ShrineAt, SiegeMap.Reach, 4f).Tinted(HazardSpec.Channel);
             all.Direction = Toward(ShrineAt);
             Act(new SiegeAttack
             {
@@ -357,7 +352,7 @@ namespace Anathema.Siege
             }, pause);
             channelling = true;
             nextBeam = 0f;
-            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", "Stun or silence it before the light reaches the walls");
+            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", "Stun or silence it before the light reaches the gates");
         }
     }
 }
