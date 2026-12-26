@@ -1,0 +1,10 @@
+{
+  "abilities": {
+    "ChainLightning": { "damage": 0.15, "jumpRange": 0.06, "cooldown": -0.04, "ex": { "leechDamagePerSecond": 0.15, "leechHealPerSecond": 0.15 } },
+    "Discharge": { "damage": 0.2, "range": 0.05, "cooldown": -0.04 },
+    "PsychicBarrier": { "strength": 0.18, "cooldown": -0.04, "ex": { "screamPanicSeconds": 0.06 } },
+    "Cripple": { "damage": 0.2, "stunDuration": 0.07, "cooldown": -0.04, "ex": { "wellDetonationDamage": 0.15 } },
+    "WarpStep": { "fireDamagePerSecond": 0.15, "cooldown": -0.05 },
+    "PsychicBlast": { "damagePerTick": 0.35, "beamRadius": 0.2 }
+  }
+}

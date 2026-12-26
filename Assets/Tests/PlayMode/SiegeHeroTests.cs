@@ -80,6 +80,7 @@ namespace Anathema.Tests
             Call("SetMyReady", true);
             yield return UntilPlaying();
             HoldTheWave();
+            Hero.GrantRanks(1); // every ability known, and as strong as in the arena
         }
 
         IEnumerator UntilPlaying()
@@ -524,7 +525,7 @@ namespace Anathema.Tests
         [Test]
         public void Levels_AreDescribedByTheirNumbers()
         {
-            Assert.AreEqual("+10 maximum health, +2% attack speed, +5% LMB damage, +5% ability damage and healing", SiegeLevels.Describe(1));
+            Assert.AreEqual("+10 maximum health, +2% attack speed, +5% LMB damage, +2% ability damage and healing", SiegeLevels.Describe(1));
             StringAssert.StartsWith("+20 maximum health, +4% attack speed", SiegeLevels.Describe(2));
             int cost = SiegeLevels.Cost(1);
             Assert.AreEqual(1, SiegeLevels.LevelOf(cost - 1));

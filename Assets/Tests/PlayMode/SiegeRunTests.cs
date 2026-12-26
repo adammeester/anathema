@@ -494,6 +494,7 @@ namespace Anathema.Tests
             Time.timeScale = 4f;
 
             GameObject go = NetPlayer.Local.gameObject;
+            go.GetComponent<SiegeHero>().GrantRanks(); // all of them learned, at their highest rank
             var start = new Vector3(0f, 0.1f, -8f);
             Vector3 ahead = Vector3.back;
             // Aim is the mouse seen through the camera, which means nothing in a headless run: hold it on the first enemy.

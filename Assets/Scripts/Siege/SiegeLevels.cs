@@ -38,7 +38,8 @@ namespace Anathema.Siege
             while (level < MaxLevel && xp >= Cost(level)) xp -= Cost(level++);
         }
 
-        static readonly SiegeStats PerLevel = new SiegeStats { Health = 10f, AttackDamage = 0.05f, AbilityDamage = 0.05f, AttackSpeed = 0.02f };
+        // Abilities grow mostly by their ranks (SiegeRanks), so a level alone adds little to them.
+        static readonly SiegeStats PerLevel = new SiegeStats { Health = 10f, AttackDamage = 0.05f, AbilityDamage = 0.02f, AttackSpeed = 0.02f };
 
         public static SiegeStats Stats(int level) => PerLevel * (level - 1);
 

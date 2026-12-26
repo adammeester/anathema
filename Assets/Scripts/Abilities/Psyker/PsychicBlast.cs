@@ -96,7 +96,7 @@ namespace Anathema.Abilities.Psyker
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.PsykerUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.PsykerUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.PsykerUltimate);
             pose = new LimbPose(transform.Find("Model"), BoneNames);
         }

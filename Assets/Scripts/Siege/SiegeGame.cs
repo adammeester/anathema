@@ -676,10 +676,17 @@ namespace Anathema.Siege
         }
 
         // Other machines: what the server says this player has.
-        public void ReceiveHero(ulong client, int xp, int gold, int[] items)
+        public void ReceiveHero(ulong client, int xp, int gold, int[] items, int ranks)
         {
             SiegeHero hero = HeroOf(client);
-            if (hero != null) hero.Receive(xp, gold, items);
+            if (hero != null) hero.Receive(xp, gold, items, ranks);
+        }
+
+        // An ability point spent (SiegeRanks.Request).
+        public void ServerLearn(ulong client, int request)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (authority && !Finished && hero != null) hero.ServerLearn(request);
         }
 
         public void ServerBuy(ulong client, int item)

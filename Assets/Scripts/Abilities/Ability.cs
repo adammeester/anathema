@@ -119,6 +119,18 @@ namespace Anathema.Abilities
         protected float CooldownFactor => CooldownScale * RunCooldownScale;
         float EffectiveCooldown => cooldown * CooldownFactor;
 
+        // Siege: not learned yet, so it can't be used in any form. Anything else in the kit that would set it off has to ask
+        // as well. Always false in the arena.
+        public bool RunLocked { get; set; }
+        // Siege: whether a key ("Q", "LMB") is being used to spend an ability point, in which case it doesn't use the ability.
+        public System.Func<string, bool> RunKeyTaken { get; set; }
+        protected bool KeyTaken(string key) => RunKeyTaken != null && RunKeyTaken(key);
+        string runKey;
+        bool OwnKeyTaken => RunKeyTaken != null && RunKeyTaken(runKey ??= KeyLabel.ToUpperInvariant());
+
+        // For Voice.AnnounceUltimateReady: no energy is enough for an ultimate that isn't learned.
+        protected float ReadyCost(float cost) => RunLocked ? float.PositiveInfinity : cost;
+
         // How much faster this basic attack goes: its cooldown, wind-up and swing are all divided by it. 1 for everything else.
         protected float AttackSpeed => ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
         // The part of AttackSpeed that comes from a Siege run (levels and equipment); 1 in the arena. For what the arena's
@@ -247,6 +259,8 @@ namespace Anathema.Abilities
         // Called on a replica when the owner activated this ability.
         public void ReplayActivate(bool ex = false)
         {
+            // The server's copy deals the damage, so it is the one to refuse an ability this player hasn't learned.
+            if (RunLocked && Health.IsAuthority) return;
             ExActivation = ex;
             if (!Health.IsDead) BeginCast();
         }
@@ -404,7 +418,7 @@ namespace Anathema.Abilities
             TickWindup();
 
             // The in-game menu (or a click on the surrender vote) owns the mouse and keys: nothing fires underneath it.
-            bool triggered = !Anathema.Net.NetGame.BlocksInput && IsTriggered();
+            bool triggered = !Anathema.Net.NetGame.BlocksInput && !RunLocked && !OwnKeyTaken && IsTriggered();
             // After a refunded cancel, a held key must be released before it can fire again, otherwise
             // cancelling a hold-to-use ability would instantly restart it.
             if (awaitRelease)

@@ -37,7 +37,7 @@ namespace Anathema.Player
         public Art UltFrame, UltGlow; // the ultimate slot's extra gilded ring, and the soft halo behind it when ready
         public Art BarFrameLeft, BarFrameRight, BarMask, BarSheen, EmblemArt;
         public Texture2D Pill; // key-label plate, in screen pixels; drawn three-sliced (caps + stretched middle)
-        public Art XpFrame, XpMask, XpSheen, LevelBadge; // Siege only: see PrepareXp
+        public Art XpFrame, XpMask, XpSheen, LevelBadge, Plus, Padlock; // Siege only: see PrepareXp
         public float BadgeK { get; private set; }
         float xpWidth;
 
@@ -61,8 +61,8 @@ namespace Anathema.Player
             return a;
         }
 
-        // The experience bar and the level badge, painted the first time a Siege run draws them. `designWidth`: the bar
-        // interior's width in design units.
+        // The experience bar, the level badge and what goes with learning abilities, painted the first time a Siege run draws
+        // them. `designWidth`: the bar interior's width in design units.
         public void PrepareXp(float barK, float designWidth, float badgeK)
         {
             if (XpFrame.Tex != null && Mathf.Approximately(xpWidth, designWidth)) return;
@@ -73,11 +73,13 @@ namespace Anathema.Player
             XpMask = Bake(PaintBarMask(barK, designWidth, false));
             XpSheen = Bake(PaintBarMask(barK, designWidth, true));
             LevelBadge = Bake(PaintLevelBadge(badgeK));
+            Plus = Bake(PaintPlus(SlotK));
+            Padlock = Bake(PaintPadlock(SlotK));
         }
 
         void DisposeXp()
         {
-            foreach (var t in new[] { XpFrame.Tex, XpMask.Tex, XpSheen.Tex, LevelBadge.Tex })
+            foreach (var t in new[] { XpFrame.Tex, XpMask.Tex, XpSheen.Tex, LevelBadge.Tex, Plus.Tex, Padlock.Tex })
                 if (t != null) UnityEngine.Object.Destroy(t);
         }
 
@@ -296,6 +298,36 @@ namespace Anathema.Player
             }
             Color inner = Hex(0x3a2747), outer = Hex(0x0a0610);
             c.Fill(p => Sdf.Circle(p, Vector2.zero, 26f), Circ(Vector2.zero, 26f), p => Color.Lerp(inner, outer, Mathf.Clamp01((p - V(0, -4)).magnitude / 28f)));
+            return c;
+        }
+
+        // The button that spends an ability point: a small medallion in the badge's iron and brass with a lit gold plus.
+        public static Canvas PaintPlus(float k)
+        {
+            var c = new Canvas(new Rect(-19f, -19f, 38f, 38f), k);
+            c.Circle(V(0, 0), 16.5f, IronPlate, Edge, 2f);
+            c.Ring(V(0, 0), 14.5f, 2.5f, Rivet);
+            c.Circle(V(0, 0), 12.5f, Hex(0x2c1c08));
+            Color lit = Hex(0xffd873);
+            c.Line(V(-7.5f, 0), V(7.5f, 0), 5.5f, IronDark);
+            c.Line(V(0, -7.5f), V(0, 7.5f), 5.5f, IronDark);
+            c.Line(V(-7.5f, 0), V(7.5f, 0), 3.8f, lit);
+            c.Line(V(0, -7.5f), V(0, 7.5f), 3.8f, lit);
+            return c;
+        }
+
+        // A closed iron padlock, for an ability that isn't learned yet.
+        public static Canvas PaintPadlock(float k)
+        {
+            var c = new Canvas(new Rect(-20f, -26f, 40f, 48f), k);
+            Vector2[] shackle = Quad(V(-9, -2), V(-9, -21), V(0, -21), 8), right = Quad(V(0, -21), V(9, -21), V(9, -2), 8);
+            foreach (Vector2[] half in new[] { shackle, right }) c.Polyline(half, 8f, Edge);
+            foreach (Vector2[] half in new[] { shackle, right }) c.Polyline(half, 5f, Hex(0x8d8578));
+            c.Fill(p => Sdf.RoundRect(p, new Rect(-16f, -4f, 32f, 24f), 4f), new Rect(-16f, -4f, 32f, 24f), Edge);
+            c.Fill(p => Sdf.RoundRect(p, new Rect(-14.5f, -2.5f, 29f, 21f), 3f), new Rect(-14.5f, -2.5f, 29f, 21f), Brass);
+            c.Fill(p => Sdf.RoundRect(p, new Rect(-12f, 0f, 24f, 16f), 2f), new Rect(-12f, 0f, 24f, 16f), IronPlate);
+            c.Circle(V(0, 6), 3.2f, Edge);
+            c.Line(V(0, 7), V(0, 12), 2.8f, Edge);
             return c;
         }
 

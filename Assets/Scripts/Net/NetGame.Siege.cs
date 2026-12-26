@@ -87,7 +87,7 @@ namespace Anathema.Net
         // unreliably on "siegeSnap", since the next one replaces a lost one.
 
         const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11;
-        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7;
+        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8;
 
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {
@@ -220,8 +220,9 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
-        // A player's experience, gold and equipment: to everyone, since every copy works out its own bonuses from them.
-        public void SiegeSendHero(ulong client, int xp, int gold, int[] items)
+        // A player's experience, gold, equipment and ability ranks: to everyone, since every copy works out its own bonuses
+        // from them.
+        public void SiegeSendHero(ulong client, int xp, int gold, int[] items, int ranks)
         {
             if (!SiegeListeners) return;
             using FastBufferWriter w = SiegeWriter(OpHero);
@@ -229,6 +230,7 @@ namespace Anathema.Net
             w.WriteValueSafe(xp);
             w.WriteValueSafe(gold);
             w.WriteValueSafe(items);
+            w.WriteValueSafe(ranks);
             SiegeToAll(w);
         }
 
@@ -327,7 +329,8 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int xp);
                     r.ReadValueSafe(out int gold);
                     r.ReadValueSafe(out int[] items);
-                    game.ReceiveHero(heroClient, xp, gold, items);
+                    r.ReadValueSafe(out int ranks);
+                    game.ReceiveHero(heroClient, xp, gold, items, ranks);
                     break;
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
@@ -419,6 +422,13 @@ namespace Anathema.Net
             else SiegeAskInt(AskSell, place);
         }
 
+        // An ability point to spend (SiegeRanks.Request). A host's own hero never asks: its copy is the one that decides.
+        public void SiegeSendLearn(int request) => SiegeAskInt(AskLearn, request);
+
+        // The keys mean something else for now (the menu, or a shop panel that sells by Q, E and numbers), so they don't
+        // spend ability points either.
+        public static bool SiegeKeysBusy => MenuOpen || SiegePanelOpen;
+
         public void SiegeSendReady(bool ready)
         {
             if (manager.IsServer) SiegeGame.Current.ServerReady(manager.LocalClientId, ready);
@@ -457,6 +467,7 @@ namespace Anathema.Net
                     case AskBuy: game.ServerBuy(sender, value); break;
                     case AskSell: game.ServerSell(sender, value); break;
                     case AskReady: game.ServerReady(sender, value != 0); break;
+                    case AskLearn: game.ServerLearn(sender, value); break;
                 }
                 return;
             }

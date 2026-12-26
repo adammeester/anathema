@@ -1,0 +1,10 @@
+{
+  "abilities": {
+    "MendingSands": { "heal": 0.15, "radius": 0.05, "rechargeTime": -0.04 },
+    "KineShield": { "shieldDuration": 0.06, "cooldown": -0.05, "ex": { "riftDuration": 0.08 } },
+    "SinkingSands": { "damage": 0.15, "snareSeconds": 0.06, "cooldown": -0.04 },
+    "DustglassTouch": { "damage": 0.3, "petrifySeconds": 0.03, "cooldown": -0.05 },
+    "DustForm": { "allyHeal": 0.15, "range": 0.04, "cooldown": -0.05 },
+    "WeaverOfFates": { "cooldownCut": 0.3, "arrivalStun": 0.05, "arrivalRadius": 0.15 }
+  }
+}
