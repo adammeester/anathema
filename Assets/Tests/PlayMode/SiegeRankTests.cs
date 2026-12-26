@@ -212,11 +212,10 @@ namespace Anathema.Tests
             SiegeHero server = Hero(champion), copy = Hero(champion);
             SetLevel(server, 9);
             foreach (int slot in new[] { RMB, Q, Space, RMB, R, RMB }) Learn(server, slot, server.RankOf(slot) + 1);
-            var ranks = new int[SiegeRanks.Count];
-            for (int i = 0; i < ranks.Length; i++) ranks[i] = server.RankOf(i);
-            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), SiegeRanks.Pack(ranks));
-            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), SiegeRanks.Pack(ranks)); // it is repeated every few seconds
+            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks);
+            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks); // it is repeated every few seconds
 
+            for (int i = 0; i < SiegeRanks.Count; i++) Assert.AreEqual(server.RankOf(i), copy.RankOf(i));
             Assert.AreEqual(server.Points, copy.Points);
             Ability[] a = server.GetComponents<Ability>(), b = copy.GetComponents<Ability>();
             for (int i = 0; i < a.Length; i++)

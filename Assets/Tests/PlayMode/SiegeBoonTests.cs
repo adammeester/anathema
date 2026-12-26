@@ -774,6 +774,7 @@ namespace Anathema.Tests
                 e.enabled = false;
                 ring.Add(e);
             }
+            me.GetComponent<SiegeHero>().GrantRanks(1); // or the ability isn't known yet
             me.GetComponent<KustomShoota>().ReplayActivate();
             foreach (SiegeEnemy e in ring) Assert.GreaterOrEqual(Lost(e), T.ShardDamage * (1f + T.OathDealt) - 0.01f);
         }

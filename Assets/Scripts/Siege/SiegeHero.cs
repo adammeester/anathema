@@ -117,7 +117,7 @@ namespace Anathema.Siege
         {
             unsent = false;
             lastSent = Time.time;
-            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), SiegeRanks.Pack(ranks));
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks);
         }
 
         // Other machines: the server's numbers.

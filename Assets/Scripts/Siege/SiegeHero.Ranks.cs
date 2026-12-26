@@ -18,7 +18,6 @@ namespace Anathema.Siege
         readonly int[] ranks = new int[SiegeRanks.Count];
         readonly bool[] present = new bool[SiegeRanks.Count]; // the keys this champion has an ability on
         readonly float[] learnedAt = new float[SiegeRanks.Count];
-        SiegeRankTable table;
         int ultimate; // index of the key that follows the ultimate's rules
         int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
 
@@ -40,15 +39,16 @@ namespace Anathema.Siege
 
         public bool HasSlot(int slot) => present[slot];
         public bool IsUltimate(int slot) => slot == ultimate;
-        public int MaxRankOf(int slot) => SiegeRanks.MaxRankOf(slot == ultimate);
+        public int MaxRankOf(int slot) => SiegeRanks.MaxRankOf(IsUltimate(slot));
         public int RankOf(int slot) => ranks[slot];
+        public int PackedRanks => SiegeRanks.Pack(ranks); // as they are sent
         // The basic attack, and anything else that takes no points, is always known.
         public bool Knows(string slot) => SiegeRanks.IndexOf(slot) is int i && (i < 0 || !present[i] || ranks[i] > 0);
         // How long ago the last rank came, for the flash on its icon.
         public float SinceLearned(int slot) => learnedAt[slot] > 0f ? Time.time - learnedAt[slot] : float.PositiveInfinity;
 
         // The hero level the next rank needs, 0 when there is none left.
-        public int NextRankLevel(int slot) => ranks[slot] < MaxRankOf(slot) ? SiegeRanks.LevelFor(slot == ultimate, ranks[slot] + 1) : 0;
+        public int NextRankLevel(int slot) => ranks[slot] < MaxRankOf(slot) ? SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1) : 0;
 
         // Whether a point has been spent yet.
         public bool HasLearned
@@ -161,7 +161,7 @@ namespace Anathema.Siege
 
         void FindRanked()
         {
-            table = SiegeRankTable.For(gameObject);
+            SiegeRankTable table = SiegeRankTable.For(gameObject);
             ultimate = SiegeRanks.IndexOf(table.Ultimate);
             foreach (Ability a in GetComponents<Ability>())
             {
@@ -234,7 +234,7 @@ namespace Anathema.Siege
             int next = ranks[slot] + 1;
             if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";
             var text = new StringBuilder($"Rank {next}: ");
-            if (next == 1) text.Append(slot == ultimate ? "unlocks the ultimate" : "unlocks the ability");
+            if (next == 1) text.Append(IsUltimate(slot) ? "unlocks the ultimate" : "unlocks the ability");
             else
             {
                 bool first = true;
