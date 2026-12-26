@@ -223,17 +223,17 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         public float AttackWindup => Weapon == GreyKnightWeapon.Daemonhammer ? SweepWindup : ShellWindup;
         public float AttackCooldown => Weapon == GreyKnightWeapon.Daemonhammer ? SweepCooldown : ShellCooldown;
 
-        public void AttackBegin()
+        public void AttackBegin(float attackSpeed)
         {
             if (Weapon != GreyKnightWeapon.Daemonhammer) return;
             dirSign = -dirSign; // successive swings alternate direction
-            BeginPose(GreyKnightPose.HammerSweep, SweepWindup, SweepStrike, SweepRecover);
+            BeginPose(GreyKnightPose.HammerSweep, SweepWindup / attackSpeed, SweepStrike / attackSpeed, SweepRecover / attackSpeed);
         }
 
         public void AttackStrike()
         {
             if (Weapon == GreyKnightWeapon.Daemonhammer) HammerSweep();
-            else FireShell();
+            else FireShell(basic: true);
         }
 
         public void AttackCancel() => CancelPose();
@@ -269,7 +269,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         static bool Purifier(GameObject g) => GreyKnightUpgrade.HasPurifier(g);
 
-        // Everything enemy in front of the Grey Knight within `range` and the arc.
+        // The left mouse button's swing: everything enemy in front of the Grey Knight within `range` and the arc.
         int ArcHits(float range, float arc, float damage, float knockback, float knockbackTime, float energyGain)
         {
             int hits = 0;
@@ -284,7 +284,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
                 to.y = 0f;
                 if (to.sqrMagnitude > 0.0001f && Vector3.Angle(aim.AimDirection, to) > arc * 0.5f) continue;
 
-                Hit hit = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(damage));
+                Hit hit = GreyKnightUpgrade.Ignited(gameObject, Hit.Direct(damage).AsBasic());
                 if (knockback > 0f) hit = hit.WithKnockback(to.sqrMagnitude > 0.0001f ? to : aim.AimDirection, knockback, knockbackTime);
                 hits++; // counted when sent, for the impact sound
                 target.Strike(hit, gameObject, landed =>
@@ -354,7 +354,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             kick = 2f;
         }
 
-        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f)
+        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, bool basic = false)
         {
             Vector3 dir = aim.AimDirection;
             Vector3 origin = cannonMuzzle != null && Weapon == GreyKnightWeapon.Psycannon
@@ -371,7 +371,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             PsychicShell.Fire(gameObject, health.Team, origin, dir, !Replica, Purifier(gameObject), hits =>
             {
                 if (energy != null && hits > 0) energy.Gain(ShellEnergy * hits);
-            }, damageScale, radiusScale, panicSeconds);
+            }, damageScale, radiusScale, panicSeconds, basic);
             kick = 1f;
             // The Overcharged Round is a bigger shell: deeper and louder. Heard from where it's fired, so it fades across the arena.
             bool big = radiusScale > 1f;

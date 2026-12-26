@@ -35,7 +35,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         Material globMaterial;
         Material haloMaterial;
 
-        protected override float WindupDuration => 0.15f;
+        protected override float WindupDuration => 0.15f / AttackSpeed;
         protected override Color WindupColor => globColor;
 
         protected override void OnWindupStart() => PlagueSurgeonPose.For(gameObject).ReadySpit(WindupDuration + 0.1f);
@@ -116,7 +116,8 @@ namespace Anathema.Abilities.PlagueSurgeon
 
             Sfx.PlayAt(Sfx.PlagueWeaponShot, transform.position, 0.4f, 0.95f, 1.1f, 0.8f);
             var glob = go.AddComponent<Projectile>();
-            glob.Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit);
+            glob.Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
+                .WithRiders(Hit.Direct(0f).AsBasic());
             // Tonic Spit: globs stop on allies and heal them (a replica's glob stops there too, but only looks the part).
             if (PlagueSurgeonUpgradeEffects.Has(gameObject, PlagueSurgeonUpgrade.TonicSpit)) glob.WithAllyHit(OnAllyHit);
         }
@@ -142,7 +143,7 @@ namespace Anathema.Abilities.PlagueSurgeon
                 int popped = rot.Consume();
                 Infestation.BurstEffect.Spawn(target.transform.position, PlagueSurgeonUpgrade.PustuleFlashRadius);
                 Sfx.PlayAt(Sfx.DiseaseBurst, transform.position, 0.35f, 1.15f, 1.3f, 1.2f);
-                target.Strike(Hit.Direct(popped * PlagueSurgeonUpgrade.PustuleDamagePerStack), gameObject);
+                target.Strike(Hit.Direct(popped * PlagueSurgeonUpgrade.PustuleDamagePerStack).AsBasic(), gameObject);
                 if (target.IsDead) return;
             }
 

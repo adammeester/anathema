@@ -73,17 +73,17 @@ namespace Anathema.Abilities.SanguinaryGuard
         }
 
         // Every heal the guard gives goes through here: Vitae counts it (Healing.Applying), unless `feedsVitae` is
-        // false (the Exsanguinating Arc's own healing never refills the chalice). Owner only.
-        public static void Heal(GameObject guard, Health target, float amount, bool feedsVitae = true)
+        // false (the Exsanguinating Arc's own healing never refills the chalice). `share`: see Health.Heal. Owner only.
+        public static void Heal(GameObject guard, Health target, float amount, bool feedsVitae = true, bool share = false)
         {
             if (guard == null || target == null || target.IsDead || amount <= 0f) return;
             if (feedsVitae || !guard.TryGetComponent(out Vitae vitae))
             {
-                Healing.Apply(target, amount, guard);
+                Healing.Apply(target, amount, guard, share);
                 return;
             }
             vitae.Suppressed++;
-            try { Healing.Apply(target, amount, guard); }
+            try { Healing.Apply(target, amount, guard, share); }
             finally { vitae.Suppressed--; }
         }
 

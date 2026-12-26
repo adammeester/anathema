@@ -63,8 +63,8 @@ namespace Anathema.Player
             base.Update();
         }
 
-        protected override float WindupDuration => Overridden ? weapon.AttackWindup : 0f;
-        protected override void OnWindupStart() { if (Overridden) weapon.AttackBegin(); }
+        protected override float WindupDuration => Overridden ? weapon.AttackWindup / AttackSpeed : 0f;
+        protected override void OnWindupStart() { if (Overridden) weapon.AttackBegin(AttackSpeed); }
 
         void OnHit(Health _)
         {
@@ -143,7 +143,8 @@ namespace Anathema.Player
             trail.endColor = new Color(projectileColor.r, projectileColor.g, projectileColor.b, 0f);
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit);
+            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
+                .WithRiders(Hit.Direct(0f).AsBasic());
         }
 
         void Swing()
@@ -162,7 +163,7 @@ namespace Anathema.Player
                 if (to.sqrMagnitude > 0.0001f && Vector3.Angle(Aim.AimDirection, to) > meleeArcDegrees * 0.5f) continue;
 
                 Health struckTarget = target;
-                target.Strike(Hit.Direct(damage), gameObject, landed => { if (landed) OnHit(struckTarget); });
+                target.Strike(Hit.Direct(damage).AsBasic(), gameObject, landed => { if (landed) OnHit(struckTarget); });
             }
             MeleeSound.Swing(struck.Count > 0, at: transform.position);
         }

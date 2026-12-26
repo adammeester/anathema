@@ -75,7 +75,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             get
             {
                 if (!TwoCharges) return base.CooldownNormalized;
-                float full = cooldown * CooldownScale;
+                float full = cooldown * CooldownFactor;
                 return full > 0f ? Mathf.Clamp01(CooldownRemaining / full) : 0f;
             }
         }
@@ -86,7 +86,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             get
             {
                 if (!TwoCharges || ReadyCharges != 1) return 0f;
-                float full = cooldown * CooldownScale;
+                float full = cooldown * CooldownFactor;
                 if (full <= 0f) return 0f;
                 float pending = Time.time >= chargeReady[0] ? chargeReady[1] : chargeReady[0];
                 return Mathf.Clamp01((pending - Time.time) / full);
@@ -127,7 +127,7 @@ namespace Anathema.Abilities.PlagueSurgeon
             {
                 // Spend a ready charge (else the one closest to ready); only that one starts recharging.
                 int used = Time.time >= chargeReady[0] ? 0 : Time.time >= chargeReady[1] ? 1 : (chargeReady[0] <= chargeReady[1] ? 0 : 1);
-                chargeReady[used] = Time.time + cooldown * CooldownScale;
+                chargeReady[used] = Time.time + cooldown * CooldownFactor;
             }
 
             bool brood = ExActivation;

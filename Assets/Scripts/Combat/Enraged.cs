@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // A component that speeds up its character's basic attacks (abilities with ScalesWithAttackSpeed), read through
+    // A component that speeds up its character's basic attack (the ability with ScalesWithAttackSpeed), read through
     // Enraged.AttackSpeedMultiplier. Must give the same answer on every machine (derive it from replicated state).
     public interface IAttackSpeedModifier
     {

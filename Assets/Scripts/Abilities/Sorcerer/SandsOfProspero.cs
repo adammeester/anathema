@@ -41,7 +41,7 @@ namespace Anathema.Abilities.Sorcerer
         public override string ExDescription => "Bolt of Change";
         protected override bool ExReady => Time.time >= exReadyAt;
 
-        protected override float WindupDuration => windup;
+        protected override float WindupDuration => windup / AttackSpeed;
         protected override Color WindupColor => SorcererFx.Sand;
 
         void Reset()
@@ -60,10 +60,10 @@ namespace Anathema.Abilities.Sorcerer
         protected override void OnWindupStart()
         {
             // The free (non-staff) hand draws back for the throw, on the owner and replicas alike.
-            SorcererPose.For(gameObject).Raise(SorcererPose.Hand.Free, windup);
+            SorcererPose.For(gameObject).Raise(SorcererPose.Hand.Free, WindupDuration);
             if (IsReplica) return;
             ExActivation = Time.time >= exReadyAt && TrySpendEx(energy, exEnergyCost);
-            if (ExActivation) exReadyAt = Time.time + exCooldown;
+            if (ExActivation) exReadyAt = Time.time + exCooldown / AttackSpeed;
         }
 
         protected override void OnWindupCancel()
@@ -91,7 +91,7 @@ namespace Anathema.Abilities.Sorcerer
             {
                 GameObject bolt = SorcererFx.Bolt("Bolt of Change", origin, projectileRadius * 1.25f, SorcererFx.Warp, SorcererFx.Sand);
                 Sfx.PlayAt(Sfx.PsycannonShot, transform.position, 0.4f, 1.2f, 1.35f, 0.5f);
-                Hit riders = Hit.Direct(0f).With(HitRider.RubricBurst()).WithKnockback(dir, exKnockback, exKnockbackDuration);
+                Hit riders = Hit.Direct(0f).AsBasic().With(HitRider.RubricBurst()).WithKnockback(dir, exKnockback, exKnockbackDuration);
                 bolt.AddComponent<Projectile>().Init(gameObject, Health.Team, exDamage, exProjectileSpeed, exRange, projectileRadius, dir, OnExHit)
                     .WithRiders(riders);
                 return;
@@ -100,7 +100,7 @@ namespace Anathema.Abilities.Sorcerer
             GameObject sand = SorcererFx.Bolt("Sands of Prospero", origin, projectileRadius, SorcererFx.Sand, SorcererFx.Warp);
             Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.32f, 0.85f, 0.95f, 0.3f);
             sand.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
-                .WithRiders(Hit.Direct(0f).With(HitRider.RubricCurse(markDamage, markSeconds)));
+                .WithRiders(Hit.Direct(0f).AsBasic().With(HitRider.RubricCurse(markDamage, markSeconds)));
         }
 
         void OnHit(Health target)

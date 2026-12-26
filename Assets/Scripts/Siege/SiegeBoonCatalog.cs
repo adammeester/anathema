@@ -35,6 +35,8 @@ namespace Anathema.Siege
 
     // The numbers behind every upgrade. The cards are written from these, so card and effect can't disagree.
     // For scale: a champion's basic attack deals 10 to 20 about every 0.7 s, a swarmer has 32 health and a brute 180.
+    // These are the numbers of a hero at level 1: ability damage from levels and equipment raises the damage, the healing,
+    // the barriers and what the shrine is mended by. Shares (of damage, of cooldowns) stay as they are.
     public static class SiegeBoonTuning
     {
         // Upgrades that answer a key press do so at most this often, so an ability that fires in quick succession (or a

@@ -61,7 +61,7 @@ namespace Anathema.Abilities.Mandrake
 
         protected override void OnCounterSuccess(GameObject attacker)
         {
-            SetCooldownRemaining(successCooldown);
+            SetCooldownRemaining(successCooldown * RunCooldownScale);
             if (Health.IsDead) return;
 
             Vector3 from = transform.position;

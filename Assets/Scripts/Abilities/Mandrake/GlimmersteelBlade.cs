@@ -52,7 +52,6 @@ namespace Anathema.Abilities.Mandrake
 
         public override string DisplayName => "Glimmersteel";
         public override string KeyLabel => "LMB";
-        protected override bool ScalesWithAttackSpeed => true;
 
         // Which strike the next click throws (0, 1 or 2 = cleave), for the HUD and visuals.
         public int NextStep => Time.time - lastStrikeTime > comboWindow ? 0 : comboStep;
@@ -83,7 +82,7 @@ namespace Anathema.Abilities.Mandrake
             comboStep = (currentStep + 1) % 3;
             lastStrikeTime = Time.time;
 
-            float speed = Enraged.AttackSpeedMultiplier(gameObject);
+            float speed = AttackSpeed;
             curWindup = (currentStep == 2 ? finisherWindupDuration : windupDuration) / speed;
             strikeAt = BeginWindup(curWindup, () => { strikePending = false; Strike(); });
             swingEnd = strikeAt + swingDuration / speed;
@@ -135,7 +134,7 @@ namespace Anathema.Abilities.Mandrake
                 foreach (Health target in MandrakeKit.EnemiesInCone(Health, transform.position, dir, reach, arc))
                 {
                     float dealt = ((finisher ? finisherDamage : damage) + bonus) * MandrakeKit.VenomScale(gameObject, target);
-                    Hit hit = Hit.Direct(dealt);
+                    Hit hit = Hit.Direct(dealt).AsBasic();
                     int stacks = finisher ? finisherPoisonStacks : 0;
                     if (stacks > 0 && MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.EnvenomedEdge)) stacks += MandrakeUpgrade.EnvenomedEdgeExtraStacks;
                     if (stacks > 0) hit = hit.WithPoison(stacks, poisonDamagePerSecond, poisonDuration);

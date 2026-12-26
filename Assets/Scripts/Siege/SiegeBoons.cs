@@ -353,7 +353,7 @@ namespace Anathema.Siege
             foreach (NetPlayer ally in NetPlayer.All)
                 if (ally != null && ally.gameObject != gameObject && ally.Health.Team == health.Team && Flat(ally.transform.position, transform.position) <= T.CovenantRadius)
                     Bless(ally.gameObject);
-            MendShrine(T.CovenantMend);
+            MendShrine(T.CovenantMend * SiegeHero.HealingScale(gameObject));
 
             void Bless(GameObject target) => Barrier.Grant(target, T.CovenantBarrier, T.CovenantSeconds, T.BarrierCap, gameObject);
         }
@@ -369,7 +369,7 @@ namespace Anathema.Siege
 
         void Tribute()
         {
-            if (MendShrine(Stacked(SiegeBoonCatalog.ShrineTribute, T.TributeMend, T.TributeStack)))
+            if (MendShrine(Stacked(SiegeBoonCatalog.ShrineTribute, T.TributeMend, T.TributeStack) * SiegeHero.HealingScale(gameObject)))
                 Fx(SiegeBoonCatalog.ShrineTribute, SiegeFxKind.Ring, ShrinePosition, 3.5f, 0.6f);
         }
 
@@ -403,7 +403,7 @@ namespace Anathema.Siege
             if (source != gameObject || !victim.TryGetComponent(out SiegeEnemy struck)) return;
 
             if (Has(SiegeBoonCatalog.BloodRite) && health.Normalized < T.RiteBelow)
-                Healing.Apply(health, dealt * Stacked(SiegeBoonCatalog.BloodRite, T.RiteShare, T.RiteStack), gameObject);
+                Healing.Apply(health, dealt * Stacked(SiegeBoonCatalog.BloodRite, T.RiteShare, T.RiteStack), gameObject, share: true);
 
             // Holds its charge until there is somebody to jump to.
             if (!Has(SiegeBoonCatalog.ArcLightning) || Time.time < readyAt[SiegeBoonCatalog.ArcLightning]) return;

@@ -575,6 +575,10 @@ namespace Anathema.Net
             int chosen = CardKey(offers.Length);
             for (int i = 0; i < offers.Length; i++)
                 if (DrawBoonCard(CardRect(w, i, offers.Length), i, SiegeBoonCatalog.Get(offers[i]), owned)) chosen = i;
+            // The cards name the numbers of a hero at level 1 (SiegeBoonTuning).
+            float grown = SiegeHero.HealingScale(NetPlayer.Local != null ? NetPlayer.Local.gameObject : null) - 1f;
+            Rect card = CardRect(w, 0, offers.Length);
+            if (grown > 0f) SiegeLabel(new Rect(0f, card.yMax + (NetPlayer.Local.Health.IsDead ? 66f : 8f), w, 26f), $"Your ability damage raises their damage, healing and barriers by {Mathf.RoundToInt(grown * 100f)}%", 18, SiegeText);
             if (chosen >= 0) game.ChooseBoon(chosen);
         }
 

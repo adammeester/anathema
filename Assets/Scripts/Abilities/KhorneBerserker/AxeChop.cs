@@ -85,8 +85,6 @@ namespace Anathema.Abilities.KhorneBerserker
         AxeToss toss;
         TwoHandedGrip grip;
 
-        protected override bool ScalesWithAttackSpeed => true;
-
         public override string DisplayName
         {
             get
@@ -225,7 +223,7 @@ namespace Anathema.Abilities.KhorneBerserker
             strikePending = true;
             active = true;
             // Enraged swings faster: every phase of the chop shrinks with attack speed.
-            chopSpeed = Enraged.AttackSpeedMultiplier(gameObject);
+            chopSpeed = AttackSpeed;
             windupEndTime = BeginWindup(curWindup / chopSpeed, Strike);
             swingEndTime = windupEndTime + curSwing / chopSpeed;
             recoverEndTime = swingEndTime + curRecover / chopSpeed;
@@ -293,7 +291,7 @@ namespace Anathema.Abilities.KhorneBerserker
             foreach (Health target in BerserkerWeapons.EnemiesInCone(gameObject, Health, origin, Aim.AimDirection, reach, curArc))
             {
                 float dealt = baseDamage * BerserkerUpgradeEffects.DamageScale(gameObject, target);
-                Hit chop = Hit.Direct(dealt).WithPierce(pierce).WithShieldBreak(shieldBreak);
+                Hit chop = Hit.Direct(dealt).AsBasic().WithPierce(pierce).WithShieldBreak(shieldBreak);
                 // The Reaver's passive: heavy hits inflict Bleed.
                 if (weapon == BerserkerWeapon.HeavyChainaxe)
                     chop = chop.WithBleed(
