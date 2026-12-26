@@ -17,11 +17,14 @@ Numbers marked * are being balanced: the constants named beside them are what co
 
 ## The map
 
-The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, each to the gate its enemies come
-through. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all three
+The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, blue, green and gold, each to the
+gate its enemies come through; an open gate glows red. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all three
 (`SiegeTuning.OpenGates`). During the break, arrows point to the gates of the coming wave.
 
-The shop stands on the plaza between two lanes, off the enemy's way.
+The merchant's stall stands on the plaza between the blue and the green lane, off the enemy's way. Nobody can leave the
+floor: walls stop walking, leaps look for clear ground, and `SiegeMap.HoldInside` catches whatever slips through.
+
+The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It never comes up in the arena rotation.
 
 ## A run
 
@@ -54,7 +57,10 @@ gold, equipment and upgrades, and can still choose and vote. Only a curse change
 
 Every kill pays every player in full, whoever landed it. Larger parties face more enemies, so each kill pays less and
 heroes grow at the same pace alone and together. What a wave pays is in `SiegeRewards`; what a level costs and gives is in
-`SiegeLevels`. Each level adds maximum health, attack damage, ability damage and attack speed.
+`SiegeLevels`. Each level adds maximum health, attack damage (LMB), ability damage and attack speed. Ability damage raises
+everything that isn't a basic hit, and healing and shields with it.
+
+Experience is the bar under the abilities, with the level at its left end. Gold and all bonuses are in the lower left corner.
 
 A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
@@ -77,7 +83,7 @@ Every enemy attack marks the ground before it lands.
 | --- | --- |
 | Red | Leave it, or stop the attacker with a stun, silence or knockback |
 | Orange | A heavy blow. Can't be interrupted, but a counter or i-frames through it **stagger** a boss |
-| Purple | A channel over the whole arena. Stun or silence the boss to stop it and stagger it |
+| Purple | A channel over the whole map. Stun or silence the boss to stop it and stagger it |
 
 A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more damage (`StaggerDamage`).
 
@@ -106,12 +112,13 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
-| `Siege/SiegeShop.cs`, `SiegeTrinkets.cs` | The shop on the map, buying and selling; what trinkets do |
+| `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
 | `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
-| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | The level panel; the equipment grid and the shop's panel |
+| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel |
+| `Player/PlayerHud.Siege.cs` | The experience bar and the level |
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
@@ -123,11 +130,15 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   healed, never replaced, when they return. A retry removes and adds them.
 - **An ability works on enemies if it only needs a `Health` on another team.** Don't assume a victim has a `NetPlayer`, a
   `CharacterController` or `Energy`.
+- **A champion's LMB** must mark its hits `Hit.AsBasic()` and divide its wind-up and swing by `AttackSpeed`, or levels and
+  weapons won't reach it. `SiegeHeroTests` checks every champion.
+- **Healing that is a share of something** (maximum health, damage dealt) passes `share: true`, or ability damage raises it
+  twice.
 - **An ability with charges** must override `ChargeTimers` and time them with `CooldownFactor`, or cooldown upgrades won't
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
-  `SiegeBoons.Killed`.
+  `SiegeBoons.Killed`, or in a trinket.
 - **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
   from it.
 - **The shrine must survive one respawn.** A lone player who falls leaves it undefended for 20 s, on boss waves too.
@@ -135,6 +146,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 - **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
   bits are saved: add new ones at the end and never renumber them.
 - **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
+- **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 
 ## Known limits
