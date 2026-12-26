@@ -65,6 +65,23 @@ Experience is the bar under the abilities, with the level at its left end. Gold 
 A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
 
+## Ability levels
+
+Each hero level gives one ability point. Click the plus above an ability, or press Ctrl and its key, to spend one; points
+can be saved, and nothing is refunded. A higher rank improves two or three of that ability's own numbers.
+
+| Key | Ranks | Hero level each rank needs |
+| --- | --- | --- |
+| RMB, Q, E, R | 5, starting unlearned | 1, 3, 5, 7, 9 |
+| Space | 5, the first known from the start | 1, 3, 5, 7, 9 |
+| Ultimate | 3, starting unlearned | 6, 12, 18 |
+
+LMB is always known and takes no points. A rank belongs to the key, so its Shift version is learned and improved with it.
+The Bullgryn has nothing on F: his ultimate is Living Wall, on R. What a rank is worth is in
+`Resources/SiegeRanks/<Character>.json`, as a share of the ability's own value: `"damage": 0.15` adds 15% of rank 1 per rank.
+A renamed ability field has to be renamed there too; `SiegeRankTests` checks every champion.
+Upgrade cards for an ability the hero hasn't learned come last, and appear only if nothing else is left.
+
 ## Shop and equipment
 
 Walk up to the shop (`SiegeShop.Reach`) and press `B` to trade, also during a wave. `I` shows what is worn, anywhere.
@@ -110,6 +127,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
+| `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds and what they change |
 | `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
@@ -119,13 +137,14 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
+| `Player/PlayerHud.Ranks.cs` | Rank pips, padlocks and the plus buttons on the ability bar |
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
-- **The server owns a hero's growth.** It sends experience, gold and item ids; every machine works out the bonuses from
-  those by itself.
+- **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
+  bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
   healed, never replaced, when they return. A retry removes and adds them.
 - **An ability works on enemies if it only needs a `Health` on another team.** Don't assume a victim has a `NetPlayer`, a
@@ -134,6 +153,8 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   weapons won't reach it. `SiegeHeroTests` checks every champion.
 - **Healing that is a share of something** (maximum health, damage dealt) passes `share: true`, or ability damage raises it
   twice.
+- **An ability can be unlearned.** Code that sets off another ability checks its `RunLocked`; an ability that reads a key other
+  than its own checks `KeyTaken`, or Ctrl and that key would use it as well as spend a point.
 - **An ability with charges** must override `ChargeTimers` and time them with `CooldownFactor`, or cooldown upgrades won't
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
