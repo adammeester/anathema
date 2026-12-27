@@ -265,6 +265,10 @@ namespace Anathema.Net
             Vector3 s = cam.WorldToScreenPoint(game.Shop.Sign);
             const float width = 172f, height = 50f;
             var box = new Rect(Mathf.Clamp(s.x / uiScale - width * 0.5f, 320f, w - 320f - width), Mathf.Clamp((Screen.height - s.y) / uiScale - height, 176f, 760f), width, height);
+            // Seen from further back the roof goes up under that stack and the box can't follow: then it stands beside the
+            // merchant, not in front of him.
+            Vector3 hood = cam.WorldToScreenPoint(game.Shop.Merchant);
+            if (box.yMax > (Screen.height - hood.y) / uiScale) box.x = Mathf.Min(hood.x / uiScale + 62f, w - 320f - width);
             if (!game.Shop.InReach(hero.transform.position))
             {
                 if (game.Stage == SiegeStage.Wave || !SiegeShop.Worthwhile(hero)) return;

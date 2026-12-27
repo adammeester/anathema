@@ -18,6 +18,9 @@ namespace Anathema.Siege
         // Where the screen shows the key and the merchant's name: over the roof, clear of the merchant.
         public Vector3 Sign => transform.position + new Vector3(0f, 5.4f, SiegeMap.ShopBack);
 
+        // The top of the merchant's hood, behind the counter.
+        public Vector3 Merchant => transform.position + new Vector3(0f, 2.4f, SiegeMap.ShopRoom.yMax - SiegeMap.Shop.z + 1.85f);
+
         // Run on every machine. `at` is where customers stand; the counter is behind it and faces them.
         public static SiegeShop Build(Vector3 at)
         {
