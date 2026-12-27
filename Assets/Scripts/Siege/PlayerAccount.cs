@@ -18,6 +18,7 @@ namespace Anathema.Siege
         sealed class Champion
         {
             public string key;
+            public bool won; // a run, with this champion
             public List<int> owned = new List<int>();
             public List<int> equipped = new List<int>();
         }
@@ -57,6 +58,12 @@ namespace Anathema.Siege
             read.balance = Mathf.Max(0, read.balance);
             read.champions ??= new List<Champion>();
             read.champions.RemoveAll(c => c == null || string.IsNullOrEmpty(c.key));
+            foreach (Champion c in read.champions)
+            {
+                c.owned ??= new List<int>();
+                c.equipped ??= new List<int>();
+                c.equipped.RemoveAll(id => !c.owned.Contains(id));
+            }
             return read;
         }
 
@@ -75,12 +82,15 @@ namespace Anathema.Siege
         public static void Earn(int xp, int currency)
         {
             if (xp <= 0 && currency <= 0) return;
-            Data.xp += Mathf.Max(0, xp);
-            Data.balance += Mathf.Max(0, currency);
+            Data.xp = Add(Data.xp, xp);
+            Data.balance = Add(Data.balance, currency);
             Write();
         }
 
-        // --- What each champion has unlocked --------------------------------------------------------------------------------
+        // Stops at the largest number instead of wrapping round to a negative one, which would read as an empty account.
+        static int Add(int have, int more) => (int)Math.Min(int.MaxValue, (long)have + Mathf.Max(0, more));
+
+        // --- What each champion has won and unlocked ------------------------------------------------------------------------
         // `champion`: the roster key, as in UpgradeKey ("GreyKnight"). `passive`: a SiegePassives id.
 
         static Champion Find(string champion) => Data.champions.Find(c => c.key == champion);
@@ -91,6 +101,17 @@ namespace Anathema.Siege
             if (found != null) return found;
             Data.champions.Add(found = new Champion { key = champion });
             return found;
+        }
+
+        public static bool HasWon(string champion) => Find(champion)?.won ?? false;
+
+        // Notes a run won with this champion. True the first time.
+        public static bool RecordWin(string champion)
+        {
+            if (string.IsNullOrEmpty(champion) || HasWon(champion)) return false;
+            FindOrAdd(champion).won = true;
+            Write();
+            return true;
         }
 
         public static bool Owns(string champion, int passive) => Find(champion)?.owned.Contains(passive) ?? false;

@@ -88,6 +88,7 @@ namespace Anathema.Siege
         public int GoldEarned(SiegeHero hero) => hero != null && earned.TryGetValue(hero, out int gold) ? gold : 0;
         void CountGold(SiegeHero hero, int gold, int xp) => earned[hero] = GoldEarned(hero) + gold;
 
+        public SiegeAccountRun Account { get; private set; }  // what this run has paid the player here; none on a dedicated server
         public IReadOnlyList<string> NewUnlocks { get; private set; } = Array.Empty<string>(); // set when the run ends
 
         public static event Action<string, string> Announced; // (title, line under it)
@@ -159,6 +160,7 @@ namespace Anathema.Siege
                 if (authority) p.Health.DamageScale = hero.TakenScale;
             }
 
+            if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
             EnterStage(SiegeStage.Warmup, SiegeTuning.FirstBreakSeconds);
             BreachMask = SiegeTuning.OpenGates(Wave);
             NetGame.Instance.SiegeSendUnlocks(SiegeProfile.Unlocks);
@@ -241,6 +243,7 @@ namespace Anathema.Siege
             if (authority) Ready.Clear();
             if (stage != SiegeStage.Boons) MyOffers = Array.Empty<int>();
             StageChanged?.Invoke(stage);
+            Account?.Settle(this);
         }
 
         // --- The run (server) -----------------------------------------------------------------------------------------------

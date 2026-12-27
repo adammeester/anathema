@@ -1014,6 +1014,7 @@ namespace Anathema.Net
             if (leaving) return;
             leaving = true;
             pendingNotice = message ?? "";
+            NoteAccountLeave();
             frozen = false;
             if (manager != null && manager.IsListening) manager.Shutdown();
             Destroy(gameObject);

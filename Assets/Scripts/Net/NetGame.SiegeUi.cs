@@ -689,16 +689,20 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(0f, 150f, w, 40f),
                     $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}      ·      BOSSES DEFEATED  {result.BossesKilled}      ·      CURSES  {result.Curses}      ·      YOUR DEATHS  {result.Deaths}", 24, Gold);
 
-                float y = DrawSiegeReport(cx, 206f, game) + 14f;
-                DrawSiegeTaken(cx, y, 672f);
-                DrawAccountEarnings(cx, game);
-
-                if (game.NewUnlocks != null && game.NewUnlocks.Count > 0)
+                // The account's pay and the unlocks have a fixed height; the upgrades take what the players' rows leave. Any
+                // room to spare is shared out between the parts, up to a point.
+                bool unlocked = game.NewUnlocks != null && game.NewUnlocks.Count > 0;
+                const float gap = 10f, unlockedHeight = 66f, floor = 760f;
+                float lowest = floor - EarningsHeight - (unlocked ? unlockedHeight + gap : 0f);
+                float y = DrawSiegeTaken(cx, DrawSiegeReport(cx, 206f, game), lowest - gap);
+                float space = gap + Mathf.Min(26f, (lowest - gap - y) / (unlocked ? 3f : 2f));
+                DrawAccountEarnings(cx, y + space, game);
+                if (unlocked)
                 {
-                    var box = new Rect(cx - 500f, 684f, 1000f, 72f);
+                    var box = new Rect(cx - EarningsWidth * 0.5f, y + space * 2f + EarningsHeight, EarningsWidth, unlockedHeight);
                     Frame(box, Panel, Gold);
-                    SiegeLabel(new Rect(box.x, box.y + 6f, box.width, 24f), "UNLOCKED FOR FUTURE RUNS", 18, Gold);
-                    SiegeParagraph(new Rect(box.x + 16f, box.y + 32f, box.width - 32f, 34f), string.Join("   ·   ", game.NewUnlocks), 22, 13, Color.white, TextAnchor.MiddleCenter);
+                    SiegeLabel(new Rect(box.x, box.y + 5f, box.width, 22f), "UNLOCKED FOR FUTURE RUNS", 17, Gold);
+                    SiegeParagraph(new Rect(box.x + 16f, box.y + 28f, box.width - 32f, 34f), string.Join("   ·   ", game.NewUnlocks), 20, 13, Color.white, TextAnchor.MiddleCenter);
                 }
             }
 
@@ -727,13 +731,15 @@ namespace Anathema.Net
                 else siegeRows.Add(p);
             }
 
-            const float nameW = 280f, colW = 154f, rowH = 38f;
+            const float nameW = 300f, rowH = 38f;
             string[] columns = { "LEVEL", "GOLD EARNED", "DAMAGE DEALT", "HEALING DONE", "UPGRADES" };
+            float[] widths = { 110f, 160f, 170f, 170f, 140f };
             var panel = new Rect(cx - 550f, y, 1100f, 50f + siegeRows.Count * rowH);
             Frame(panel, Panel, DarkGold);
             float x = panel.x + 25f;
             SiegeLabel(new Rect(x, y + 10f, nameW, 28f), "PLAYER", 18, SiegeMuted, TextAnchor.MiddleLeft);
-            for (int c = 0; c < columns.Length; c++) SiegeLabel(new Rect(x + nameW + colW * c, y + 10f, colW, 28f), columns[c], 18, SiegeMuted);
+            float at = x + nameW;
+            for (int c = 0; c < columns.Length; at += widths[c++]) SiegeLabel(new Rect(at, y + 10f, widths[c], 28f), columns[c], 17, SiegeMuted);
             for (int i = 0; i < siegeRows.Count; i++)
             {
                 NetPlayer p = siegeRows[i];
@@ -743,25 +749,33 @@ namespace Anathema.Net
                 SiegeHero hero = SiegeHero.Of(p.gameObject);
                 int[] values = { hero != null ? hero.Level : 1, game.GoldEarned(hero), Mathf.RoundToInt(p.RoundDamageDealt), Mathf.RoundToInt(p.RoundHealingDone), taken };
                 SiegeLabel(new Rect(x, ry, nameW, rowH), solo ? "You" : NameOf(p.OwnerClientId), 24, tint, TextAnchor.MiddleLeft);
-                for (int c = 0; c < values.Length; c++) SiegeLabel(new Rect(x + nameW + colW * c, ry, colW, rowH), values[c].ToString(), 26, tint);
+                at = x + nameW;
+                for (int c = 0; c < values.Length; at += widths[c++]) SiegeLabel(new Rect(at, ry, widths[c], rowH), values[c].ToString(), 26, tint);
             }
             return panel.yMax;
         }
 
-        // This player's upgrades as chips, wrapping, down to `bottom`.
-        void DrawSiegeTaken(float cx, float y, float bottom)
+        // This player's upgrades as chips under `y`, wrapping. Those that don't fit above `bottom` are counted. Returns where
+        // they end.
+        float DrawSiegeTaken(float cx, float y, float bottom)
         {
             SiegeBoons boons = CollectBoons(NetPlayer.Local);
-            if (boons == null || siegeOwned.Count == 0) return;
-            SiegeLabel(new Rect(cx - 500f, y, 1000f, 28f), "YOUR UPGRADES", 19, Gold);
-            y += 34f;
-            const float gap = 8f;
-            for (int next = 0; next < siegeOwned.Count && y + 30f <= bottom; y += 36f)
+            if (boons == null || siegeOwned.Count == 0) return y;
+            SiegeLabel(new Rect(cx - 500f, y + 10f, 1000f, 24f), "YOUR UPGRADES", 18, Gold);
+            y += 38f;
+            const float gap = 8f, more = 100f;
+            for (int next = 0; next < siegeOwned.Count; y += 36f)
             {
                 // As many as fit on this row, then the row is centred.
+                bool last = y + 66f > bottom;
                 int end = next;
                 float row = -gap;
-                while (end < siegeOwned.Count && (end == next || row + gap + ChipWidth(siegeOwned[end]) <= 1200f)) row += gap + ChipWidth(siegeOwned[end++]);
+                while (end < siegeOwned.Count && (end == next || row + gap + ChipWidth(siegeOwned[end]) <= EarningsWidth - (last ? more : 0f))) row += gap + ChipWidth(siegeOwned[end++]);
+                if (last && end < siegeOwned.Count)
+                {
+                    SiegeLabel(new Rect(cx + (row - more) * 0.5f + gap, y, more, 30f), $"and {siegeOwned.Count - end} more", 17, SiegeMuted, TextAnchor.MiddleLeft);
+                    row += more;
+                }
                 for (float x = cx - row * 0.5f; next < end; next++)
                 {
                     int id = siegeOwned[next];
@@ -771,7 +785,9 @@ namespace Anathema.Net
                     SiegeLabel(new Rect(chip.x + 14f, chip.y, chip.width - 18f, chip.height), ChipText(id), 18, SiegeText, TextAnchor.MiddleLeft);
                     x += chip.width + gap;
                 }
+                if (last) return y + 30f;
             }
+            return y - 6f;
 
             string ChipText(int id) => SiegeBoonCatalog.Get(id).Name + (boons.Count(id) > 1 ? $"  x{boons.Count(id)}" : "");
             float ChipWidth(int id) => SiegeWidth(ChipText(id), 18) + 28f;
