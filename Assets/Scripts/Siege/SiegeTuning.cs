@@ -231,6 +231,7 @@ namespace Anathema.Siege
     {
         public bool Won;
         public int WavesCleared, BossesKilled, Curses, Players, Deaths;
+        public int Tier;          // SiegeDifficulty
         public string Champion;
         public float ShrineShare; // health left on the shrine, 0 to 1
     }

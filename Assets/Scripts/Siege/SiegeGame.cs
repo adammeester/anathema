@@ -78,8 +78,10 @@ namespace Anathema.Siege
             Deaths = MyDeaths,
             Champion = NetPlayer.Local != null && NetPlayer.Local.Upgrades != null ? NetPlayer.Local.Upgrades.Character : "",
             ShrineShare = Shrine != null ? Shrine.Normalized : 0f,
+            Tier = Tier,
         };
         public int MyDeaths { get; private set; }
+        public int Tier { get; private set; }                 // SiegeDifficulty: how hard this run is
 
         // Gold a hero has earned over the whole run, whatever they have spent of it.
         readonly Dictionary<SiegeHero, int> earned = new Dictionary<SiegeHero, int>();

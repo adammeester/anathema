@@ -1909,9 +1909,9 @@ namespace Anathema.Net
         void DrawMainMenu(float w, float h)
         {
             DrawBackdrop(w, h);
-            if (siegeRecordOpen)
+            if (siegeScreen != SiegeScreen.None)
             {
-                DrawSiegeRecord(w, h);
+                DrawSiegeScreen(w, h);
                 return;
             }
 
@@ -1922,6 +1922,8 @@ namespace Anathema.Net
             // Solo comes first and needs nothing below it: no name, no server.
             float bx = w * 0.5f - 230;
             DrawSiegeMenu(bx, 276, 460);
+            DrawAccountBadge(w);
+            DrawPassivesMenuButton(w);
 
             Rect(new Rect(w * 0.5f - 260, 422, 520, 3), DarkGold);
             GUI.Label(new Rect(bx, 434, 460, 32), "PLAYER NAME  (ONLINE)", labelCentered);
@@ -1964,6 +1966,12 @@ namespace Anathema.Net
         void DrawLobby(float w, float h)
         {
             DrawBackdrop(w, h);
+            if (!SiegeMode && siegeScreen != SiegeScreen.None) siegeScreen = SiegeScreen.None; // the leader chose another mode
+            if (siegeScreen != SiegeScreen.None)
+            {
+                DrawSiegeScreen(w, h);
+                return;
+            }
 
             var roster = CharacterSelectView.Roster;
             int mine = manager.IsServer ? 0 : MySeat();
@@ -2061,9 +2069,13 @@ namespace Anathema.Net
             }
 
             // Opens the overlay listing every upgrade this champion can be offered (between rounds, so not in Siege).
-            if (!SiegeMode && UpgradeCatalog.For(UpgradeKey(info)) != null)
+            var ub = new Rect(left.x + 130, left.y + 666, left.width - 260, 40);
+            if (SiegeMode)
             {
-                var ub = new Rect(left.x + 130, left.y + 666, left.width - 260, 40);
+                DrawPassivesLobbyButton(ub, UpgradeKey(info));
+            }
+            else if (UpgradeCatalog.For(UpgradeKey(info)) != null)
+            {
                 if (GUI.Button(ub, "VIEW ALL UPGRADES", new GUIStyle(button) { fontSize = 22 })) showUpgrades = true;
             }
 
@@ -2201,7 +2213,7 @@ namespace Anathema.Net
 
             if (SiegeMode)
             {
-                DrawSiegeLobbyNote(w);
+                DrawSiegeDifficulty(w);
             }
             else if (IAmLeader)
             {

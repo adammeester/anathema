@@ -86,8 +86,10 @@ namespace Anathema.Net
         // "siege": server -> clients, "siegeAsk": client -> server; both start with one of these. Enemy snapshots go
         // unreliably on "siegeSnap", since the next one replaces a lost one.
 
-        const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11;
-        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8;
+        const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11,
+                   OpPassives = 12, OpEndless = 13;
+        const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8,
+                   AskPassives = 9, AskEndless = 10;
 
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {

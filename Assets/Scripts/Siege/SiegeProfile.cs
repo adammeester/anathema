@@ -107,10 +107,11 @@ namespace Anathema.Siege
             return names;
         }
 
-        // Forgets everything saved under the current Prefix.
+        // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
             foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey }) PlayerPrefs.DeleteKey(key);
+            PlayerAccount.Clear();
         }
     }
 }

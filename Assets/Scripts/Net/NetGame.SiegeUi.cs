@@ -691,6 +691,7 @@ namespace Anathema.Net
 
                 float y = DrawSiegeReport(cx, 206f, game) + 14f;
                 DrawSiegeTaken(cx, y, 672f);
+                DrawAccountEarnings(cx, game);
 
                 if (game.NewUnlocks != null && game.NewUnlocks.Count > 0)
                 {
@@ -778,7 +779,29 @@ namespace Anathema.Net
 
         // --- Main menu and lobby -------------------------------------------------------------------------------------------------------------------
 
-        bool siegeRecordOpen; // the unlock list is over the main menu
+        enum SiegeScreen { None, Record, Account, Passives }
+        SiegeScreen siegeScreen; // what is open over the main menu; the passives also open over champion select
+
+        // Esc closes whichever is open.
+        bool SiegeScreenClosed()
+        {
+            Event e = Event.current;
+            if (e.type != EventType.KeyDown || e.keyCode != KeyCode.Escape) return false;
+            e.Use();
+            siegeScreen = SiegeScreen.None;
+            return true;
+        }
+
+        void DrawSiegeScreen(float w, float h)
+        {
+            if (SiegeScreenClosed()) return;
+            switch (siegeScreen)
+            {
+                case SiegeScreen.Record: DrawSiegeRecord(w, h); break;
+                case SiegeScreen.Account: DrawAccountScreen(w, h); break;
+                case SiegeScreen.Passives: DrawPassivesScreen(w, h); break;
+            }
+        }
 
         // The solo button with this player's record under it. No name or server is needed for either.
         void DrawSiegeMenu(float x, float y, float width)
@@ -789,7 +812,7 @@ namespace Anathema.Net
                 ? $"Best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
                 : "No runs recorded yet";
             SiegeLabel(new Rect(x, y + 92f, width - 150f, 36f), record, 19, SiegeMuted, TextAnchor.MiddleLeft, false);
-            if (GUI.Button(new Rect(x + width - 140f, y + 92f, 140f, 36f), "UNLOCKS", SiegeSmallButton)) siegeRecordOpen = true;
+            if (GUI.Button(new Rect(x + width - 140f, y + 92f, 140f, 36f), "UNLOCKS", SiegeSmallButton)) siegeScreen = SiegeScreen.Record;
         }
 
         GUIStyle siegeSmallButton;
@@ -798,14 +821,6 @@ namespace Anathema.Net
         // Every milestone: what it unlocks, what it asks for, and whether it is done.
         void DrawSiegeRecord(float w, float h)
         {
-            Event e = Event.current;
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
-            {
-                e.Use();
-                siegeRecordOpen = false;
-                return;
-            }
-
             var panel = new Rect(w * 0.5f - 600f, 70f, 1200f, h - 140f);
             Frame(panel, Panel, DarkGold);
             SiegeLabel(new Rect(panel.x, panel.y + 16f, panel.width, 56f), "SIEGE UNLOCKS", 42, Gold);
@@ -829,7 +844,7 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(r.x + 465f, r.y, 520f, r.height), m.Requirement, size, m.Unlocked ? SiegeText : SiegeMuted, TextAnchor.MiddleLeft, false, true);
                 SiegeLabel(new Rect(r.x, r.y, r.width - 16f, r.height), m.Unlocked ? "UNLOCKED" : "LOCKED", Mathf.Min(size, 18), m.Unlocked ? Gold : SiegeMuted, TextAnchor.MiddleRight);
             }
-            if (GUI.Button(new Rect(panel.center.x - 150f, panel.yMax - 76f, 300f, 56f), "CLOSE", button)) siegeRecordOpen = false;
+            if (GUI.Button(new Rect(panel.center.x - 150f, panel.yMax - 76f, 300f, 56f), "CLOSE", button)) siegeScreen = SiegeScreen.None;
         }
 
         // In the lobby, where the arena modes show the match length.
