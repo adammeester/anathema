@@ -317,6 +317,7 @@ namespace Anathema.Tests
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
             SiegeProfile.Clear();
             SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             if (manager != null) manager.Shutdown();
@@ -941,6 +942,49 @@ namespace Anathema.Tests
             yield return null;
         }
 
+        // A flight moves by the length of each frame, so a long one (a stall, a slow machine) carries the hero past the landing it
+        // picked, here out over the drop. It must still come down on the floor, and in that very frame: the slam strikes from
+        // where it lands, and once a run is over nothing moves any more, so no later step would put the hero back.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ALeapThroughLongFrames_ComesDownOnTheFloor([Values("SanguinaryGuard", "PlagueSurgeon")] string champion)
+        {
+            yield return StartRun(champion);
+            me.GetComponent<SiegeHero>().GrantRanks(); // everything learned
+            var aim = me.GetComponent<MouseAim>();
+            foreach (Ability ability in me.GetComponents<Ability>())
+            {
+                if (ability.MovementRange <= 0f || ability.GetType().Name == "CrimsonRush") continue; // that one is a dash
+                int tooFar = 0;
+                foreach ((Vector3 at, Vector3 away) in Edges(0.7f))
+                    foreach (float facing in new[] { 1f, -1f })
+                    {
+                        Time.captureDeltaTime = MovementSim.Dt;
+                        Put(me, at);
+                        typeof(MouseAim).GetProperty("AimDirection").SetValue(aim, away * facing);
+                        typeof(MouseAim).GetProperty("AimPoint").SetValue(aim, at + away * (facing * ability.MovementRange));
+                        ability.ReplayActivate();
+                        Vector3 before = me.transform.position, step = Vector3.zero;
+                        bool flew = false;
+                        for (float until = Time.time + 5f; Time.time < until;)
+                        {
+                            Time.captureDeltaTime = 0.3f;
+                            yield return null;
+                            if (ability.CarriesCharacter)
+                            {
+                                flew = true;
+                                step = me.transform.position - before;
+                                before = me.transform.position;
+                            }
+                            else if (flew) break;
+                        }
+                        Assert.IsTrue(flew, ability.GetType().Name + " never took off");
+                        if (!SiegeMap.Inside(before + step)) tooFar++; // every frame is as long, so this is where it would have ended
+                        Assert.IsTrue(SiegeMap.Inside(me.transform.position), $"{ability.GetType().Name} from {at} came down at {me.transform.position}");
+                    }
+                Assert.Greater(tooFar, 0, ability.GetType().Name + " never went too far, so this shows nothing");
+            }
+        }
+
         // Every ability that moves its champion, used right at the edge, out over it and back from it.
         [UnityTest, Timeout(300000)]
         public IEnumerator LeapingAtTheWalls_ThePlayerStaysInside([Values("Psyker", "SanguinaryGuard", "SkitariiRanger", "Mandrake", "PlagueSurgeon",
@@ -978,7 +1022,9 @@ namespace Anathema.Tests
                             }
                             ability.ReplayCancel();
                             if (outside) caught++;
-                            yield return null;
+                            // Whatever has only just landed may still be pressed into a wall. A movement step pushes it out, and
+                            // a single frame can be too short to have one.
+                            for (float until = Time.time + 2f * MovementSim.Dt; Time.time < until;) yield return null;
                             Assert.IsTrue(SiegeMap.Inside(me.transform.position, body.radius - 0.2f),
                                 $"{ability.GetType().Name}{(ex ? " EX" : "")} from {at} ended at {me.transform.position}");
                         }
