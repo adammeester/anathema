@@ -706,7 +706,7 @@ namespace Anathema.Net
             const float bw = 390f, bh = 66f, by = 770f;
             if (IAmLeader)
             {
-                if (GUI.Button(new Rect(cx - bw * 1.5f - 16f, by, bw, bh), "RETRY", button)) { ChooseRematch(); return; }
+                if (GUI.Button(new Rect(cx - bw * 1.5f - 16f, by, bw, bh), "RETRY", buttonBig)) { ChooseRematch(); return; }
                 if (GUI.Button(new Rect(cx - bw * 0.5f, by, bw, bh), "BACK TO CHAMPIONS", button)) { ChooseLobby(); return; }
             }
             else
@@ -732,8 +732,8 @@ namespace Anathema.Net
             var panel = new Rect(cx - 550f, y, 1100f, 50f + siegeRows.Count * rowH);
             Frame(panel, Panel, DarkGold);
             float x = panel.x + 25f;
-            SiegeLabel(new Rect(x, y + 10f, nameW, 28f), "PLAYER", 18, SiegeMuted, TextAnchor.MiddleLeft);
-            for (int c = 0; c < columns.Length; c++) SiegeLabel(new Rect(x + nameW + colW * c, y + 10f, colW, 28f), columns[c], 18, SiegeMuted);
+            SiegeLabel(new Rect(x, y + 10f, nameW, 28f), "PLAYER", 16, SiegeMuted, TextAnchor.MiddleLeft);
+            for (int c = 0; c < columns.Length; c++) SiegeLabel(new Rect(x + nameW + colW * c, y + 10f, colW, 28f), columns[c], 16, SiegeMuted);
             for (int i = 0; i < siegeRows.Count; i++)
             {
                 NetPlayer p = siegeRows[i];
@@ -815,8 +815,7 @@ namespace Anathema.Net
             if (GUI.Button(new Rect(x + width - 140f, y + 92f, 140f, 36f), "UNLOCKS", SiegeSmallButton)) siegeScreen = SiegeScreen.Record;
         }
 
-        GUIStyle siegeSmallButton;
-        GUIStyle SiegeSmallButton => siegeSmallButton ?? (siegeSmallButton = new GUIStyle(button) { fontSize = 19 });
+        GUIStyle SiegeSmallButton => quietButton;
 
         // Every milestone: what it unlocks, what it asks for, and whether it is done.
         void DrawSiegeRecord(float w, float h)
