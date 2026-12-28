@@ -2,7 +2,7 @@
 
 A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
 from every kill, buy equipment at a shop on the map, and choose upgrades after the first two bosses. A run is meant to
-take 20 to 30 minutes.
+take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
@@ -29,8 +29,8 @@ The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It nev
 
 ## A run
 
-A run is 15 waves (`WaveCount`). Every fifth (`BossEvery`) is a boss wave: the Breaker on 5, the Herald on 10 and the
-Tyrant on 15. Between two waves:
+A run is 15 waves (`WaveCount`); after the last of them the players may play on (Endless). Every fifth (`BossEvery`) is a
+boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two waves:
 
 1. **Upgrades**, after waves 5 and 10 only. Each player chooses two, one after the other, from three cards each. The first
    three are all rare.
@@ -41,9 +41,9 @@ Tyrant on 15. Between two waves:
 Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
 a share of maximum health (`OrbHeal`).
 
-**The run is lost only when the shrine's health reaches 0.** A fallen player returns beside the shrine after 20 s
-(`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep their level,
-gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+**The run is lost only when the shrine's health reaches 0** before the last boss has fallen. A fallen player returns beside the
+shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
+their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
 
 ## Risks
 
@@ -53,6 +53,54 @@ gold, equipment and upgrades, and can still choose and vote. Only a curse change
 | Elite Hunt | An elite brute (`EliteHealth`) | A bounty of gold for every player when it falls (`EliteBounty`), on top of its normal reward |
 | Relic | A curse for the rest of the run | More gold and experience from every kill for the rest of the run (`RelicBonus`). Relics add up |
 | Hold Ground | Stand on a marked spot for a time (`HoldSeconds`) | The shrine is mended (`HoldReward`), or hurt if the ground isn't held (`HoldPenalty`) |
+
+## Difficulty
+
+The leader chooses a tier in champion select, and it is kept for a retry. Tier 0, shown as Normal, is the run as described above.
+Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and the texts are written from the numbers.
+
+| Tier | Adds | Account pay |
+| --- | --- | --- |
+| 1 | From wave 3, one brute of every wave without a boss is an elite. It replaces an ordinary one, and an Elite Hunt's bounty is never on it | x1.25 |
+| 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
+| 3 | Breaks of 12 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
+| 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
+| 5 | From wave 10, the boss before it returns beside every boss, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen | x2.5 |
+
+A tier opens by winning on the one below it. Winning on a higher one a friend had opened counts for those in between. Unlocks
+are kept on each player's own machine, so the server takes a leader's word for which tiers they have opened, but checks that
+the tier exists and that the sender leads. If the leader changes in the lobby, the tier goes back to Normal.
+
+## Endless
+
+When the boss of the last wave falls, the run is won and recorded. Then everybody votes for 30 s (`GoOnSeconds`): going on
+takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
+won run, and the result screen shows the wave it reached.
+
+- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The three
+  bosses take turns, each as tough as the last wave's. Upgrades keep coming until none are left, then the choice is skipped.
+- Every wave multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they double
+  every nine waves. Heroes stop growing at about wave 20, at the highest level and with nothing better to buy, so this
+  overtakes every build.
+- The number of enemies and the time they arrive over stay those of the last wave, or late waves would only take longer.
+- The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
+
+### Balance so far
+
+Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
+three seeds on every tier:
+
+| Tier | Khorne Berserker | Psyker | Hospitaller | All | Wave reached, on average |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 3 | 1 | 3 | 7 of 9 | 15.0 |
+| 1 | 3 | 0 | 0 | 3 of 9 | 14.3 |
+| 2 | 3 | 1 | 1 | 5 of 9 | 14.3 |
+| 3 | 3 | 0 | 1 | 4 of 9 | 13.1 |
+| 4 | 3 | 0 | 1 | 4 of 9 | 13.2 |
+| 5 | 2 | 0 | 0 | 2 of 9 | 11.7 |
+
+So the highest tier is clearly harder than tier 0, but nine runs can't tell neighbouring tiers apart, and champions differ more than
+tiers do. Six endless runs on tier 0 ended on waves 17 to 24. Co-op hasn't been measured.
 
 ## Levels, gold and experience
 
@@ -207,7 +255,7 @@ needs one first.
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
-| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
+| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks, and records in all and per tier (`BestWave` ends at the last wave of an ordinary run) |
 | `Siege/PlayerAccount.cs` | The save: experience, Sigils, and each champion's first win, unlocked and chosen passives |
 | `Siege/SiegeAccountRewards.cs` | What a run pays, and paying it exactly once (`SiegeAccountRun`) |
 | `Siege/SiegeAccountLevels.cs` | What an account level costs and pays |
@@ -215,6 +263,9 @@ needs one first.
 | `Siege/SiegePassiveCatalog.cs` | The passives, their prices, numbers and texts; which loadouts are valid |
 | `Siege/SiegePassives.cs` | What a champion's passives do during a run, and how every machine learns of them |
 | `Net/NetGame.PassivesUi.cs` | The passives screen, the two buttons that open it and the rows on the run's right edge |
+| `Siege/SiegeDifficulty.cs` | The tiers: what each does, pays and says |
+| `Siege/SiegeGame.Difficulty.cs` | The tiers in a run, the choice to go on, and when a run is recorded |
+| `Net/NetGame.DifficultyUi.cs` | The chooser in champion select and its message, the tabs beside the wave number, the go-on cards |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel |
@@ -271,6 +322,10 @@ needs one first.
   passives too: nothing on a kill, and nothing on every basic hit without a condition.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.
+- **A new difficulty rule:** a tier constant and an effect in `SiegeDifficulty`, its `RuleName` and `Rule`, and an entry in
+  `SiegeDifficultyRuleTests.Effects`.
+- `SiegeDifficultyRuleTests.TierZero_IsTheRunAsItWas_NumberForNumber` holds the ordinary run's numbers a second time. Whoever
+  retunes the ordinary run changes them there too.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 
 ## Known limits
