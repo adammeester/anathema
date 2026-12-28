@@ -349,21 +349,6 @@ namespace Anathema.Siege
             }
         }
 
-        void TickSpawns()
-        {
-            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive) return;
-            nextSpawn = Time.time + spawnGap;
-            SiegeSpawn next = queue[0];
-            queue.RemoveAt(0);
-
-            do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
-            Vector3 at = SiegeMap.Gate(nextBreach);
-            at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
-            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
-            if (next.Vanguard) vanguard = enemy.Id;
-        }
-
         // Server: brings an enemy into play with `share` of its usual health. Bosses use this for their reinforcements too.
         public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {

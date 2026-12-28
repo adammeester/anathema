@@ -13,7 +13,7 @@ namespace Anathema.Siege
         // The tier each rule comes in on.
         const int Vanguard = 1, Cursed = 2, ShortBreaks = 3, FastBosses = 4, SecondBoss = 5;
 
-        public const float ShortBreakSeconds = 12f;  // enough to buy one thing at the merchant and be back at a gate
+        public const float ShortBreakSeconds = 8f;   // with the vote before it, or the enemy's way in after it, enough to buy one thing
         public const float DenseArrival = 0.7f;      // share of the usual time a wave comes in over, or a player who never waits for the break wouldn't notice the rule
         public const float FastBossTime = 0.8f;      // share of the usual time a boss's blows take: the quickest still gives over half a second of warning
         public const float SecondBossHealth = 0.7f;  // share of its own: about half as much as the boss it joins

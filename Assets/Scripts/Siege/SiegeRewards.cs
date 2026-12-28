@@ -17,7 +17,7 @@ namespace Anathema.Siege
         const float Escort = 0.4f;                         // share of that the enemies beside a boss pay
         const float BossGold = 250f, BossGoldPerWave = 10f;
         const float XpPerGold = 0.95f;                     // level 6 by the end of wave 5, 11 by wave 10, 15 by wave 15
-        const float Marksman = 2f, Brute = 5f;             // in swarmers' worth, as a wave is bought
+        const float Swarmer = 1f / SiegeTuning.SwarmersPerPoint, Marksman = 2f, Brute = 5f; // in points of the budget a wave is bought from
         const float Elite = 1.2f;                          // times an ordinary one of its kind
 
         // For one player, exactly. This is what is handed out; SiegeHero keeps the fractions until they make a point.
@@ -35,11 +35,11 @@ namespace Anathema.Siege
         public static int GoldOf(SiegeEnemyKind kind, bool elite, int wave, int players) => Mathf.RoundToInt(Gold(kind, elite, wave, players));
         public static int XpOf(SiegeEnemyKind kind, bool elite, int wave, int players) => Mathf.RoundToInt(Xp(kind, elite, wave, players));
 
-        static float Worth(SiegeEnemyKind kind) => kind == SiegeEnemyKind.Brute ? Brute : kind == SiegeEnemyKind.Marksman ? Marksman : 1f;
+        static float Worth(SiegeEnemyKind kind) => kind == SiegeEnemyKind.Brute ? Brute : kind == SiegeEnemyKind.Marksman ? Marksman : Swarmer;
 
         static readonly Dictionary<int, float> planned = new Dictionary<int, float>();
 
-        // What one player's enemies of a wave are worth together, in swarmers. The same however the dice fall: a plan
+        // What one player's enemies of a wave are worth together, in points. The same however the dice fall: a plan
         // spends its whole budget.
         static float PlannedWorth(int wave)
         {
