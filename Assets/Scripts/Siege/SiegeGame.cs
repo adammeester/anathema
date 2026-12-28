@@ -388,7 +388,7 @@ namespace Anathema.Siege
                 EventEnemyDied(enemy, killer);
                 return;
             }
-            Kills++;
+            CountKill();
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);

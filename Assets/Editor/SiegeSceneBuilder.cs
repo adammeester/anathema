@@ -21,7 +21,7 @@ namespace Anathema.EditorTools
     //   prefabs made here.
     // - All stonework is collected by Masonry into one mesh per material and part of the map, saved inside the scene: over a
     //   thousand stones in a few dozen objects.
-    public static class SiegeSceneBuilder
+    public static partial class SiegeSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/" + SiegeMap.Scene + ".unity";
         const string MaterialDir = "Assets/Materials", ModelDir = "Assets/Models", StallPrefab = "Assets/Resources/" + SiegeStall.Prefab + ".prefab", ShrinePrefab = "Assets/Resources/" + SiegeShrine.Prefab + ".prefab";
@@ -367,6 +367,7 @@ namespace Anathema.EditorTools
             Model("SiegeShrine", shrine.transform);
             PrefabUtility.SaveAsPrefabAsset(shrine, ShrinePrefab);
             UnityEngine.Object.DestroyImmediate(shrine);
+            BuildArenas();
         }
 
         // The counter with the merchant behind it: the origin is on the floor at the middle of the counter's front, which faces +Z.

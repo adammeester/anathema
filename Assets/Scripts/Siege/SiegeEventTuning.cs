@@ -129,6 +129,30 @@ namespace Anathema.Siege
             }
         }
 
+        // The same in a sentence or a row of a list.
+        public static string Title(SiegeEventKind kind)
+        {
+            switch (kind)
+            {
+                case SiegeEventKind.Survival: return "Survival";
+                case SiegeEventKind.Farming: return "Gold rush";
+                case SiegeEventKind.Duel: return "Duel";
+                case SiegeEventKind.Mirror: return "Mirror duel";
+                default: return "";
+            }
+        }
+
+        // What a fall in it costs.
+        public static string Falling(SiegeEventKind kind)
+        {
+            switch (kind)
+            {
+                case SiegeEventKind.Survival: return "You lose this bonus and nothing else";
+                case SiegeEventKind.Farming: return "You stop fighting, but are still paid for what the others kill";
+                default: return "The duel is lost. It costs nothing else";
+            }
+        }
+
         public static string Goal(SiegeEventKind kind)
         {
             switch (kind)

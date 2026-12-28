@@ -22,6 +22,7 @@ namespace Anathema.Siege
         public float EventPhaseSeconds { get; private set; }        // how long this phase lasts in all
         public bool EventFighting => Stage == SiegeStage.Event && EventPhase == SiegeEventPhase.Fight;
         public int EventLeft { get; private set; }                  // farming: enemies still to be killed, those to come included
+        public int EventTotal { get; private set; }                 // farming: how many there are in all
 
         public int Kills { get; private set; }                      // by the whole party, in waves
         public int DuelsHeld { get; private set; }
@@ -39,6 +40,10 @@ namespace Anathema.Siege
 
         // The wave an event was earned with, which is what it pays by.
         int EventWave => Wave - 1;
+        // What the event has paid each player who still stands in it, or would if it ended now, before what they wear adds to it.
+        public int EventGold => Event == SiegeEventKind.Survival ? Mathf.RoundToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.SurvivalPay * RewardScale)
+            : Event == SiegeEventKind.Farming && EventTotal > 0
+                ? Mathf.RoundToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.FarmingPay * RewardScale * (EventTotal - EventLeft) / EventTotal) : 0;
         public string EventReward => SiegeEventTuning.Reward(Event, EventWave, RewardScale);
 
         public static event Action<SiegeEventPhase> EventPhaseChanged;
@@ -64,7 +69,7 @@ namespace Anathema.Siege
         // --- Holding one (server) ---------------------------------------------------------------------------------------------
 
         int partyPlanned;            // the party size DuelAt was worked out for
-        int farmingToCome, farmingNumber;
+        int farmingToCome;
         float farmingNext;
 
         // At the start of a run, and once a duel is over.
@@ -82,6 +87,18 @@ namespace Anathema.Siege
                 DuelAt = Kills + Mathf.CeilToInt((DuelAt - Kills) * SiegeTuning.CountScale(players) / SiegeTuning.CountScale(partyPlanned));
             partyPlanned = players;
         }
+
+        // An enemy fell in a wave. Whoever killed it, it counts for everyone.
+        void CountKill()
+        {
+            bool open = DuelOpen;
+            Kills++;
+            if (!open && DuelOpen && !Endless && Wave < SiegeTuning.WaveCount)
+                Announce(SiegeEventTuning.Name(SiegeEventTuning.DuelKind(DuelsHeld)) + " UNLOCKED", $"It begins once wave {DuelWave} is cleared");
+        }
+
+        // The wave an open duel follows: this one, or the next when another event follows this one.
+        public int DuelWave => SiegeEventTuning.After(Wave) != SiegeEventKind.None ? Wave + 1 : Wave;
 
         SiegeEventKind DueEvent()
         {
@@ -109,7 +126,7 @@ namespace Anathema.Siege
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null)
                     entrants[p.OwnerClientId] = new SiegeEntrant { Arena = duel ? SiegeArenas.FirstDuel + place++ : SiegeArenas.Common, Prize = -1 };
-            EventLeft = 0;
+            EventLeft = EventTotal = 0;
             float call = duel && SiegeEventTuning.Prizes(kind).Count > 0 ? SiegeEventTuning.PrizeSeconds : SiegeEventTuning.CallSeconds;
             EnterStage(SiegeStage.Event, call);
             EnterPhase(SiegeEventPhase.Call, call);
@@ -165,8 +182,7 @@ namespace Anathema.Siege
             if (Event == SiegeEventKind.Survival) SpawnEnemy(SiegeEnemyKind.Giant, false, SiegeArenas.Opposite(SiegeArenas.Common));
             if (Event == SiegeEventKind.Farming)
             {
-                farmingToCome = farmingNumber = SiegeEventTuning.FarmingCount(entrants.Count);
-                EventLeft = farmingNumber;
+                farmingToCome = EventLeft = EventTotal = SiegeEventTuning.FarmingCount(entrants.Count);
             }
             SendState();
         }
@@ -184,7 +200,7 @@ namespace Anathema.Siege
             int alive = AliveEnemies();
             EventLeft = farmingToCome + alive;
             if (farmingToCome <= 0 || Time.time < farmingNext || alive >= SiegeEventTuning.FarmingAlive) return;
-            farmingNext = Mathf.Max(farmingNext, Time.time - 1f) + SiegeEventTuning.FarmingArrive / farmingNumber;
+            farmingNext = Mathf.Max(farmingNext, Time.time - 1f) + SiegeEventTuning.FarmingArrive / EventTotal;
             farmingToCome--;
             // Along the edge, away from whoever stands there.
             Vector3 centre = SiegeArenas.Centre(SiegeArenas.Common), at = centre;
@@ -277,7 +293,8 @@ namespace Anathema.Siege
             if (!EventFighting) return;
             if (kind == SiegeEnemyKind.Straggler)
             {
-                foreach (NetPlayer p in NetPlayer.All) if (p != null) PayEvent(p, SiegeEventTuning.FarmingPay / farmingNumber);
+                foreach (NetPlayer p in NetPlayer.All) if (p != null) PayEvent(p, SiegeEventTuning.FarmingPay / EventTotal);
+                EventLeft = Mathf.Max(0, EventLeft - 1);
                 return;
             }
             NetPlayer winner = DuellistIn(arena);
@@ -382,6 +399,7 @@ namespace Anathema.Siege
             w.WriteValueSafe((byte)EventPhase);
             w.WriteValueSafe(EventPhaseSeconds);
             w.WriteValueSafe(EventLeft);
+            w.WriteValueSafe(EventTotal);
             w.WriteValueSafe((byte)entrants.Count);
             foreach (KeyValuePair<ulong, SiegeEntrant> e in entrants)
             {
@@ -409,6 +427,7 @@ namespace Anathema.Siege
             r.ReadValueSafe(out byte phase);
             r.ReadValueSafe(out float seconds);
             r.ReadValueSafe(out int left);
+            r.ReadValueSafe(out int total);
             r.ReadValueSafe(out byte count);
             for (int i = 0; i < count; i++)
             {
@@ -419,6 +438,7 @@ namespace Anathema.Siege
                 entrants[client] = new SiegeEntrant { Arena = arena, State = (SiegeEventState)state, Prize = prize };
             }
             EventLeft = left;
+            EventTotal = total;
             // This player's own choice stands until the server has heard it.
             if (mine >= 0 && Mine.Prize < 0) SetEntrant(NetGame.Instance.LocalClientId, prize: mine);
             // ReceiveState sets StageEnds right after this, to what is really left of it.
