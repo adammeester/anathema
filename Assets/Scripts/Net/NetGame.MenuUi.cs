@@ -118,18 +118,24 @@ namespace Anathema.Net
         bool MenuButton(Rect r, string text, MenuButtonKind kind = MenuButtonKind.Normal)
         {
             GUIStyle style = kind == MenuButtonKind.Primary ? buttonBig : kind == MenuButtonKind.Quiet ? quietButton : button;
-            if (GUI.enabled) return GUI.Button(r, text, FitButton(style, text, r));
+            return GUI.enabled ? GUI.Button(r, text, FitButton(style, text, r)) : DisabledButton(r, text, style.fontSize);
+        }
 
-            // IMGUI would draw it as itself, half see-through. A button that can't be used is a bare plate that has lost its brass.
+        // IMGUI would draw it as itself, half see-through. A button that can't be used is a bare plate that has lost its brass.
+        bool DisabledButton(Rect r, string text, int largest)
+        {
             GUI.Button(r, GUIContent.none, GUIStyle.none); // so that the controls after it keep their ids
             GUI.enabled = true;
-            GUI.Label(r, text, FitButton(disabledButton, text, r, style.fontSize));
+            GUI.Label(r, text, FitButton(disabledButton, text, r, largest));
             GUI.enabled = false;
             return false;
         }
 
         // One of a row of options, of which one is chosen: party size, game mode, match length.
-        bool MenuChoice(Rect r, string text, bool selected) => GUI.Button(r, text, FitButton(selected ? chosenButton : button, text, r));
+        // What can't be chosen looks like a disabled button; the chosen one keeps its brass, so it can still be told apart.
+        bool MenuChoice(Rect r, string text, bool selected) => GUI.enabled || selected
+            ? GUI.Button(r, text, FitButton(selected ? chosenButton : button, text, r))
+            : DisabledButton(r, text, button.fontSize);
 
         // What text stands on: over the moving arena nothing is readable without it. At least 100 high.
         void MenuPanel(Rect r) => GUI.Label(r, GUIContent.none, panelStyle);
@@ -167,7 +173,7 @@ namespace Anathema.Net
             menuPage = page;
             notice = "";
             GUIUtility.keyboardControl = 0; // or what is typed on the next page would go to a field on this one
-            nameWanted = page == MenuPage.Arena && string.IsNullOrEmpty(playerName);
+            nameWanted = page != MenuPage.Home && string.IsNullOrEmpty(playerName); // on the Siege page it waits until the field is shown
         }
 
         // Player name and server address, each with its caption; `width` wide and 176 high. Everything online needs both.
@@ -180,6 +186,22 @@ namespace Anathema.Net
         bool NameMissing => notice == NameNotice && string.IsNullOrWhiteSpace(playerName);
         bool AddressMissing => notice == AddressNotice && string.IsNullOrWhiteSpace(joinAddress);
         static bool WritingInField => GUI.GetNameOfFocusedControl() is NameField or AddressField;
+
+        // Enter pressed in one of the two. Asked before they are drawn, because they would take the key.
+        static bool EnterInField()
+        {
+            Event e = Event.current;
+            if (e.type != EventType.KeyDown || (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) || !WritingInField) return false;
+            e.Use();
+            return true;
+        }
+
+        // After asking for a session: the cursor goes to what was missing.
+        void FocusMissingField()
+        {
+            nameWanted = NameMissing;
+            addressWanted = AddressMissing;
+        }
 
         void DrawOnlineFields(float x, float y, float width)
         {
@@ -296,10 +318,7 @@ namespace Anathema.Net
         void DrawArenaPage(float w, float h)
         {
             DrawMenuPageHeader(w, "ARENA", $"2 - {MaxSeats} PLAYERS  ·  TEAMS OR FREE FOR ALL");
-            // Before the fields, which would take the key.
-            Event e = Event.current;
-            bool enter = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && WritingInField;
-            if (enter) e.Use();
+            bool enter = EnterInField();
 
             float cx = w * 0.5f;
             var panel = new Rect(cx - 420, 254, 840, 540);
@@ -317,11 +336,7 @@ namespace Anathema.Net
 
             if (host) HostGame(GameMode.FreeForAll);
             else if (join) JoinGame();
-            if (host || join)
-            {
-                nameWanted = NameMissing;
-                addressWanted = AddressMissing;
-            }
+            if (host || join) FocusMissingField();
         }
 
         static Rect HostButton(float w) => new Rect(w * 0.5f - 370, 546, 350, 88);

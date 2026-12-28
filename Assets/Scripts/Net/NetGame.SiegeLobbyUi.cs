@@ -18,6 +18,7 @@ namespace Anathema.Net
         {
             siegeJoining = false;
             SiegeProfile.PartySize = size;
+            notice = ""; // it was about what was chosen before
         }
 
         // --- The page on the main menu ------------------------------------------------------------------------------------
@@ -29,8 +30,9 @@ namespace Anathema.Net
             DrawPassivesMenuButton(w);
 
             var panel = new Rect(w * 0.5f - 460f, 218f, 920f, 646f);
-            Frame(panel, Panel, DarkGold);
+            MenuPanel(panel);
             int size = siegeJoining ? 0 : SiegeProfile.PartySize; // 0: whatever the lobby being joined is set to
+            bool enter = size != 1 && EnterInField();
 
             // Joining stands beside the sizes, not behind one of them: a player who was invited has no size to choose.
             const float gap = 14f, join = 210f, high = 64f;
@@ -41,10 +43,14 @@ namespace Anathema.Net
                 if (MenuChoice(new Rect(x + (n - 1) * (each + gap), y, each, high), n == 1 ? "SOLO" : $"{n} PLAYERS", size == n)) ChooseSiegeParty(n);
             Rect(new Rect(x + sizes + 19f, panel.y + 20f, 2f, 98f), DarkGold);
             SiegeLabel(new Rect(x + inner - join, panel.y + 14f, join, 30f), "ENTER A LOBBY", 20, SiegeMuted);
-            if (MenuChoice(new Rect(x + inner - join, y, join, high), "JOIN", size == 0)) siegeJoining = true;
+            if (MenuChoice(new Rect(x + inner - join, y, join, high), "JOIN", size == 0))
+            {
+                siegeJoining = true;
+                notice = "";
+            }
 
             SiegeParagraph(new Rect(x + 10f, y + 80f, inner - 20f, 84f), PartyText(size), 22, 16, SiegeText, TextAnchor.MiddleCenter);
-            Rect(new Rect(x, y + 176f, inner, 2f), DarkGold);
+            MenuArt.Draw(new Rect(panel.center.x - 280f, y + 164f, 560f, 26f), "rule", 0.8f);
 
             // The same place for the button whatever is chosen, with what it needs above it.
             const float bw = 480f;
@@ -53,15 +59,9 @@ namespace Anathema.Net
             else DrawOnlineFields(bx, top, bw);
 
             var main = new Rect(bx, top + OnlineFieldsHeight + 22f, bw, 84f);
-            if (size == 1)
-            {
-                if (MenuButton(main, "PLAY SOLO", MenuButtonKind.Primary)) StartSolo();
-            }
-            else if (size == 0)
-            {
-                if (MenuButton(main, "JOIN LOBBY", MenuButtonKind.Primary)) JoinGame();
-            }
-            else if (MenuButton(main, "HOST LOBBY", MenuButtonKind.Primary)) HostGame(GameMode.Siege);
+            bool go = MenuButton(main, size == 1 ? "PLAY SOLO" : size == 0 ? "JOIN LOBBY" : "HOST LOBBY", MenuButtonKind.Primary) || enter;
+            if (size == 1) DrawKeyHints(w, "ESC", "Back");
+            else DrawKeyHints(w, "ENTER", size == 0 ? "Join lobby" : "Host lobby", "ESC", "Back");
 
             Rect(new Rect(x, panel.yMax - 72f, inner, 2f), DarkGold);
             string record = SiegeProfile.BestWave > 0 || SiegeProfile.Victories > 0
@@ -69,6 +69,12 @@ namespace Anathema.Net
                 : "No runs recorded yet";
             SiegeLabel(new Rect(x, panel.yMax - 58f, inner - 200f, 44f), record, 21, SiegeMuted, TextAnchor.MiddleLeft, false);
             if (MenuButton(new Rect(x + inner - 180f, panel.yMax - 58f, 180f, 44f), "UNLOCKS", MenuButtonKind.Quiet)) siegeScreen = SiegeScreen.Record;
+
+            if (!go) return;
+            if (size == 1) StartSolo();
+            else if (size == 0) JoinGame();
+            else HostGame(GameMode.Siege);
+            FocusMissingField();
         }
 
         static string PartyText(int size)
@@ -110,8 +116,8 @@ namespace Anathema.Net
             {
                 var strip = new Rect(left, 860f, end - left, 88f);
                 Frame(strip, Panel, DarkGold);
-                DrawPartySize(new Rect(strip.x + 14f, strip.y + 8f, 168f, 72f), players);
-                float x = strip.x + 198f;
+                DrawPartySize(new Rect(strip.x + 14f, strip.y + 8f, 198f, 72f), players);
+                float x = strip.x + 222f;
                 for (int i = 0; i < places; i++) DrawPlace(new Rect(x, strip.y + 7f + i * 25f, strip.xMax - 8f - x, 24f), SeatAt(i));
                 return true;
             }
@@ -148,7 +154,7 @@ namespace Anathema.Net
                 return;
             }
             bool enabled = GUI.enabled;
-            const float gap = 12f;
+            const float gap = 6f;
             float each = (r.width - gap * (SiegeTuning.MaxPlayers - 1)) / SiegeTuning.MaxPlayers;
             for (int n = 1; n <= SiegeTuning.MaxPlayers; n++)
             {

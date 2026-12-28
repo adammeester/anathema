@@ -271,6 +271,36 @@ namespace Anathema.Tests
             yield return null;
         }
 
+        // The Siege page asks for a name only where one is needed, and Enter does what its main button does.
+        [UnityTest]
+        public IEnumerator SiegePage_AsksForANameOnlineOnly([Values(false, true)] bool joining)
+        {
+            SetField("playerName", "");
+            SetField("joinAddress", "127.0.0.1");
+            Click(Card(1));
+            Assert.AreEqual("Siege", Page);
+            Call("ChooseSiegeParty", 2);
+            SetField("siegeJoining", joining);
+            GUIUtility.keyboardControl = 0;
+            Press(KeyCode.Return);
+            Assert.AreEqual("", Notice, "Enter outside a field");
+
+            Click(new Rect(Wide * 0.5f - 240f, 502f, 480f, 50f));
+            Press(KeyCode.Return);
+            Assert.AreEqual(Text("NameNotice"), Notice);
+            Assert.IsTrue((bool)Field("nameWanted"));
+            AssertNoSession();
+            Paint();
+
+            Call("ChooseSiegeParty", 1); // alone, no name is needed, so nothing asks for one any more
+            Assert.AreEqual("", Notice);
+            Paint();
+            GUIUtility.keyboardControl = 0;
+            Click(new Rect(Wide * 0.5f - 240f, 666f, 480f, 84f));
+            Assert.AreEqual("Lobby", Phase, Notice);
+            yield return null;
+        }
+
         // --- Buttons --------------------------------------------------------------------------------------------------------
 
         bool Button(Rect r, string text, int kind) =>
@@ -300,6 +330,29 @@ namespace Anathema.Tests
             Click(first, Gui);
             Assert.AreEqual(1, firstClicks);
             Assert.AreEqual(1, secondClicks);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AnOptionThatCantBeChosen_IgnoresClicks([Values(false, true)] bool selected)
+        {
+            Paint();
+            var option = new Rect(100f, 100f, 70f, 44f);
+            bool usable = false;
+            int clicks = 0;
+            void Gui()
+            {
+                GUI.enabled = usable;
+                if ((bool)Call("MenuChoice", option, "1", selected)) clicks++;
+                Assert.AreEqual(usable, GUI.enabled);
+                GUI.enabled = true;
+            }
+
+            Click(option, Gui);
+            Assert.AreEqual(0, clicks);
+            usable = true;
+            Click(option, Gui);
+            Assert.AreEqual(1, clicks);
             yield return null;
         }
 
