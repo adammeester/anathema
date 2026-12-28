@@ -91,7 +91,7 @@ namespace Anathema.Tests
                 foreach (bool boss in new[] { false, true }) Assert.AreEqual(Before.Shrine(wave, boss), SiegeTuning.ShrineDamageScale(wave, boss));
                 foreach (int enemies in new[] { 1, 14, 40 }) Assert.AreEqual(Before.Interval(wave, enemies), SiegeTuning.SpawnInterval(wave, enemies));
                 Assert.AreEqual(Before.Boss(wave), SiegeTuning.BossOf(wave));
-                Assert.AreEqual(wave % Before.Every == 0 && wave < Before.Waves, SiegeTuning.UpgradesAfter(wave));
+                Assert.AreEqual(wave % Before.Every == 0 && wave < Before.Waves, SiegeTuning.NextUpgradeWave(wave) == wave);
                 for (int players = 1; players <= SiegeTuning.MaxPlayers; players++)
                 {
                     foreach (SiegeEnemyKind kind in Kinds) Assert.AreEqual(Before.Health(kind, wave, players), SiegeTuning.HealthOf(kind, wave, players), $"{kind} on wave {wave}");
@@ -208,7 +208,7 @@ namespace Anathema.Tests
                 Assert.AreEqual(step, SiegeTuning.DamageGrowth(wave) / SiegeTuning.DamageGrowth(wave - 1), 0.001f);
                 Assert.AreEqual(step, SiegeTuning.ShrineDamageScale(wave, true) / SiegeTuning.ShrineDamageScale(wave - 1, true), 0.001f);
                 Assert.AreEqual((1 << SiegeMap.Lanes) - 1, SiegeTuning.OpenGates(wave), "every gate is open");
-                Assert.AreEqual(wave % Every == 0, SiegeTuning.UpgradesAfter(wave, true));
+                Assert.AreEqual(wave % Every == 0, SiegeTuning.NextUpgradeWave(wave, true) == wave);
 
                 // As many as a wave of the last one's size, however late, in the same time.
                 int enemies = SiegeTuning.Plan(wave, 1, 1f, new System.Random(1)).Count, like = wave % Every == 0 ? Last : Last + 1;
@@ -624,6 +624,7 @@ namespace Anathema.Tests
             Kill(returningFirst ? leader : returning);
             Assert.IsEmpty(queue);
             yield return Until(SiegeStage.Boons);
+            Assert.AreEqual(2 * SiegeTuning.BoonPicks, Run.MyPicksTotal, "each of them earns its own");
         }
 
         // As SiegeBossTests has it for an ordinary run: on the highest tier too, one fall of a lone player just when a boss wave
@@ -720,6 +721,7 @@ namespace Anathema.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(SiegeStage.Boons, Run.Stage, "the last boss's cards come after all");
+            Assert.AreEqual(SiegeTuning.BoonPicks, Run.MyPicksTotal);
             Assert.AreEqual(Last, Run.Result.WavesCleared);
             yield return Until(SiegeStage.Vote);
             Assert.AreEqual(Last + 1, Run.Wave);

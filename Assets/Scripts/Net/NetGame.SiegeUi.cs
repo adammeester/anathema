@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Anathema.Abilities;
 using Anathema.Siege;
 using UnityEngine;
 
@@ -321,7 +322,8 @@ namespace Anathema.Net
             string key = ready ? $"READY   ·   [{ReadyKey}] TO CANCEL" : players > 1 ? $"[{ReadyKey}]  READY" : $"[{ReadyKey}]  START THE WAVE NOW";
             SiegeLabel(new Rect(box.x + 14f, y, 330f, 36f), key, 20, ready ? SiegeGreen : Gold, TextAnchor.MiddleLeft);
             int choice = SiegeTuning.NextUpgradeWave(game.Wave, game.Victory);
-            if (choice > 0) SiegeLabel(new Rect(box.x, y, box.width - 14f, 36f), $"Upgrades after wave {choice}", 17, SiegeMuted, TextAnchor.MiddleRight, false);
+            // On the boss wave itself the line above says so (SiegeRiskLine).
+            if (choice > game.Wave) SiegeLabel(new Rect(box.x, y, box.width - 14f, 36f), $"Upgrades: wave {choice} boss", 17, SiegeMuted, TextAnchor.MiddleRight, false);
             if (players < 2) return;
 
             // One column per player: a full box once they are ready. Nobody waits for the fallen.
@@ -342,7 +344,8 @@ namespace Anathema.Net
         {
             tint = Gold;
             if (SiegeTuning.IsBossWave(game.Wave))
-                return game.Wave == SiegeTuning.WaveCount ? "FINAL WAVE" : $"BOSS WAVE   ·   Each player chooses {SiegeTuning.BoonPicks} upgrades afterwards";
+                return game.Wave == SiegeTuning.WaveCount ? "FINAL WAVE"
+                    : $"BOSS WAVE   ·   Killing {(SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
             switch (game.Risk)
             {
                 case SiegeRisk.EliteHunt:
@@ -452,7 +455,7 @@ namespace Anathema.Net
                     if (canHover && r.Contains(mouse)) { tipTitle = boon.Name; tipText = boon.Description; tipTint = boon.Tint; tipY = r.y; }
                     y += row;
                 }
-                if (choice > 0) SiegeWorldLabel(new Rect(x, y, width, 24f), $"Next choice after wave {choice}", 16, SiegeMuted);
+                if (choice > 0) SiegeWorldLabel(new Rect(x, y, width, 24f), $"Next upgrades: boss of wave {choice}", 16, SiegeMuted);
             }
 
             if (tipTitle == null || string.IsNullOrEmpty(tipText)) return;
@@ -576,23 +579,22 @@ namespace Anathema.Net
             if (offers.Length == 0)
             {
                 // Between two picks the next cards are already on their way.
-                if (game.PlayersChoosing > 0 && game.MyPicksLeft < 2)
-                    DrawCardHeader(w, h, $"WAITING FOR {Plural(game.PlayersChoosing, "PLAYER").ToUpperInvariant()}", $"They are choosing upgrades   ·   {seconds} s", game.StageRemaining, SiegeTuning.BoonSeconds, false);
+                if (game.PlayersChoosing > 0 && game.MyPicksLeft <= 0)
+                    DrawCardHeader(w, h, $"WAITING FOR {Plural(game.PlayersChoosing, "PLAYER").ToUpperInvariant()}", $"They are choosing upgrades   ·   {seconds} s", game.StageRemaining, SiegeTuning.BoonTime(game.MyPicksTotal), false);
                 return;
             }
 
-            string rares = SiegeTuning.RareChoice(game.MyPicksLeft) ? "Rare upgrades only   ·   " : "";
-            DrawCardHeader(w, h, $"CHOOSE AN UPGRADE   {SiegeTuning.BoonPicks - game.MyPicksLeft + 1} / {SiegeTuning.BoonPicks}",
-                $"{rares}Lasts for the rest of the run   ·   chosen at random in {seconds} s", game.StageRemaining, SiegeTuning.BoonSeconds, true);
+            DrawCardHeader(w, h, $"BOSS DEFEATED   ·   CHOOSE AN UPGRADE   {game.MyPicksTotal - game.MyPicksLeft + 1} / {game.MyPicksTotal}",
+                $"Lasts for the rest of the run   ·   chosen at random in {seconds} s", game.StageRemaining, SiegeTuning.BoonTime(game.MyPicksTotal), true);
 
             SiegeBoons owned = NetPlayer.Local != null ? NetPlayer.Local.GetComponent<SiegeBoons>() : null;
             int chosen = CardKey(offers.Length);
             for (int i = 0; i < offers.Length; i++)
                 if (DrawBoonCard(CardRect(w, i, offers.Length), i, SiegeBoonCatalog.Get(offers[i]), owned)) chosen = i;
-            // The cards name the numbers of a hero at level 1 (SiegeBoonTuning).
+            // Cards with an effect of their own name the numbers of a hero at level 1 (SiegeBoonTuning).
             float grown = SiegeHero.HealingScale(NetPlayer.Local != null ? NetPlayer.Local.gameObject : null) - 1f;
             Rect card = CardRect(w, 0, offers.Length);
-            if (grown > 0f) SiegeLabel(new Rect(0f, card.yMax + (NetPlayer.Local.Health.IsDead ? 66f : 8f), w, 26f), $"Your ability damage raises their damage, healing and barriers by {Mathf.RoundToInt(grown * 100f)}%", 18, SiegeText);
+            if (grown > 0f && System.Array.Exists(offers, id => SiegeBoonCatalog.Get(id) != null && SiegeBoonCatalog.Get(id).Changes.Count == 0)) SiegeLabel(new Rect(0f, card.yMax + (NetPlayer.Local.Health.IsDead ? 66f : 8f), w, 26f), $"Your ability damage raises the damage, healing and barriers named on these cards by {Mathf.RoundToInt(grown * 100f)}%", 18, SiegeText);
             if (chosen >= 0) game.ChooseBoon(chosen);
         }
 
@@ -607,14 +609,27 @@ namespace Anathema.Net
             SiegeLabel(new Rect(band.x + 16f, band.y, 200f, band.height), boon.Slot, 22, Color.white, TextAnchor.MiddleLeft);
             SiegeLabel(new Rect(band.x, band.y, band.width - 16f, band.height), rare ? "RARE" : "COMMON", 18, rare ? Gold : SiegeMuted, TextAnchor.MiddleRight);
 
-            SiegeLabel(new Rect(r.x + 16f, r.y + 50f, r.width - 32f, 72f), boon.Name, 28, Color.white, TextAnchor.MiddleCenter, true, true);
+            SiegeLabel(new Rect(r.x + 16f, r.y + 50f, r.width - 32f, 44f), boon.Name, 28, Color.white, TextAnchor.MiddleCenter);
+            SiegeLabel(new Rect(r.x + 16f, r.y + 94f, r.width - 32f, 26f), BoonTarget(boon, owned), 18, boon.Tint);
             Rect(new Rect(r.x + 36f, r.y + 128f, r.width - 72f, 2f), DarkGold);
-            SiegeParagraph(new Rect(r.x + 22f, r.y + 142f, r.width - 44f, r.height - 142f - 82f), boon.Description, 22, 15, SiegeText);
+            SiegeParagraph(new Rect(r.x + 22f, r.y + 142f, r.width - 44f, r.height - 142f - 138f), boon.Description, 22, 15, SiegeText);
+            // What this champion's own numbers would become, ranks and earlier stacks included.
+            string becomes = owned != null && owned.TryGetComponent(out SiegeHero hero) ? hero.DescribeCard(boon) : "";
+            if (becomes.Length > 0) SiegeParagraph(new Rect(r.x + 16f, r.yMax - 134f, r.width - 32f, 58f), becomes, 17, 13, Gold, TextAnchor.MiddleCenter);
 
             int count = owned != null ? owned.Count(boon.Id) : 0;
             string stacks = count > 0 ? $"Owned: {count} of {boon.MaxStacks}" : boon.MaxStacks > 1 ? $"Can be taken {boon.MaxStacks} times" : "";
             SiegeLabel(new Rect(r.x, r.yMax - 74f, r.width, 28f), stacks, 18, count > 0 ? SiegeGreen : SiegeMuted);
             return clicked;
+        }
+
+        // The name of the ability a card improves, as the ability bar gives it.
+        static string BoonTarget(SiegeBoon boon, SiegeBoons owned)
+        {
+            if (owned == null || boon.Slot == SiegeBoon.Abilities) return "";
+            foreach (Ability a in owned.GetComponents<Ability>())
+                if (boon.Changes.Count > 0 ? a.GetType().Name == boon.Changes[0].Ability : SiegeBoons.SlotOf(a) == boon.Slot) return a.DisplayName;
+            return "";
         }
 
         void DrawVote(float w, float h, SiegeGame game)

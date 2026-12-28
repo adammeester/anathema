@@ -508,6 +508,7 @@ namespace Anathema.Tests
             Assert.AreEqual(9000, hero.Gold);
             Assert.AreEqual(SiegeRefusal.None, run.Shop.Check(hero, SiegeItemCatalog.ShrinewardensPlate, out _), "the tier before isn't locked");
             Locked(10, SiegeStage.Boons, false);
+            Locked(SiegeTuning.WaveCount, SiegeStage.GoOn, false);
             Locked(11, SiegeStage.Warmup, false);
             Buy(unique);
             Assert.AreSame(unique, hero.Items.At(2));

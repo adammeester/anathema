@@ -98,7 +98,7 @@ namespace Anathema.Siege
                 Finish(true);
                 return;
             }
-            if (SiegeTuning.UpgradesAfter(Wave, Victory)) OfferUpgrades();
+            if (picksEarned > 0) OfferUpgrades(); // for the last boss: there was no use for them until now
             else NextWave();
         }
 

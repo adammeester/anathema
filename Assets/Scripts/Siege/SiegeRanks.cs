@@ -58,6 +58,7 @@ namespace Anathema.Siege
         public static string Words(string field)
         {
             if (field == "arrivalStun") return "stun on arrival";
+            if (field == "falloff") return "damage kept per jump";
             if (field == "minDamage") return "minimum damage";
             if (field == "maxDamage") return "maximum damage";
             if (field == "strength") return "barrier strength";
@@ -77,8 +78,8 @@ namespace Anathema.Siege
         public static string Value(string field, float value)
         {
             string name = field.ToLowerInvariant();
-            if (Ends("fraction", "bonus", "cut")) return Number(value * 100f, "0.#") + "%";
-            if (Ends("seconds", "duration", "lifetime", "time", "cooldown", "stun", "panic")) return Number(value, "0.##") + " s";
+            if (Ends("fraction", "bonus", "cut", "falloff", "lifesteal", "exposed", "slow")) return Number(value * 100f, "0.#") + "%";
+            if (Ends("seconds", "duration", "lifetime", "time", "cooldown", "window", "stun", "panic")) return Number(value, "0.##") + " s";
             if (Ends("range", "radius", "distance", "width")) return Number(value, "0.##") + " m";
             return Number(value, "0.#");
 
@@ -108,8 +109,10 @@ namespace Anathema.Siege
 
             // These are what an ability waits for between uses. They are never written to: Ability.RunCooldownScale already
             // carries what a run makes of them.
-            public bool IsCooldown => Field == "cooldown" || Field == "rechargeTime" || Field == "rationCooldown";
+            public bool IsCooldown => SiegeRankTable.IsCooldown(Field);
         }
+
+        public static bool IsCooldown(string field) => field == "cooldown" || field == "rechargeTime" || field == "rationCooldown";
 
         public string Ultimate { get; private set; } = "F";
         public readonly Dictionary<string, List<Gain>> Abilities = new Dictionary<string, List<Gain>>();

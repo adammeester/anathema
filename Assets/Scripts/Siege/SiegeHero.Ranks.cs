@@ -21,16 +21,19 @@ namespace Anathema.Siege
         int ultimate; // index of the key that follows the ultimate's rules
         int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
 
-        // One number a rank improves on one ability.
+        // One number of one ability that a rank, an upgrade card or both improve.
         sealed class Improved
         {
             public Ability On;
-            public int Slot;
-            public SiegeRankTable.Gain Gain;
+            public int Slot;                 // -1 for the basic attack, which has no ranks
+            public SiegeRankTable.Gain Gain; // names no field when only cards improve it
             public FieldInfo Field;
-            public float Was;               // without the rank
-            public float Wrote = float.NaN; // what the rank left in the field, to notice anything else changing it
-            public float Scale = 1f;
+            public float Was;                // without either
+            public float Wrote = float.NaN;  // what was left in the field, to notice anything else changing it
+            public float CardScale = 1f, CardAdd;
+
+            public bool Ranked => Gain.Field != null;
+            public bool IsCooldown => SiegeRankTable.IsCooldown(Field.Name);
         }
 
         readonly List<Improved> improved = new List<Improved>();
@@ -186,18 +189,38 @@ namespace Anathema.Siege
             for (int i = 0; i < SiegeRanks.Count; i++) ranks[i] = SiegeRanks.FreeRank(i);
         }
 
-        // Fields are changed by ratio, so anything else that scales the same one combines with the rank in either order.
+        // Ranks and upgrade cards write the same fields, so they are worked out together. Fields are changed by ratio, so
+        // anything else that scales the same one combines with them in either order.
         void ApplyRanks()
         {
             foreach (Ability a in GetComponents<Ability>()) a.RunLocked = !Knows(SiegeBoons.SlotOf(a));
+            TryGetComponent(out SiegeBoons boons);
+            if (boons != null) FindChanged(boons);
             foreach (Improved i in improved)
-                if (!i.Gain.IsCooldown) Rescale(i, ScaleAt(i.Gain, ranks[i.Slot]));
+            {
+                if (i.IsCooldown) continue;
+                if (boons != null) boons.ChangeTo(i.On.GetType().Name, i.Field.Name, out i.CardScale, out i.CardAdd);
+                Rescale(i, ValueAt(i, i.Ranked ? ranks[i.Slot] : 1));
+            }
+        }
+
+        // The numbers only a card improves are taken up as it is taken.
+        void FindChanged(SiegeBoons boons)
+        {
+            foreach (int id in boons.Taken)
+                foreach (SiegeChange change in SiegeBoonCatalog.Get(id).Changes)
+                {
+                    if (change.IsCooldown || improved.Exists(i => i.Field.Name == change.Field && i.On.GetType().Name == change.Ability)) continue;
+                    foreach (Ability a in GetComponents<Ability>())
+                        if (a.GetType().Name == change.Ability && SiegeRankTable.FindField(a.GetType(), change.Field) is FieldInfo field)
+                            improved.Add(new Improved { On = a, Slot = SiegeRanks.IndexOf(SiegeBoons.SlotOf(a)), Field = field });
+                }
         }
 
         void RemoveRanks()
         {
             foreach (Improved i in improved)
-                if (!i.Gain.IsCooldown && i.On != null) Rescale(i, 1f);
+                if (!i.IsCooldown && i.On != null) Rescale(i, Unranked(i));
             foreach (Ability a in GetComponents<Ability>())
             {
                 a.RunLocked = false;
@@ -205,21 +228,23 @@ namespace Anathema.Siege
             }
         }
 
-        static void Rescale(Improved i, float scale)
+        static void Rescale(Improved i, float value)
         {
             i.Was = Unranked(i);
-            i.Scale = scale;
-            float value = i.Was * scale;
             i.Field.SetValue(i.On, i.Field.FieldType == typeof(int) ? Mathf.RoundToInt(value) : (object)value);
             i.Wrote = Read(i);
         }
 
-        // The number as it would be without its rank. What anything else has made of the field since stays in it.
+        // The number as it would be without ranks and cards. What anything else has made of the field since stays in it.
         static float Unranked(Improved i)
         {
             float now = Read(i);
-            return now == i.Wrote ? i.Was : now / i.Scale;
+            if (float.IsNaN(i.Wrote) || i.Wrote == 0f) return now;
+            return now == i.Wrote ? i.Was : i.Was * now / i.Wrote;
         }
+
+        // The number at this rank, with the cards taken.
+        static float ValueAt(Improved i, int rank) => Unranked(i) * ScaleAt(i.Gain, rank) * i.CardScale + i.CardAdd;
 
         static float Read(Improved i) => System.Convert.ToSingle(i.Field.GetValue(i.On));
 
@@ -228,14 +253,15 @@ namespace Anathema.Siege
         float RankCooldown(Ability a)
         {
             foreach (Improved i in improved)
-                if (i.On == a && i.Gain.IsCooldown) return ScaleAt(i.Gain, ranks[i.Slot]);
+                if (i.On == a && i.IsCooldown) return ScaleAt(i.Gain, ranks[i.Slot]);
             return 1f;
         }
 
         // --- Words ------------------------------------------------------------------------------------------------------------
 
         // What the next rank of this key changes: "Rank 2: damage 16 > 18.4, cooldown 5 s > 4.8 s". The numbers are the
-        // ability's own, as its tooltip gives them: without what hero levels and equipment add to every ability.
+        // ability's own, as its tooltip gives them: without what hero levels and equipment add to every ability, but with
+        // what upgrade cards have made of them.
         public string DescribeNext(int slot)
         {
             int next = ranks[slot] + 1;
@@ -247,16 +273,33 @@ namespace Anathema.Siege
                 bool first = true;
                 foreach (Improved i in improved)
                 {
-                    if (i.Slot != slot) continue;
-                    float own = Unranked(i);
+                    if (i.Slot != slot || !i.Ranked) continue;
                     text.Append(first ? "" : ", ").Append(i.Gain.Ex ? "EX " : "").Append(SiegeRanks.Words(i.Gain.Field)).Append(' ')
-                        .Append(SiegeRanks.Value(i.Gain.Field, own * ScaleAt(i.Gain, next - 1))).Append(" > ")
-                        .Append(SiegeRanks.Value(i.Gain.Field, own * ScaleAt(i.Gain, next)));
+                        .Append(SiegeRanks.Value(i.Gain.Field, ValueAt(i, next - 1))).Append(" > ")
+                        .Append(SiegeRanks.Value(i.Gain.Field, ValueAt(i, next)));
                     first = false;
                 }
             }
             text.Append('.');
             if (Level < NextRankLevel(slot)) text.Append($" Requires hero level {NextRankLevel(slot)}.");
+            return text.ToString();
+        }
+
+        // What one more stack of a champion's own card would change, a line for each number: "max jumps 2 > 3". Empty for any
+        // other card.
+        public string DescribeCard(SiegeBoon boon)
+        {
+            var text = new StringBuilder();
+            foreach (SiegeChange change in boon.Changes)
+                foreach (Ability a in GetComponents<Ability>())
+                {
+                    if (a.GetType().Name != change.Ability || !(SiegeRankTable.FindField(a.GetType(), change.Field) is FieldInfo field)) continue;
+                    // A cooldown is shown as it stands now, everything that shortens it included.
+                    float now = System.Convert.ToSingle(field.GetValue(a)) * (change.IsCooldown ? a.RunCooldownScale : 1f);
+                    float then = change.Share ? now * (1f + change.Amount) : now + change.Amount;
+                    text.Append(text.Length > 0 ? "\n" : "").Append(SiegeRanks.Words(change.Field)).Append(' ')
+                        .Append(SiegeRanks.Value(change.Field, now)).Append(" > ").Append(SiegeRanks.Value(change.Field, then));
+                }
             return text.ToString();
         }
     }
