@@ -1959,8 +1959,7 @@ namespace Anathema.Net
             float blurb = 190f;
             if (SiegeMode && SiegeRankTable.For(info.prefabPath.Substring(info.prefabPath.LastIndexOf('_') + 1)).Primary is SiegeAttribute primary && primary != SiegeAttribute.None)
             {
-                GUI.Label(new Rect(left.x + 40, left.y + 186, left.width - 80, 30), $"{SiegeAttributes.Names[(int)primary].ToUpper()}: {SiegeAttributes.Raises[(int)primary]} grows fastest",
-                    new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleLeft, fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = Gold } });
+                SiegeFit(new Rect(left.x + 40, left.y + 186, left.width - 80, 30), $"{SiegeAttributes.Names[(int)primary].ToUpper()}: {SiegeAttributes.Raises[(int)primary]} grows fastest", 20, Gold, TextAnchor.MiddleLeft);
                 blurb = 222f;
             }
             GUI.Label(new Rect(left.x + 40, left.y + blurb, left.width - 80, 140), info.blurb, label);
