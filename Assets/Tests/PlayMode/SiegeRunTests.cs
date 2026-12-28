@@ -379,6 +379,26 @@ namespace Anathema.Tests
         }
 
         // Paid through the run's own deaths. The scale and the bounty are measured against what a kill pays without them.
+        // Whatever a run was about to send in the frame after its session went, there is nothing left to send it with.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ARunThatOutlivesItsSession_StandsStill()
+        {
+            yield return StartRun("Psyker");
+            yield return IntoTheWave();
+            Run.SpawnEnemy(SiegeEnemyKind.Brute, false, new Vector3(9f, 0f, 9f));
+            manager.Shutdown();
+            yield return null;
+            Object.Destroy(game.gameObject);
+            for (int i = 0; i < 5; i++)
+            {
+                foreach (string due in new[] { "nextSnapshot", "nextState" }) typeof(SiegeGame).GetField(due, Any).SetValue(Run, 0f);
+                yield return null;
+            }
+            Assert.IsNull(NetGame.Instance);
+            Assert.IsNotNull(Run);
+            Assert.IsNotEmpty(SiegeEnemy.All);
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator ABounty_AndARelic_PayOut()
         {

@@ -261,7 +261,8 @@ namespace Anathema.Siege
                 bool open = (BreachMask & (1 << i)) != 0 && (Stage == SiegeStage.Warmup || Stage == SiegeStage.Wave);
                 gates[i].enabled = open;
             }
-            if (!authority || Finished) return;
+            // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
+            if (!authority || Finished || NetGame.Instance == null) return;
 
             ReturnFallen();
             switch (Stage)
