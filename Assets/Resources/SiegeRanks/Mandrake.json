@@ -1,4 +1,5 @@
 {
+  "primary": "agility",
   "abilities": {
     "BalefireBolt": { "boltDamage": 0.15, "burnDamagePerSecond": 0.15, "cooldown": -0.04 },
     "ShadowJump": { "bonusDamage": 0.2, "range": 0.04, "cooldown": -0.04 },

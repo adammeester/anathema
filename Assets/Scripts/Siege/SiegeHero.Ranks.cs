@@ -19,6 +19,8 @@ namespace Anathema.Siege
         readonly bool[] present = new bool[SiegeRanks.Count]; // the keys this champion has an ability on
         readonly float[] learnedAt = new float[SiegeRanks.Count];
         int ultimate; // index of the key that follows the ultimate's rules
+
+        public SiegeAttribute Primary { get; private set; } = SiegeAttribute.None; // the attribute that grows fastest
         int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
 
         // One number a rank improves on one ability.
@@ -163,6 +165,7 @@ namespace Anathema.Siege
         {
             SiegeRankTable table = SiegeRankTable.For(gameObject);
             ultimate = SiegeRanks.IndexOf(table.Ultimate);
+            Primary = table.Primary;
             foreach (Ability a in GetComponents<Ability>())
             {
                 int slot = SiegeRanks.IndexOf(SiegeBoons.SlotOf(a));

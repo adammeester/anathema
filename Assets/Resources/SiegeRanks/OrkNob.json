@@ -1,4 +1,5 @@
 {
+  "primary": "strength",
   "abilities": {
     "KustomShoota": { "damage": 0.15, "cooldown": -0.04 },
     "KlawGrab": { "grabDamage": 0.2, "range": 0.05, "cooldown": -0.04, "ex": { "krushDamage": 0.15 } },

@@ -17,7 +17,7 @@ namespace Anathema.Siege
     //     timings are replayed) and movement speed (predicted).
     public partial class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
     {
-        public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f;
+        public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f, MaxAttackSpeed = 1.25f;
 
         // A crowd can fall within a few frames, so awards go out gathered, at most this often. The server's own numbers
         // never wait. The repeat mends a message that arrived before this component existed on the other machine.
@@ -160,7 +160,7 @@ namespace Anathema.Siege
         // Also called when a taken upgrade changes a cooldown: RunCooldownScale is the product of both.
         public void Refresh()
         {
-            Stats = SiegeLevels.Stats(Level) + Items.Total;
+            Stats = SiegeLevels.Stats(Level, Primary) + Items.Total;
             health.SetRunMaxHealth(Stats.Health);
             health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
@@ -174,7 +174,7 @@ namespace Anathema.Siege
             }
         }
 
-        public float AttackSpeedMultiplier => 1f + Stats.AttackSpeed;
+        public float AttackSpeedMultiplier => 1f + Mathf.Min(MaxAttackSpeed, Stats.AttackSpeed);
         public float MoveSpeedMultiplier => 1f + Stats.MoveSpeed;
 
         // Server: how much of a hit on this player goes through (Health.DamageScale). Upgrades included.

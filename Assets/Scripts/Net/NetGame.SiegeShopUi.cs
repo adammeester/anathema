@@ -618,7 +618,7 @@ namespace Anathema.Net
             Cells(y, "BONUS", "LEVELS", "ITEMS", "TOTAL", 13, SiegeMuted, SiegeMuted, SiegeMuted);
             y += 24f;
             Rect(new Rect(r.x, y - 2f, r.width, 2f), DarkGold);
-            SiegeStats levels = SiegeLevels.Stats(hero.Level), items = hero.Items.Total;
+            SiegeStats levels = SiegeLevels.Stats(hero.Level, hero.Primary), items = hero.Items.Total;
             int size = r.width < 420f ? 15 : 17;
             for (int i = 0; i < SiegeStatKind.All.Count; i++, y += row)
             {

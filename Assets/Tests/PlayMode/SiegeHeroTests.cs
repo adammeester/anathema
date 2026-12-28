@@ -290,7 +290,8 @@ namespace Anathema.Tests
 
         // --- Armour, cooldowns and movement -----------------------------------------------------------------------------
 
-        // Levels don't give these, only equipment does. The test lets a level give them, so it needs no item.
+        // Levels don't give these, only equipment does. The test lets a level give them, so it needs no item. The basic attack
+        // comes back faster only by the attack speed a level's Agility gives.
         [UnityTest, Timeout(300000)]
         public IEnumerator CooldownReduction_ReachesEverythingButTheBasicAttack([ValueSource(nameof(Champions))] string champion)
         {
@@ -325,7 +326,7 @@ namespace Anathema.Tests
                 perLevel.SetValue(null, new SiegeStats { CooldownReduction = 0.25f, Armour = 0.2f, MoveSpeed = 0.1f });
                 SetLevel(2);
                 foreach (KeyValuePair<Ability, float> pair in Lengths())
-                    Assert.AreEqual(before[pair.Key] * (pair.Key.KeyLabel == "LMB" ? 1f : 0.75f), pair.Value, 0.02f, pair.Key.GetType().Name);
+                    Assert.AreEqual(before[pair.Key] * (pair.Key.KeyLabel == "LMB" ? 1f / Hero.AttackSpeedMultiplier : 0.75f), pair.Value, 0.02f, pair.Key.GetType().Name);
                 Assert.AreEqual(taken * 0.8f, Taken(), 0.05f);
                 Assert.AreEqual(1.1f, Hero.MoveSpeedMultiplier, 0.001f);
 
@@ -352,7 +353,7 @@ namespace Anathema.Tests
             float white = health.Recoverable;
 
             SetLevel(11);
-            SiegeStats gained = SiegeLevels.Stats(11);
+            SiegeStats gained = SiegeLevels.Stats(11, Hero.Primary);
             Assert.AreEqual(own + gained.Health, health.Max, 0.01f);
             Assert.AreEqual(hurt + gained.Health, health.Current, 0.6f, "a level grants the health it adds");
 
@@ -525,8 +526,8 @@ namespace Anathema.Tests
         [Test]
         public void Levels_AreDescribedByTheirNumbers()
         {
-            Assert.AreEqual("+10 maximum health, +2% attack speed, +5% LMB damage, +2% ability damage and healing", SiegeLevels.Describe(1));
-            StringAssert.StartsWith("+20 maximum health, +4% attack speed", SiegeLevels.Describe(2));
+            Assert.AreEqual("+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +5% LMB damage", SiegeLevels.Describe(1, SiegeAttribute.Strength));
+            Assert.AreEqual("+2 Strength, +4 Agility, +2 Intelligence\n+10 maximum health, +9% LMB damage", SiegeLevels.Describe(2, SiegeAttribute.Agility, "\n"));
             int cost = SiegeLevels.Cost(1);
             Assert.AreEqual(1, SiegeLevels.LevelOf(cost - 1));
             Assert.AreEqual(2, SiegeLevels.LevelOf(cost));

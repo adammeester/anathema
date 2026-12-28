@@ -1,4 +1,5 @@
 {
+  "primary": "intelligence",
   "abilities": {
     "SanctusPulse": { "totalHeal": 0.15, "rechargeTime": -0.04 },
     "BlindingRadiance": { "damage": 0.4, "knockbackDistance": 0.08, "cooldown": -0.05 },

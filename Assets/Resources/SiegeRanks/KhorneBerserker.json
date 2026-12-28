@@ -1,4 +1,5 @@
 {
+  "primary": "strength",
   "abilities": {
     "AxeToss": { "damage": 0.15, "bleedDamagePerSecond": 0.15, "cooldown": -0.04 },
     "AxeRush": { "damage": 0.15, "cooldown": -0.05 },

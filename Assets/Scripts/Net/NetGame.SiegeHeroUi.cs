@@ -39,7 +39,7 @@ namespace Anathema.Net
             siegeLevelUpTitle = $"LEVEL {level}";
             int points = level - before;
             // Two lines: a single one would run into the side panels at 4:3.
-            siegeLevelUpLine = $"+{Plural(points, "ability point")}, {SiegeLevels.Describe(points, "\n")}";
+            siegeLevelUpLine = $"+{Plural(points, "ability point")}, {SiegeLevels.Describe(points, hero.Primary, "\n")}";
             siegeLevelUpAt = Time.time;
             siegeLevelShown = level;
         }
@@ -68,7 +68,7 @@ namespace Anathema.Net
             float y = r.y + 41f;
             Bonus("LMB damage", s.AttackDamage, "+");
             Bonus("Ability damage", s.AbilityDamage, "+");
-            Bonus("Attack speed", s.AttackSpeed, "+");
+            Bonus("Attack speed", Mathf.Min(SiegeHero.MaxAttackSpeed, s.AttackSpeed), "+");
             Bonus("Damage taken", Mathf.Min(SiegeHero.MaxArmour, s.Armour), "-");
             Bonus("Cooldowns", Mathf.Min(SiegeHero.MaxCooldownReduction, s.CooldownReduction), "-");
             Bonus("Movement speed", s.MoveSpeed, "+");

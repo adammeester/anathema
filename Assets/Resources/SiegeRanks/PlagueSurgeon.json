@@ -1,4 +1,5 @@
 {
+  "primary": "intelligence",
   "abilities": {
     "PestilentFly": { "enemyDamagePerSecond": 0.15, "allyHealPerSecond": 0.15, "cooldown": -0.04 },
     "PoxFlask": { "damage": 0.2, "splashRadius": 0.06, "cooldown": -0.05 },

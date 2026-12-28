@@ -1,4 +1,5 @@
 {
+  "primary": "agility",
   "abilities": {
     "TransuranicShot": { "minDamage": 0.15, "maxDamage": 0.15, "cooldown": -0.04 },
     "ShrapnelField": { "fieldDamagePerSecond": 0.15, "fieldRadius": 0.05, "cooldown": -0.04, "ex": { "blastDamage": 0.15 } },
