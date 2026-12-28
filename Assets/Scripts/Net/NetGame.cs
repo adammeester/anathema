@@ -317,7 +317,12 @@ namespace Anathema.Net
         // Both buttons connect to the dedicated server. Hosting opens the server's lobby (you become its leader and
         // set the rules); joining enters a lobby someone has already opened. The intent travels in the connection
         // payload and the server checks it in Approve.
-        void HostGame() => ConnectToServer(true);
+        // The mode the host came for: the lobby opens on it (see ApplyHostWishes).
+        void HostGame(GameMode wanted)
+        {
+            hostMode = wanted;
+            ConnectToServer(true);
+        }
         void JoinGame() => ConnectToServer(false);
 
         void ConnectToServer(bool host)
@@ -1846,6 +1851,8 @@ namespace Anathema.Net
             sliderThumb.normal.background = Tex(Gold);
             sliderThumb.hover.background = Tex(new Color(1f, 0.88f, 0.55f));
             sliderThumb.active.background = sliderThumb.hover.background;
+
+            BuildMenuStyles();
         }
 
         void Rect(Rect r, Color c)
@@ -1898,74 +1905,9 @@ namespace Anathema.Net
             GUI.matrix = Matrix4x4.identity;
         }
 
-        void DrawBackdrop(float w, float h)
-        {
-            Rect(new Rect(0, 0, w, h), new Color(0.06f, 0.03f, 0.03f, 1f));
-            // Ember glow along the bottom and a gold rule under the header.
-            for (int i = 0; i < 12; i++)
-                Rect(new Rect(0, h - 12 * (i + 1) * 4f, w, 48f), new Color(0.55f, 0.12f, 0.05f, 0.05f));
-        }
-
-        void DrawMainMenu(float w, float h)
-        {
-            DrawBackdrop(w, h);
-            if (siegeScreen != SiegeScreen.None)
-            {
-                DrawSiegeScreen(w, h);
-                return;
-            }
-
-            GUI.Label(new Rect(0, 60, w, 150), "ANATHEMA", title);
-            GUI.Label(new Rect(0, 200, w, 40), "AN  ARENA  BRAWLER  FOR  1 - 6  PLAYERS", subtitle);
-            Rect(new Rect(w * 0.5f - 260, 252, 520, 3), DarkGold);
-
-            // Solo comes first and needs nothing below it: no name, no server.
-            float bx = w * 0.5f - 230;
-            DrawSiegeMenu(bx, 276, 460);
-            DrawAccountBadge(w);
-            DrawPassivesMenuButton(w);
-
-            Rect(new Rect(w * 0.5f - 260, 422, 520, 3), DarkGold);
-            GUI.Label(new Rect(bx, 434, 460, 32), "PLAYER NAME  (ONLINE)", labelCentered);
-            playerName = GUI.TextField(new Rect(bx, 468, 460, 50), playerName, MaxNameLength, field);
-            if (string.IsNullOrEmpty(playerName))
-                GUI.Label(new Rect(bx, 468, 460, 50), "enter a name", new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.3f) } });
-            GUI.Label(new Rect(bx, 526, 460, 32), "SERVER ADDRESS", labelCentered);
-            joinAddress = GUI.TextField(new Rect(bx, 560, 460, 50), joinAddress, 64, field);
-            if (GUI.Button(new Rect(bx, 630, 460, 74), "HOST GAME", buttonBig)) HostGame();
-            if (GUI.Button(new Rect(bx, 716, 460, 74), "JOIN GAME", buttonBig)) JoinGame();
-
-            if (GUI.Button(new Rect(bx, 812, 460, 62), "QUIT", button))
-            {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
-            }
-
-            if (!string.IsNullOrEmpty(notice))
-            {
-                var warn = new GUIStyle(labelCentered);
-                warn.normal.textColor = new Color(1f, 0.55f, 0.4f);
-                GUI.Label(new Rect(w * 0.5f - 480, 890, 960, 90), notice, warn);
-            }
-
-            GUI.Label(new Rect(0, h - 70, w, 40),
-                "WASD move   ·   mouse aim   ·   LMB attack   ·   a round ends when a whole team is down", new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleCenter });
-        }
-
-        void DrawConnecting(float w, float h)
-        {
-            DrawBackdrop(w, h);
-            GUI.Label(new Rect(0, h * 0.40f, w, 80), "CONNECTING...", headline);
-            GUI.Label(new Rect(0, h * 0.40f + 90, w, 40), joinAddress, labelCentered);
-            if (GUI.Button(new Rect(w * 0.5f - 160, h * 0.40f + 170, 320, 64), "CANCEL", button)) LeaveToMenu("");
-        }
-
         void DrawLobby(float w, float h)
         {
-            DrawBackdrop(w, h);
+            DrawBackdrop(w, h, LobbyDim);
             if (!SiegeMode && siegeScreen != SiegeScreen.None) siegeScreen = SiegeScreen.None; // the leader chose another mode
             if (siegeScreen != SiegeScreen.None)
             {
