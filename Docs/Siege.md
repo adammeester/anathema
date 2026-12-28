@@ -57,10 +57,32 @@ gold, equipment and upgrades, and can still choose and vote. Only a curse change
 
 Every kill pays every player in full, whoever landed it. Larger parties face more enemies, so each kill pays less and
 heroes grow at the same pace alone and together. What a wave pays is in `SiegeRewards`; what a level costs and gives is in
-`SiegeLevels`. Each level adds maximum health, attack damage (LMB), ability damage and attack speed. Ability damage raises
-everything that isn't a basic hit, and healing and shields with it.
+`SiegeLevels`. Each level adds a little maximum health and attack damage (LMB), and points in three attributes. Ability damage
+raises everything that isn't a basic hit, and healing and shields with it.
 
-Experience is the bar under the abilities, with the level at its left end. Gold and all bonuses are in the lower left corner.
+Experience is the bar under the abilities, with the level at its left end. Gold, attributes and all bonuses are in the lower
+left corner. There is no highest level that a run can reach.
+
+### Attributes
+
+| Attribute | A point gives* | Primary attribute of | A bought rank gives* |
+| --- | --- | --- | --- |
+| Strength | 4 maximum health | Bullgryn, Khorne Berserker, Ork Nob | 4 points |
+| Agility | 1.5% attack speed | Mandrake, Skitarii Ranger, Sanguinary Guard | 2 points |
+| Intelligence | 1.5% ability damage and healing | Grey Knight, Hospitaller, Plague Surgeon, Psyker, Sorcerer | 4 points |
+
+A level gives 2 points* of the champion's primary attribute and 1* of each other. An attribute does the same for every
+champion: the primary one only grows faster, and raises no damage by itself. All three count from 0 at level 1, where a hero is
+exactly the arena's champion. An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
+
+Once every ability is at its highest rank, ability points buy ranks of any attribute instead, in any order and without a last
+one, so there is always something left to spend points on. Until then attributes only grow with levels. The abilities take 27
+points, the Bullgryn's 22, so the first attribute rank comes at hero level 28 (his at 23): around wave 31* (his 25), in endless
+waves. Click the plus beside it, or press Ctrl and 1, 2 or 3. A bought rank of Strength raises maximum health without healing,
+unlike a new level, so saved points are no heal in a fight.
+
+Attack speed from everything together stops at +125% (`MaxAttackSpeed`), and no more Agility is sold there. The numbers are in
+`SiegeAttributes`; a champion's primary attribute is `"primary"` in `Resources/SiegeRanks/<Character>.json`.
 
 A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
@@ -128,6 +150,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds and what they change |
+| `Siege/SiegeAttributes.cs` | Strength, Agility and Intelligence: growth, worth, and the ranks ability points buy |
 | `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
@@ -147,7 +170,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   offline path: the server's side of the code is the same alone and together.
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
-- **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
+- **The server owns a hero's growth.** It sends experience, gold, item ids, ability and attribute ranks; every machine works out the
   bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
   healed, never replaced, when they return. A retry removes and adds them.
@@ -174,7 +197,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   never land needs its own check: a marksman walks on until no scenery is in its line of fire. `SiegeMapTests` covers both.
 - **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
   bits are saved: add new ones at the end and never renumber them.
-- **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
+- **The HUD's lower corners are taken:** levels on the left from y 604, equipment on the right from y 540 (of 1080).
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 

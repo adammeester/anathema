@@ -220,8 +220,8 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
-        // A player's experience, gold, equipment, ability and attribute ranks: to everyone, since every copy works out its own bonuses
-        // from them.
+        // A player's experience, gold, equipment, ability and attribute ranks: to everyone, since every copy works out its own
+        // bonuses from them.
         public void SiegeSendHero(ulong client, int xp, int gold, int[] items, int ranks, int attributes)
         {
             if (!SiegeListeners) return;

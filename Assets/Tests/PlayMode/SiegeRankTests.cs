@@ -507,14 +507,15 @@ namespace Anathema.Tests
             Assert.AreEqual(0, hero.RankOf(E));
             Assert.AreEqual(own * 1.15f, Read(Me.GetComponent<Smite>(), "damage"), 0.01f);
 
-            // Attributes too.
-            int strength = SiegeAttributes.SlotOf((int)SiegeAttribute.Strength);
+            // Attributes too, once the abilities have all their ranks.
+            int strength = SiegeAttributes.SlotOf((int)SiegeAttribute.Strength), agility = SiegeAttributes.SlotOf((int)SiegeAttribute.Agility);
+            SetLevel(hero, 29);
             hero.AskLearn(strength);
             Assert.AreEqual(0, hero.RankOf(strength));
-            SetLevel(hero, 10);
+            hero.GrantRanks();
             hero.AskLearn(strength);
             Assert.AreEqual(1, hero.RankOf(strength));
-            Assert.AreEqual(6, hero.Points);
+            Assert.AreEqual(1, hero.Points);
             float max = Me.GetComponent<Health>().Max;
 
             Health health = Me.GetComponent<Health>();
@@ -524,18 +525,18 @@ namespace Anathema.Tests
             for (float end = Time.realtimeSinceStartup + 20f; health.IsDead && Time.realtimeSinceStartup < end;) yield return null;
             Time.timeScale = 1f;
             Assert.IsFalse(health.IsDead);
-            Assert.AreEqual(2, hero.RankOf(RMB));
-            Assert.AreEqual(1, hero.RankOf(Q));
+            Assert.AreEqual(5, hero.RankOf(RMB));
+            Assert.AreEqual(5, hero.RankOf(Q));
             Assert.AreEqual(1, hero.RankOf(strength));
             Assert.AreEqual(max, health.Max, 0.01f);
             Assert.AreEqual(max, health.Current, 0.01f, "back at full health, the bought part included");
             Assert.IsFalse(Me.GetComponent<HalberdSweep>().RunLocked);
 
+            Assert.IsTrue(hero.CanLearn(agility));
             typeof(SiegeGame).GetMethod("Finish", Any).Invoke(SiegeGame.Current, new object[] { false });
             Assert.AreEqual("Over", Phase);
             Assert.Greater(hero.Points, 0);
-            Assert.IsFalse(hero.CanLearn(E), "points are no use once the run is over");
-            Assert.IsFalse(hero.CanLearn(SiegeAttributes.SlotOf((int)SiegeAttribute.Agility)));
+            Assert.IsFalse(hero.CanLearn(agility), "points are no use once the run is over");
             Call("ChooseRematch");
             yield return UntilPlaying();
             hero = Me.GetComponent<SiegeHero>();

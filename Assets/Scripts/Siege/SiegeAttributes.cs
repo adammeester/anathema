@@ -6,9 +6,9 @@ namespace Anathema.Siege
     public enum SiegeAttribute { None = -1, Strength, Agility, Intelligence }
 
     // Strength, Agility and Intelligence during a run. Each does one thing, for every champion: maximum health, attack speed,
-    // or ability damage and healing. All three grow with every level, the primary one twice as fast, and from hero level 10
-    // an ability point can buy more of any of them instead of an ability rank. They count from 0 at level 1, where a hero
-    // is exactly the arena's champion.
+    // or ability damage and healing. All three grow with every level, the primary one twice as fast, and once every ability
+    // is at its highest rank, ability points buy more of any of them. They count from 0 at level 1, where a hero is exactly
+    // the arena's champion.
     public static class SiegeAttributes
     {
         public const int Count = 3;
@@ -16,7 +16,6 @@ namespace Anathema.Siege
         public static readonly string[] Raises = { "maximum health", "attack speed", "ability damage and healing" };
 
         public const int PrimaryPerLevel = 2, OtherPerLevel = 1;
-        public const int FirstRankLevel = 10, LevelsPerRank = 2; // each attribute opens one more rank every two levels, for ever
 
         static readonly SiegeStats[] perPoint =
         {
@@ -33,7 +32,8 @@ namespace Anathema.Siege
 
         public static SiegeStats Worth(int attribute, int points) => perPoint[attribute] * points;
 
-        // --- Ranks: bought with ability points, on the slots after the abilities' (SiegeRanks) ----------------------------------
+        // --- Ranks: bought with ability points, on the slots after the abilities' (SiegeRanks). They need no hero level, only
+        // every ability at its highest rank (SiegeHero.AbilitiesMaxed).
 
         public const int MaxRank = 255; // only what the network's number holds: no run comes near it
 
@@ -42,7 +42,6 @@ namespace Anathema.Siege
         public static bool IsSlot(int slot) => slot >= SiegeRanks.Count && slot < SiegeRanks.Count + Count;
 
         public static int RankPoints(int attribute) => rankPoints[attribute];
-        public static int LevelFor(int rank) => FirstRankLevel + (rank - 1) * LevelsPerRank;
 
         const int Bits = 8;
 

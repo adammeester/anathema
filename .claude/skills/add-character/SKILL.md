@@ -52,6 +52,7 @@ Most of these fail quietly when missed.
 | `Assets/Editor/NetSceneBuilder.cs` | Prefab path constant, the `missing` check, `BuildPlayerPrefab` call in `BuildAll` | No online prefab |
 | `Assets/Scripts/Player/CharacterStats.cs` | `Identify`: an ability class only this character has | No JSON stats, icons or tooltips |
 | `Assets/Resources/Stats/<Key>.json` | Health, move speed, max energy, and every ability's tuning fields | Warning; built-in values used |
+| `Assets/Resources/SiegeRanks/<Key>.json` | `"primary"` attribute (strength, agility or intelligence) and what a rank improves on each ability; `"ultimate"` if it isn't on F. See `Docs/Siege.md` | In Siege, ranks improve nothing and no attribute grows faster |
 | `Assets/Scripts/Net/NetGame.cs` | `CharacterNames` **and** `CharacterPrefabs` | Can't be picked, or the wrong champion spawns |
 | `Assets/Scripts/Net/CharacterSelectView.cs` | `Roster` entry: name, epithet, role, accent, blurb, passive, abilities, EX entries | Not in champion select |
 | `Assets/Scripts/Player/HudArt.cs` | `EmblemFor`, plus a painted emblem for a new faction | Shows the Imperium purity seal |

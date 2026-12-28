@@ -97,50 +97,72 @@ namespace Anathema.Tests
         static int Slot(int attribute) => SiegeAttributes.SlotOf(attribute);
         static bool Learn(SiegeHero hero, int attribute, int rank) => hero.ServerLearn(SiegeRanks.Request(Slot(attribute), rank));
 
-        [Test]
-        public void ARank_OpensEveryTwoLevelsFromTen_AndCostsAPoint()
+        // A hero of this level whose abilities have all their ranks, which is when attributes are for sale.
+        SiegeHero Maxed(string champion, int level)
         {
-            foreach (int attribute in new[] { Strength, Agility, Intelligence })
-            {
-                SiegeHero hero = Hero("Psyker");
-                for (int rank = 1; rank <= 5; rank++)
+            SiegeHero hero = Hero(champion);
+            SetLevel(hero, level);
+            hero.GrantRanks();
+            return hero;
+        }
+
+        [Test]
+        public void Attributes_OpenOnlyOnceEveryAbilityIsAtItsHighestRank([ValueSource(nameof(Champions))] string champion)
+        {
+            SiegeHero hero = Hero(champion);
+            SetLevel(hero, 40); // far more points than the abilities can take
+            int spent = 0;
+            for (int slot = 0; slot < SiegeRanks.Count; slot++)
+                while (hero.HasSlot(slot) && hero.RankOf(slot) < hero.MaxRankOf(slot))
                 {
-                    int level = 8 + 2 * rank;
-                    SetLevel(hero, level - 1);
-                    Assert.AreEqual(level, hero.NextRankLevel(Slot(attribute)));
-                    Assert.IsFalse(hero.CanLearn(Slot(attribute)));
-                    Assert.IsFalse(Learn(hero, attribute, rank), $"rank {rank} at level {level - 1}");
-                    SetLevel(hero, level);
-                    int points = hero.Points;
-                    Assert.IsTrue(Learn(hero, attribute, rank), $"rank {rank} at level {level}");
-                    Assert.AreEqual(points - 1, hero.Points);
-                    Assert.AreEqual(rank, hero.RankOf(Slot(attribute)));
+                    foreach (int attribute in new[] { Strength, Agility, Intelligence })
+                    {
+                        Assert.IsFalse(hero.CanLearn(Slot(attribute)), $"open after {spent} points");
+                        Assert.IsFalse(Learn(hero, attribute, 1), $"sold after {spent} points");
+                    }
+                    Assert.IsTrue(hero.ServerLearn(SiegeRanks.Request(slot, hero.RankOf(slot) + 1)));
+                    spent++;
                 }
+            Assert.AreEqual(champion == "Bullgryn" ? 22 : 27, spent, "his F takes no ranks");
+            foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(hero.CanLearn(Slot(attribute)));
+        }
+
+        [Test]
+        public void ARank_CostsAPoint_AndNeedsNoHeroLevel()
+        {
+            SiegeHero hero = Maxed("Psyker", 27);
+            Assert.AreEqual(0, hero.Points, "the abilities have taken them all");
+            Assert.IsFalse(Learn(hero, Intelligence, 1));
+            SetLevel(hero, 32);
+            for (int rank = 1; rank <= 5; rank++) // all on the same one
+            {
+                Assert.AreEqual(6 - rank, hero.Points);
+                Assert.IsTrue(Learn(hero, Intelligence, rank), $"rank {rank}");
+                Assert.AreEqual(rank, hero.RankOf(Slot(Intelligence)));
             }
+            Assert.IsFalse(hero.CanLearn(Slot(Intelligence)));
         }
 
         [Test]
         public void ARank_AddsItsPointsAndNothingElse()
         {
-            SiegeHero hero = Hero("Psyker");
-            SetLevel(hero, 12);
+            SiegeHero hero = Maxed("Psyker", 31);
             SiegeStats before = hero.Stats;
-            Assert.AreEqual(11, hero.PointsOf(Strength));
-            Assert.AreEqual(22, hero.PointsOf(Intelligence));
+            Assert.AreEqual(30, hero.PointsOf(Strength));
+            Assert.AreEqual(60, hero.PointsOf(Intelligence));
             foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(Learn(hero, attribute, 1));
             Assert.IsTrue(Learn(hero, Strength, 2));
             AreEqual(before + new SiegeStats { Health = 32f, AttackSpeed = 0.03f, AbilityDamage = 0.06f }, hero.Stats, "after four ranks");
             AreEqual(hero.Stats, hero.Grown, "there is no equipment");
-            Assert.AreEqual(19, hero.PointsOf(Strength));
-            Assert.AreEqual(13, hero.PointsOf(Agility));
-            Assert.AreEqual(26, hero.PointsOf(Intelligence));
+            Assert.AreEqual(38, hero.PointsOf(Strength));
+            Assert.AreEqual(32, hero.PointsOf(Agility));
+            Assert.AreEqual(64, hero.PointsOf(Intelligence));
         }
 
         [Test]
         public void ARequest_ThatIsLateRepeatedOrWrong_DoesNothing()
         {
-            SiegeHero hero = Hero("OrkNob");
-            SetLevel(hero, 14);
+            SiegeHero hero = Maxed("OrkNob", 29);
             Assert.IsTrue(Learn(hero, Agility, 1));
             Assert.IsFalse(Learn(hero, Agility, 1), "the same request twice");
             Assert.IsFalse(Learn(hero, Agility, 3), "a rank skipped");
@@ -149,18 +171,16 @@ namespace Anathema.Tests
             Assert.AreEqual(1, hero.RankOf(Slot(Agility)));
 
             // Without a point left, not even an open rank.
-            foreach (int slot in new[] { 0, 1, 2, 3 })
-                for (int rank = 1; rank <= 5 && hero.Points > 0; rank++) hero.ServerLearn(SiegeRanks.Request(slot, rank));
+            Assert.IsTrue(Learn(hero, Agility, 2));
             Assert.AreEqual(0, hero.Points);
-            Assert.AreEqual(10, hero.NextRankLevel(Slot(Strength)));
             Assert.IsFalse(Learn(hero, Strength, 1), "bought without a point");
         }
 
         [Test]
         public void AttackSpeed_StopsAtItsLimit_AndNoMoreAgilityIsSold()
         {
-            SiegeHero hero = Hero("Mandrake");
-            for (int level = 40; hero.Stats.AttackSpeed < SiegeHero.MaxAttackSpeed; level++)
+            SiegeHero hero = Maxed("Mandrake", 38);
+            for (int level = 38; hero.Stats.AttackSpeed < SiegeHero.MaxAttackSpeed; level++)
             {
                 SetLevel(hero, level);
                 if (hero.Stats.AttackSpeed >= SiegeHero.MaxAttackSpeed) break;
@@ -178,9 +198,8 @@ namespace Anathema.Tests
         [Test]
         public void BoughtStrength_RaisesMaximumHealthWithoutHealing()
         {
-            SiegeHero hero = Hero("KhorneBerserker");
+            SiegeHero hero = Maxed("KhorneBerserker", 29);
             Health health = hero.GetComponent<Health>();
-            SetLevel(hero, 12);
             health.TakeDamage(80f, null);
             float max = health.Max, current = health.Current;
             Assert.IsTrue(Learn(hero, Strength, 1));
@@ -189,7 +208,7 @@ namespace Anathema.Tests
             Assert.AreEqual(current, health.Current, 0.01f);
 
             // A level still grants what it adds: 5, and 8 for two points of Strength.
-            SetLevel(hero, 13);
+            SetLevel(hero, 30);
             Assert.AreEqual(max + 45f, health.Max, 0.01f);
             Assert.AreEqual(current + 13f, health.Current, 0.01f);
         }
@@ -197,8 +216,7 @@ namespace Anathema.Tests
         [Test]
         public void AnotherMachinesCopy_EndsUpWithTheSameValues([ValueSource(nameof(Champions))] string champion)
         {
-            SiegeHero server = Hero(champion), copy = Hero(champion);
-            SetLevel(server, 16);
+            SiegeHero server = Maxed(champion, 34), copy = Hero(champion);
             foreach (int attribute in new[] { Strength, Agility, Intelligence, Strength, Strength, Agility })
                 Assert.IsTrue(Learn(server, attribute, server.RankOf(Slot(attribute)) + 1));
             for (int i = 0; i < 2; i++) // it is repeated every few seconds
@@ -225,11 +243,12 @@ namespace Anathema.Tests
         public void TheNextRank_IsDescribedByItsNumbers()
         {
             SiegeHero hero = Hero("Psyker");
-            Assert.AreEqual("Rank 1: +4 Strength (+16 maximum health). Requires hero level 10.", hero.DescribeNext(Slot(Strength)));
-            SetLevel(hero, 10);
+            Assert.AreEqual("Rank 1: +4 Strength (+16 maximum health). Requires every ability at its highest rank.", hero.DescribeNext(Slot(Strength)));
+            SetLevel(hero, 29);
+            hero.GrantRanks();
             Assert.AreEqual("Rank 1: +2 Agility (+3% attack speed).", hero.DescribeNext(Slot(Agility)));
             Assert.IsTrue(Learn(hero, Intelligence, 1));
-            Assert.AreEqual("Rank 2: +4 Intelligence (+6% ability damage and healing). Requires hero level 12.", hero.DescribeNext(Slot(Intelligence)));
+            Assert.AreEqual("Rank 2: +4 Intelligence (+6% ability damage and healing).", hero.DescribeNext(Slot(Intelligence)));
         }
     }
 }

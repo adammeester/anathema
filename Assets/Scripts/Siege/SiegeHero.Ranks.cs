@@ -52,9 +52,19 @@ namespace Anathema.Siege
         // How long ago the last rank came, for the flash on its icon.
         public float SinceLearned(int slot) => learnedAt[slot] > 0f ? Time.time - learnedAt[slot] : float.PositiveInfinity;
 
-        // The hero level the next rank needs, 0 when there is none left.
-        public int NextRankLevel(int slot) => ranks[slot] >= MaxRankOf(slot) ? 0
-            : SiegeAttributes.IsSlot(slot) ? SiegeAttributes.LevelFor(ranks[slot] + 1) : SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1);
+        // The hero level the next rank needs, 0 when there is none left or it needs none, as an attribute's.
+        public int NextRankLevel(int slot) => ranks[slot] >= MaxRankOf(slot) || SiegeAttributes.IsSlot(slot) ? 0
+            : SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1);
+
+        // Attributes are what points are for once no ability can take one: until then they only grow with levels.
+        public bool AbilitiesMaxed
+        {
+            get
+            {
+                for (int i = 0; i < SiegeRanks.Count; i++) if (present[i] && ranks[i] < MaxRankOf(i)) return false;
+                return true;
+            }
+        }
 
         // An attribute's points: those bought with ranks, and all of them.
         int BoughtPoints(int attribute) => ranks[SiegeAttributes.SlotOf(attribute)] * SiegeAttributes.RankPoints(attribute);
@@ -83,7 +93,8 @@ namespace Anathema.Siege
             }
         }
 
-        public bool CanLearn(int slot) => present[slot] && Points > 0 && ranks[slot] < MaxRankOf(slot) && Level >= NextRankLevel(slot) && !Wasted(slot)
+        public bool CanLearn(int slot) => present[slot] && Points > 0 && ranks[slot] < MaxRankOf(slot) && Level >= NextRankLevel(slot)
+            && (!SiegeAttributes.IsSlot(slot) || (AbilitiesMaxed && !Wasted(slot)))
             && (SiegeGame.Current == null || !SiegeGame.Current.Finished);
 
         // --- Spending ---------------------------------------------------------------------------------------------------------
@@ -107,7 +118,8 @@ namespace Anathema.Siege
             return true;
         }
 
-        // Server: every ability (no attribute) at `rank` (or its highest, if lower), whatever the level and points. For tests and probes.
+        // Server: every ability (no attribute) at `rank`, or its highest if lower, whatever the level and points. For tests and
+        // probes.
         public void GrantRanks(int rank = SiegeRanks.MaxRank)
         {
             for (int i = 0; i < SiegeRanks.Count; i++)
@@ -127,8 +139,9 @@ namespace Anathema.Siege
 
         // --- Keys and clicks (the owner's machine) ----------------------------------------------------------------------------
 
-        // Ctrl and an ability's key spend a point on it (1, 2 and 3 are the attributes), and so does a click on its plus. Neither may also use
-        // the ability, now or while the key stays down, so whatever is pressed here belongs to this until it is let go of.
+        // Ctrl and an ability's key spend a point on it (1, 2 and 3 are the attributes), and so does a click on its plus.
+        // Neither may also use the ability, now or while the key stays down, so whatever is pressed here belongs to this until
+        // it is let go of.
         void ReadLearnKeys()
         {
             for (int i = 0; i < Slots; i++)
@@ -249,10 +262,10 @@ namespace Anathema.Siege
             int next = ranks[slot] + 1;
             if (SiegeAttributes.IsSlot(slot))
             {
-                if (Wasted(slot)) return $"Attack speed is at its limit of +{Mathf.RoundToInt(MaxAttackSpeed * 100f)}%.";
+                if (AbilitiesMaxed && Wasted(slot)) return $"Attack speed is at its limit of +{Mathf.RoundToInt(MaxAttackSpeed * 100f)}%.";
                 int attribute = SiegeAttributes.OfSlot(slot), points = SiegeAttributes.RankPoints(attribute);
                 string gain = $"Rank {next}: +{points} {SiegeAttributes.Names[attribute]} ({SiegeStatKind.Describe(SiegeAttributes.Worth(attribute, points))}).";
-                return Level < NextRankLevel(slot) ? $"{gain} Requires hero level {NextRankLevel(slot)}." : gain;
+                return AbilitiesMaxed ? gain : $"{gain} Requires every ability at its highest rank.";
             }
             if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";
             var text = new StringBuilder($"Rank {next}: ");

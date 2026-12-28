@@ -530,7 +530,7 @@ namespace Anathema.Net
                 : e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad9 ? e.keyCode - KeyCode.Keypad1 : -1;
             if (index < 0 || index >= count || e.keyCode == siegeKeyHeld) return -1;
             siegeKeyHeld = e.keyCode;
-            if (!CardsLive || e.control) return -1; // with Ctrl it is a point spent on an attribute (SiegeHero)
+            if (!CardsLive || e.control || e.alt) return -1; // with a modifier it isn't for a card: Ctrl + 1 spends a point (SiegeHero)
             e.Use();
             return index;
         }

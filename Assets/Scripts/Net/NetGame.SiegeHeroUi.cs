@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Siege: this player's gold, attributes and bonuses, on the left edge; what was just earned floats up beside the gold, and a new
-    // level says in the middle of the screen what it gave. Level and experience are PlayerHud's, under the ability bar.
+    // Siege: this player's gold, attributes and bonuses, on the left edge; what was just earned floats up beside the gold, and
+    // a new level says in the middle of the screen what it gave. Level and experience are PlayerHud's, under the ability bar.
     public partial class NetGame
     {
         static readonly Rect SiegeHeroPanel = new Rect(26f, 604f, 250f, 226f); // clear of the labels on the pointers beside it
@@ -110,7 +110,8 @@ namespace Anathema.Net
             return new Rect(SiegeHeroPanel.x + 10f + attribute * width, SiegeHeroPanel.y + 42f, width, 52f);
         }
 
-        static Rect AttributePlus(Rect cell) => new Rect(cell.xMax - 37f, cell.y + 21f, 27f, 27f); // nearer to its own number than to the next one
+        // Nearer to its own number than to the next one.
+        static Rect AttributePlus(Rect cell) => new Rect(cell.xMax - 37f, cell.y + 21f, 27f, 27f);
 
         // The attribute whose plus is at this point (1080p units), if the panel is on screen.
         public static bool SiegeAttributeAt(Vector2 point, out int attribute)
