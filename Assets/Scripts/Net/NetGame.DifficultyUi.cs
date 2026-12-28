@@ -91,13 +91,27 @@ namespace Anathema.Net
                 y += solo ? 42f : 30f;
             }
 
-            float line = leads && !solo ? 17f : 24f;
-            string pay = siegeTier > 0 ? $"   ·   pays the account {Percent(SiegeDifficulty.AccountScale(siegeTier) - 1f)}% more" : "";
-            string who = leads ? "" : "  (set by host)";
-            SiegeFitted(new Rect(left, y, right - left, line), $"{SiegeDifficulty.Name(siegeTier).ToUpperInvariant()}{who}{pay}   ·   {TierRecord(siegeTier)}", leads && !solo ? 16 : 20, 12, Gold, TextAnchor.MiddleRight);
-            y += line;
-            string rules = siegeTier == 0 ? SiegeDifficulty.Rule(0) : TierRuleNames(siegeTier);
-            SiegeParagraph(new Rect(left, y, right - left, area.yMax - y), rules, leads && !solo ? 15 : 18, 11, SiegeText, TextAnchor.UpperRight);
+            string pay = siegeTier > 0 ? $"pays the account {Percent(SiegeDifficulty.AccountScale(siegeTier) - 1f)}% more   ·   " : "";
+            string record = TierRecord(siegeTier);
+            if (leads && !solo)
+            {
+                // One line each, and no room for the name: the chip above has it.
+                SiegeFitted(new Rect(left, y, right - left, 18f), pay + record, 16, 13, Gold, TextAnchor.MiddleRight);
+                string rules = siegeTier == 0 ? SiegeDifficulty.Rule(0) : TierRuleNames(1, siegeTier, "  ·  ");
+                // Too long for a narrow screen: the pop-up lists them all.
+                if (siegeTier > 2 && SiegeWidth(rules, 14) > right - left) rules = $"The rules of tiers 1 to {siegeTier - 1}, and: {SiegeDifficulty.RuleName(siegeTier)}";
+                SiegeFitted(new Rect(left, y + 18f, right - left, area.yMax - y - 18f), rules, 15, 13, SiegeText, TextAnchor.MiddleRight);
+            }
+            else
+            {
+                string who = leads ? "" : "  (set by host)";
+                SiegeFitted(new Rect(left, y, right - left, 24f), $"{SiegeDifficulty.Name(siegeTier).ToUpperInvariant()}{who}   ·   {pay}{record}", 20, 14, Gold, TextAnchor.MiddleRight);
+                // In two rows where one is too narrow, and never broken within a name.
+                const int size = 17;
+                string rules = siegeTier == 0 ? SiegeDifficulty.Rule(0) : TierRuleNames(1, siegeTier, "   ·   ");
+                if (siegeTier > 3 && SiegeWidth(rules, size) > right - left) rules = TierRuleNames(1, 3, "   ·   ") + "\n" + TierRuleNames(4, siegeTier, "   ·   ");
+                SiegeLabel(new Rect(left, y + 26f, right - left, area.yMax - y - 26f), rules, size, SiegeText, TextAnchor.UpperRight, false, true);
+            }
 
             if (described >= 0) DrawTierRules(described, right, area.y - 8f, false);
         }
@@ -131,10 +145,10 @@ namespace Anathema.Net
             return false;
         }
 
-        static string TierRuleNames(int tier)
+        static string TierRuleNames(int from, int to, string between)
         {
-            string names = SiegeDifficulty.RuleName(1);
-            for (int i = 2; i <= tier; i++) names += "   ·   " + SiegeDifficulty.RuleName(i);
+            string names = SiegeDifficulty.RuleName(from);
+            for (int i = from + 1; i <= to; i++) names += between + SiegeDifficulty.RuleName(i);
             return names;
         }
 
@@ -225,12 +239,20 @@ namespace Anathema.Net
         // The result screen's line of numbers.
         void DrawSiegeOverStats(Rect r, SiegeGame game, SiegeRunResult result)
         {
-            const string gap = "      ·      ";
-            string text = result.Tier > 0 ? SiegeDifficulty.Name(result.Tier).ToUpperInvariant() + gap : "";
-            text += game.Endless ? $"WON AT WAVE {SiegeTuning.WaveCount}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
-                : $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}";
-            text += $"{gap}BOSSES DEFEATED  {SiegeDifficulty.BossesBy(result.Tier, result.WavesCleared)}{gap}{(SiegeDifficulty.StartingCurses(result.Tier) > 0 ? "CURSES TAKEN" : "CURSES")}  {result.Curses}{gap}YOUR DEATHS  {result.Deaths}";
-            SiegeFitted(r, text, 24, 15, Gold, TextAnchor.MiddleCenter);
+            string text = Text("      ·      ");
+            // Closer together before smaller.
+            SiegeFitted(r, SiegeWidth(text, 22) <= r.width ? text : Text("   ·   "), 24, 15, Gold, TextAnchor.MiddleCenter);
+
+            string Text(string gap)
+            {
+                string line = result.Tier > 0 ? SiegeDifficulty.Name(result.Tier).ToUpperInvariant() + gap : "";
+                line += game.Endless ? $"WON AT WAVE {SiegeTuning.WaveCount}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
+                    : $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}";
+                // Worded for what the account counts: a second boss and the starting curse are part of the tier.
+                string bosses = SiegeDifficulty.HasSecondBoss(result.Tier, SiegeTuning.BossEvery * 2) ? "BOSS WAVES" : "BOSSES DEFEATED";
+                string curses = SiegeDifficulty.StartingCurses(result.Tier) > 0 ? "CURSES TAKEN" : "CURSES";
+                return line + $"{gap}{bosses}  {result.BossesKilled}{gap}{curses}  {result.Curses}{gap}YOUR DEATHS  {result.Deaths}";
+            }
         }
 
         // --- After the last wave ------------------------------------------------------------------------------------------------
@@ -246,7 +268,7 @@ namespace Anathema.Net
 
             int chosen = CardKey(2);
             Card(SiegeGame.GoOn, "GO ON", Ember, "WHAT COMES",
-                $"Waves without an end, with a boss every {SiegeTuning.BossEvery}. In each, enemies have {Percent(SiegeTuning.EndlessPerWave)}% more health and deal {Percent(SiegeTuning.EndlessPerWave)}% more damage than in the one before, and it adds up.",
+                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and {Percent(SiegeTuning.EndlessPerWave)}% damage with each wave, on top of the wave before.",
                 "WHAT YOU GAIN", $"{SiegeTuning.BoonPicks} upgrades now and after every boss. Every further wave adds to what the run pays your account.");
             Card(SiegeGame.EndRun, "END THE RUN", SiegeGreen, "WHAT COMES", "The run ends here and pays your account.",
                 "EITHER WAY", $"The victory is recorded. If you go on, the run lasts until the shrine falls, and that doesn't take the victory back.");

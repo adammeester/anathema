@@ -38,10 +38,6 @@ namespace Anathema.Siege
         public static bool HasSecondBoss(int tier, int wave) => tier >= SecondBoss && SiegeTuning.IsBossWave(wave) && wave > SiegeTuning.BossEvery;
         public static SiegeEnemyKind SecondBossOf(int wave) => SiegeTuning.BossOf(wave - SiegeTuning.BossEvery);
 
-        // How many bosses have fallen once this many waves are cleared, those that came back included.
-        public static int BossesBy(int tier, int waves) =>
-            SiegeTuning.BossesBy(waves) + (tier >= SecondBoss ? Mathf.Max(0, SiegeTuning.BossesBy(waves) - 1) : 0);
-
         // Changes the enemies of a wave as planned (SiegeTuning.Plan).
         public static void Apply(int tier, int wave, List<SiegeSpawn> plan)
         {
