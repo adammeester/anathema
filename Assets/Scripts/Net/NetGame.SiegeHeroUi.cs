@@ -1,13 +1,14 @@
+using Anathema.Player;
 using Anathema.Siege;
 using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Siege: this player's gold and bonuses, on the left edge; what was just earned floats up beside the gold, and a new
+    // Siege: this player's gold, attributes and bonuses, on the left edge; what was just earned floats up beside the gold, and a new
     // level says in the middle of the screen what it gave. Level and experience are PlayerHud's, under the ability bar.
     public partial class NetGame
     {
-        static readonly Rect SiegeHeroPanel = new Rect(26f, 664f, 250f, 166f); // clear of the labels on the pointers beside it
+        static readonly Rect SiegeHeroPanel = new Rect(26f, 604f, 250f, 226f); // clear of the labels on the pointers beside it
 
         const float GainGather = 0.5f; // gains this close together are shown as one, so a crowd's fall is a single number
         const float GainTime = 1.6f, LevelUpTime = 3.5f;
@@ -64,8 +65,17 @@ namespace Anathema.Net
             SiegeLabel(new Rect(x, r.y + 4f, across, 32f), gold, 26, Gold, TextAnchor.MiddleRight);
             Rect(new Rect(x, r.y + 37f, across, 1f), DarkGold);
 
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                Rect cell = AttributeCell(i);
+                DrawAttribute(cell, hero, i);
+                if (i > 0) Rect(new Rect(cell.x - 2f, cell.y + 5f, 1f, cell.height - 8f), DarkGold);
+            }
+            siegeAttributesFrame = Time.frameCount;
+            Rect(new Rect(x, r.y + 97f, across, 1f), DarkGold);
+
             SiegeStats s = hero.Stats;
-            float y = r.y + 41f;
+            float y = r.y + 101f;
             Bonus("LMB damage", s.AttackDamage, "+");
             Bonus("Ability damage", s.AbilityDamage, "+");
             Bonus("Attack speed", Mathf.Min(SiegeHero.MaxAttackSpeed, s.AttackSpeed), "+");
@@ -75,6 +85,7 @@ namespace Anathema.Net
 
             DrawSiegeGain(r);
             DrawSiegeLevelUp(w);
+            DrawAttributeTip(r, hero);
 
             // A row without a bonus stays, dimmed, so every number keeps its place.
             void Bonus(string stat, float share, string sign)
@@ -85,6 +96,67 @@ namespace Anathema.Net
                 SiegeLabel(row, none ? "0%" : $"{sign}{Percent(share)}%", 16, none ? new Color(0.5f, 0.48f, 0.45f) : SiegeText, TextAnchor.MiddleRight);
                 y += 20f;
             }
+        }
+
+        // --- Attributes ---------------------------------------------------------------------------------------------------
+
+        static readonly Color AttributeValue = new Color(1f, 0.86f, 0.5f); // the primary one's
+        static int siegeAttributesFrame = -1; // when the panel was last drawn: cards can take its place
+
+        // Side by side under the gold, in 1080p units like everything here.
+        static Rect AttributeCell(int attribute)
+        {
+            float width = (SiegeHeroPanel.width - 20f) / SiegeAttributes.Count;
+            return new Rect(SiegeHeroPanel.x + 10f + attribute * width, SiegeHeroPanel.y + 42f, width, 52f);
+        }
+
+        static Rect AttributePlus(Rect cell) => new Rect(cell.xMax - 37f, cell.y + 21f, 27f, 27f); // nearer to its own number than to the next one
+
+        // The attribute whose plus is at this point (1080p units), if the panel is on screen.
+        public static bool SiegeAttributeAt(Vector2 point, out int attribute)
+        {
+            for (attribute = 0; attribute < SiegeAttributes.Count; attribute++)
+                if (AttributePlus(AttributeCell(attribute)).Contains(point)) return siegeAttributesFrame >= Time.frameCount - 1;
+            return false;
+        }
+
+        // Its short name over its points, the primary one in gold, and a plus while an ability point can go into it.
+        void DrawAttribute(Rect cell, SiegeHero hero, int attribute)
+        {
+            bool primary = (int)hero.Primary == attribute;
+            SiegeLabel(new Rect(cell.x + 4f, cell.y + 2f, cell.width - 8f, 18f), SiegeAttributes.Short[attribute], 14, primary ? Gold : SiegeMuted, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(cell.x + 4f, cell.y + 19f, cell.width - 38f, 30f), hero.PointsOf(attribute).ToString(), 24, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
+            Rect plus = AttributePlus(cell);
+            if (Event.current.type == EventType.Repaint && hero.CanLearn(SiegeAttributes.SlotOf(attribute)) && hero.TryGetComponent(out PlayerHud hud))
+                hud.DrawPlus(plus, plus.Contains(Event.current.mousePosition));
+        }
+
+        // What the attribute under the pointer gives, now and with its next rank. Beside the panel.
+        void DrawAttributeTip(Rect panel, SiegeHero hero)
+        {
+            if (!Cursor.visible || menuOpen) return;
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                if (!AttributeCell(i).Contains(Event.current.mousePosition)) continue;
+                int slot = SiegeAttributes.SlotOf(i);
+                bool primary = (int)hero.Primary == i;
+                var tip = new Rect(panel.xMax + 14f, panel.y, 400f, hero.CanLearn(slot) ? 158f : 134f);
+                Frame(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f), primary ? Gold : DarkGold, 2f);
+                float x = tip.x + 14f, across = tip.width - 28f;
+                SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"{SiegeAttributes.Names[i]} {hero.PointsOf(i)}", 23, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
+                if (hero.RankOf(slot) > 0) SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"RANK {hero.RankOf(slot)}", 15, SiegeMuted, TextAnchor.MiddleRight);
+                SiegeLabel(new Rect(x, tip.y + 38f, across, 24f), AttributeWorth(hero, i), 17, SiegeText, TextAnchor.MiddleLeft, false);
+                SiegeLabel(new Rect(x, tip.y + 62f, across, 22f), $"{(primary ? "Primary attribute: " : "")}+{SiegeAttributes.PerLevel(i, hero.Primary)} per level", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+                SiegeParagraph(new Rect(x, tip.y + 88f, across, 40f), hero.DescribeNext(slot), 16, 12, Gold);
+                if (hero.CanLearn(slot)) SiegeLabel(new Rect(x, tip.yMax - 30f, across, 22f), $"Ctrl + {i + 1} spends an ability point on it.", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+                return;
+            }
+        }
+
+        static string AttributeWorth(SiegeHero hero, int attribute)
+        {
+            string worth = SiegeStatKind.Describe(SiegeAttributes.Worth(attribute, hero.PointsOf(attribute)));
+            return worth.Length > 0 ? worth : $"Raises {SiegeAttributes.Raises[attribute]}";
         }
 
         // Rises out of the panel beside the gold it was added to.

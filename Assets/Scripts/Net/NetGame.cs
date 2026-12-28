@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using Anathema.Arena;
 using Anathema.CameraRig;
 using Anathema.Combat;
+using Anathema.Siege;
 using Anathema.Upgrades;
 using Unity.Collections;
 using Unity.Netcode;
@@ -2012,7 +2013,15 @@ namespace Anathema.Net
             Rect(new Rect(left.x + 30, left.y + 124, left.width - 60, 2), DarkGold);
 
             GUI.Label(new Rect(left.x + 40, left.y + 140, 260, 50), info.role.ToString().ToUpper(), new GUIStyle(label) { fontSize = 34, fontStyle = FontStyle.Bold, normal = { textColor = accent } });
-            GUI.Label(new Rect(left.x + 40, left.y + 190, left.width - 80, 140), info.blurb, label);
+            // In Siege, also what the champion gains most of with every level.
+            float blurb = 190f;
+            if (SiegeMode && SiegeRankTable.For(info.prefabPath.Substring(info.prefabPath.LastIndexOf('_') + 1)).Primary is SiegeAttribute primary && primary != SiegeAttribute.None)
+            {
+                GUI.Label(new Rect(left.x + 40, left.y + 186, left.width - 80, 30), $"{SiegeAttributes.Names[(int)primary].ToUpper()}: {SiegeAttributes.Raises[(int)primary]} grows fastest",
+                    new GUIStyle(labelSmall) { alignment = TextAnchor.MiddleLeft, fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = Gold } });
+                blurb = 222f;
+            }
+            GUI.Label(new Rect(left.x + 40, left.y + blurb, left.width - 80, 140), info.blurb, label);
 
             // Ability icons: normal abilities (ultimate last) on the first row, EX abilities on a row beneath.
             CharacterSelectView.AbilityInfo hoveredAbility = null;

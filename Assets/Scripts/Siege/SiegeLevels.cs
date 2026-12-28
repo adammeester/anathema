@@ -5,7 +5,7 @@ namespace Anathema.Siege
     // How experience turns into levels, and what a level gives.
     public static class SiegeLevels
     {
-        public const int MaxLevel = 20;
+        public const int MaxLevel = 99; // out of reach: a run is meant to end before growth does
 
         // Experience needed to go from `level` to the next.
         public static int Cost(int level) => 100 + 40 * (level - 1);

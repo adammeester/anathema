@@ -613,12 +613,22 @@ namespace Anathema.Net
             SiegeLabel(new Rect(r.x, r.y, r.width, 28f), next, 15, SiegeMuted, TextAnchor.MiddleRight, false);
             SiegeBar(new Rect(r.x, r.y + 32f, r.width, 14f), hero.LevelProgress, new Color(0.35f, 0.55f, 0.9f), DarkGold);
 
-            float column = r.width < 420f ? 58f : 84f, y = r.y + 58f;
-            const float row = 27f;
+            // Bought here as well as in the corner: the sheet is where they are weighed against equipment.
+            float third = r.width / SiegeAttributes.Count;
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                var cell = new Rect(r.x + i * third, r.y + 52f, third, 52f);
+                DrawAttribute(new Rect(cell.x, cell.y, Mathf.Min(cell.width, 110f), cell.height), hero, i);
+                int slot = SiegeAttributes.SlotOf(i);
+                if (PanelLive && hero.CanLearn(slot) && GUI.Button(cell, GUIContent.none, GUIStyle.none)) hero.AskLearn(slot);
+            }
+
+            float column = r.width < 420f ? 66f : 84f, y = r.y + 106f;
+            const float row = 23f;
             Cells(y, "BONUS", "LEVELS", "ITEMS", "TOTAL", 13, SiegeMuted, SiegeMuted, SiegeMuted);
             y += 24f;
             Rect(new Rect(r.x, y - 2f, r.width, 2f), DarkGold);
-            SiegeStats levels = SiegeLevels.Stats(hero.Level, hero.Primary), items = hero.Items.Total;
+            SiegeStats levels = hero.Grown, items = hero.Items.Total;
             int size = r.width < 420f ? 15 : 17;
             for (int i = 0; i < SiegeStatKind.All.Count; i++, y += row)
             {

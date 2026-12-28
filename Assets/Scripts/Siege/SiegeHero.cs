@@ -28,7 +28,8 @@ namespace Anathema.Siege
         public int Level { get; private set; } = 1;
         public float LevelProgress => SiegeLevels.Progress(Xp);
         public SiegeInventory Items { get; } = new SiegeInventory();
-        public SiegeStats Stats { get; private set; } // levels and equipment together
+        public SiegeStats Grown { get; private set; } // from levels and attribute ranks
+        public SiegeStats Stats { get; private set; } // that and equipment together
 
         // Raised on every machine: (hero, new level), and (hero, gold gained, experience gained).
         public static event Action<SiegeHero, int> LevelledUp;
@@ -40,6 +41,7 @@ namespace Anathema.Siege
         float goldRest, xpRest; // server: parts of a point earned but not yet paid out
         bool unsent;            // server: an award the other machines haven't been told of
         float lastSent;
+        float boughtHealth;     // the part of the maximum health that ranks of Strength added
 
         void Awake()
         {
@@ -117,14 +119,15 @@ namespace Anathema.Siege
         {
             unsent = false;
             lastSent = Time.time;
-            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks);
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks, PackedAttributes);
         }
 
         // Other machines: the server's numbers.
-        public void Receive(int xp, int gold, int[] items, int packedRanks)
+        public void Receive(int xp, int gold, int[] items, int packedRanks, int packedAttributes)
         {
             Items.Set(items);
             for (int i = 0; i < SiegeRanks.Count; i++) SetRank(i, SiegeRanks.Unpack(packedRanks, i));
+            for (int i = 0; i < SiegeAttributes.Count; i++) SetRank(SiegeAttributes.SlotOf(i), SiegeAttributes.Unpack(packedAttributes, i));
             Refresh();
             Set(xp, gold);
         }
@@ -160,8 +163,13 @@ namespace Anathema.Siege
         // Also called when a taken upgrade changes a cooldown: RunCooldownScale is the product of both.
         public void Refresh()
         {
-            Stats = SiegeLevels.Stats(Level, Primary) + Items.Total;
-            health.SetRunMaxHealth(Stats.Health);
+            SiegeStats bought = default;
+            for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i));
+            Grown = SiegeLevels.Stats(Level, Primary) + bought;
+            Stats = Grown + Items.Total;
+            // A new level grants the health it adds. A bought rank doesn't, or saved points would be a heal in mid-fight.
+            health.SetRunMaxHealth(Stats.Health, bought.Health - boughtHealth);
+            boughtHealth = bought.Health;
             health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
             ApplyRanks();

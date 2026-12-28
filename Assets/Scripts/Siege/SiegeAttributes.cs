@@ -13,6 +13,7 @@ namespace Anathema.Siege
     {
         public const int Count = 3;
         public static readonly string[] Names = { "Strength", "Agility", "Intelligence" }, Short = { "STR", "AGI", "INT" };
+        public static readonly string[] Raises = { "maximum health", "attack speed", "ability damage and healing" };
 
         public const int PrimaryPerLevel = 2, OtherPerLevel = 1;
         public const int FirstRankLevel = 10, LevelsPerRank = 2; // each attribute opens one more rank every two levels, for ever

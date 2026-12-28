@@ -251,24 +251,21 @@ namespace Anathema.Tests
             LogAssert.ignoreFailingMessages = true;
             Ability lmb = Basic(Me);
             Stand();
-            float slow = 0f, fast = 0f;
-            if (champion == "Hospitaller")
+            float slow = 0f;
+            // The Hospitaller's is one steady beam: attack speed is how often it strikes.
+            IEnumerator Measure(Action<float> done) => champion == "Hospitaller" ? Ticks(lmb, n => done(1f / n)) : Rhythm(lmb, 6, done);
+            yield return Measure(s => slow = s);
+            foreach (int level in new[] { 20, SiegeLevels.MaxLevel }) // where a long run ends, and the limit
             {
-                // One steady beam: attack speed is how often it strikes.
-                yield return Ticks(lmb, n => slow = 1f / n);
-                SetLevel(SiegeLevels.MaxLevel);
-                yield return Ticks(lmb, n => fast = 1f / n);
-            }
-            else
-            {
-                yield return Rhythm(lmb, 6, s => slow = s);
-                SetLevel(SiegeLevels.MaxLevel);
+                SetLevel(level);
                 Stand();
-                yield return Rhythm(lmb, 6, s => fast = s);
+                float fast = 0f;
+                yield return Measure(s => fast = s);
+                float expected = 1f / Hero.AttackSpeedMultiplier;
+                Debug.Log($"[report] {champion}: {slow:0.000} s between attacks -> {fast:0.000} s, a factor of {fast / slow:0.000} where {expected:0.000} is due");
+                Assert.AreEqual(expected, fast / slow, 0.04f, "at level " + level);
             }
-            float expected = 1f / (1f + Hero.Stats.AttackSpeed);
-            Debug.Log($"[report] {champion}: {slow:0.000} s between attacks -> {fast:0.000} s, a factor of {fast / slow:0.000} where {expected:0.000} is due");
-            Assert.AreEqual(expected, fast / slow, 0.04f);
+            Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, Hero.AttackSpeedMultiplier, 0.0001f);
         }
 
         static IEnumerator Ticks(Ability tether, Action<int> done)
@@ -412,8 +409,8 @@ namespace Anathema.Tests
             Hero.Award(400f, 0f);
             Assert.Greater(Me.GetComponent<Health>().Max, own);
 
-            SiegeGame.Current.Shrine.Set(0f);
-            for (float end = Time.realtimeSinceStartup + 10f; Phase != "Over" && Time.realtimeSinceStartup < end;) yield return null;
+            typeof(SiegeGame).GetMethod("Finish", Any).Invoke(SiegeGame.Current, new object[] { false });
+            Assert.AreEqual("Over", Phase);
             Call("ChooseRematch");
             yield return UntilPlaying();
             Assert.AreEqual(1, Me.GetComponents<SiegeHero>().Length);

@@ -58,11 +58,15 @@ namespace Anathema.Player
 
         // --- What is under the pointer ----------------------------------------------------------------------------------------
 
-        // The key (an index into SiegeRanks.Slots) whose plus the pointer is on.
+        // What the pointer is on the plus of: a key (an index into SiegeRanks.Slots) or an attribute (SiegeAttributes.SlotOf).
         public bool PointerOnLearnButton(out int slot)
         {
             Vector3 mouse = Input.mousePosition;
-            return LearnButtonAt(new Vector2(mouse.x, Screen.height - mouse.y), Screen.width, Screen.height, out slot);
+            var point = new Vector2(mouse.x, Screen.height - mouse.y);
+            if (LearnButtonAt(point, Screen.width, Screen.height, out slot)) return true;
+            if (!InSiege || !Net.NetGame.SiegeAttributeAt(point * (1080f / Screen.height), out int attribute) || !siege.CanLearn(SiegeAttributes.SlotOf(attribute))) return false;
+            slot = SiegeAttributes.SlotOf(attribute);
+            return true;
         }
 
         public bool LearnButtonAt(Vector2 point, float width, float height, out int slot)
@@ -137,8 +141,10 @@ namespace Anathema.Player
             }
         }
 
-        void DrawPlus(Rect r, bool on)
+        // Also for the attributes' panel, which NetGame draws.
+        public void DrawPlus(Rect r, bool on)
         {
+            if (art == null) return;
             float pulse = 0.55f + 0.25f * Mathf.Sin(Time.time * 4.5f);
             DrawGlow(r.center, r.width * (on ? 1.5f : 1.25f), new Color(PlusGlow.r, PlusGlow.g, PlusGlow.b, on ? 1f : pulse));
             Color previous = GUI.color;

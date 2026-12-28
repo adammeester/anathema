@@ -7,7 +7,7 @@ namespace Anathema.Net
     // Everything Siege draws: the run's HUD, the upgrade cards, the vote, the result screen, and its parts of the main menu
     // and the lobby. It only reads SiegeGame; what a player decides goes back through ChooseBoon, CastVote and ToggleReady.
     // PlayerHud draws health and abilities over all of this, so the bottom 230 px of the centre stay empty. The lower corners
-    // belong to the levels panel (left, from y 640) and the equipment (right, from y 540): see SidePanel.
+    // belong to the levels panel (left, from y 604) and the equipment (right, from y 540): see SidePanel.
     public partial class NetGame
     {
         static readonly Color SiegeGreen = new Color(0.4f, 1f, 0.5f);
@@ -530,7 +530,7 @@ namespace Anathema.Net
                 : e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad9 ? e.keyCode - KeyCode.Keypad1 : -1;
             if (index < 0 || index >= count || e.keyCode == siegeKeyHeld) return -1;
             siegeKeyHeld = e.keyCode;
-            if (!CardsLive) return -1;
+            if (!CardsLive || e.control) return -1; // with Ctrl it is a point spent on an attribute (SiegeHero)
             e.Use();
             return index;
         }

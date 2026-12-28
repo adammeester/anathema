@@ -26,7 +26,7 @@ namespace Anathema.Siege
         public static string KeyName(int slot) => Slots[slot] == "RMB" ? "right click" : Slots[slot] == "SPACE" ? "Space" : Slots[slot];
 
         // The counter or escape is known from the start at no cost: a boss's heavy blows are meant to be avoided with it.
-        public static int FreeRank(int slot) => Slots[slot] == "SPACE" ? 1 : 0;
+        public static int FreeRank(int slot) => slot < Count && Slots[slot] == "SPACE" ? 1 : 0;
 
         public static int MaxRankOf(bool ultimate) => ultimate ? MaxUltimateRank : MaxRank;
 

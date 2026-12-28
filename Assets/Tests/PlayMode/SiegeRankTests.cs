@@ -212,8 +212,8 @@ namespace Anathema.Tests
             SiegeHero server = Hero(champion), copy = Hero(champion);
             SetLevel(server, 9);
             foreach (int slot in new[] { RMB, Q, Space, RMB, R, RMB }) Learn(server, slot, server.RankOf(slot) + 1);
-            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks);
-            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks); // it is repeated every few seconds
+            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks, server.PackedAttributes);
+            copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks, server.PackedAttributes); // it is repeated every few seconds
 
             for (int i = 0; i < SiegeRanks.Count; i++) Assert.AreEqual(server.RankOf(i), copy.RankOf(i));
             Assert.AreEqual(server.Points, copy.Points);
@@ -507,6 +507,16 @@ namespace Anathema.Tests
             Assert.AreEqual(0, hero.RankOf(E));
             Assert.AreEqual(own * 1.15f, Read(Me.GetComponent<Smite>(), "damage"), 0.01f);
 
+            // Attributes too.
+            int strength = SiegeAttributes.SlotOf((int)SiegeAttribute.Strength);
+            hero.AskLearn(strength);
+            Assert.AreEqual(0, hero.RankOf(strength));
+            SetLevel(hero, 10);
+            hero.AskLearn(strength);
+            Assert.AreEqual(1, hero.RankOf(strength));
+            Assert.AreEqual(6, hero.Points);
+            float max = Me.GetComponent<Health>().Max;
+
             Health health = Me.GetComponent<Health>();
             health.TakeDamage(100000f, null, true);
             Assert.IsTrue(health.IsDead);
@@ -516,17 +526,23 @@ namespace Anathema.Tests
             Assert.IsFalse(health.IsDead);
             Assert.AreEqual(2, hero.RankOf(RMB));
             Assert.AreEqual(1, hero.RankOf(Q));
+            Assert.AreEqual(1, hero.RankOf(strength));
+            Assert.AreEqual(max, health.Max, 0.01f);
+            Assert.AreEqual(max, health.Current, 0.01f, "back at full health, the bought part included");
             Assert.IsFalse(Me.GetComponent<HalberdSweep>().RunLocked);
 
-            SiegeGame.Current.Shrine.Set(0f);
-            for (float end = Time.realtimeSinceStartup + 10f; Phase != "Over" && Time.realtimeSinceStartup < end;) yield return null;
-            Assert.IsFalse(hero != null && hero.CanLearn(E), "points are no use once the run is over");
+            typeof(SiegeGame).GetMethod("Finish", Any).Invoke(SiegeGame.Current, new object[] { false });
+            Assert.AreEqual("Over", Phase);
+            Assert.Greater(hero.Points, 0);
+            Assert.IsFalse(hero.CanLearn(E), "points are no use once the run is over");
+            Assert.IsFalse(hero.CanLearn(SiegeAttributes.SlotOf((int)SiegeAttribute.Agility)));
             Call("ChooseRematch");
             yield return UntilPlaying();
             hero = Me.GetComponent<SiegeHero>();
             Assert.AreEqual(1, hero.Points);
             Assert.IsFalse(hero.HasLearned);
             Assert.AreEqual(1, hero.RankOf(Space));
+            Assert.AreEqual(0, hero.RankOf(strength));
             Assert.IsTrue(Me.GetComponent<Smite>().RunLocked);
             Assert.AreEqual(own, Read(Me.GetComponent<Smite>(), "damage"), 0.001f);
         }
@@ -688,7 +704,7 @@ namespace Anathema.Tests
             held.SetValue(hero, 1 << Q);
             Assert.IsTrue(discharge.RunKeyTaken("Q"), "until the key is let go of");
             Assert.IsFalse(discharge.RunKeyTaken("E"));
-            held.SetValue(hero, 1 << SiegeRanks.Count);
+            held.SetValue(hero, typeof(SiegeHero).GetField("BasicBit", Any).GetRawConstantValue());
             Assert.IsTrue(bolt.RunKeyTaken("LMB"), "nor does a click on a plus attack");
             typeof(SiegeHero).GetMethod("ReadLearnKeys", Any).Invoke(hero, null); // nothing is held in a headless run
             Assert.IsFalse(bolt.RunKeyTaken("LMB"));

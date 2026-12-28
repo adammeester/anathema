@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 
 namespace Anathema.Tests
 {
-    // Strength, Agility and Intelligence during a Siege run: what levels give each kind of hero. On champions outside any
-    // session.
+    // Strength, Agility and Intelligence during a Siege run: what levels give each kind of hero, and the ranks ability points
+    // buy. On champions outside any session, but for the last test. Keys, clicks and a second machine aren't covered.
     public class SiegeAttributeTests
     {
         const int Strength = 0, Agility = 1, Intelligence = 2;
@@ -90,6 +90,146 @@ namespace Anathema.Tests
             AreEqual(default, hero.Stats, champion);
             Assert.AreEqual(own, hero.GetComponent<Health>().Max, 0.001f);
             Assert.AreEqual(1f, hero.AttackSpeedMultiplier, 0.0001f);
+        }
+
+        // --- Ranks ------------------------------------------------------------------------------------------------------------
+
+        static int Slot(int attribute) => SiegeAttributes.SlotOf(attribute);
+        static bool Learn(SiegeHero hero, int attribute, int rank) => hero.ServerLearn(SiegeRanks.Request(Slot(attribute), rank));
+
+        [Test]
+        public void ARank_OpensEveryTwoLevelsFromTen_AndCostsAPoint()
+        {
+            foreach (int attribute in new[] { Strength, Agility, Intelligence })
+            {
+                SiegeHero hero = Hero("Psyker");
+                for (int rank = 1; rank <= 5; rank++)
+                {
+                    int level = 8 + 2 * rank;
+                    SetLevel(hero, level - 1);
+                    Assert.AreEqual(level, hero.NextRankLevel(Slot(attribute)));
+                    Assert.IsFalse(hero.CanLearn(Slot(attribute)));
+                    Assert.IsFalse(Learn(hero, attribute, rank), $"rank {rank} at level {level - 1}");
+                    SetLevel(hero, level);
+                    int points = hero.Points;
+                    Assert.IsTrue(Learn(hero, attribute, rank), $"rank {rank} at level {level}");
+                    Assert.AreEqual(points - 1, hero.Points);
+                    Assert.AreEqual(rank, hero.RankOf(Slot(attribute)));
+                }
+            }
+        }
+
+        [Test]
+        public void ARank_AddsItsPointsAndNothingElse()
+        {
+            SiegeHero hero = Hero("Psyker");
+            SetLevel(hero, 12);
+            SiegeStats before = hero.Stats;
+            Assert.AreEqual(11, hero.PointsOf(Strength));
+            Assert.AreEqual(22, hero.PointsOf(Intelligence));
+            foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(Learn(hero, attribute, 1));
+            Assert.IsTrue(Learn(hero, Strength, 2));
+            AreEqual(before + new SiegeStats { Health = 32f, AttackSpeed = 0.03f, AbilityDamage = 0.06f }, hero.Stats, "after four ranks");
+            AreEqual(hero.Stats, hero.Grown, "there is no equipment");
+            Assert.AreEqual(19, hero.PointsOf(Strength));
+            Assert.AreEqual(13, hero.PointsOf(Agility));
+            Assert.AreEqual(26, hero.PointsOf(Intelligence));
+        }
+
+        [Test]
+        public void ARequest_ThatIsLateRepeatedOrWrong_DoesNothing()
+        {
+            SiegeHero hero = Hero("OrkNob");
+            SetLevel(hero, 14);
+            Assert.IsTrue(Learn(hero, Agility, 1));
+            Assert.IsFalse(Learn(hero, Agility, 1), "the same request twice");
+            Assert.IsFalse(Learn(hero, Agility, 3), "a rank skipped");
+            Assert.IsFalse(Learn(hero, Agility, 0));
+            Assert.IsFalse(Learn(hero, SiegeAttributes.Count, 1), "a fourth attribute");
+            Assert.AreEqual(1, hero.RankOf(Slot(Agility)));
+
+            // Without a point left, not even an open rank.
+            foreach (int slot in new[] { 0, 1, 2, 3 })
+                for (int rank = 1; rank <= 5 && hero.Points > 0; rank++) hero.ServerLearn(SiegeRanks.Request(slot, rank));
+            Assert.AreEqual(0, hero.Points);
+            Assert.AreEqual(10, hero.NextRankLevel(Slot(Strength)));
+            Assert.IsFalse(Learn(hero, Strength, 1), "bought without a point");
+        }
+
+        [Test]
+        public void AttackSpeed_StopsAtItsLimit_AndNoMoreAgilityIsSold()
+        {
+            SiegeHero hero = Hero("Mandrake");
+            for (int level = 40; hero.Stats.AttackSpeed < SiegeHero.MaxAttackSpeed; level++)
+            {
+                SetLevel(hero, level);
+                if (hero.Stats.AttackSpeed >= SiegeHero.MaxAttackSpeed) break;
+                Assert.IsTrue(hero.CanLearn(Slot(Agility)), $"below the limit, at {hero.Stats.AttackSpeed:P1}");
+                Assert.IsTrue(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
+            }
+            Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, hero.AttackSpeedMultiplier, 0.0001f);
+            Assert.Greater(hero.Points, 0);
+            Assert.IsFalse(hero.CanLearn(Slot(Agility)));
+            Assert.IsFalse(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
+            Assert.IsTrue(hero.CanLearn(Slot(Strength)));
+            StringAssert.Contains("+125%", hero.DescribeNext(Slot(Agility)));
+        }
+
+        [Test]
+        public void BoughtStrength_RaisesMaximumHealthWithoutHealing()
+        {
+            SiegeHero hero = Hero("KhorneBerserker");
+            Health health = hero.GetComponent<Health>();
+            SetLevel(hero, 12);
+            health.TakeDamage(80f, null);
+            float max = health.Max, current = health.Current;
+            Assert.IsTrue(Learn(hero, Strength, 1));
+            Assert.IsTrue(Learn(hero, Strength, 2));
+            Assert.AreEqual(max + 32f, health.Max, 0.01f);
+            Assert.AreEqual(current, health.Current, 0.01f);
+
+            // A level still grants what it adds: 5, and 8 for two points of Strength.
+            SetLevel(hero, 13);
+            Assert.AreEqual(max + 45f, health.Max, 0.01f);
+            Assert.AreEqual(current + 13f, health.Current, 0.01f);
+        }
+
+        [Test]
+        public void AnotherMachinesCopy_EndsUpWithTheSameValues([ValueSource(nameof(Champions))] string champion)
+        {
+            SiegeHero server = Hero(champion), copy = Hero(champion);
+            SetLevel(server, 16);
+            foreach (int attribute in new[] { Strength, Agility, Intelligence, Strength, Strength, Agility })
+                Assert.IsTrue(Learn(server, attribute, server.RankOf(Slot(attribute)) + 1));
+            for (int i = 0; i < 2; i++) // it is repeated every few seconds
+                copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks, server.PackedAttributes);
+            for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(server.PointsOf(i), copy.PointsOf(i));
+            Assert.AreEqual(server.Points, copy.Points);
+            AreEqual(server.Stats, copy.Stats, champion);
+            Assert.AreEqual(server.GetComponent<Health>().Max, copy.GetComponent<Health>().Max, 0.01f);
+        }
+
+        [Test]
+        public void ManyRanks_FitInTheirNumber()
+        {
+            var ranks = new int[SiegeRanks.Count + SiegeAttributes.Count];
+            ranks[Slot(Strength)] = SiegeAttributes.MaxRank;
+            ranks[Slot(Intelligence)] = 45;
+            int packed = SiegeAttributes.Pack(ranks);
+            Assert.AreEqual(SiegeAttributes.MaxRank, SiegeAttributes.Unpack(packed, Strength));
+            Assert.AreEqual(0, SiegeAttributes.Unpack(packed, Agility));
+            Assert.AreEqual(45, SiegeAttributes.Unpack(packed, Intelligence));
+        }
+
+        [Test]
+        public void TheNextRank_IsDescribedByItsNumbers()
+        {
+            SiegeHero hero = Hero("Psyker");
+            Assert.AreEqual("Rank 1: +4 Strength (+16 maximum health). Requires hero level 10.", hero.DescribeNext(Slot(Strength)));
+            SetLevel(hero, 10);
+            Assert.AreEqual("Rank 1: +2 Agility (+3% attack speed).", hero.DescribeNext(Slot(Agility)));
+            Assert.IsTrue(Learn(hero, Intelligence, 1));
+            Assert.AreEqual("Rank 2: +4 Intelligence (+6% ability damage and healing). Requires hero level 12.", hero.DescribeNext(Slot(Intelligence)));
         }
     }
 }
