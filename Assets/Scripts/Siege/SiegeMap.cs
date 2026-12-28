@@ -169,7 +169,8 @@ namespace Anathema.Siege
 
         // Players: every leap and blink looks for clear ground to land on, and everything round the floor is solid, so nobody
         // should ever end up out there. This is for whatever slips through. It is part of the movement step the owner and the
-        // server share, so both put the character back in the same place and nothing is corrected.
+        // server share, so both put the character back in the same place and nothing is corrected. A leap takes no movement
+        // steps, so its landing asks for this itself (Ability.SetAirborne).
         public static void HoldInside(CharacterController body)
         {
             Vector3 at = body.transform.position;

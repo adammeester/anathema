@@ -92,10 +92,17 @@ namespace Anathema.Abilities
                 Health.Invulnerable = true;
                 airborneInvulnerable = true;
             }
-            else if (airborneInvulnerable)
+            else
             {
-                airborneInvulnerable = false;
-                Health.Invulnerable = false;
+                if (airborneInvulnerable)
+                {
+                    airborneInvulnerable = false;
+                    Health.Invulnerable = false;
+                }
+                // Siege: a long frame can carry a leap past the landing it picked and off the floor, and a leap cut short may be
+                // over the drop. The movement step that puts a hero back comes after the slam, and not at all once the run is
+                // over, so it is done here as well.
+                if (!IsReplica && TryGetComponent(out CharacterController body)) Anathema.Siege.SiegeMap.HoldInside(body);
             }
         }
 
