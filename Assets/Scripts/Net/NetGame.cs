@@ -300,6 +300,8 @@ namespace Anathema.Net
             frozen = false;
             prepLocked = false;
             hostPendingUntil = 0f;
+            pendingNames.Clear();
+            partySize = 1;
             surrenderedTeam = -1;
             ClearSurrender();
 
@@ -317,7 +319,7 @@ namespace Anathema.Net
         // Both buttons connect to the dedicated server. Hosting opens the server's lobby (you become its leader and
         // set the rules); joining enters a lobby someone has already opened. The intent travels in the connection
         // payload and the server checks it in Approve.
-        // The mode the host came for: the lobby opens on it (see ApplyHostWishes).
+        // The mode the host came for travels with the connection: the lobby opens on it (see OpenLobbyAsAsked).
         void HostGame(GameMode wanted)
         {
             hostMode = wanted;
@@ -351,14 +353,8 @@ namespace Anathema.Net
             }
             try { PlayerPrefs.SetString(PlayerNamePref, playerName); } catch { }
 
-            // Payload: [intent byte][UTF-8 display name].
-            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(playerName);
-            var payload = new byte[1 + nameBytes.Length];
-            payload[0] = host ? IntentHost : IntentJoin;
-            System.Array.Copy(nameBytes, 0, payload, 1, nameBytes.Length);
-
             transport.SetConnectionData(address, port);
-            manager.NetworkConfig.ConnectionData = payload;
+            manager.NetworkConfig.ConnectionData = ConnectionPayload(host, playerName, hostMode, Siege.SiegeProfile.PartySize);
             manager.OnClientConnectedCallback += OnClientConnected;
             manager.OnClientDisconnectCallback += OnClientDisconnected;
 
@@ -370,6 +366,11 @@ namespace Anathema.Net
 
             RegisterHandlers();
             myReady = false;
+            if (host) // shown until the server's first word on the lobby arrives
+            {
+                mode = hostMode;
+                partySize = Siege.SiegeProfile.PartySize;
+            }
             phase = Phase.Connecting;
         }
 
@@ -385,14 +386,20 @@ namespace Anathema.Net
             else if (wantsHost && lobbyOpen) response.Reason = "A game is already being hosted on this server. Join it instead.";
             else if (!wantsHost && !lobbyOpen) response.Reason = "No game is being hosted yet. Host one, or wait for someone to.";
             else if (FreeSeat() < 0) response.Reason = "The game is full.";
+            // Whoever was let in but has no seat yet (pendingNames, the host included) has a place in the party all the same.
+            else if (!wantsHost && SiegeMode && UsedSeats() + pendingNames.Count >= partySize) response.Reason = PartyFullReason;
             else
             {
                 response.Approved = true;
-                if (wantsHost) hostPendingUntil = Time.unscaledTime + 10f;
+                if (wantsHost)
+                {
+                    hostPendingUntil = Time.unscaledTime + 10f;
+                    OpenLobbyAsAsked(request.Payload);
+                }
                 string requested = "";
                 if (request.Payload != null && request.Payload.Length > 1)
                 {
-                    try { requested = System.Text.Encoding.UTF8.GetString(request.Payload, 1, Mathf.Min(request.Payload.Length - 1, 128)); }
+                    try { requested = System.Text.Encoding.UTF8.GetString(request.Payload, 1, Mathf.Min(NameEnd(request.Payload) - 1, 128)); }
                     catch { requested = ""; }
                 }
                 pendingNames[request.ClientNetworkId] = SanitizeName(requested);
@@ -464,7 +471,7 @@ namespace Anathema.Net
         {
             if (SiegeMode)
             {
-                if (UsedSeats() < 1 || UsedSeats() > Siege.SiegeTuning.MaxPlayers) return false;
+                if (UsedSeats() != partySize) return false;
                 foreach (Seat s in seats)
                     if (s.used && !s.ready) return false;
                 return true;
@@ -956,6 +963,11 @@ namespace Anathema.Net
                 }
                 pendingNames.TryGetValue(clientId, out string joinName);
                 pendingNames.Remove(clientId);
+                if (SiegeMode && UsedSeats() >= partySize) // the leader changed the rules while this player was on the way
+                {
+                    manager.DisconnectClient(clientId, PartyFullReason);
+                    return;
+                }
                 seats[free] = new Seat { used = true, clientId = clientId, character = 0, ready = false, team = SmallerTeam(), name = joinName ?? "" };
                 hostPendingUntil = 0f;
                 if (dedicated) Debug.Log($"[Server] Client {clientId} joined (seat {free}, {UsedSeats()}/{MaxSeats}).");
@@ -1092,6 +1104,7 @@ namespace Anathema.Net
         {
             if (!manager.IsServer || phase != Phase.Lobby || mode == value) return;
             mode = value;
+            if (SiegeMode) FitPartySize(UsedSeats());
             // Teams start out balanced (alternating A / B); players can swap sides afterwards.
             int next = 0;
             for (int i = 0; i < seats.Length; i++)
@@ -1187,6 +1200,7 @@ namespace Anathema.Net
             }
             writer.WriteValueSafe(bestOf);
             writer.WriteValueSafe((int)mode);
+            writer.WriteValueSafe(partySize);
             manager.CustomMessagingManager.SendNamedMessageToAll("lobby", writer);
         }
 
@@ -1205,6 +1219,8 @@ namespace Anathema.Net
             reader.ReadValueSafe(out bestOf);
             reader.ReadValueSafe(out int modeValue);
             mode = (GameMode)Mathf.Clamp(modeValue, 0, 2);
+            reader.ReadValueSafe(out int size);
+            partySize = Mathf.Clamp(size, 1, Siege.SiegeTuning.MaxPlayers);
 
             int mine = MySeat();
             if (mine >= 0)
@@ -2098,13 +2114,14 @@ namespace Anathema.Net
             }
 
             // --- Bottom: status, match length, ready, back -------------------------------------------------------------
-            // Roster: one chip per player (3 per row), tinted by team in Teams mode.
+            // Roster: one chip per player (3 per row), tinted by team in Teams mode, unless DrawLobbyParty has listed them.
+            bool listed = DrawLobbyParty(w, right.x - 20f);
             float chipX = 620f, chipGap = 8f;
             float chipW = (right.x - 20f - chipX - chipGap * 2f) / 3f;
             int chip = 0;
             for (int s = 0; s < seats.Length; s++)
             {
-                if (!seats[s].used || solo) continue; // alone, there is nobody to list
+                if (!seats[s].used || solo || listed) continue; // alone, there is nobody to list
                 var cr = new Rect(chipX + (chip % 3) * (chipW + chipGap), 866 + (chip / 3) * 40, chipW, 34);
                 chip++;
                 Color tint = mode == GameMode.Teams ? (seats[s].team == 0 ? TeamAColor : TeamBColor) : Gold;
@@ -2177,10 +2194,10 @@ namespace Anathema.Net
                 : tooMany ? $"Siege takes up to {Siege.SiegeTuning.MaxPlayers} players and {players} are here: {players - Siege.SiegeTuning.MaxPlayers} must leave, or the host must choose another mode"
                 : nameless >= 0 ? (nameless == mine ? "You need a player name to ready up: go BACK and enter one on the main menu"
                     : $"{SeatName(nameless)} has no player name and can't ready up")
-                : players < 2 && !SiegeMode ? "Waiting for more players to join..."
+                : SiegeMode ? SiegeLobbyStatus(mine, players)
+                : players < 2 ? "Waiting for more players to join..."
                 : CanStart() ? "Everyone ready - starting..."
                 : mode == GameMode.Teams && !TwoTeamsFilled() ? "Teams mode needs players on both Team A and Team B"
-                : players == 1 ? "Ready up to start alone, or wait for more players to join"
                 : $"{players} players - waiting for everyone to ready up";
             GUI.Label(new Rect(0, 1040, w, 36), status, labelCentered);
 

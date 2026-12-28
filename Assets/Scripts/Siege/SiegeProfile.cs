@@ -41,6 +41,7 @@ namespace Anathema.Siege
         static string BestWaveKey => Prefix + "BestWave";
         static string VictoriesKey => Prefix + "Victories";
         static string ChampionsKey => Prefix + "Champions"; // comma-separated
+        static string PartySizeKey => Prefix + "PartySize";
 
         static readonly SiegeMilestone[] milestones =
         {
@@ -72,6 +73,13 @@ namespace Anathema.Siege
         // The furthest wave ever reached, 0 before the first run.
         public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, SiegeTuning.WaveCount);
         public static int Victories => Mathf.Max(0, PlayerPrefs.GetInt(VictoriesKey, 0));
+
+        // The number of players last chosen on the Siege page; alone until one is. Not progress, just not asked for twice.
+        public static int PartySize
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(PartySizeKey, 1), 1, SiegeTuning.MaxPlayers);
+            set => PlayerPrefs.SetInt(PartySizeKey, Mathf.Clamp(value, 1, SiegeTuning.MaxPlayers));
+        }
 
         // Every machine, once, as a run ends: notes this player's progress and returns what it newly unlocked.
         public static List<string> RecordRun(SiegeRunResult result)
@@ -110,7 +118,7 @@ namespace Anathema.Siege
         // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
-            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey }) PlayerPrefs.DeleteKey(key);
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, PartySizeKey }) PlayerPrefs.DeleteKey(key);
             PlayerAccount.Clear();
         }
     }

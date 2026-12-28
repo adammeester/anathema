@@ -803,18 +803,6 @@ namespace Anathema.Net
             }
         }
 
-        // The solo button with this player's record under it. No name or server is needed for either.
-        void DrawSiegeMenu(float x, float y, float width)
-        {
-            Rect(new Rect(x - 4f, y - 4f, width + 8f, 88f), Gold);
-            if (GUI.Button(new Rect(x, y, width, 80f), "SIEGE (SOLO)", buttonBig)) StartSolo();
-            string record = SiegeProfile.BestWave > 0 || SiegeProfile.Victories > 0
-                ? $"Best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
-                : "No runs recorded yet";
-            SiegeLabel(new Rect(x, y + 92f, width - 150f, 36f), record, 19, SiegeMuted, TextAnchor.MiddleLeft, false);
-            if (GUI.Button(new Rect(x + width - 140f, y + 92f, 140f, 36f), "UNLOCKS", SiegeSmallButton)) siegeScreen = SiegeScreen.Record;
-        }
-
         GUIStyle siegeSmallButton;
         GUIStyle SiegeSmallButton => siegeSmallButton ?? (siegeSmallButton = new GUIStyle(button) { fontSize = 19 });
 
@@ -851,7 +839,7 @@ namespace Anathema.Net
         void DrawSiegeLobbyNote(float w)
         {
             string text = solo ? $"SIEGE, SOLO\nDefend the shrine through {SiegeTuning.WaveCount} waves"
-                : $"Co-op: 1 to {SiegeTuning.MaxPlayers} players on one side\nDefend the shrine through {SiegeTuning.WaveCount} waves";
+                : $"SIEGE, {Plural(partySize, "player").ToUpperInvariant()}\nDefend the shrine through {SiegeTuning.WaveCount} waves";
             SiegeLabel(new Rect(w - 490f, 962f, 460f, 60f), text, 20, SiegeText, TextAnchor.MiddleRight, false, true);
         }
     }
