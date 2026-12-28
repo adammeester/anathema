@@ -67,7 +67,7 @@ namespace Anathema.Combat
         }
 
         // Sets the curse off now, if `target` carries one. Sent to the server from anywhere else.
-        public static void Detonate(GameObject target, GameObject by)
+        public static void Detonate(GameObject target, GameObject by, bool sands = false)
         {
             if (target == null || !target.TryGetComponent(out Health h) || h.IsDead) return;
             if (!h.IsAuthority)
@@ -75,7 +75,11 @@ namespace Anathema.Combat
                 if (h.Net != null && IsMarked(target)) h.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.RubricBurst, 0f, 0f, Vector3.zero, by);
                 return;
             }
-            if (target.TryGetComponent(out RubricMark c) && !c.visualOnly) c.BurstNow(true);
+            if (target.TryGetComponent(out RubricMark c) && !c.visualOnly)
+            {
+                c.BurstNow(true);
+                if (sands && by != null && by.TryGetComponent(out Anathema.Abilities.Sorcerer.SinkingSands thrower)) thrower.OnCurseTriggered(h);
+            }
         }
 
         // True on every machine while a curse is shown (the server's real one or a drawn copy).

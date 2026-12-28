@@ -7,7 +7,7 @@ namespace Anathema.Abilities.Psyker
     // damage per bolt; every hit feeds the energy bar that powers the Psyker's ultimate.
     // Passive: bolts deal 40% more damage to Charged targets (see Charged).
     //
-    // Force Stave (Armament upgrade): this becomes Stave Sweep, a wide melee arc that hits everything in front of the
+    // Force Stave (weapon talent): this becomes Stave Sweep, a wide melee arc that hits everything in front of the
     // Psyker. Every third swing of a chain is a finisher that hits harder and shoves enemies back. The Charged passive
     // still applies. Hold to keep swinging.
     public class WarpBolt : Ability
@@ -109,7 +109,8 @@ namespace Anathema.Abilities.Psyker
                 if (distance > 0.05f && Vector3.Angle(dir, to) > staveArc * 0.5f) continue;
 
                 Hit swing = Hit.Direct(staveDamage * swingScale * ChargedScale(h));
-                if (finisher) swing = swing.WithKnockback(to, staveKnockback, staveKnockbackDuration);
+                if (finisher) swing = swing.WithKnockback(to,
+                    PsykerUpgrade.Has(gameObject, PsykerUpgrade.HeavyThird) ? PsykerUpgrade.HeavyThirdKnockback : staveKnockback, staveKnockbackDuration);
                 Health struckTarget = h;
                 hits++;
                 h.Strike(swing, gameObject, landed => { if (landed) OnHit(struckTarget); });

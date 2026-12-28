@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Anathema.Abilities.KhorneBerserker
 {
-    // The Berserker's secondary (right mouse). Which attack it is depends on the weapon (Armament upgrade):
+    // The Berserker's secondary (right mouse). Which attack it is depends on the weapon (weapon talent):
     //   Dual chainaxes  - Axe Toss: hurl a spinning chain axe along the aim direction. The first enemy it hits takes
     //                     damage and starts Bleeding. Walls stop the axe. (Twin Axes upgrade: two charges, each recharging independently.)
     //   Heavy Chainaxe  - Gorecleave: a wide frontal sweep that hits everything in reach, knocks it back and causes Bleed.
@@ -242,6 +242,7 @@ namespace Anathema.Abilities.KhorneBerserker
                 case BerserkerWeapon.Eviscerator:
                     curWindup = descentWindupDuration; curSwing = descentSwingDuration; curRecover = descentRecoverDuration;
                     curRaise = 125f; curFollow = 45f; curTwist = 0f; bothArms = true;
+                    if (UpgradeState.Has(gameObject, BerserkerUpgrade.SwiftExecution)) curWindup *= BerserkerUpgrade.SwiftExecutionWindupScale;
                     break;
                 default:
                     curWindup = windupDuration; curSwing = throwDuration; curRecover = recoverDuration;
@@ -303,6 +304,9 @@ namespace Anathema.Abilities.KhorneBerserker
             MeleeSound.ChainSwing(0.55f, 0.8f, 0.9f, 1.4f, at: transform.position);
             if (!IsReplica) Anathema.Arena.CasketField.Cone(gameObject, origin, aim, reach, cleaveArcDegrees);
 
+            // Butcher's Stride: a cleave that lands on anyone speeds him up, once however many it catches.
+            bool stride = UpgradeState.Has(gameObject, BerserkerUpgrade.ButchersStride);
+
             foreach (Health target in BerserkerWeapons.EnemiesInCone(gameObject, Health, origin, aim, reach, cleaveArcDegrees))
             {
                 float dealt = cleaveDamage * BerserkerUpgradeEffects.DamageScale(gameObject, target);
@@ -313,8 +317,14 @@ namespace Anathema.Abilities.KhorneBerserker
                     .WithKnockback(push, knock, cleaveKnockbackDuration)
                     .WithBleed(rending ? cleaveBleedDamagePerSecond * BerserkerUpgrade.RendingBleedScale : cleaveBleedDamagePerSecond,
                                rending ? cleaveBleedDuration + BerserkerUpgrade.RendingExtraSeconds : cleaveBleedDuration);
-                target.Strike(cleave, gameObject, BerserkerUpgradeEffects.OnMeleeResult(gameObject, energy, energyPerHit, dealt,
-                    target, aim, 1f, true));
+                System.Action<bool> onResult = BerserkerUpgradeEffects.OnMeleeResult(gameObject, energy, energyPerHit, dealt, target, aim, 1f, true);
+                target.Strike(cleave, gameObject, landed =>
+                {
+                    onResult(landed);
+                    if (!landed || !stride) return;
+                    stride = false;
+                    Hasted.Apply(gameObject, BerserkerUpgrade.ButchersStrideSeconds);
+                });
             }
         }
 

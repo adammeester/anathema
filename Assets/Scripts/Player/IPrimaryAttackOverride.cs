@@ -10,6 +10,7 @@ namespace Anathema.Player
         string AttackName { get; }
         float AttackWindup { get; }
         float AttackCooldown { get; }
+        float AttackSpeed { get; }   // a multiplier on every attack, whether or not this override is active (1 = normal)
         void AttackBegin();
         void AttackStrike();
         void AttackCancel();

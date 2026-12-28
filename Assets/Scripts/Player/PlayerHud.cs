@@ -71,7 +71,8 @@ namespace Anathema.Player
 
         void OnGUI()
         {
-            GUI.depth = -10; // above NetGame's screens (lower draws on top), so tooltips aren't buried under the upgrade menu
+            if (TalentScreen.Covering) return; // the talent screen fills the view
+            GUI.depth = -10; // above NetGame's screens (lower draws on top)
             scale = Screen.height / 1080f;
             EnsureArt();
 
@@ -117,10 +118,28 @@ namespace Anathema.Player
                 if (canHover && rects[i].Contains(Event.current.mousePosition)) { hovered = abilities[i]; hoveredSlot = rects[i]; }
             }
 
-            DrawPassives(centerX, slotY, abilityWidth);
+            DrawTalentButton(new Rect(centerX - abilityWidth * 0.5f - barGap - barW, barY, barW, barH));
             DrawPassiveStacks(centerX, slotY);
             DrawAllies();
             if (hovered != null) DrawAbilityTooltip(hovered, hoveredSlot);
+            DrawInspect();
+        }
+
+        // A talent tree (another player's, or this one's own), over everything else.
+        void DrawInspect()
+        {
+            if (!TalentInspect.IsOpen) return;
+            // Online, NetGame reads Esc (it also opens the menu).
+            if (!Net.NetGame.Online && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            {
+                TalentInspect.Close();
+                Event.current.Use();
+                return;
+            }
+            Matrix4x4 saved = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            TalentInspect.Draw(Screen.width / scale, 1080f);
+            GUI.matrix = saved;
         }
 
         // ---------- Ability tooltip (hold Alt and hover a slot) ----------
@@ -216,6 +235,9 @@ namespace Anathema.Player
 
             foreach (var a in rosterEntry.abilities)
                 if (a.ex == ex && string.Equals(a.name, name, System.StringComparison.OrdinalIgnoreCase)) return a;
+            if (rosterEntry.talentAbilities != null)
+                foreach (var a in rosterEntry.talentAbilities)
+                    if (a.ex == ex && string.Equals(a.name, name, System.StringComparison.OrdinalIgnoreCase)) return a;
             if (!string.IsNullOrEmpty(key))
                 foreach (var a in rosterEntry.abilities)
                     if (a.ex == ex && string.Equals(a.key, key, System.StringComparison.OrdinalIgnoreCase)) return a;
@@ -268,8 +290,8 @@ namespace Anathema.Player
 
         // ---------- Allies ----------
 
-        // Nameplates: teammates down the left edge (portrait, health, energy, upgrades), enemies down the right edge
-        // (portrait, health, upgrades; their energy stays hidden). Eliminated fighters are greyed and crossed out.
+        // Nameplates: teammates down the left edge (portrait, health, energy), enemies down the right edge (portrait and
+        // health; their energy stays hidden), each with a button that opens that player's talents. Eliminated fighters are greyed and crossed out.
         void DrawAllies()
         {
             float y = 180f * scale;
@@ -280,19 +302,14 @@ namespace Anathema.Player
                 if (p == null || p.Health == null || p.Health == health) continue;
                 bool ally = p.Health.Team == health.Team;
 
-                UpgradeState up = p.GetComponent<UpgradeState>();
-                var owned = new List<UpgradeDef>();
-                UpgradeDef[] all = up != null ? UpgradeCatalog.For(up.Character) : null;
-                if (all != null) foreach (UpgradeDef d in all) if (up.Has(d.Bit)) owned.Add(d);
-
                 string name = Net.NetGame.Online ? Net.NetGame.NameOf(p.OwnerClientId)
                     : CharacterKey(p.gameObject) ?? p.name;
                 string key = CharacterKey(p.gameObject);
                 bool dead = p.Health.IsDead || p.Health.Current <= 0f;
                 if (ally)
-                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, owned, dead, false);
+                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, p.gameObject, dead, false);
                 else
-                    DrawAllyFrame(ref enemyY, name, key, p.Health.Current, p.Health.Max, 0f, 0f, owned, dead, true);
+                    DrawAllyFrame(ref enemyY, name, key, p.Health.Current, p.Health.Max, 0f, 0f, p.gameObject, dead, true);
             }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -302,25 +319,15 @@ namespace Anathema.Player
                 if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.F9) demoAllies = !demoAllies;
                 if (demoAllies)
                 {
-                    UpgradeDef[] cat = upgrades != null ? UpgradeCatalog.For(upgrades.Character) : null;
-                    var few = new List<UpgradeDef>();
-                    var many = new List<UpgradeDef>();
-                    if (cat != null)
-                        for (int i = 0; i < cat.Length; i++)
-                        {
-                            if (i < 3) few.Add(cat[i]);
-                            many.Add(cat[i]);
-                        }
                     DrawDemoRoundBanner();
                     string key = upgrades != null ? upgrades.Character : null;
-                    DrawAllyFrame(ref y, "Demo Ally A", key, 140f, 200f, 65f, 100f, few, false, false);
-                    DrawAllyFrame(ref y, "Demo Ally B", key, 0f, 250f, 0f, 100f, many, true, false);
-                    DrawAllyFrame(ref enemyY, "Demo Enemy A", key, 180f, 250f, 0f, 0f, many, false, true);
-                    DrawAllyFrame(ref enemyY, "Demo Enemy B", key, 0f, 200f, 0f, 0f, few, true, true);
+                    DrawAllyFrame(ref y, "Demo Ally A", key, 140f, 200f, 65f, 100f, gameObject, false, false);
+                    DrawAllyFrame(ref y, "Demo Ally B", key, 0f, 250f, 0f, 100f, gameObject, true, false);
+                    DrawAllyFrame(ref enemyY, "Demo Enemy A", key, 180f, 250f, 0f, 0f, gameObject, false, true);
+                    DrawAllyFrame(ref enemyY, "Demo Enemy B", key, 0f, 200f, 0f, 0f, gameObject, true, true);
                 }
             }
 #endif
-            DrawHoverTip();
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -345,14 +352,12 @@ namespace Anathema.Player
         static readonly Color DeadGrey = new Color(0.32f, 0.32f, 0.34f);
 
         // Battlerite-style frame: a head-shot portrait with the health bar (and, for allies, energy) under it, and the
-        // fighter's upgrades in a grid beside the portrait (hover one for what it does). Enemy frames are mirrored on the
-        // right edge. An eliminated fighter's frame is greyed out with a big cross over it.
+        // fighter's name with an Inspect button beside the portrait. Enemy frames are mirrored on the right edge. An eliminated fighter's frame is greyed out with a big cross over it.
         void DrawAllyFrame(ref float y, string name, string key, float current, float max, float energyNow, float energyMax,
-            List<UpgradeDef> owned, bool dead, bool enemy)
+            GameObject player, bool dead, bool enemy)
         {
-            const int PerRow = 5;
             float portrait = 84f * scale, barH = 18f * scale, gap = 8f * scale;
-            float pip = 24f * scale, pipGap = 4f * scale, nameH = 20f * scale;
+            float nameH = 20f * scale;
             float edge = 26f * scale;
             float x = enemy ? Screen.width - edge - portrait : edge;
             bool showEnergy = !enemy;
@@ -395,11 +400,9 @@ namespace Anathema.Player
                 barsBottom = ebar.yMax;
             }
 
-            // Name and upgrades beside the portrait (right of it for allies, left of it for enemies).
-            float gridW = PerRow * (pip + pipGap) - pipGap;
-            float gx = enemy ? pr.x - gap - 3f * scale - gridW : pr.xMax + gap + 3f * scale;
+            // Name beside the portrait (right of it for allies, left of it for enemies).
             float nameW = 190f * scale;
-            var nameRect = new Rect(enemy ? pr.x - gap - 3f * scale - nameW : gx, pr.y, nameW, nameH);
+            var nameRect = new Rect(enemy ? pr.x - gap - 3f * scale - nameW : pr.xMax + gap + 3f * scale, pr.y, nameW, nameH);
             var nameStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = enemy ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft,
@@ -410,25 +413,18 @@ namespace Anathema.Player
             nameStyle.normal.textColor = dead ? new Color(0.5f, 0.5f, 0.5f) : enemy ? new Color(1f, 0.45f, 0.4f) : Gold;
             GUI.Label(nameRect, name, nameStyle);
 
-            Vector2 mouse = Event.current.mousePosition;
-            for (int n = 0; n < owned.Count; n++)
-            {
-                int col = n % PerRow;
-                float px = enemy ? gx + gridW - pip - col * (pip + pipGap) : gx + col * (pip + pipGap);
-                var r = new Rect(px, pr.y + nameH + 6f * scale + n / PerRow * (pip + pipGap), pip, pip);
-                Color c = dead ? DeadGrey : owned[n].Accent;
-                DrawRect(new Rect(r.x - 1.5f * scale, r.y - 1.5f * scale, r.width + 3f * scale, r.height + 3f * scale), Panel);
-                DrawRect(r, new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f));
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width, r.height * 0.5f), sheen);
-                string nm = owned[n].Name;
-                DrawText(r, string.IsNullOrEmpty(nm) ? "?" : nm.Substring(0, 1), Mathf.RoundToInt(14f * scale), FontStyle.Bold,
-                    dead ? new Color(0.65f, 0.65f, 0.65f) : Color.white);
-                if (Cursor.visible && r.Contains(mouse)) { hoverUpgrade = owned[n]; hoverRect = r; hoverLeft = enemy; }
-            }
+            // Inspect: opens this player's talent tree. Only clickable while the cursor is out (hold Alt mid-fight).
+            float inspectW = 78f * scale;
+            var inspect = new Rect(enemy ? nameRect.xMax - inspectW : nameRect.x, nameRect.yMax + 7f * scale, inspectW, 24f * scale);
+            bool over = Cursor.visible && !TalentInspect.IsOpen && inspect.Contains(Event.current.mousePosition);
+            DrawRect(inspect, over ? Gold : DarkGold);
+            DrawRect(new Rect(inspect.x + 1.5f * scale, inspect.y + 1.5f * scale, inspect.width - 3f * scale, inspect.height - 3f * scale),
+                over ? new Color(0.30f, 0.24f, 0.12f, 0.98f) : Panel);
+            DrawText(inspect, "INSPECT", Mathf.RoundToInt(13f * scale), FontStyle.Bold, over ? Color.white : Gold);
+            if (over) TalentInspect.PointerOverButton();
+            if (over && GUI.Button(inspect, GUIContent.none, GUIStyle.none)) TalentInspect.Open(player, name, key);
 
-            int pipRows = owned.Count > 0 ? Mathf.CeilToInt(owned.Count / (float)PerRow) : 0;
-            float upgradesH = nameH + 6f * scale + pipRows * (pip + pipGap);
-            float frameH = Mathf.Max(barsBottom - pr.y, upgradesH);
+            float frameH = barsBottom - pr.y;
 
             // Eliminated: a big red cross over the portrait and bars.
             if (dead)
@@ -457,75 +453,33 @@ namespace Anathema.Player
             GUI.matrix = saved;
         }
 
-        UpgradeDef hoverUpgrade;
-        Rect hoverRect;
-        bool hoverLeft; // enemy frames are on the right edge, so their tooltips open to the left
+        // ---------- Own talents ----------
 
-        // An ally's or enemy's upgrade, hovered on their nameplate (hold Alt mid-fight to free the cursor): the same
-        // panel as the ability tooltip, with the upgrade's name, its category and what it does.
-        void DrawHoverTip()
-        {
-            UpgradeDef u = hoverUpgrade;
-            hoverUpgrade = null;
-            if (u == null) return;
+        Texture2D talentIcon;
 
-            Color accent = u.Accent;
-            string description = u.Description ?? "";
-            float ts = scale * TooltipScale;
-            float tipW = 400f * ts, pad = 14f * ts, textW = tipW - pad * 2f;
-            var nameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(22f * ts), fontStyle = FontStyle.Bold, wordWrap = true };
-            nameStyle.normal.textColor = accent;
-            var tagStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15f * ts), fontStyle = FontStyle.Bold, wordWrap = false };
-            tagStyle.normal.textColor = new Color(0.6f, 0.58f, 0.55f);
-            var descStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18f * ts), wordWrap = true };
-            descStyle.normal.textColor = new Color(0.9f, 0.88f, 0.85f);
-
-            float nameH = nameStyle.CalcHeight(new GUIContent(u.Name), textW);
-            float descH = string.IsNullOrEmpty(description) ? 0f : descStyle.CalcHeight(new GUIContent(description), textW);
-            float tagH = 22f * ts;
-            float tipH = 8f * ts + nameH + tagH + (descH > 0f ? 8f * ts + descH : 0f) + 12f * ts;
-
-            // Beside the pip (towards the middle of the screen), level with it, kept on screen.
-            float off = 10f * scale;
-            var tip = new Rect(hoverLeft ? hoverRect.x - off - tipW : hoverRect.xMax + off, hoverRect.y - 8f * ts, tipW, tipH);
-            tip.x = Mathf.Clamp(tip.x, 10f * ts, Screen.width - tipW - 10f * ts);
-            tip.y = Mathf.Clamp(tip.y, 10f * ts, Screen.height - tipH - 10f * ts);
-
-            DrawRect(new Rect(tip.x - 2f * ts, tip.y - 2f * ts, tip.width + 4f * ts, tip.height + 4f * ts), accent);
-            DrawRect(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f));
-            float y = tip.y + 8f * ts;
-            GUI.Label(new Rect(tip.x + pad, y, textW, nameH), u.Name, nameStyle);
-            y += nameH;
-            GUI.Label(new Rect(tip.x + pad, y, textW, tagH), "UPGRADE  ·  " + u.CategoryName.ToUpperInvariant(), tagStyle);
-            y += tagH;
-            if (descH > 0f)
-            {
-                y += 4f * ts;
-                DrawRect(new Rect(tip.x + pad, y, textW, Mathf.Max(1f, ts)), DarkGold);
-                GUI.Label(new Rect(tip.x + pad, y + 4f * ts, textW, descH), description, descStyle);
-            }
-        }
-
-        // ---------- Passives and upgrades ----------
-
-        // The upgrades taken this match at the bottom-left.
-        void DrawPassives(float centerX, float slotY, float abilityWidth)
+        // A button above the health bar's outer end that opens this player's own talent tree. Like Inspect, it is only
+        // clickable while the cursor is out (hold Alt mid-fight).
+        void DrawTalentButton(Rect healthBar)
         {
             if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades == null || upgrades.Mask == 0) return;
+            if (upgrades == null || TalentTrees.For(upgrades.Character) == null) return;
+            if (talentIcon == null) talentIcon = Resources.Load<Texture2D>("TalentIcons/tree");
 
-            UpgradeDef[] all = UpgradeCatalog.For(upgrades.Character);
-            if (all == null) return;
-
-            float lineH = 26f * scale;
-            float y = Screen.height - 30f * scale - lineH;
-            for (int i = all.Length - 1; i >= 0; i--)
+            float size = 48f * scale, edge = 2f * scale, inset = 9f * scale;
+            var r = new Rect(Mathf.Max(10f * scale, healthBar.x + 56f * scale), healthBar.y - 24f * scale - size, size, size);
+            bool over = Cursor.visible && !TalentInspect.IsOpen && r.Contains(Event.current.mousePosition);
+            DrawRect(r, over ? Gold : DarkGold);
+            DrawRect(new Rect(r.x + edge, r.y + edge, size - edge * 2f, size - edge * 2f), over ? new Color(0.30f, 0.24f, 0.12f, 0.98f) : Panel);
+            if (talentIcon != null)
             {
-                if (!upgrades.Has(all[i].Bit)) continue;
-                DrawText(new Rect(24f * scale, y, 360f * scale, lineH), all[i].Name, Mathf.RoundToInt(18f * scale),
-                    FontStyle.Bold, all[i].Accent);
-                y -= lineH;
+                Color old = GUI.color;
+                GUI.color = over ? Color.white : Gold;
+                GUI.DrawTexture(new Rect(r.x + inset, r.y + inset, size - inset * 2f, size - inset * 2f), talentIcon);
+                GUI.color = old;
             }
+            if (!over) return;
+            TalentInspect.PointerOverButton();
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) TalentInspect.OpenOwn(upgrades);
         }
 
         // ---------- Bars ----------
@@ -788,7 +742,7 @@ namespace Anathema.Player
         Texture2D IconFor(Ability ability, bool ex)
         {
             if (ability == null || string.IsNullOrEmpty(characterKey)) return null;
-            string type = ability.GetType().Name;
+            string type = ability.IconName;
             if (ex)
             {
                 Texture2D exIcon = LoadIcon(type + "_EX");

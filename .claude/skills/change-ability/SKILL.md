@@ -28,7 +28,7 @@ For balance work, compare with similar abilities in the other characters' JSON f
 | `Assets/Scripts/Abilities/<Character>/<Ability>.cs` | Behaviour, or a tuning value: keep the default equal to the JSON |
 | `Assets/Resources/Stats/<Character>.json` | Any tuning value; add new fields, remove renamed or deleted ones |
 | `Assets/Scripts/Net/CharacterSelectView.cs` | Description and stats line, base and EX entries both. Also the tooltip in game |
-| `Assets/Scripts/Abilities/<Character>/*Upgrade.cs` | Upgrade cards whose text quotes the old behaviour or number |
+| `Assets/Scripts/Abilities/<Character>/*Upgrade.cs` | Talent cards whose text quotes the old behaviour or number |
 | `Docs/<Character>.md` and the character's `README.md` entry | Whenever they describe what changed |
 | Icon | A new, renamed or re-themed ability |
 | Test | Behaviour changes (step 4) |

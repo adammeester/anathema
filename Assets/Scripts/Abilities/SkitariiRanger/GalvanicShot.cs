@@ -42,7 +42,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
         // Galvanic Overload: how many rounds of one burst have struck. Each burst gets its own tally, since a burst's
         // rounds can still be in flight when the next one starts.
-        sealed class BurstTally { public int Hits; }
+        sealed class BurstTally { public int Hits, Rounds; }
         BurstTally burstTally;
         public override string ExName => "Arc Round";
         public override string ExDescription => "Arc Round";
@@ -70,16 +70,22 @@ namespace Anathema.Abilities.SkitariiRanger
             return Input.GetMouseButton(0) && !PrimaryFireBlocked;
         }
 
+        // Skirmisher: the first burst after a Disengage carries an extra round.
+        bool skirmisherPrimed;
+        public void PrimeSkirmisher() => skirmisherPrimed = true;
+
         protected override void Activate()
         {
             // The EX energy is spent here (owner only); replicas already have ExActivation from the owner's cue.
             if (!IsReplica) ExActivation = ArcOn && TrySpendEx(energy, exEnergyCost);
             bool arc = ExActivation && ArcOn;
-            burstTally = new BurstTally();
+            int rounds = Mathf.Max(1, burstCount) + (skirmisherPrimed ? RangerUpgrade.SkirmisherExtraRounds : 0);
+            skirmisherPrimed = false;
+            burstTally = new BurstTally { Rounds = rounds };
 
             // Each round of the burst follows the cursor as it fires; the remaining rounds follow from Update().
             burstArc = arc;
-            roundsLeft = Mathf.Max(1, burstCount);
+            roundsLeft = rounds;
             FireRound();
         }
 
@@ -156,7 +162,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
             // Galvanic Overload: the round that completes a perfect burst pays out the bonus.
             if (tally == null || !RangerUpgrade.Has(gameObject, RangerUpgrade.GalvanicOverload)) return;
-            if (++tally.Hits == Mathf.Max(1, burstCount)) energy.Gain(RangerUpgrade.GalvanicOverloadEnergy);
+            if (++tally.Hits == tally.Rounds) energy.Gain(RangerUpgrade.GalvanicOverloadEnergy);
         }
 
         // EX: the round hits as normal, then arcs to the nearest other enemy near the one it struck.

@@ -78,21 +78,17 @@ namespace Anathema.Abilities.PlagueSurgeon
         public const float PustuleFlashRadius = 1.4f;
         public const float GratefulEnergyPerHeal = 0.25f;     // energy per point of healing that lands on an ally
 
-        // Three cards a round, one per category (Endurance / Affliction / Remedy). In rounds 1-3 each card is one of
-        // two upgrades, drawn at random (UpgradeCatalog.ShuffledSlots), so every match offers a different mix; round 4
-        // is the capstone round and always offers the same three.
-        //
-        //   after round 1   Bloated Constitution | Disgustingly Resilient   Virulence | Carrier Fly        Tonic Spit | Leech Draught
-        //   after round 2   Parasitic Bond | Hive Shell                     Hungry Brood | Rot Harvest     Swarm | Overdose
-        //   after round 3   Rotting Hide | Chitinous Wings                  Contagion | Lingering Miasma   Field Triage | Grateful Patients
-        //   after round 4   Sloughing Flesh                                 Bursting Pustules              Fecund Ward
-        public static readonly int[][][] Sets =
-        {
-            new[] { new[] { BloatedConstitution, DisgustinglyResilient }, new[] { Virulence, CarrierFly }, new[] { TonicSpit, LeechDraught } },
-            new[] { new[] { ParasiticBond, HiveShell }, new[] { HungryBrood, RotHarvest }, new[] { Swarm, Overdose } },
-            new[] { new[] { RottingHide, ChitinousWings }, new[] { Contagion, LingeringMiasma }, new[] { FieldTriage, GratefulPatients } },
-            new[] { new[] { SloughingFlesh }, new[] { BurstingPustules }, new[] { FecundWard } },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int GiftOfRot = 21;
+        public const int GiftOfFlies = 22;
+        public const int GiftOfMending = 23;
+
+        public const string WeaponGroup = "path";   // one path at a time (the F1 test panel)
+
+        public const float GiftOfRotFlaskHold = 4f;             // Pox Flask holds Festering this long, instead of 3s
+        public const float GiftOfFliesRefund = 0.5f;            // of Pestilent Fly's cooldown when it latches onto nobody
+        public const float GiftOfMendingSeconds = 0.75f;        // Hasted, refreshed by every tick of the healing cloud
 
         public static readonly UpgradeDef[] All =
         {
@@ -140,6 +136,13 @@ namespace Anathema.Abilities.PlagueSurgeon
                 "Allies who hit a Festering enemy heal for 15% of the damage they deal."),
             new UpgradeDef(GratefulPatients, UpgradeCategory.Remedy, "Grateful Patients",
                 "Healing you give to allies builds energy: 1 for every 4 health restored."),
+
+            new UpgradeDef(GiftOfRot, UpgradeCategory.Armament, "Gift of Rot",
+                "Enhances Festering stacks. Pox Flask holds them for 4s, up from 3s.").InGroup(WeaponGroup),
+            new UpgradeDef(GiftOfFlies, UpgradeCategory.Armament, "Gift of Flies",
+                "Enhances Pestilent Fly. A miss refunds 50% of its cooldown.").InGroup(WeaponGroup),
+            new UpgradeDef(GiftOfMending, UpgradeCategory.Armament, "Gift of Mending",
+                "Enhances ally support. Restorative Cloud grants 15% movement speed.").InGroup(WeaponGroup),
         };
     }
 }

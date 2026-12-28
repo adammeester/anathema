@@ -11,11 +11,6 @@ namespace Anathema.Abilities.Sorcerer
     //   Raptora (telekinesis) - Endurance: barriers and kinetic shields
     //   Corvidae (divination) - Ferocity:  the curse and the tricks of time
     //   Pyrae (pyromancy)     - Ferocity:  warpfire
-    //
-    //   after round 1   Rejuvenate (Pavoni)          Sandshell (Raptora)        Hastened Ruin (Corvidae)
-    //   after round 2   Shifting Dunes (Pavoni)      Kinetic Ward (Raptora)     Echoing Hourglass (Corvidae)
-    //   after round 3   the Pavoni and Raptora cards not yet taken            Fires of Tzeentch (Pyrae)
-    //   later           random draws from what is left
     public static class SorcererUpgrade
     {
         // Remedy (Pavoni)
@@ -59,27 +54,28 @@ namespace Anathema.Abilities.Sorcerer
 
         public static bool Has(GameObject sorcerer, int bit) => sorcerer != null && UpgradeState.Has(sorcerer, bit);
 
-        public static readonly int[][][] Sets =
-        {
-            new[]
-            {
-                new[] { Rejuvenate },
-                new[] { Sandshell },
-                new[] { HastenedRuin },
-            },
-            new[]
-            {
-                new[] { ShiftingDunes },
-                new[] { KineticWard },
-                new[] { EchoingHourglass },
-            },
-            new[]
-            {
-                new[] { Rejuvenate, ShiftingDunes },
-                new[] { Sandshell, KineticWard },
-                new[] { FiresOfTzeentch },
-            },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int CultOfPavoni = 7;
+        public const int CultOfRaptora = 8;
+        public const int CultOfCorvidae = 9;
+        public const int SharedFate = 10;
+        public const int CursedReturn = 11;
+        public const int BrittleGlass = 12;
+        public const int LongPour = 13;
+        public const int BorrowedTime = 14;
+
+        public const string WeaponGroup = "path";   // one path at a time (the F1 test panel)
+
+        public const float CurseDamage = 10f;                   // a talent that lays the Curse lays the normal one
+        public const float CurseSeconds = 3.5f;
+        public const float PavoniDustHeal = 18f;                // Dust Form on allies, instead of 12
+        public const float RaptoraShieldSeconds = 1.5f;         // Kine Shield, instead of 1.2s
+        public const float CorvidaeRefund = 1f;                 // seconds off Sinking Sands per curse it sets off...
+        public const float CorvidaeMaxRefund = 2f;              // ...up to this much per throw
+        public const float SharedFateRadius = 4f;
+        public const float LongPourRange = 10f;                 // instead of 8m
+        public const float BorrowedTimeFraction = 0.15f;        // of his own cooldowns, when Weaver of Fates is cast on an ally
 
         public static readonly UpgradeDef[] All =
         {
@@ -95,13 +91,30 @@ namespace Anathema.Abilities.Sorcerer
 
             new UpgradeDef(HastenedRuin, UpgradeCategory.Ferocity, "Hastened Ruin",
                 "A Curse of the Rubricae set off early (Bolt of Change, Sinking Sands, Dust Form) deals 4 extra damage.").Themed(Corvidae, CorvidaeColor),
-            new UpgradeDef(EchoingHourglass, UpgradeCategory.Ferocity, "Echoing Hourglass",
+            new UpgradeDef(EchoingHourglass, UpgradeCategory.Ferocity, "Recurring Sands",
                 "Sinking Sands gains a second throw: shortly after the first, press E again (within 2s) to lob a lesser hourglass. It covers a smaller area " +
                 "and deals 10 damage, still stops enemies dead, and lays the Curse of the Rubricae instead of setting it off.").Themed(Corvidae, CorvidaeColor),
 
             new UpgradeDef(FiresOfTzeentch, UpgradeCategory.Ferocity, "Fires of Tzeentch",
                 "Where Weaver of Fates brings someone back, a pool of blue and pink warpfire erupts, burning enemies inside for " +
                 "10 damage a second for 4s.").Themed(Pyrae, PyraeColor),
+
+            new UpgradeDef(CultOfPavoni, UpgradeCategory.Armament, "Cult of Pavoni",
+                "Enhances healing. Dust Form's ally heal increased to 18, up from 12.").InGroup(WeaponGroup),
+            new UpgradeDef(CultOfRaptora, UpgradeCategory.Armament, "Cult of Raptora",
+                "Enhances defence. Kine Shield duration increased to 1.5s, up from 1.2s.").InGroup(WeaponGroup),
+            new UpgradeDef(CultOfCorvidae, UpgradeCategory.Armament, "Cult of Corvidae",
+                "Enhances curses. Each one Sinking Sands triggers reduces its cooldown by 1s (max 2s).").InGroup(WeaponGroup),
+            new UpgradeDef(SharedFate, UpgradeCategory.Ferocity, "Shared Fate",
+                "Curses triggered by Sinking Sands spread to one enemy within 4m."),
+            new UpgradeDef(CursedReturn, UpgradeCategory.Ferocity, "Cursed Return",
+                "Kine Shield's returned projectile applies the Curse."),
+            new UpgradeDef(BrittleGlass, UpgradeCategory.Ferocity, "Brittle Glass",
+                "Dustglass applies the Curse when broken."),
+            new UpgradeDef(LongPour, UpgradeCategory.Endurance, "Long Pour",
+                "Dust Form's range increased to 10m."),
+            new UpgradeDef(BorrowedTime, UpgradeCategory.Endurance, "Borrowed Time",
+                "Weaver of Fates on an ally also reduces your cooldowns by 15%."),
         };
     }
 }

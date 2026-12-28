@@ -85,6 +85,12 @@ namespace Anathema.Abilities.SkitariiRanger
             }
         }
 
+        public override void ReduceCooldown(float seconds)
+        {
+            if (TwoCharges) ReduceNextCharge(chargeReady, seconds);
+            else base.ReduceCooldown(seconds);
+        }
+
         // Spends a ready charge (else the one closest to ready); only that one starts recharging.
         void SpendCharge()
         {
@@ -124,6 +130,8 @@ namespace Anathema.Abilities.SkitariiRanger
             // The EX energy is spent here (owner only); replicas already have ExActivation from the owner's cue.
             if (!IsReplica) ExActivation = CaltropsOn && TrySpendEx(energy, exEnergyCost);
             if (TwoCharges && !IsReplica) SpendCharge();
+            // Skirmisher: the next burst is longer (every copy fires it, so every copy is told).
+            if (RangerUpgrade.Has(gameObject, RangerUpgrade.Skirmisher) && TryGetComponent(out GalvanicShot shot)) shot.PrimeSkirmisher();
 
             Vector3 from = transform.position;
             Vector3 aim = IsReplica && Health.Net != null ? Health.Net.ReplicaAimPoint : Aim.AimPoint;

@@ -1,4 +1,5 @@
 using Anathema.Combat;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Abilities.GreyKnightInterceptor
@@ -27,6 +28,9 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         bool windowOpen;
         bool swallowClick;
         float windowEnd;
+
+        // Long Step: the teleport after a counter reaches further.
+        float TeleportRange => UpgradeState.Has(gameObject, GreyKnightUpgrade.LongStep) ? GreyKnightUpgrade.LongStepRange : teleportRange;
 
         protected override void Awake()
         {
@@ -88,7 +92,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         {
             if (sweep == null) return;
             var movement = GetComponent<Anathema.Player.PlayerMovement>();
-            if (movement != null) movement.GrantAbilityMove(teleportRange, teleportWindow + 0.5f);
+            if (movement != null) movement.GrantAbilityMove(TeleportRange, teleportWindow + 0.5f);
         }
 
         protected override void OnCounterSuccess(GameObject attacker)
@@ -129,7 +133,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             Vector3 from = transform.position;
             Vector3 to = Aim.AimPoint - from;
             to.y = 0f;
-            float distance = Mathf.Min(to.magnitude, teleportRange);
+            float distance = Mathf.Min(to.magnitude, TeleportRange);
             if (distance < 0.01f) return from;
             Vector3 direction = to.normalized;
 

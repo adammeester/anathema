@@ -53,7 +53,9 @@ namespace Anathema.Net
             Timeslip,       // a teammate pulled out of time by Weaver of Fates (a = seconds, b = range, direction = Timeslipped.Arrival)
             Purge,          // Absolution: strip every crowd control and debuff; held by the server, which tells the owner too
             CasketCarry,    // pinned to a sliding Hoarfrost casket (a = distance, b = seconds, direction); server -> owner only
-            VitaeGain       // server -> owner: the Sanguinary Guard's Spilled Blood (a = Vitae), decided where his damage is resolved
+            VitaeGain,      // server -> owner: the Sanguinary Guard's Spilled Blood (a = Vitae), decided where his damage is resolved
+            CooldownRefund, // server -> owner: time off a cooldown (a = seconds, b = ability index), decided where damage is resolved
+            Haste           // a teammate moves faster (a = seconds, at Hasted's standard speed); held by the owner, passed on by the server
         }
 
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
@@ -79,10 +81,11 @@ namespace Anathema.Net
         // Team id (1-based, matches Health.Team). Free-for-all gives every seat its own team.
         readonly NetworkVariable<int> team = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        // Between-round upgrades: the owned-upgrade bitmask (see UpgradeState) and the last round-end whose pick this
-        // fighter has settled. The server compares the latter with the rounds played to know when everyone has chosen.
-        readonly NetworkVariable<int> netUpgradeMask = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        readonly NetworkVariable<int> netUpgradeRound = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // Talents. The mask is the build this fighter is playing, written by the server as a round starts: every client can
+        // read it, so a build that is locked in but not yet revealed never goes in here. The flag only says that the player
+        // has locked in for the round being prepared.
+        readonly NetworkVariable<int> netUpgradeMask = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<bool> netTalentsLocked = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         // Attack speed bonus from the Rage passive (owner machine). Synced so replicas replay swings at the same speed.
         readonly NetworkVariable<float> netRageAttackBonus = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -257,9 +260,15 @@ namespace Anathema.Net
         public float RoundHealed => IsServer ? health.RoundHealed : netHealed.Value;
         public float RoundDamageDealt => netDamageDealt.Value;
         public float RoundHealingDone => netHealingDone.Value;
+        // The build everyone has seen this fighter play (0 = none revealed yet).
         public int UpgradeMask => netUpgradeMask.Value;
-        // Highest round-end this fighter has finished choosing an upgrade for (0 = none yet).
-        public int UpgradeRound => netUpgradeRound.Value;
+        // What they were playing before the current round, so its callout can name only what changed.
+        public int PreviousMask { get; private set; }
+        // They have locked in for the round being prepared.
+        public bool TalentsLocked => netTalentsLocked.Value;
+        // The build locked in for the coming round, where this machine is allowed to know it: the player's own, or a
+        // teammate's. 0 otherwise.
+        public int UpcomingMask { get; private set; }
         public float RageAttackBonus => netRageAttackBonus.Value;
         public float EnergyMax => energy != null ? energy.Max : 0f;
         public float EnergyCurrent => energy == null ? 0f : IsOwner ? energy.Current : netEnergy.Value;
@@ -484,13 +493,13 @@ namespace Anathema.Net
                 int statusFx = ReadStatusFx();
                 if (netStatusFx.Value != statusFx) netStatusFx.Value = statusFx;
                 if (heldStatuses.Count > 0) ReleaseHeldStatuses();
+                FollowTalents();
                 return;
             }
 
             SyncStatusFx();
 
-            if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades != null) upgrades.SetMaskFromNetwork(netUpgradeMask.Value);
+            if (Upgrades != null) Upgrades.SetMask(netUpgradeMask.Value);
 
             float dt = Time.deltaTime;
             // Other players' replicas follow the server's position. (The server's own copies are moved by
@@ -522,41 +531,77 @@ namespace Anathema.Net
             if (energy != null) energy.Clear();
         }
 
-        // --- Between-round upgrades ------------------------------------------------------------------------------
+        // --- Talents ---------------------------------------------------------------------------------------------
 
-        // Owner: a round just ended (round number `round`). Offer the upgrade pick, or settle straight away when this
-        // character has nothing to offer.
-        public void OnRoundEnded(int round)
+        int serverPendingMask;    // server: what this player locked in, until the round starts (0 = nothing yet)
+        float roundStartedAt;
+
+        // Everyone, as a prep begins: nobody has locked in, and nobody's next build is known.
+        public void BeginTalentChoice(bool newMatch)
         {
-            if (!IsOwner) return;
-            if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades != null) upgrades.BeginPick(round);
-            else netUpgradeRound.Value = round;
+            if (IsServer)
+            {
+                serverPendingMask = 0;
+                netTalentsLocked.Value = false;
+                if (newMatch) netUpgradeMask.Value = 0;
+            }
+            UpcomingMask = 0;
+            PreviousMask = newMatch ? 0 : netUpgradeMask.Value;
         }
 
-        // Owner: publish the owned mask and the round whose pick is now settled.
-        public void PublishUpgrades(int mask, int round)
+        // Owner: lock this build in. Only the first one counts, and the server has the last word on whether it is allowed.
+        public void SubmitTalents(int mask)
         {
-            if (!IsOwner) return;
-            netUpgradeMask.Value = mask;
-            netUpgradeRound.Value = round;
+            if (!IsOwner || UpcomingMask != 0) return;
+            UpcomingMask = mask;
+            SubmitTalentsServerRpc(mask);
         }
 
-        // Owner: the next round is starting; anyone who has not chosen gets a random offer.
-        public void SettleUpgradePick()
+        [ServerRpc]
+        void SubmitTalentsServerRpc(int mask)
         {
-            if (!IsOwner) return;
-            if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades != null) upgrades.AutoPickIfPending();
+            if (netTalentsLocked.Value || NetGame.Instance == null || !NetGame.Instance.TalentsOpen) return;
+            serverPendingMask = ServerResolve(mask);
+            netTalentsLocked.Value = true;
+
+            // Teammates may see it straight away; nobody else is told anything until the round starts.
+            var allies = new List<ulong>();
+            foreach (NetPlayer p in All)
+                if (p != null && p != this && p.Health.Team == health.Team) allies.Add(p.OwnerClientId);
+            if (allies.Count > 0)
+                AllyTalentsClientRpc(serverPendingMask, new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = allies } });
         }
 
-        // Owner: new match, upgrades are forgotten.
-        public void ResetUpgrades()
+        [ClientRpc]
+        void AllyTalentsClientRpc(int mask, ClientRpcParams target = default) => UpcomingMask = mask;
+
+        int ServerResolve(int requested)
         {
-            if (!IsOwner) return;
-            if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades != null) upgrades.ResetAll();
-            else { netUpgradeMask.Value = 0; netUpgradeRound.Value = 0; }
+            TalentTree tree = Upgrades != null ? TalentTrees.For(Upgrades.Character) : null;
+            if (tree == null) return 0;
+            return tree.Resolve(netUpgradeMask.Value, requested, NetGame.Instance != null && NetGame.Instance.ChoosingWholeBuild);
+        }
+
+        // Server, as the round starts and before health is restored (some talents add to it): the locked builds go live and
+        // everyone sees them. A player who never answered keeps their build, or gets the default one in round 1.
+        public void ServerRevealTalents()
+        {
+            if (!IsServer) return;
+            netUpgradeMask.Value = serverPendingMask != 0 ? serverPendingMask : ServerResolve(0);
+            serverPendingMask = 0;
+            if (Upgrades != null) Upgrades.SetMask(netUpgradeMask.Value);
+        }
+
+        public void OnRoundStarted() => roundStartedAt = Time.time;
+
+        // Owner: play the published build, except that a build just locked in applies on this machine at once, so it can be
+        // tried on the ready-room dummies. The published mask can arrive a moment after the round-start message, so the
+        // locked build holds until then.
+        void FollowTalents()
+        {
+            if (Upgrades == null) return;
+            bool waiting = UpcomingMask != 0 && (NetGame.InPrep || Time.time < roundStartedAt + 1f);
+            Upgrades.SetMask(waiting ? UpcomingMask : netUpgradeMask.Value);
         }
 
         // --- Ability visuals -------------------------------------------------------------------------------------
@@ -1159,7 +1204,7 @@ namespace Anathema.Net
                                                      || kind == StatusKind.Armor || kind == StatusKind.FaithArmor
                                                      || kind == StatusKind.AllyHaul || kind == StatusKind.Mending
                                                      || kind == StatusKind.MendingBloom || kind == StatusKind.Timeslip
-                                                     || kind == StatusKind.Purge;
+                                                     || kind == StatusKind.Purge || kind == StatusKind.Haste;
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void StatusServerRpc(int kind, float a, float b, Vector3 direction, NetworkObjectReference source, bool hasSource, RpcParams rpcParams = default)
@@ -1173,7 +1218,7 @@ namespace Anathema.Net
             if (sender != NetworkManager.ServerClientId)
             {
                 if (status == StatusKind.PanicBreak || status == StatusKind.Enrage || status == StatusKind.Heal
-                    || status == StatusKind.CasketCarry || status == StatusKind.VitaeGain) return;
+                    || status == StatusKind.CasketCarry || status == StatusKind.VitaeGain || status == StatusKind.CooldownRefund) return;
                 NetPlayer from = PlayerOf(sender);
                 if (from == null || from.health.IsDead || NetGame.Frozen) return;
                 bool sameTeam = from.health.Team == health.Team;
@@ -1266,6 +1311,15 @@ namespace Anathema.Net
                 case StatusKind.VitaeGain:
                     if (!health.IsReplica && TryGetComponent(out Anathema.Abilities.SanguinaryGuard.Vitae vitae)) vitae.Add(a);
                     break;
+                case StatusKind.Haste: Hasted.Grant(gameObject, Mathf.Min(a, 3f)); break;
+                case StatusKind.CooldownRefund:
+                    if (!health.IsReplica)
+                    {
+                        Ability[] owned = GetComponents<Ability>();
+                        int index = Mathf.RoundToInt(b);
+                        if (index >= 0 && index < owned.Length) owned[index].ReduceCooldown(a);
+                    }
+                    break;
                 case StatusKind.Timeslip:
                     // The server holds the untouchable copy and tells the owner, who hides and picks where to come back.
                     Timeslipped.ApplyHere(gameObject, a, b, Timeslipped.Arrival.Unpack(direction), IsServer, IsOwner);
@@ -1274,7 +1328,9 @@ namespace Anathema.Net
                 case StatusKind.Purge:
                     // The server strips its copy (damage over time, marks, the stun/root/panic it holds) and tells the
                     // owner, who holds the control effects it predicts movement and ability use with.
-                    Purge.Strip(gameObject, health.IsAuthority);
+                    // a > 0 removes only some kinds (Purge.Shed).
+                    if (a > 0f) Purge.StripKinds(gameObject, Mathf.RoundToInt(a), health.IsAuthority);
+                    else Purge.Strip(gameObject, health.IsAuthority);
                     if (IsServer && !IsOwner) ForwardStatusToOwner(kind, a, b, direction, attacker);
                     break;
             }

@@ -236,6 +236,16 @@ namespace Anathema.Combat
             return this;
         }
 
+        // Optional: the carried effects chosen by who the projectile reaches (e.g. a longer stun on a Charged target).
+        // Someone who catches the shot throws back what WithRiders describes.
+        System.Func<Health, Hit> ridersFor;
+
+        public Projectile WithRidersFor(System.Func<Health, Hit> choose)
+        {
+            ridersFor = choose;
+            return this;
+        }
+
         // Optional: allies (never the shooter) stop the projectile too, and are handed to this instead of being hit
         // (e.g. Tonic Spit heals them). Without it the projectile passes through allies.
         System.Action<Health> onAllyHit;
@@ -315,6 +325,7 @@ namespace Anathema.Combat
                 onHit = null;
                 onAllyHit = null;
                 damageScale = null;
+                ridersFor = null;
                 hasRiders = false; // the shooter's effects don't come back at them
                 homingDone = true; // and it no longer seeks anyone
                 return;
@@ -370,7 +381,7 @@ namespace Anathema.Combat
                 else if (target != null)
                 {
                     System.Action<Health> hitCallback = onHit; // the reflect branch above may clear it later
-                    Hit strike = hasRiders ? riders : Hit.Direct(0f);
+                    Hit strike = ridersFor != null ? ridersFor(target) : hasRiders ? riders : Hit.Direct(0f);
                     strike.Damage = damage * scale;
                     target.Strike(strike, owner, landed => { if (landed) hitCallback?.Invoke(target); });
                 }

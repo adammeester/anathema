@@ -18,6 +18,15 @@ namespace Anathema.Abilities.OrkNob
             return Mandrake.MandrakeKit.EnemiesInCone(self, origin, aim, reach, arc);
         }
 
+        // Raises the klaw arm in front of him with the klaw and its gun level and pointing straight ahead (KustomShoota's
+        // muzzle offsets assume this pose). The pose must have UpperArm_L and Forearm_L.
+        public static void LevelKlawArm(LimbPose pose, Transform nob, float kick = 0f)
+        {
+            pose.Rotate("UpperArm_L", nob.right, -40f + kick);
+            pose.Rotate("Forearm_L", nob.right, 25.7f); // back down to level...
+            pose.Rotate("Forearm_L", nob.up, -12.3f);   // ...and out, since the arm angles inward at rest
+        }
+
         public static Vector3 FlatAim(Vector3 aim, Transform fallback)
         {
             aim.y = 0f;
@@ -34,7 +43,7 @@ namespace Anathema.Abilities.OrkNob
         // True while the Klaw is out on its chain: his hands are full.
         public static bool Grabbing(GameObject nob) => nob.TryGetComponent(out KlawGrab klaw) && klaw.KlawOut;
 
-        // True while the Kustom Shoota is firing.
+        // True while the Kustom Shoota or the Burna is firing (the Rokkit Launcha is a single shot).
         public static bool Shooting(GameObject nob) => nob.TryGetComponent(out KustomShoota shoota) && shoota.Firing;
 
         // True while his counter's guard is up.

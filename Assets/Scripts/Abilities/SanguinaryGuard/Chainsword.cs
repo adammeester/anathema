@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Anathema.Abilities.SanguinaryGuard
 {
     // LMB (click or hold): the Sanguinary Guard's ornate power sword. Alternating forehand and backhand cuts in a frontal arc.
-    // The Armament upgrades swap the weapon (GuardUpgrade): the Encarmine Axe chops slower and harder and its Arc is
+    // The weapon talents swap the weapon (GuardUpgrade): the Encarmine Axe chops slower and harder and its Arc is
     // Executioner's Cleave, a straight overhead line; the Glaive Encarmine thrusts long and narrow and its Arc is Twin
     // Crescent, two spins at 70% damage each.
     // Plain cuts only deal damage and build energy: no lifesteal. The blood comes back on the Exsanguinating Arc.
@@ -86,7 +86,7 @@ namespace Anathema.Abilities.SanguinaryGuard
 
         bool Ascended => wings != null && wings.Ascended;
 
-        // The weapon in hand (Armament upgrades) sets the cuts, the cadence and the shape of the Arc.
+        // The weapon in hand (weapon talents) sets the cuts, the cadence and the shape of the Arc.
         GuardWeapon Weapon => GuardUpgrade.WeaponOf(gameObject);
         float SwingDamage => Weapon == GuardWeapon.EncarmineAxe ? GuardUpgrade.AxeDamage : Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.GlaiveDamage : damage;
         float SwingRange => Weapon == GuardWeapon.EncarmineAxe ? GuardUpgrade.AxeRange : Weapon == GuardWeapon.GlaiveEncarmine ? GuardUpgrade.GlaiveRange : range;

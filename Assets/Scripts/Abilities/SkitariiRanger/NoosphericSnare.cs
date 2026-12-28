@@ -45,6 +45,10 @@ namespace Anathema.Abilities.SkitariiRanger
         protected override float WindupDuration => IsReplica && ExActivation ? 0f : plantWindup;
         protected override Color WindupColor => Core;
 
+        // Trapper plants it further away; Fast Arming readies it sooner.
+        float PlantRange => RangerUpgrade.Has(gameObject, RangerUpgrade.Trapper) ? RangerUpgrade.TrapperRange : range;
+        float ArmTime => RangerUpgrade.Has(gameObject, RangerUpgrade.FastArming) ? RangerUpgrade.FastArmingTime : armTime;
+
         void Reset()
         {
             cooldown = 14f;
@@ -87,7 +91,7 @@ namespace Anathema.Abilities.SkitariiRanger
             Vector3 from = transform.position;
             Vector3 to = Aim.AimPoint - from;
             to.y = 0f;
-            if (to.magnitude > range) to = to.normalized * range;
+            if (to.magnitude > PlantRange) to = to.normalized * PlantRange;
             Vector3 at = new Vector3(from.x + to.x, from.y, from.z + to.z);
 
             // Too close to another snare: that one is replaced. Otherwise, at the limit, the oldest goes.
@@ -281,7 +285,7 @@ namespace Anathema.Abilities.SkitariiRanger
                     if (r != null && r.enabled != show) r.enabled = show;
             }
 
-            bool Armed => Time.time >= plantedAt + owner.armTime;
+            bool Armed => Time.time >= plantedAt + owner.ArmTime;
 
             void Update()
             {
@@ -311,7 +315,7 @@ namespace Anathema.Abilities.SkitariiRanger
             void Animate()
             {
                 // The cog spins up while arming, then turns slowly; the core pulses brighter once armed.
-                float arming = Mathf.Clamp01((Time.time - plantedAt) / owner.armTime);
+                float arming = Mathf.Clamp01((Time.time - plantedAt) / owner.ArmTime);
                 cog.Rotate(0f, Mathf.Lerp(540f, 40f, arming) * Time.deltaTime, 0f, Space.Self);
                 float pulse = Armed ? 0.75f + 0.25f * Mathf.Sin(Time.time * 5f) : 0.3f + 0.4f * arming;
                 Color c = Core;

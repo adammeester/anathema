@@ -22,6 +22,8 @@ namespace Anathema.Net
             public Role role;
             public Color accent;
             public AbilityInfo[] abilities;
+            // Abilities a talent swaps in (the Ork Nob's other guns): only shown in the in-game tooltip.
+            public AbilityInfo[] talentAbilities;
             public AbilityInfo passive;   // null when the champion has no passive
             public string footnote;
         }
@@ -67,7 +69,7 @@ namespace Anathema.Net
                     A("LMB", "Chain-Axe Chops", "Hold to hack with the chain axes, left and right in turn. C during the wind-up cancels a chop. After a counter, the next chop hits twice as hard and reaches further.",
                         "Damage 13  |  Cooldown 0.75s  |  Range 2.4  |  100 degree arc  |  +8 energy per hit"),
                     A("RMB", "Axe Toss", "Hurl a spinning chain axe along your aim. The first enemy it hits takes damage and starts bleeding. Walls stop it. C before the throw leaves your hand cancels it.",
-                        "Damage 12  |  Bleed 3/s for 5s  |  Cooldown 6s  |  Range 12  |  +8 energy per hit"),
+                        "Damage 12  |  Bleed 3.5/s for 5s  |  Cooldown 6s  |  Range 12  |  +8 energy per hit"),
                     A("Q", "Axe Rush", "Charge forward along your aim with both axes dragged back, then whip them through a wide frontal arc as the dash ends. C during the dash cancels the sweep.",
                         "Damage 18  |  Cooldown 10s  |  Dash 6  |  170 degree arc  |  +10 energy per hit"),
                     A("E", "Maim", "A low, crippling chop in front of you. Anything hit takes damage, is slowed and bleeds a trail as it goes. C during the wind-up cancels it.",
@@ -77,9 +79,9 @@ namespace Anathema.Net
                     A("R", "Khorne's Contempt", "Bellow the Blood God's hatred of sorcery. After a short wind-up a cone of fury rolls out in front of you: every enemy in it takes a little damage, has whatever they are casting cut off, and is silenced. Shut off their escape, then run them down. C during the wind-up cancels it.",
                         "Damage 6  |  Silence 1.25s  |  Cooldown 12s  |  Range 5  |  60 degree cone  |  +8 energy per hit"),
                     A("F", "Blood for the Blood God","Costs a full energy bar. You roar and brace, rooted, while a lane telegraph builds, then charge a long way forward tearing a blood fissure behind you. Everything you pass through is damaged, stunned and bleeding. C during the wind-up cancels and refunds.",
-                        "Damage 38  |  Stun 1.5s  |  Charge 14  |  Bleed 3/s for 5s  |  Costs 100 energy", true),
+                        "Damage 38  |  Stun 1.5s  |  Charge 14  |  Bleed 3.5/s for 5s  |  Costs 100 energy", true),
                     EX("Shift+Q", "Whirling Carnage", "Spin on the spot with both chain axes out, shredding everything around you. Damage ticks three times during the spin. C ends it early.",
-                        "Damage 9 x 3 ticks  |  Range 3  |  Cooldown 5s  |  Costs 35 energy"),
+                        "Damage 11 x 3 ticks  |  Range 3  |  Cooldown 5s  |  Costs 35 energy"),
                     EX("Shift+E", "Butcher's Nails", "Instead of the chop, you become Enraged: immune to crowd control, with 20% faster attacks and 10% faster movement.",
                         "Lasts 6s  |  +20% attack speed  |  +10% move speed  |  Costs 35 energy")
                 }
@@ -92,14 +94,14 @@ namespace Anathema.Net
                 footnote = "Hold Shift in game to use EX abilities",
                 abilities = new[]
                 {
-                    A("LMB", "Plague Spit", "Hold to spit globs of plague along your aim. Each adds a stack of Festering to the target: a weak damage over time. Stacks last only 2.5 attack intervals, so the rot builds only while your hits keep landing.",
+                    A("LMB", "Plague Spit", "Hold to spit globs of plague along your aim. Each adds a stack of Festering to the target: a weak damage over time. Stacks last only 3.25s, so the rot builds only while your hits keep landing.",
                         "Damage 6 + 2.5/s per stack  |  Cooldown 0.9s  |  Range 13  |  +6 energy per hit"),
                     A("RMB", "Pestilent Fly", "Loose a plague fly along your aim. It latches onto the first character it meets: an enemy is fed on and damaged (its bite also adds a stack of Festering), an ally is tended and healed. Walls stop it.",
-                        "Enemy 6/s  |  Ally heal 7/s  |  Lasts 4s  |  Cooldown 6s  |  Range 13"),
+                        "Enemy 7/s  |  Ally heal 7/s  |  Lasts 4s  |  Cooldown 6s  |  Range 13"),
                     A("Q", "Pox Flask", "Lob a flask of concentrated rot to the cursor. It shatters in a splash: every enemy inside takes a little damage, gains two stacks of Festering, and has all its Festering held, refreshed and lasting longer than usual, so the rot stays on while you heal or reposition.",
                         "Damage 8  |  +2 Festering stacks  |  Stacks last 3s longer  |  Radius 2.5  |  Range 10  |  Cooldown 9s"),
                     A("E", "Restorative Cloud", "Vent a cloud at the cursor that lingers on the ground and heals every ally standing in it, you included. The poison is halved, so enemies still suffer. C during the wind-up cancels it.",
-                        "Heal 10/s  |  Enemy damage 4.5/s  |  Cooldown 7s  |  Range 10  |  Radius 3  |  Lasts 5s"),
+                        "Heal 10/s  |  Enemy damage 5.5/s  |  Cooldown 7s  |  Range 10  |  Radius 3  |  Lasts 5s"),
                     A("Space", "Winged Escape", "You have no counter. Wings tear out of your back: you become invulnerable and fly in a straight line to the cursor, then drop back to the ground. You fly over walls; C ends it early.",
                         "Cooldown 8s  |  Range 9  |  Invulnerable while flying"),
                     A("R", "Pestilent Burst", "Loose a bloated fly along your aim that never latches on. It bursts the moment it touches anything or reaches maximum range, biting and panicking every enemy around that spot. Panic breaks on a solid hit, but your Festering keeps ticking on whoever runs. C during the wind-up cancels it.",
@@ -109,7 +111,7 @@ namespace Anathema.Net
                     EX("Shift+RMB", "Brood Fly", "A bloated fly that splits as it latches on: a second fly leaps to the nearest other character close by, friend or foe, and latches there too. Feed on two enemies at once, or tend an ally while feeding on the enemy beside them.",
                         "Split range 5  |  Same feed and tend as the fly  |  Costs 35 energy"),
                     EX("Shift+E", "Virulent Cloud", "A full-strength plague cloud that poisons every enemy standing in it, tick by tick.",
-                        "Damage 9/s  |  Cooldown 7s  |  Radius 3  |  Lasts 5s  |  Costs 35 energy")
+                        "Damage 11/s  |  Cooldown 7s  |  Radius 3  |  Lasts 5s  |  Costs 35 energy")
                 }
             },
             new CharacterInfo
@@ -135,7 +137,7 @@ namespace Anathema.Net
                     A("R", "Cripple", "Fire a slow, heavy bolt of crippling warp force at the first enemy in its path. It does a little damage and stuns the target. C during the wind-up cancels it.",
                         "Damage 5  |  Stun 1.5s  |  Cooldown 13s  |  Range 14  |  +12 energy per hit"),
                     A("F", "Psychic Blast", "Costs a full energy bar. After a brief gather you stand planted and channel a beam of white lightning that pierces everything in its path. The beam follows your cursor at a limited turn rate, so sweep it across enemies. Stuns, panic, silence and knockback interrupt it; C during the gather cancels and refunds.",
-                        "Damage 7 per 0.25s  |  Channel 3s  |  Range 15  |  Costs 100 energy", true),
+                        "Damage 8 per 0.25s  |  Channel 3s  |  Range 15  |  Costs 100 energy", true),
                     EX("Shift+R", "Gravity Well", "Instead of the bolt, a singularity opens at the cursor and drags every enemy inside to its centre, then collapses in a burst that damages and Charges whoever is left near it.",
                         "Detonation 25  |  Range 12  |  Radius 4  |  Lasts 1.8s  |  Costs 35 energy"),
                     EX("Shift+E", "Psychic Scream", "Lost if you take the Force Stave. Instead of the shield, a wail of fear rolls out from you. Every enemy in range is gripped by panic and runs from you, unable to attack or use abilities. It does no damage.",
@@ -151,11 +153,11 @@ namespace Anathema.Net
                 abilities = new[]
                 {
                     A("LMB", "Galvanic Shot", "Hold to fire fast galvanic rounds from the arquebus. Modest damage, long reach. Each hit builds energy.",
-                        "Damage 15 (3 rounds of 5)  |  Cooldown 0.75s  |  Range 22  |  +9 energy per hit"),
+                        "Damage 15 (3 rounds of 5)  |  Cooldown 0.75s  |  Range 22  |  +3 energy per round"),
                     A("RMB", "Transuranic Shot", "Hold to charge the arquebus (you are planted while it builds), release to fire one huge piercing shot. The longer the charge, the harder it hits and the longer it roots everything in the line. Stuns, silence, panic and knockback break the charge; C cancels it.",
-                        "Damage 30-95  |  Root 0.5-1.5s  |  Charge 1.6s  |  Cooldown 6s  |  Range 34  |  +25 energy per hit"),
+                        "Damage 18-40  |  Root 0.5-1.5s  |  Charge 1.6s  |  Cooldown 6s  |  Range 34  |  +25 energy per hit"),
                     A("Q", "Shrapnel Canister", "Lob a canister to the cursor. It bursts into a field of whirling metal that damages enemies over time and slows anyone standing in it. C during the wind-up cancels it.",
-                        "Damage 14/s  |  35% slow  |  Cooldown 8s  |  Range 12  |  Radius 3.5  |  Lasts 4.5s  |  +10 energy per hit"),
+                        "Damage 11/s  |  35% slow  |  Cooldown 8s  |  Range 12  |  Radius 3.5  |  Lasts 4.5s"),
                     A("E", "Disengage", "A quick servo-assisted leap straight away from the cursor, vaulting low obstacles and stopping short of walls. Gets you out of melee and back to sniping range. Nothing can hit you while you're in the air.",
                         "Cooldown 7s  |  Distance 7  |  Invulnerable while airborne"),
                     A("Space", "Counter", "Raise a guard. A hit it catches is negated and answered with a half-charged Transuranic shot fired straight back at the attacker, and Disengage is ready again.",
@@ -163,9 +165,9 @@ namespace Anathema.Net
                     A("R", "Noospheric Snare", "Plant a sanctified cog-mine of the Adeptus Mechanicus at the cursor. It is woven into the noosphere: you and your allies see it through your data-links, but enemies can't see it at all. Once armed, the first enemy to step on it sets off a galvanic arc-discharge that damages and stuns every enemy close by. Up to two snares at a time: a third replaces the oldest, and one planted close to another replaces that one.",
                         "Damage 20  |  Stun 1.25s  |  Blast radius 2.2  |  Arms in 1s  |  Lasts 25s  |  Max 2, at least 3 apart  |  Range 6  |  Cooldown 14s"),
                     A("F", "Culling Volley", "Costs a full energy bar. After a short gather you plant yourself and fire four enormous shots at fixed intervals, each along your cursor's direction at that moment. Each pierces everything in its line, hits hard and slows. A laser sight shows where the next shot goes. Stuns, panic, silence and knockback interrupt it; C during the gather cancels and refunds.",
-                        "Damage 55 x 4 shots  |  Range 60  |  20% slow for 2s  |  Costs 100 energy", true),
+                        "Damage 30 x 4 shots  |  Range 60  |  20% slow for 2s  |  Costs 100 energy", true),
                     EX("Shift+Q", "Scattershot", "Instead of the canister, fire a short-range shotgun blast in a cone that hurts, knocks back and slows everything in it.",
-                        "Damage 32  |  Range 7  |  Knockback 5  |  40% slow for 2.5s  |  Costs 35 energy"),
+                        "Damage 26  |  Range 7  |  Knockback 5  |  40% slow for 2.5s  |  +10 energy per hit  |  Costs 35 energy"),
                     EX("Shift+RMB", "Overcharge Round", "Instead of charging, fire an instant Transuranic shot at 60% of a full charge, with no planted wind-up.",
                         "Costs 40 energy")
                 }
@@ -207,13 +209,13 @@ namespace Anathema.Net
                 blurb = "Drukhari stealth assassin. Vanishes into the shadows, steps between them and strikes with poisoned glimmersteel.",
                 footnote = "Hold Shift in game to use EX abilities",
                 passive = P("Soul Harvest", "Every poison tick or blade hit that lands on an enemy below 40% health takes time off Shadow Veil's cooldown, so you can vanish again to finish them. Your blades also hit poisoned enemies harder. Poison stacks deal damage over time; at 6 stacks the poison bursts, dealing all its remaining damage at once.",
-                    "-1s Shadow Veil cooldown per hit or tick on enemies below 40%  |  Up to 3s per target  |  +15% damage to poisoned enemies  |  Poison bursts at 6 stacks"),
+                    "-1s Shadow Veil cooldown per hit or tick on enemies below 40%  |  Up to 3s per target  |  +10% damage to poisoned enemies  |  Poison bursts at 6 stacks"),
                 abilities = new[]
                 {
                     A("LMB", "Glimmersteel Blade", "Click or hold to cut in a three-strike chain: a forehand, a backhand, then a wide spinning cleave that hits harder, reaches further and poisons everything it cuts. The first two strikes come quickly; after the cleave there is a longer pause before the chain starts again. Each strike is its own attack, and a click made just before the next strike is ready is remembered. A strike thrown from Shadow Veil also briefly stuns.",
                         "Damage 9 / 9 / 18 cleave  |  0.5s between strikes, 0.8s after the cleave  |  Cleave 200 degrees, range 3.2  |  +1 poison stack  |  Stun 0.5s from stealth  |  +7 energy per hit"),
                     A("RMB", "Balefire", "Hurl a bolt of green witch-fire along your aim. The first enemy it strikes is set alight and burns over time. Land any hit of your own on them while it burns and the balefire bursts, dealing all of its remaining burn damage at once and cutting the healing they receive for a few seconds. C during the wind-up cancels it.",
-                        "Damage 6  |  Burn 5/s for 6s (30 total)  |  Range 13  |  Bursts on your next hit  |  Burst: -30% healing received for 4s  |  Cooldown 8s"),
+                        "Damage 6  |  Burn 3/s for 4s (12 total)  |  Range 13  |  Bursts on your next hit  |  Burst: -30% healing received for 4s  |  Cooldown 8s"),
                     A("Q", "Shadow Jump", "Step into one shadow and out of another at the cursor, passing over walls. Arriving charges your blade: your next strike within a few seconds deals bonus damage. Doesn't break Shadow Veil.",
                         "Range 7  |  +10 damage on the next strike within 3s  |  Cooldown 9s"),
                     A("E", "Shadow Veil", "Melt into the shadows. Enemies can't see you at all (you and your allies see a translucent blue ghost), abilities that pick their own targets ignore you, and you move faster. Any attack breaks the veil; Shadow Jump doesn't. Enemy attacks still hit you if they happen to connect.",
@@ -222,8 +224,8 @@ namespace Anathema.Net
                         "Guard 0.6s  |  Vanish 1s  |  Step behind within 8  |  Stealth strike within 2s  |  Cooldown 6s, 12s after a riposte"),
                     A("R", "Shadow Rend", "A short, vicious cut in front of you that stuns everything it hits. Thrown from stealth (out of Shadow Veil or an Umbral Riposte) it also deals bonus damage and adds two stacks of poison. C during the wind-up cancels it.",
                         "Damage 8 (22 from stealth)  |  Stun 1.25s  |  +2 poison stacks from stealth  |  Range 3  |  Cooldown 13s"),
-                    A("F", "Shadow Cross", "Costs a full energy bar. A ghostly X is marked at the cursor; then you blink to one end of the first diagonal and tear along it in one huge slash, blink to the other diagonal and tear across it, carving an X. Everyone along either line is cut and poisoned; anyone where the lines cross is hit twice, and if they were already poisoned the stacks reach 6 and burst. You are invulnerable while slashing. Stuns, silence, panic and knockback during the wind-up interrupt it; C cancels and refunds.",
-                        "Damage 25 per slash  |  +2 poison stacks per slash (2/s)  |  Each slash 9 long, 1.4 either side  |  Range 9  |  Costs 100 energy", true),
+                    A("F", "Shadow Cross", "Costs a full energy bar. A ghostly X is marked at the cursor; then you blink to one end of the first diagonal and tear along it in one huge slash, blink to the other diagonal and tear across it, carving an X. Everyone along either line is cut and poisoned; anyone where the lines cross is hit twice, and if they already carried 2 or more poison stacks, the total reaches 6 and bursts. You are invulnerable while slashing. Stuns, silence, panic and knockback during the wind-up interrupt it; C cancels and refunds.",
+                        "Damage 25 per slash  |  +2 poison stacks per slash (2/s per stack)  |  Each slash 9 long, 1.4 either side  |  Range 9  |  Costs 100 energy", true),
                     EX("Shift+E", "Shed the Light", "Shadow Veil as normal, but as you fade you shed every slow, root, poison, burn, mark and healing cut on you and surge away faster for a moment.",
                         "Haste +15% for 2s  |  Costs 35 energy"),
                     EX("Shift+Q", "Umbral Return", "Shadow Jump as normal, but you leave a shadow mark where you stood. Press Q again within 3s to snap back to it, as long as it is still within jump range. The return doesn't break Shadow Veil or charge your blade again. C lets the mark fade.",
@@ -245,7 +247,7 @@ namespace Anathema.Net
                     A("RMB", "Shield Bash", "Slam the shield's rim into everything just in front of you: it interrupts casts and channels, knocks back and slows. Can't be used while Living Wall stands. C during the wind-up cancels it.",
                         "Damage 8  |  Knockback 2  |  30% slow for 2s  |  Range 3, 90 degrees  |  Cooldown 7s"),
                     A("Q", "Bull Charge", "After a short wind-up, barrel forward. Nothing can stop you while you charge. The first enemy you hit is carried along; drive them into a wall (your Living Wall counts) and they are stunned, otherwise they are dropped with a brief stun.",
-                        "Damage 12  |  Distance 7  |  Wall stun 1.25s, otherwise 0.4s  |  Cooldown 9s"),
+                        "Damage 12  |  Distance 8  |  Wall stun 1.25s, otherwise 0.4s  |  Cooldown 9s"),
                     A("E", "Chain Haul", "Hurl a hooked chain along your aim. The first character it reaches is dragged to you: an enemy takes a little damage and lands in front of you, an ally is pulled out of trouble. Walls stop it.",
                         "Damage 6  |  Range 9  |  Cooldown 12s"),
                     A("Space", "Brace", "You have no counter. Hold to raise the slabshield. Hits and projectiles from the front are blocked, stuns and slows with them; the shield also stops shots aimed at allies behind you. Area damage still gets through. You move slowly, turn slowly and can't attack. Every hit you block wears down the shield's stamina; if it runs out your guard breaks and you can't brace for a few seconds. It recovers while the shield is down.",
@@ -332,9 +334,9 @@ namespace Anathema.Net
                         "Damage 14  |  Every 0.75s  |  Range 2.6, 110 degrees  |  Krump: Damage 28, 1s silence, range 2.9, 90 degrees  |  Krumped for 2.5s: your swings deal +2 damage and heal 6  |  Charges in 8s"),
                     A("RMB", "Kustom Shoota", "Spray a burst of dakka along your aim while you keep lumbering forward, slowed. The slugs scatter: up close most of them land, at range most of them miss.",
                         "12 slugs x 3 damage over 1s  |  20 degree cone  |  Range 12  |  60% move speed while firing  |  Cooldown 5s"),
-                    A("Space", "'It Me!", "Your counter: throw your arms wide and dare them to have a go. The first hit you take is negated, your choppa charges up on the spot so your next swing is a Krump, and the Kustom Shoota is ready again. If they hit you from up close, they're stopped dead for a moment.",
-                        "Guard 1.2s  |  Fills the Krump charge  |  Resets Kustom Shoota  |  Attackers within 4: full stop, wearing off over 1.5s  |  Cooldown 8s"),
-                    A("Q", "Klaw Grab", "Fire your power klaw out on its chain along your aim. The first enemy it reaches is reeled in to you, badly slowed; they can still act. It passes through allies and walls stop it. You're planted while the klaw is out. A miss puts it on half its cooldown. C during the wind-up cancels it.",
+                    A("Space", "'It Me!", "Your counter: throw your arms wide and dare them to have a go. The first hit you take is negated, your choppa charges up on the spot so your next swing is a Krump, and your gun is ready again. If they hit you from up close, they're stopped dead for a moment.",
+                        "Guard 1.2s  |  Fills the Krump charge  |  Resets your gun  |  Attackers within 4: full stop, wearing off over 1.5s  |  Cooldown 8s"),
+                    A("Q", "Klaw Grab", "Fire your power klaw out on its chain along your aim. The first enemy it reaches is reeled in to you, badly slowed; they can still act. It passes through allies and walls stop it. You can move throughout, but can't use other abilities while the klaw is out. A miss puts it on half its cooldown. C during the wind-up cancels it.",
                         "Damage 10  |  Range 6  |  70% slow, wearing off 1.2s after they arrive  |  Cooldown 10s"),
                     A("E", "Stikkbomb", "Lob a stick grenade to the cursor. It arcs over walls and bursts, hurting everyone inside and shoving them outward.",
                         "Damage 18  |  Radius 2.4  |  Range 3-10  |  0.7s flight  |  Cooldown 7s"),
@@ -346,6 +348,13 @@ namespace Anathema.Net
                         "Damage 10 + 30  |  Hold 1s  |  Costs 35 energy"),
                     EX("Shift+E", "Stikkbomb Bundle", "Three stikkbombs in a short line along your aim, landing one after another.",
                         "3 x Damage 14  |  1.8 apart, 0.2s apart  |  Costs 30 energy")
+                },
+                talentAbilities = new[]
+                {
+                    A("RMB", "Burna", "Sweep a short cone of flame with your aim while you keep moving, slowed. It hits every enemy inside. An enemy who spends a full second in the flames is set on fire.",
+                        "24 damage over 1.5s  |  40 degree cone  |  Range 4.5  |  Burning: 4 damage a second for 3s after 1s in the flames  |  60% move speed while firing  |  Cooldown 6s"),
+                    A("RMB", "Rokkit Launcha", "After a short wind-up, fire a slow rocket along your aim. It bursts on the first enemy or wall it touches, or at the end of its range, and does double damage to shields. C during the wind-up cancels it.",
+                        "Damage 28  |  Radius 2  |  Range 12  |  0.35s wind-up  |  2x damage to shields  |  Cooldown 7s")
                 }
             }
         };
@@ -369,6 +378,13 @@ namespace Anathema.Net
         Vector3[] focus;      // where the full-body camera looks, per character
         float[] distance;     // how far back it sits
         public RenderTexture StageTexture { get; private set; }
+        // Stats/talents key for a roster entry, taken from its prefab ("Net/Player_GreyKnight" -> "GreyKnight").
+        public static string KeyOf(CharacterInfo info)
+        {
+            int i = info.prefabPath.LastIndexOf("Player_", System.StringComparison.Ordinal);
+            return i < 0 ? null : info.prefabPath.Substring(i + "Player_".Length);
+        }
+
         public RenderTexture[] Portraits { get; private set; }
 
         int shown = -1;

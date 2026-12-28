@@ -8,7 +8,7 @@ namespace Anathema.Abilities.Bullgryn
     //
     // Slab Maul (default): a slow, heavy swing in a wide frontal arc. Every third swing in a row that connects also
     // shoves what it hits.
-    // Grenadier Gauntlet (round-1 Armament upgrade): lobs a grenade to the cursor, clamped between a minimum and maximum
+    // Grenadier Gauntlet (weapon talent): lobs a grenade to the cursor, clamped between a minimum and maximum
     // range. A ring marks the landing spot and fills during the flight; it bursts for area damage on every enemy inside.
     // The grenade arcs over characters and cover.
     //
@@ -74,6 +74,10 @@ namespace Anathema.Abilities.Bullgryn
         // What the glow shows on this machine.
         internal bool HaymakerGlowing => Health != null && !Health.IsDead && (IsReplica ? replicaPrimed && !Gauntlet : HaymakerReady);
 
+        // Short Fuse: grenades can land closer to him and burst sooner.
+        bool ShortFuse => BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.ShortFuse);
+        float FlightTime => ShortFuse ? BullgrynUpgrade.ShortFuseFlightTime : flightTime;
+
         public override string DisplayName => Gauntlet ? "Grenadier" : "Slab Maul";
         public override string KeyLabel => "LMB";
         public override bool ShowsEmpowered => grit != null && grit.Full;
@@ -126,7 +130,7 @@ namespace Anathema.Abilities.Bullgryn
             {
                 target = LandingPoint();
                 float radius = empowered ? krakRadius : blastRadius;
-                BullgrynKit.GroundCircle(target, radius, curWindup + flightTime, empowered ? BullgrynKit.Hazard : BullgrynKit.Steel);
+                BullgrynKit.GroundCircle(target, radius, curWindup + FlightTime, empowered ? BullgrynKit.Hazard : BullgrynKit.Steel);
             }
         }
 
@@ -138,7 +142,7 @@ namespace Anathema.Abilities.Bullgryn
             Vector3 to = aim - here;
             to.y = 0f;
             Vector3 dir = to.sqrMagnitude < 0.0001f ? transform.forward : to.normalized;
-            float dist = Mathf.Clamp(to.magnitude, minRange, maxRange);
+            float dist = Mathf.Clamp(to.magnitude, ShortFuse ? BullgrynUpgrade.ShortFuseMinRange : minRange, maxRange);
             return new Vector3(here.x + dir.x * dist, here.y, here.z + dir.z * dist);
         }
 
@@ -259,14 +263,30 @@ namespace Anathema.Abilities.Bullgryn
             float radius = krak ? krakRadius : blastRadius;
             bool owner = !IsReplica;
             Sfx.PlayAt(Sfx.HeavyBolterShot, transform.position, 0.4f, 0.55f, 0.65f, 0.4f);
-            GrenadeShell.Launch(muzzle, target, flightTime, krak, () => Burst(target, radius, krak, owner));
+            GrenadeShell.Launch(muzzle, target, FlightTime, krak, () => Burst(target, radius, krak, owner));
         }
 
         void Burst(Vector3 centre, float radius, bool krak, bool owner)
         {
+            Explode(centre, radius, krak, owner, false);
+            // Cluster Shell: a Krak Shell goes off a second time on the same spot.
+            if (krak && this != null && BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.ClusterShell))
+                StartCoroutine(ClusterBurst(centre, radius, owner));
+        }
+
+        System.Collections.IEnumerator ClusterBurst(Vector3 centre, float radius, bool owner)
+        {
+            yield return new WaitForSeconds(BullgrynUpgrade.ClusterDelay);
+            Explode(centre, radius, true, owner, true);
+        }
+
+        // `cluster`: the second explosion, which only does its own damage (no slow, no energy).
+        void Explode(Vector3 centre, float radius, bool krak, bool owner, bool cluster)
+        {
+            if (this == null) return;
             Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.2f, radius, 0.3f, krak ? BullgrynKit.Hazard : new Color(1f, 0.55f, 0.2f, 0.9f), 0.25f);
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, krak ? 0.55f : 0.4f, krak ? 0.8f : 1f, krak ? 0.9f : 1.15f, 0.8f);
-            if (!owner || this == null || Health == null) return;
+            if (!owner || Health == null) return;
 
             bool marked = false;
             var struck = new System.Collections.Generic.List<Health>();
@@ -279,12 +299,13 @@ namespace Anathema.Abilities.Bullgryn
                 if (to.magnitude > radius) continue;
                 struck.Add(enemy);
 
-                Hit blast = Hit.Direct(grenadeDamage).AsAoe();
-                if (krak) blast = blast.WithSlow(krakSlowDuration, krakSlow);
+                Hit blast = Hit.Direct(cluster ? BullgrynUpgrade.ClusterDamage : grenadeDamage).AsAoe();
+                if (krak && !cluster)
+                    blast = blast.WithSlow(BullgrynUpgrade.Has(gameObject, BullgrynUpgrade.Suppression) ? BullgrynUpgrade.SuppressionSlowSeconds : krakSlowDuration, krakSlow);
                 enemy.Strike(blast, gameObject, landed =>
                 {
                     if (!landed) return;
-                    if (energy != null) energy.Gain(grenadeEnergyPerHit);
+                    if (energy != null && !cluster) energy.Gain(grenadeEnergyPerHit);
                     if (marked) return;
                     marked = true;
                     HitMarkerSound.Play();
