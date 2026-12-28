@@ -187,7 +187,7 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(r.x + pad + nameWidth, at, textWidth, RuleHeight(i)), SiegeDifficulty.Rule(i), size, added ? Color.white : SiegeText, TextAnchor.UpperLeft, false, true);
                 at += RuleHeight(i);
             }
-            string record = open ? TierRecord(tier) : $"Locked: win a run on {SiegeDifficulty.Name(SiegeProfile.OpenTier)} first";
+            string record = open ? TierRecord(tier) : $"Locked: win a run on {SiegeDifficulty.Name(tier - 1)} first";
             SiegeLabel(new Rect(r.x + pad, r.yMax - 34f, width - pad * 2f, 26f), char.ToUpperInvariant(record[0]) + record.Substring(1), size, open ? SiegeMuted : SiegeRed, TextAnchor.MiddleLeft);
 
             float RuleHeight(int rule)
