@@ -69,7 +69,7 @@ namespace Anathema.Net
 
         static readonly Color Parchment = new Color(0.78f, 0.72f, 0.58f), PlateInk = new Color(0.11f, 0.06f, 0.02f), Warning = new Color(1f, 0.52f, 0.36f);
 
-        GUIStyle quietButton, chosenButton, disabledButton, fieldMissing, panelStyle, keyStyle, cardStyle, warningStyle;
+        GUIStyle quietButton, quietChosen, quietLocked, chosenButton, disabledButton, fieldMissing, panelStyle, keyStyle, cardStyle, warningStyle;
         readonly Dictionary<(GUIStyle, int), GUIStyle> menuSizes = new Dictionary<(GUIStyle, int), GUIStyle>();
         readonly GUIContent menuContent = new GUIContent();
 
@@ -80,6 +80,8 @@ namespace Anathema.Net
             button = MenuArt.Dress(new GUIStyle(GUI.skin.button) { fontSize = 28, fontStyle = FontStyle.Bold }, "button", 19, Gold, Color.white);
             buttonBig = MenuArt.Dress(new GUIStyle(button) { fontSize = 40 }, "primary", 22, new Color(1f, 0.87f, 0.6f), Color.white);
             quietButton = MenuArt.Dress(new GUIStyle(button) { fontSize = 20 }, "quiet", 10, Parchment, Color.white);
+            quietChosen = MenuArt.Still(new GUIStyle(quietButton), "quiet_chosen", 10, PlateInk);
+            quietLocked = MenuArt.Still(new GUIStyle(quietButton), "quiet_locked", 10, Parchment);
             // Chosen: a brass plate with dark lettering, so it stands out from its neighbours without its colour too.
             chosenButton = MenuArt.Dress(new GUIStyle(button), "button_chosen", 19, PlateInk, PlateInk);
             chosenButton.active.background = chosenButton.normal.background;

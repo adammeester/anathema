@@ -123,7 +123,7 @@ namespace Anathema.Net
         bool DrawTierChip(Rect r, int tier, Vector2 mouse)
         {
             bool open = tier <= SiegeProfile.OpenTier, chosen = tier == siegeTier, over = open && GUI.enabled && r.Contains(mouse);
-            bool clicked = GUI.Button(r, GUIContent.none, !open ? disabledButton : chosen ? chosenButton : quietButton) && open;
+            bool clicked = GUI.Button(r, GUIContent.none, !open ? quietLocked : chosen ? quietChosen : quietButton) && open;
             int size = r.height > 30f ? 20 : 17;
             string text = tier == 0 ? "NORMAL" : tier.ToString();
             if (open)

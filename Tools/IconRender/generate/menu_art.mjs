@@ -67,6 +67,9 @@ const quiet = o => button(160, 44, { cut: 6, rim: 1.7, rivets: false, seed: 61, 
 art.quiet = () => quiet({ edge: "iron", level: -0.05 });
 art.quiet_hover = () => quiet({ edge: "litBrass", level: 0.12, lit: 0.6 });
 art.quiet_pressed = () => quiet({ edge: "brass", sunk: true });
+// The chosen one and one that can't be chosen, in rows too low for rivets.
+art.quiet_chosen = () => quiet({ edge: "litBrass", face: "litBrass", pale: true, level: -0.02 });
+art.quiet_locked = () => quiet({ edge: "iron", level: -0.16 });
 
 // A slot to write in: sunk below the panel. Its rim says whether it is being written in, or still needs to be.
 function slot(edge, glow) {

@@ -381,7 +381,7 @@ namespace Anathema.Tests
         static readonly string[] Pictures =
         {
             "button", "button_hover", "button_pressed", "button_chosen", "button_chosen_hover", "button_disabled", "primary", "primary_hover", "primary_pressed",
-            "quiet", "quiet_hover", "quiet_pressed", "field", "field_focused", "field_missing", "panel", "key", "thumb", "shade", "rule",
+            "quiet", "quiet_hover", "quiet_pressed", "quiet_chosen", "quiet_locked", "field", "field_focused", "field_missing", "panel", "key", "thumb", "shade", "rule",
             "card", "card_hover", "card_pressed", "logo", "word_arena", "word_siege", "mode_arena", "mode_siege"
         };
 
