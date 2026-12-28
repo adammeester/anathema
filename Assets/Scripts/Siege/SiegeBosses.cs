@@ -16,6 +16,16 @@ namespace Anathema.Siege
             }
         }
 
+        public static string Name(SiegeEnemyKind kind)
+        {
+            switch (kind)
+            {
+                case SiegeEnemyKind.BossBreaker: return "The Breaker";
+                case SiegeEnemyKind.BossHerald: return "The Herald";
+                default: return "The Tyrant";
+            }
+        }
+
         // Builds the body under `root` and returns its height.
         public static float Build(SiegeEnemyKind kind, Transform root, out float radius, out string displayName)
         {
@@ -55,7 +65,7 @@ namespace Anathema.Siege
             SiegeBody.Part(root, PrimitiveType.Sphere, hide * 0.85f, new Vector3(0f, 2.6f, -0.25f), new Vector3(1.8f, 1.2f, 1.4f));
             SiegeBody.Part(root, PrimitiveType.Sphere, hide * 1.3f, new Vector3(0f, 2.25f, 0.85f), Vector3.one * 0.7f);
             radius = 1.1f;
-            displayName = "The Breaker";
+            displayName = Name(SiegeEnemyKind.BossBreaker);
             return 3.2f;
         }
 
@@ -81,7 +91,7 @@ namespace Anathema.Siege
             SiegeBody.Part(root, PrimitiveType.Cylinder, trim * 1.4f, new Vector3(0.85f, 1.9f, 0.65f), new Vector3(0.1f, 1.5f, 0.1f));
             SiegeBody.Part(root, PrimitiveType.Sphere, glow, new Vector3(0.85f, 3.45f, 0.65f), Vector3.one * 0.42f);
             radius = 0.8f;
-            displayName = "The Herald";
+            displayName = Name(SiegeEnemyKind.BossHerald);
             return 3.7f;
         }
 
@@ -108,7 +118,7 @@ namespace Anathema.Siege
             SiegeBody.Part(root, PrimitiveType.Cube, plate * 2.4f, new Vector3(1.25f, 1.6f, 1.5f), new Vector3(0.12f, 0.36f, 2.2f));
             SiegeBody.Part(root, PrimitiveType.Cube, gold, new Vector3(1.25f, 1.6f, 0.45f), new Vector3(0.7f, 0.14f, 0.14f));
             radius = 1.2f;
-            displayName = "The Tyrant";
+            displayName = Name(SiegeEnemyKind.BossTyrant);
             return 4f;
         }
     }
