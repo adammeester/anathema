@@ -13,7 +13,7 @@ A Battlerite-style arena brawler set in the Warhammer 40k universe. Unity 6 (600
 ## Siege
 
 A co-op wave mode for one to three players: defend a shrine at the meeting of three lanes for 15 waves, with a boss every
-fifth. Kills pay gold and experience, a shop on the map sells equipment, and bosses bring upgrades. Play it alone from the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
+fifth. Kills pay gold and experience, a shop on the map sells equipment, and bosses bring upgrades. Play it alone or host it for two or three from SIEGE on the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
 
 ## Controls
 
@@ -156,7 +156,11 @@ knocks into a wall is stunned for 1.5s.
 
 ## Online (2-6 players)
 
-Menu flow: **Menu scene → Host / Join → character select → Versus scene** (best of 3 or 5 rounds, then Rematch or Main Menu).
+Menu flow: **Menu scene → ARENA → Host Game / Join Game → character select → Versus scene** (best of 3 or 5 rounds, then Rematch or Main Menu).
+SIEGE, the other mode on the home page, is described in `Docs/Siege.md`.
+
+- The arena page asks for a player name and the server's address and marks whichever is missing. Enter in a field hosts, Esc goes back.
+  Leaving a session returns to the page it was started from. The mode a host chooses on the main menu is what the lobby opens on.
 
 - Up to 6 players (`NetGame.MaxSeats`). The host picks the **game mode** in the lobby: **Free for all** (every player is their own team: 1v1, 1v1v1, ...)
   or **Teams** (everyone picks Team A or B: 2v2, 3v3, ...). A match starts once at least two teams exist and everyone is ready.
@@ -171,11 +175,34 @@ Menu flow: **Menu scene → Host / Join → character select → Versus scene** 
   forwarded to the victim's machine (`Health.TakeDamage` → `NetPlayer.SendDamage`); status effects (`Stunned/Silenced/Maimed/Rooted/Knockback.Apply`)
   are forwarded the same way. The other player's character is a "replica" (`Health.IsReplica`): it follows synced position/aim/health and replays the
   owner's ability visuals but never reads input, spends energy or deals damage. Ability code that moves the character or reads input must check `IsReplica`.
-- Scripts: `Scripts/Net/NetGame.cs` (session, lobby, match flow, all menu screens), `NetPlayer.cs` (per-character sync + RPCs), `MenuBootstrap.cs`.
+- Behind the menus and champion select is a real arena, the Crucible, with a camera that circles it slowly (one lap is four minutes, and it
+  goes on where it was after a match). It is part of the Menu scene, but only its look: merged into a few meshes, with no colliders, gas, orbs,
+  gates or hazards. A dedicated server throws it away as soon as the scene has loaded.
+- Scripts: `Scripts/Net/NetGame.cs` (session, lobby, match flow, champion select, result screen), `NetGame.MenuUi.cs` (home and arena pages, and
+  the look every menu button shares), `MenuArt.cs` (its pictures), `NetPlayer.cs` (per-character sync + RPCs), `MenuBootstrap.cs`,
+  `MenuBackdrop.cs` (the arena behind the menus).
 - **After adding or removing an ability, run Anathema > Rebuild Online Setup** so the networked player prefabs in `Assets/Resources/Net` pick it up
   (both machines must run the same build).
+- **After changing the Crucible, run Anathema > Rebuild Menu Scene** (seconds; Rebuild Online Setup does it too), or the menus go on showing
+  the old one. To show another arena, change the `Arena` constant in `MenuSceneBuilder`, rebuild and run `MenuBackdropTests`, which check
+  that the pan clears everything; then look at the menus, because the pan and the dimming were chosen for the Crucible.
 - Testing alone: build a Windows player (File > Build Profiles, scenes Menu/Versus/Arena are already listed), run it next to the editor,
   host in one and join `127.0.0.1` in the other.
+
+### Drawing a menu
+
+- Every page starts with `DrawBackdrop(w, h, dim)`: `MenuDim` where little is on it, `LobbyDim` where there is much text. The arena moves
+  behind it, so text stands on a `MenuPanel(rect)` (at least 100 high) and never on the arena itself.
+- `MenuButton(rect, text, kind)`: `Primary` (red, the one thing a page is for), `Normal` or `Quiet`. `MenuChoice(rect, text, selected)` is one of
+  a row of options, the chosen one a brass plate. Both shrink their text to fit and show when `GUI.enabled` is false. `GUI.Button(.., button)`
+  has the same look but does neither.
+- `DrawMenuPageHeader` draws title, line and BACK (also Esc) and ends at y 206 of 1080; `DrawNotice` starts at y 874, `DrawKeyHints` at 1004.
+- `GoToPage(page)` instead of setting `menuPage`: it also clears the notice and the keyboard focus.
+- A copy of `title`, `subtitle` or `headline` in another colour sets `hover.textColor` too, or Unity turns it white under the pointer.
+- Anything that renders a champion in the menus goes through `CharacterSelectView.OnStage`, or the arena's sun and haze fall on it.
+- The pictures in `Assets/Resources/Menu` are drawn by `npm run menu` in `Tools/IconRender` (`npm run menu -- button logo` for only those).
+- **A build has haze only because `Menu.unity` is saved with fog on** (`MenuSceneBuilder` does it). `ArenaAtmosphere` switches fog on at run
+  time, and a build leaves out the fog shaders when no scene is saved with it. The editor always has them, so it doesn't show there.
 
 ## Arenas
 

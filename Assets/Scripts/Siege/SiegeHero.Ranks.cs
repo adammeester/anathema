@@ -66,7 +66,7 @@ namespace Anathema.Siege
             {
                 int spent = 0;
                 for (int i = 0; i < SiegeRanks.Count; i++) spent += Mathf.Max(0, ranks[i] - SiegeRanks.FreeRank(i));
-                return Mathf.Max(0, Level - spent);
+                return Mathf.Max(0, Level + Passives.ExtraPoints - spent);
             }
         }
 

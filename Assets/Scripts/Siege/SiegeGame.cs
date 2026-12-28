@@ -10,7 +10,7 @@ namespace Anathema.Siege
     // One run, from the first wave to victory or the shrine's fall. Exists on every machine while a run is on. The server's
     // copy (a solo player's own machine is one) decides everything; the others show the state it sends (ReceiveState).
     // It is started and ended by NetGame (NetGame.Siege.cs), which also carries its messages.
-    public class SiegeGame : MonoBehaviour
+    public partial class SiegeGame : MonoBehaviour
     {
         public static SiegeGame Current { get; private set; }
 
@@ -46,8 +46,8 @@ namespace Anathema.Siege
         public Vector3 HoldPoint { get; private set; }
         public float HoldProgress { get; private set; }       // 0 to 1
 
-        // What a kill pays for every relic taken so far; each of them brought one curse.
-        public float RewardScale => 1f + SiegeTuning.RelicBonus * CountBits(Curses);
+        // What a kill pays for every relic taken so far.
+        public float RewardScale => 1f + SiegeTuning.RelicBonus * RelicCurses;
         // The gold each player gets for this wave's hunted elite.
         public int Bounty => Mathf.RoundToInt(SiegeTuning.BountyOf(Wave, NetPlayer.All.Count) * RewardScale);
 
@@ -66,30 +66,33 @@ namespace Anathema.Siege
         }
 
         // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
-        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || (Stage == SiegeStage.Vote && MyVote < 0);
+        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0);
 
-        // Bosses that have fallen in this run. While upgrades are chosen the wave they follow is over but still counts as
-        // the current one.
-        public int BossesDown => SiegeTuning.BossesBy(Stage == SiegeStage.Won || Stage == SiegeStage.Boons ? Wave : Wave - 1);
+        // Bosses that have fallen in this run. While upgrades are chosen, or whether to go on, the wave they follow is over but
+        // still counts as the current one.
+        public int BossesDown => SiegeTuning.BossesBy(Stage == SiegeStage.Boons || Stage == SiegeStage.GoOn ? Wave : WavesCleared);
 
         public SiegeRunResult Result => new SiegeRunResult
         {
-            Won = Stage == SiegeStage.Won,
-            WavesCleared = Stage == SiegeStage.Won ? Wave : Wave - 1,
+            Won = Won,
+            WavesCleared = WavesCleared,
             BossesKilled = BossesDown,
-            Curses = CountBits(Curses),
+            Curses = RelicCurses,
             Players = NetPlayer.All.Count,
             Deaths = MyDeaths,
             Champion = NetPlayer.Local != null && NetPlayer.Local.Upgrades != null ? NetPlayer.Local.Upgrades.Character : "",
             ShrineShare = Shrine != null ? Shrine.Normalized : 0f,
+            Tier = Tier,
         };
         public int MyDeaths { get; private set; }
+        public int Tier { get; private set; }                 // SiegeDifficulty: how hard this run is
 
         // Gold a hero has earned over the whole run, whatever they have spent of it.
         readonly Dictionary<SiegeHero, int> earned = new Dictionary<SiegeHero, int>();
         public int GoldEarned(SiegeHero hero) => hero != null && earned.TryGetValue(hero, out int gold) ? gold : 0;
         void CountGold(SiegeHero hero, int gold, int xp) => earned[hero] = GoldEarned(hero) + gold;
 
+        public SiegeAccountRun Account { get; private set; }  // what this run has paid the player here; none on a dedicated server
         public IReadOnlyList<string> NewUnlocks { get; private set; } = Array.Empty<string>(); // set when the run ends
 
         public static event Action<string, string> Announced; // (title, line under it)
@@ -114,12 +117,13 @@ namespace Anathema.Siege
         readonly List<GameObject> switchedOff = new List<GameObject>();
         readonly List<Renderer> gates = new List<Renderer>();
 
-        public static SiegeGame Begin(bool authority)
+        public static SiegeGame Begin(bool authority, int tier = 0)
         {
             if (Current != null) DestroyImmediate(Current.gameObject);
             var go = new GameObject("Siege");
             var game = go.AddComponent<SiegeGame>();
             game.authority = authority;
+            game.Tier = SiegeDifficulty.Clamp(tier);
             Current = game;
             game.Setup();
             return game;
@@ -161,10 +165,15 @@ namespace Anathema.Siege
                 if (authority) p.Health.DamageScale = hero.TakenScale;
             }
 
+            if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
             EnterStage(SiegeStage.Warmup, SiegeTuning.FirstBreakSeconds);
             BreachMask = SiegeTuning.OpenGates(Wave);
             NetGame.Instance.SiegeSendUnlocks(SiegeProfile.Unlocks);
-            if (authority) SendState();
+            if (authority)
+            {
+                TakeStartingCurses();
+                SendState();
+            }
         }
 
         void SwitchOff(GameObject go)
@@ -242,7 +251,9 @@ namespace Anathema.Siege
             StageEnds = Time.time + seconds;
             if (authority) Ready.Clear();
             if (stage != SiegeStage.Boons) MyOffers = Array.Empty<int>();
+            if (stage == SiegeStage.Wave) NoteEndlessWave();
             StageChanged?.Invoke(stage);
+            Account?.Settle(this);
         }
 
         // --- The run (server) -----------------------------------------------------------------------------------------------
@@ -254,7 +265,8 @@ namespace Anathema.Siege
                 bool open = (BreachMask & (1 << i)) != 0 && (Stage == SiegeStage.Warmup || Stage == SiegeStage.Wave);
                 gates[i].enabled = open;
             }
-            if (!authority || Finished) return;
+            // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
+            if (!authority || Finished || NetGame.Instance == null) return;
 
             ReturnFallen();
             switch (Stage)
@@ -274,6 +286,9 @@ namespace Anathema.Siege
                     break;
                 case SiegeStage.Vote:
                     if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleVote();
+                    break;
+                case SiegeStage.GoOn:
+                    if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleGoOn();
                     break;
             }
 
@@ -297,6 +312,8 @@ namespace Anathema.Siege
         {
             queue.Clear();
             queue.AddRange(SiegeTuning.Plan(Wave, NetPlayer.All.Count, Modifiers.EnemyCount, random));
+            SiegeDifficulty.Apply(Tier, Wave, queue);
+            vanguard = 0;
             if (Risk == SiegeRisk.EliteHunt)
                 queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
             if (Risk == SiegeRisk.HoldGround)
@@ -306,13 +323,12 @@ namespace Anathema.Siege
             }
             riskDone = false;
             nextSpawn = Time.time;
-            spawnGap = SiegeTuning.SpawnInterval(Wave, queue.Count);
+            spawnGap = SiegeTuning.SpawnInterval(Wave, queue.Count) * SiegeDifficulty.ArrivalTime(Tier);
             EnemiesLeft = queue.Count;
             EnterStage(SiegeStage.Wave, 0f);
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && p.TryGetComponent(out SiegeBoons boons)) boons.WaveStarted();
-            bool boss = SiegeTuning.IsBossWave(Wave);
-            Announce("WAVE " + Wave, boss ? SiegeBosses.Title(SiegeTuning.BossOf(Wave)) : RiskLine(Risk));
+            Announce("WAVE " + Wave, WaveLine() ?? RiskLine(Risk));
             SendState();
         }
 
@@ -337,14 +353,15 @@ namespace Anathema.Siege
             while ((BreachMask & (1 << nextBreach)) == 0);
             Vector3 at = SiegeMap.Gate(nextBreach);
             at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
-            SpawnEnemy(next.Kind, next.Elite, at);
+            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
+            if (next.Vanguard) vanguard = enemy.Id;
         }
 
-        // Server: brings an enemy into play. Bosses use this for their reinforcements too.
-        public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at)
+        // Server: brings an enemy into play with `share` of its usual health. Bosses use this for their reinforcements too.
+        public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {
             if (!authority) return null;
-            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealth : 1f);
+            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealth : 1f) * share;
             int id = nextEnemy++;
             NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
             return SiegeEnemy.Create(id, kind, elite, at, health, true);
@@ -354,7 +371,7 @@ namespace Anathema.Siege
         public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
-            bool hunted = enemy.Elite && HuntActive;
+            bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
             RemoveEnemy(enemy);
             if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.IsBoss ? SiegeTuning.BossOrbs : SiegeTuning.EliteOrbs);
@@ -364,7 +381,7 @@ namespace Anathema.Siege
                 Announce("BOUNTY CLAIMED", $"Each player gains {Bounty} gold");
                 SendState();
             }
-            if (!enemy.IsBoss) return;
+            if (!enemy.IsBoss || BossesToCome) return;
             // The attack breaks with its leader.
             queue.Clear();
             foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
@@ -422,8 +439,9 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
-            if (Shrine.Current <= 0f) Finish(false);
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage
+                * SiegePassives.ShrineScale(Shrine.transform.position) * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
+            if (Shrine.Current <= 0f) Finish(Victory);
         }
 
         void FinishWave()
@@ -438,16 +456,16 @@ namespace Anathema.Siege
             // The fallen are not brought back by it: they return when their own time is up.
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && !p.Health.IsDead) p.Health.HealPermanent(p.Health.Max * SiegeTuning.WaveHeal * Modifiers.WaveHeal);
-            if (Wave >= SiegeTuning.WaveCount)
+            if (Wave == SiegeTuning.WaveCount)
             {
-                Finish(true);
+                WinRun();
                 return;
             }
 
             Risk = SiegeRisk.Steady;
             Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one"
                 : Wave == SiegeItemCatalog.UniqueBosses * SiegeTuning.BossEvery ? "The merchant can now forge unique items" : "");
-            if (SiegeTuning.UpgradesAfter(Wave)) OfferUpgrades();
+            if (SiegeTuning.UpgradesAfter(Wave, Victory)) OfferUpgrades();
             else NextWave();
         }
 
@@ -542,7 +560,7 @@ namespace Anathema.Siege
             VoteOptions.Clear();
             if (SiegeTuning.IsBossWave(Wave))
             {
-                EnterStage(SiegeStage.Warmup, SiegeTuning.BreakSeconds); // a boss is risk enough
+                EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier)); // a boss is risk enough
             }
             else
             {
@@ -602,7 +620,7 @@ namespace Anathema.Siege
                     Announce(SiegeCurses.Name(curse).ToUpperInvariant(), SiegeCurses.Description(curse));
                 }
             }
-            EnterStage(SiegeStage.Warmup, SiegeTuning.BreakSeconds);
+            EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier));
             SendState();
         }
 
@@ -723,6 +741,7 @@ namespace Anathema.Siege
 
         // --- The end ------------------------------------------------------------------------------------------------------------
 
+        // `won`: the last boss has fallen, whatever became of the shrine since.
         void Finish(bool won)
         {
             if (Finished) return;
@@ -732,11 +751,6 @@ namespace Anathema.Siege
             RecordRun();
             SendState();
             NetGame.Instance.SiegeOver(won);
-        }
-
-        void RecordRun()
-        {
-            if (!NetGame.IsDedicated) NewUnlocks = SiegeProfile.RecordRun(Result);
         }
 
         // --- Attacks and effects ------------------------------------------------------------------------------------------------
@@ -821,6 +835,7 @@ namespace Anathema.Siege
             w.WriteValueSafe(HoldPoint);
             w.WriteValueSafe(HoldProgress);
             w.WriteValueSafe(riskDone);
+            w.WriteValueSafe(Victory);
             w.WriteValueSafe(VoteOptions.Count);
             foreach (SiegeRisk r in VoteOptions) w.WriteValueSafe((byte)r);
             w.WriteValueSafe(Votes.Count);
@@ -853,6 +868,7 @@ namespace Anathema.Siege
             r.ReadValueSafe(out Vector3 hold);
             r.ReadValueSafe(out float held);
             r.ReadValueSafe(out riskDone);
+            r.ReadValueSafe(out bool victory);
             Wave = wave;
             EnemiesLeft = left;
             Shrine.Set(shrine);
@@ -871,7 +887,7 @@ namespace Anathema.Siege
                 VoteOptions.Add((SiegeRisk)option);
             }
             // This player's own vote stands until the server has heard it.
-            int mine = Stage == SiegeStage.Vote && stage == (byte)SiegeStage.Vote ? MyVote : -1;
+            int mine = (Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && stage == (byte)Stage ? MyVote : -1;
             Votes.Clear();
             r.ReadValueSafe(out int votes);
             for (int i = 0; i < votes; i++)
@@ -903,9 +919,10 @@ namespace Anathema.Siege
             if (!wasDown && returnsAt.ContainsKey(me)) MyDeaths++;
 
             StageEnds = Time.time + remaining;
+            Victory = victory;
             if (Stage == (SiegeStage)stage) return;
             EnterStage((SiegeStage)stage, remaining);
-            if (Finished) RecordRun();
+            if (Finished || Victory) RecordRun();
         }
 
         const ulong Nobody = ulong.MaxValue; // no client has this id

@@ -2,9 +2,10 @@
 
 A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
 from every kill, buy equipment at a shop on the map, and choose upgrades after the first two bosses. A run is meant to
-take 20 to 30 minutes.
+take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
-Champions start a run exactly as they are in the arena. Everything they gain lasts for that run only.
+Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
+What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
 
 Enemies are nameless placeholders built from primitives. No names or text in this mode refer to the Warhammer setting.
 
@@ -12,8 +13,15 @@ Numbers marked * are being balanced: the constants named beside them are what co
 
 ## Playing it
 
-- **Alone:** main menu > SIEGE (SOLO) > pick a champion > START RUN. No name, server or connection is needed.
-- **Together:** host or join a lobby as usual; the leader picks SIEGE as the game mode and everyone readies up.
+- **Alone:** main menu > SIEGE > SOLO > PLAY SOLO > pick a champion > START RUN. No name, server or connection is needed.
+- **Together:** main menu > SIEGE > 2 PLAYERS or 3 PLAYERS > HOST LOBBY opens a lobby on the server that is already set to
+  Siege and to that party size. The others choose JOIN on the same page, whatever the size. The page remembers the last size.
+- **Party size** is the number of players the run is for. The run starts once exactly that many are in the lobby and all are
+  ready. The leader changes it in the lobby with PARTY SIZE, never below the players present, and every change un-readies
+  everyone. Whoever would be one too many is turned away with the reason. A leader who switches an arena lobby to Siege gets
+  the number of players present.
+- When someone leaves, their place stays open: during a run the others play on, and back in champion select the leader either
+  waits for a player or lowers the size. RETRY plays with whoever is left.
 
 ## The map
 
@@ -28,8 +36,8 @@ The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It nev
 
 ## A run
 
-A run is 15 waves (`WaveCount`). Every fifth (`BossEvery`) is a boss wave: the Breaker on 5, the Herald on 10 and the
-Tyrant on 15. Between two waves:
+A run is 15 waves (`WaveCount`); after the last of them the players may play on (Endless). Every fifth (`BossEvery`) is a
+boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two waves:
 
 1. **Upgrades**, after waves 5 and 10 only. Each player chooses two, one after the other, from three cards each. The first
    three are all rare.
@@ -40,9 +48,9 @@ Tyrant on 15. Between two waves:
 Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
 a share of maximum health (`OrbHeal`).
 
-**The run is lost only when the shrine's health reaches 0.** A fallen player returns beside the shrine after 20 s
-(`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep their level,
-gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+**The run is lost only when the shrine's health reaches 0** before the last boss has fallen. A fallen player returns beside the
+shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
+their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
 
 ## Risks
 
@@ -52,6 +60,54 @@ gold, equipment and upgrades, and can still choose and vote. Only a curse change
 | Elite Hunt | An elite brute (`EliteHealth`) | A bounty of gold for every player when it falls (`EliteBounty`), on top of its normal reward |
 | Relic | A curse for the rest of the run | More gold and experience from every kill for the rest of the run (`RelicBonus`). Relics add up |
 | Hold Ground | Stand on a marked spot for a time (`HoldSeconds`) | The shrine is mended (`HoldReward`), or hurt if the ground isn't held (`HoldPenalty`) |
+
+## Difficulty
+
+The leader chooses a tier in champion select, and it is kept for a retry. Tier 0, shown as Normal, is the run as described above.
+Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and the texts are written from the numbers.
+
+| Tier | Adds | Account pay |
+| --- | --- | --- |
+| 1 | From wave 3, one brute of every wave without a boss is an elite. It replaces an ordinary one, and an Elite Hunt's bounty is never on it | x1.25 |
+| 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
+| 3 | Breaks of 12 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
+| 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
+| 5 | From wave 10, the boss before it returns beside every boss, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen | x2.5 |
+
+A tier opens by winning on the one below it. Winning on a higher one a friend had opened counts for those in between. Unlocks
+are kept on each player's own machine, so the server takes a leader's word for which tiers they have opened, but checks that
+the tier exists and that the sender leads. If the leader changes in the lobby, the tier goes back to Normal.
+
+## Endless
+
+When the boss of the last wave falls, the run is won and recorded. Then everybody votes for 30 s (`GoOnSeconds`): going on
+takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
+won run, and the result screen shows the wave it reached.
+
+- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The three
+  bosses take turns, each as tough as the last wave's. Upgrades keep coming until none are left, then the choice is skipped.
+- Every wave multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they double
+  every nine waves. Heroes stop growing at about wave 20, at the highest level and with nothing better to buy, so this
+  overtakes every build.
+- The number of enemies and the time they arrive over stay those of the last wave, or late waves would only take longer.
+- The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
+
+### Balance so far
+
+Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
+three seeds on every tier:
+
+| Tier | Khorne Berserker | Psyker | Hospitaller | All | Wave reached, on average |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 3 | 1 | 3 | 7 of 9 | 15.0 |
+| 1 | 3 | 0 | 0 | 3 of 9 | 14.3 |
+| 2 | 3 | 1 | 1 | 5 of 9 | 14.3 |
+| 3 | 3 | 0 | 1 | 4 of 9 | 13.1 |
+| 4 | 3 | 0 | 1 | 4 of 9 | 13.2 |
+| 5 | 2 | 0 | 0 | 2 of 9 | 11.7 |
+
+So the highest tier is clearly harder than tier 0, but nine runs can't tell neighbouring tiers apart, and champions differ more than
+tiers do. Six endless runs on tier 0 ended on waves 17 to 24. Co-op hasn't been measured.
 
 ## Levels, gold and experience
 
@@ -192,10 +248,84 @@ Cards marked KILL answer an enemy's death. The kill belongs to whoever lands the
 counts: attacks, damage over time and other upgrades. Enemies that fall with their boss count for nobody. Elsewhere
 an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
 
+## Account
+
+What a run did pays the player's account: experience, which only raises the account's level, and Sigils, which unlock
+passives. All of it is in `SiegeAccountRewards`, and the account screen (click the badge on the main menu) lists the same
+numbers.
+
+| For | Sigils |
+| --- | --- |
+| Each wave cleared (`Wave`) | 4 |
+| Each wave past 15 (`WaveBeyond`) | 6 |
+| Each boss (`Boss`) | 10 |
+| Victory (`Victory`) | 10 |
+| Each relic curse taken (`CurseShare`) | +10% of the above |
+| Difficulty | The above times `SiegeDifficulty.AccountScale` |
+| The first win with each champion (`FirstWin`) | 50, on any difficulty |
+| Each account level reached (`SiegeAccountLevels.Sigils`) | 10 |
+
+Every Sigil a run pays comes with 10 experience (`XpPerSigil`); those for a level don't. On tier 0 a won run pays 100, one lost
+on wave 8 pays 38 and one lost on wave 3 pays 8. The pay is the same alone and in co-op.
+
+A run pays at every new stage, so each wave's pay is safe as soon as it is cleared. Leaving, losing the connection or closing
+the game keeps it.
+
+Level 2 takes 300 experience and each level after it 100 more, up to 2000 a level from level 18 on. There is no last level.
+
+## Champion passives
+
+Sigils unlock passives, for one champion at a time: the same general passive is paid for again on each champion that is to have
+it. Every champion has six, two of their own and four general ones, and starts each run with up to three of them equipped. They
+are bought and equipped on the CHAMPION PASSIVES screen, from the main menu or from champion select in Siege. An unlock is for
+good and asks for a second click. A new unlock is equipped at once if there is a free place.
+
+A champion's set costs 680 Sigils, about seven won runs on tier 0: two for 60, three for 120 and one for 200. The numbers are in
+`SiegePassiveTuning`, as they are at level 1: the damage and healing grow with the hero's ability damage, the barriers and shares
+don't.
+
+| Champion | Passive | Price | Effect |
+| --- | --- | --- | --- |
+| Any | Starting Purse | 60 | Start each run with 120 gold |
+| Any | Stored Energy | 60 | 35 energy at the start of each wave (on returning, for a wave that began while fallen) |
+| Any | Second Skin | 120 | A 15 health barrier for 8 s after 6 s without taking damage, renewed while none is taken |
+| Any | Head Start | 120 | Start each run with 1 additional ability point |
+| Grey Knight | Point Blank | 120 | LMB deals 20% more damage to enemies within 5 m |
+| Grey Knight | Stunning Reply | 200 | A hit caught by Space stuns enemies within 4 m for 1 s; once every 6 s |
+| Khorne Berserker | Blood Trail | 120 | LMB hits on bleeding enemies restore 3 healable health, at most every 0.5 s |
+| Khorne Berserker | Open Wounds | 200 | At full Rage, LMB hits cause bleeding: 2 damage per second for 4 s |
+| Plague Surgeon | Shared Rot | 120 | LMB hits on an enemy with full Festering add 1 stack to the nearest other enemy within 4 m of it; once every 3 s |
+| Plague Surgeon | Parting Gift | 200 | Space adds 2 stacks of Festering to enemies within 4 m of the take-off |
+| Psyker | Charged Arrival | 120 | Space leaves enemies within 4 m of the arrival Charged for 6 s |
+| Psyker | Living Current | 200 | Each Charged enemy within 8 m reduces damage taken by 4%, up to 16% |
+| Skitarii Ranger | Pinning Fire | 120 | Every 6th LMB hit in a row on the same enemy slows it by 40% for 1.5 s |
+| Skitarii Ranger | Through Shot | 200 | LMB hits at 10 m or more also deal 25% of their damage to the nearest enemy within 4 m behind the target |
+| Hospitaller | Binding Light | 120 | Each enemy held by the LMB tether reduces damage taken by 6%, up to 2 enemies |
+| Hospitaller | Faith Rewarded | 200 | A hit caught by Space gives 3 stacks of Faith |
+| Mandrake | Venomous Reply | 120 | A hit caught by Space gives enemies within 4 m 2 stacks of poison for 4 s |
+| Mandrake | Unseen Recovery | 200 | 5 healable health per second while hidden |
+| Bullgryn | Shrine Cover | 120 | The shrine takes 40% less damage while Space is held within 6 m of it |
+| Bullgryn | Stored Impact | 200 | 50% of the damage blocked with Space is stored, up to 40; the next LMB hit deals it to every enemy within 3.5 m of the target |
+| Sorcerer | Cursed Wake | 120 | Space curses enemies within 4 m of the start (10 damage after 3.5 s, as LMB does) |
+| Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one; once every 3 s |
+| Sanguinary Guard | Full Chalice | 120 | Start each wave with a full Blood Chalice |
+| Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 3 or more enemies grants a 15 health barrier for 5 s |
+| Ork Nob | Loaded Guard | 120 | 10% less damage taken while LMB is fully charged |
+| Ork Nob | Come Closer | 200 | A charged LMB swing taunts enemies within 5 m for 1.5 s, less for elites and bosses |
+
+Two need something else first. Blood Trail needs bleeding enemies: RMB, E or F once learned, or Open Wounds. Living Current needs
+Charged enemies: RMB or R once learned, or Charged Arrival. Everything else works with LMB and Space, which are known from the
+start.
+
 ## Unlocks
 
-Runs unlock more upgrades and curses to be offered, never permanent power, so a new player is not weaker and the arena
-modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `Anathema.Siege.`.
+Runs also unlock more upgrades and curses to be offered. These add choice, not power. Passives are the only permanent power in
+the mode: three together are meant to be worth about a tenth of a hero at level 1, and nothing in them scales with the wave.
+The arena modes are unaffected by any of it.
+
+Progress and the account are kept in this machine's `PlayerPrefs` under `Anathema.Siege.`. There is no server that checks them,
+so they can be edited and don't follow a player to another machine. Anything of real value (skins that are sold, a leaderboard)
+needs one first.
 
 ## Code
 
@@ -215,8 +345,20 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
-| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
+| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks, and records in all and per tier (`BestWave` ends at the last wave of an ordinary run) |
+| `Siege/PlayerAccount.cs` | The save: experience, Sigils, and each champion's first win, unlocked and chosen passives |
+| `Siege/SiegeAccountRewards.cs` | What a run pays, and paying it exactly once (`SiegeAccountRun`) |
+| `Siege/SiegeAccountLevels.cs` | What an account level costs and pays |
+| `Net/NetGame.AccountUi.cs` | The badge, the account screen and the pay on the result screen |
+| `Siege/SiegePassiveCatalog.cs` | The passives, their prices, numbers and texts; which loadouts are valid |
+| `Siege/SiegePassives.cs` | What a champion's passives do during a run, and how every machine learns of them |
+| `Net/NetGame.PassivesUi.cs` | The passives screen, the two buttons that open it and the rows on the run's right edge |
+| `Siege/SiegeDifficulty.cs` | The tiers: what each does, pays and says |
+| `Siege/SiegeGame.Difficulty.cs` | The tiers in a run, the choice to go on, and when a run is recorded |
+| `Net/NetGame.DifficultyUi.cs` | The chooser in champion select and its message, the tabs beside the wave number, the go-on cards |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
+| `Net/NetGame.SiegeParty.cs` | The party size: the server's rules, the leader's choice, and what a host sends with the connection |
+| `Net/NetGame.SiegeLobbyUi.cs` | The Siege page of the main menu, and the party in champion select |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
@@ -228,6 +370,9 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
+- **The rules of a new lobby travel with the host's connection** (`ConnectionPayload`: `[intent][name]`, then `[0][mode][size]`
+  from a host) and hold from the moment the server lets the host in, before anyone has a seat. A payload without them opens a
+  free-for-all lobby. Players let in but not seated yet count towards the party (`Approve`).
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
@@ -263,6 +408,23 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   stand above what goes into it. `SiegeShopTests` checks that no recipe is weaker than its parts or loses their effect. The shop
   has twelve keys for a tab (`WareKeys`), so a tier holds twelve recipes at most.
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
+- **A run pays the account the difference** between what it is worth by now and what it has paid already (`SiegeAccountRun.Settle`,
+  from `SiegeGame.EnterStage`). Nothing may therefore make a run worth less than before: waves, bosses and curses only go up.
+- **The account is this machine's.** Each player's own machine pays its own account from the run's state; a dedicated server has
+  none. A run pays only the account it began under, so a run left over from a test can't reach the player's own.
+- **The owner reports a loadout, the server settles it once.** `SiegePassives` asks until it is answered; the server accepts
+  known ids of that champion, three at most and none twice, and repeats the answer to everyone. A second answer in the same run
+  is ignored, so nothing can be swapped or paid out again. Which passives are owned, only the player's own machine knows.
+- **What a passive pays on the owner's machine** (energy, the chalice, Festering, Faith) runs there. If only the server sees the
+  reason for it, it sends a cue (`SiegePassives.Cue`).
+- **Passive ids are saved in the account:** add new ones at the end and never renumber them. The rules for champion kits hold for
+  passives too: nothing on a kill, and nothing on every basic hit without a condition.
+- `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
+  during a Siege run.
+- **A new difficulty rule:** a tier constant and an effect in `SiegeDifficulty`, its `RuleName` and `Rule`, and an entry in
+  `SiegeDifficultyRuleTests.Effects`.
+- `SiegeDifficultyRuleTests.TierZero_IsTheRunAsItWas_NumberForNumber` holds the ordinary run's numbers a second time. Whoever
+  retunes the ordinary run changes them there too.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 
 ## Known limits
@@ -271,3 +433,6 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 - A tether click by the Hospitaller that finds no target still counts towards "every 3rd" and "every 5th" LMB upgrades.
 - When a remote player's counter takes back a hit through defender's grace, the boss is not staggered.
 - The result screen shows only your own deaths.
+- Charged Arrival uses each machine's own idea of where the Psyker arrived, so an enemy at the edge of its radius can be Charged
+  on one machine and not on another.
+- Stored Impact shows how much is stored only on the hosting machine, which includes solo runs.
