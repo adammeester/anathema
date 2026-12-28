@@ -423,7 +423,8 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage);
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage
+                * SiegePassives.ShrineScale(Shrine.transform.position));
             if (Shrine.Current <= 0f) Finish(false);
         }
 

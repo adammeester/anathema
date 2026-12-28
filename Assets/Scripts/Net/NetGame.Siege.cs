@@ -236,6 +236,30 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
+        // The passives a player started the run with, packed into one number: to everyone.
+        public void SiegeSendPassives(ulong client, int packed)
+        {
+            if (!SiegeListeners) return;
+            using FastBufferWriter w = SiegePassiveWriter(client, -1, packed);
+            SiegeToAll(w);
+        }
+
+        // Something one of them pays out on its owner's machine.
+        public void SiegeSendPassiveCue(ulong client, int passive, int value)
+        {
+            using FastBufferWriter w = SiegePassiveWriter(client, passive, value);
+            manager.CustomMessagingManager.SendNamedMessage("siege", client, w);
+        }
+
+        static FastBufferWriter SiegePassiveWriter(ulong client, int passive, int value)
+        {
+            FastBufferWriter w = SiegeWriter(OpPassives);
+            w.WriteValueSafe(client);
+            w.WriteValueSafe(passive);
+            w.WriteValueSafe(value);
+            return w;
+        }
+
         public void SiegeSendReturn(ulong client)
         {
             using FastBufferWriter w = SiegeWriter(OpReturn);
@@ -333,6 +357,12 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int[] items);
                     r.ReadValueSafe(out int ranks);
                     game.ReceiveHero(heroClient, xp, gold, items, ranks);
+                    break;
+                case OpPassives:
+                    r.ReadValueSafe(out ulong passiveClient);
+                    r.ReadValueSafe(out int passive);
+                    r.ReadValueSafe(out int passiveValue);
+                    SiegePassives.Receive(passiveClient, passive, passiveValue);
                     break;
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
@@ -444,6 +474,13 @@ namespace Anathema.Net
             else SiegeAskInt(AskUnlocks, unchecked((int)mask));
         }
 
+        // What this player's champion starts the run with (SiegePassiveCatalog.Pack).
+        public void SiegeAskPassives(int packed)
+        {
+            if (manager.IsServer) SiegePassives.ServerReceive(manager.LocalClientId, packed);
+            else SiegeAskInt(AskPassives, packed);
+        }
+
         void SiegeAskInt(byte op, int value)
         {
             using FastBufferWriter w = SiegeWriter(op);
@@ -470,6 +507,7 @@ namespace Anathema.Net
                     case AskSell: game.ServerSell(sender, value); break;
                     case AskReady: game.ServerReady(sender, value != 0); break;
                     case AskLearn: game.ServerLearn(sender, value); break;
+                    case AskPassives: SiegePassives.ServerReceive(sender, value); break;
                 }
                 return;
             }
