@@ -170,8 +170,8 @@ namespace Anathema.Siege
         {
             switch (kind)
             {
-                case SiegeEventKind.Survival: return $"{Mathf.RoundToInt(WavePay(wave) * SurvivalPay * scale)} gold and experience for each player still alive at the end";
-                case SiegeEventKind.Farming: return $"Up to {Mathf.RoundToInt(WavePay(wave) * FarmingPay * scale)} gold and experience for each player";
+                case SiegeEventKind.Survival: return $"{Mathf.FloorToInt(WavePay(wave) * SurvivalPay * scale)} gold and experience for each player still alive at the end";
+                case SiegeEventKind.Farming: return $"Up to {Mathf.FloorToInt(WavePay(wave) * FarmingPay * scale)} gold and experience for each player";
                 default: return "The artefact you choose. Losing costs nothing else";
             }
         }

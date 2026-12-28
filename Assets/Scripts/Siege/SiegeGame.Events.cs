@@ -41,9 +41,9 @@ namespace Anathema.Siege
         // The wave an event was earned with, which is what it pays by.
         int EventWave => Wave - 1;
         // What the event has paid each player who still stands in it, or would if it ended now, before what they wear adds to it.
-        public int EventGold => Event == SiegeEventKind.Survival ? Mathf.RoundToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.SurvivalPay * RewardScale)
+        public int EventGold => Event == SiegeEventKind.Survival ? Mathf.FloorToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.SurvivalPay * RewardScale)
             : Event == SiegeEventKind.Farming && EventTotal > 0
-                ? Mathf.RoundToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.FarmingPay * RewardScale * (EventTotal - EventLeft) / EventTotal) : 0;
+                ? Mathf.FloorToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.FarmingPay * RewardScale * (EventTotal - EventLeft) / EventTotal) : 0;
         public string EventReward => SiegeEventTuning.Reward(Event, EventWave, RewardScale);
 
         public static event Action<SiegeEventPhase> EventPhaseChanged;

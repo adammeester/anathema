@@ -149,8 +149,10 @@ namespace Anathema.Net
                     else DrawEventRules(w, game, seconds);
                     break;
                 case SiegeEventPhase.Ready:
-                    SiegeWorldLabel(new Rect(0f, 300f, w, 40f), SiegeEventTuning.Goal(game.Event), 26, SiegeText);
-                    SiegeWorldLabel(new Rect(0f, 340f, w, 110f), seconds.ToString(), 92, EventTint(game.Event));
+                    // Above whoever stands in the middle of the screen, where the banner for its beginning will be.
+                    Rect(new Rect(0f, 176f, w, 136f), new Color(0f, 0f, 0f, 0.6f));
+                    SiegeLabel(new Rect(0f, 182f, w, 36f), SiegeEventTuning.Goal(game.Event), 26, SiegeText);
+                    SiegeLabel(new Rect(0f, 214f, w, 96f), seconds.ToString(), 84, EventTint(game.Event));
                     break;
                 case SiegeEventPhase.Fight:
                     // Done before the others are.
@@ -172,10 +174,10 @@ namespace Anathema.Net
             SiegeLabel(new Rect(box.x, box.y + 12f, box.width, 50f), SiegeEventTuning.Name(game.Event), 40, tint);
             SiegeFit(new Rect(box.x + 24f, box.y + 64f, box.width - 48f, 32f), SiegeEventTuning.Goal(game.Event), 24, SiegeText);
             Rect(new Rect(box.x + 60f, box.y + 108f, box.width - 120f, 2f), DarkGold);
-            SiegeLabel(new Rect(box.x + 30f, box.y + 120f, 100f, 30f), "REWARD", 17, SiegeGreen, TextAnchor.MiddleLeft);
-            SiegeFit(new Rect(box.x + 130f, box.y + 120f, box.width - 160f, 30f), duel && game.Mine.Prize >= 0 ? PrizeName(game) : game.EventReward, 20, SiegeText, TextAnchor.MiddleLeft);
-            SiegeLabel(new Rect(box.x + 30f, box.y + 152f, 100f, 30f), "IF YOU FALL", 17, SiegeRed, TextAnchor.MiddleLeft);
-            SiegeFit(new Rect(box.x + 130f, box.y + 152f, box.width - 160f, 30f), SiegeEventTuning.Falling(game.Event), 20, SiegeText, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(box.x + 30f, box.y + 120f, 130f, 30f), "REWARD", 17, SiegeGreen, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(box.x + 165f, box.y + 120f, box.width - 195f, 30f), duel && game.Mine.Prize >= 0 ? PrizeName(game) : game.EventReward, 20, SiegeText, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(box.x + 30f, box.y + 152f, 130f, 30f), "IF YOU FALL", 17, SiegeRed, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(box.x + 165f, box.y + 152f, box.width - 195f, 30f), SiegeEventTuning.Falling(game.Event), 20, SiegeText, TextAnchor.MiddleLeft);
             int choosing = 0;
             if (duel) foreach (SiegeEntrant e in game.Entrants.Values) if (e.Prize < 0) choosing++;
             string wait = choosing > 0 ? $"Waiting for {Plural(choosing, "player")} to choose   ·   {seconds} s" : $"The shrine can't be attacked meanwhile   ·   begins in {seconds}";

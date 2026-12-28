@@ -297,7 +297,7 @@ namespace Anathema.Net
             if (box.yMax > (Screen.height - hood.y) / uiScale) box.x = Mathf.Min(hood.x / uiScale + 62f, w - 320f - width);
             if (!game.Shop.InReach(hero.transform.position))
             {
-                if (game.Stage == SiegeStage.Wave || !SiegeShop.Worthwhile(hero)) return;
+                if (game.Stage == SiegeStage.Wave || game.Stage == SiegeStage.Event || !SiegeShop.Worthwhile(hero)) return;
                 Color sign = new Color(1f, 0.82f, 0.4f, 0.7f + 0.3f * SiegePulse(4f));
                 Vector3 counter = game.Shop.transform.position + Vector3.up;
                 Vector3 seen = cam.WorldToScreenPoint(counter);
