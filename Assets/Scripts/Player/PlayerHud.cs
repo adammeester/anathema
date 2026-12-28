@@ -316,6 +316,7 @@ namespace Anathema.Player
         {
             float y = 180f * scale;
             float enemyY = 180f * scale;
+            if (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Finished) return; // the result screen lists everyone
 
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {

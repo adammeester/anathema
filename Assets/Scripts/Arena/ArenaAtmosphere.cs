@@ -85,6 +85,14 @@ namespace Anathema.Arena
             Debug.Log($"ArenaAtmosphere: {map} atmosphere on in '{scene.name}'.");
         }
 
+        // The menus have an arena behind them, in a scene of another name (MenuBackdrop): the mood of the match scene it came from.
+        public static void Over(string matchScene, Transform parent)
+        {
+            var go = new GameObject("Arena Atmosphere");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<ArenaAtmosphere>().Begin(MoodFor(MapFor(matchScene)));
+        }
+
         static Map MapFor(string sceneName)
         {
             if (sceneName.Contains("Crucible")) return Map.Crucible;

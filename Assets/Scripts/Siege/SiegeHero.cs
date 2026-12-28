@@ -38,6 +38,7 @@ namespace Anathema.Siege
         Health health;
         NetPlayer player;
         SiegeTrinkets trinkets;
+        public SiegePassives Passives { get; private set; } // what this champion started the run with
         float goldRest, xpRest; // server: parts of a point earned but not yet paid out
         bool unsent;            // server: an award the other machines haven't been told of
         float lastSent;
@@ -50,12 +51,14 @@ namespace Anathema.Siege
             FindRanked();
             health.HealScale = HealReceivedScale;
             trinkets = gameObject.AddComponent<SiegeTrinkets>();
+            Passives = gameObject.AddComponent<SiegePassives>();
             Refresh();
         }
 
         void OnDestroy()
         {
             if (trinkets != null) Destroy(trinkets);
+            if (Passives != null) Destroy(Passives);
             if (health != null)
             {
                 health.SetRunMaxHealth(0f);
@@ -188,7 +191,7 @@ namespace Anathema.Siege
         // Server: how much of a hit on this player goes through (Health.DamageScale). Upgrades included.
         public float TakenScale(GameObject source)
         {
-            float scale = 1f - Mathf.Min(MaxArmour, Stats.Armour + trinkets.DamageReduction);
+            float scale = (1f - Mathf.Min(MaxArmour, Stats.Armour + trinkets.DamageReduction)) * Passives.TakenScale();
             return TryGetComponent(out SiegeBoons boons) ? scale * boons.TakenScale(source) : scale;
         }
 
@@ -208,7 +211,7 @@ namespace Anathema.Siege
         {
             SiegeHero hero = Of(source);
             if (hero == null) return 1f;
-            return 1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage);
+            return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim);
         }
     }
 }

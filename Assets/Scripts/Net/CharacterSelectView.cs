@@ -365,6 +365,7 @@ namespace Anathema.Net
 
         GameObject stage;
         Camera stageCamera;
+        Light[] stageLights;  // on only while the stage is rendered
         GameObject[] models;
         Vector3[] focus;      // where the full-body camera looks, per character
         float[] distance;     // how far back it sits
@@ -408,10 +409,11 @@ namespace Anathema.Net
             stageCamera.enabled = false; // rendered by hand
             stageCamera.allowHDR = false;
 
-            CreateLight("Key", Quaternion.Euler(35f, 150f, 0f), new Color(1f, 0.93f, 0.82f), 1.25f);
-            CreateLight("Rim", Quaternion.Euler(20f, -30f, 0f), new Color(0.5f, 0.6f, 1f), 0.7f);
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+            stageLights = new[]
+            {
+                CreateLight("Key", Quaternion.Euler(35f, 150f, 0f), new Color(1f, 0.93f, 0.82f), 1.25f),
+                CreateLight("Rim", Quaternion.Euler(20f, -30f, 0f), new Color(0.5f, 0.6f, 1f), 0.7f)
+            };
 
             models = new GameObject[Roster.Length];
             focus = new Vector3[Roster.Length];
@@ -457,7 +459,7 @@ namespace Anathema.Net
             Portraits = null;
         }
 
-        static void CreateLight(string name, Quaternion rotation, Color color, float intensity)
+        static Light CreateLight(string name, Quaternion rotation, Color color, float intensity)
         {
             var go = new GameObject(name + " Light");
             go.transform.rotation = rotation;
@@ -466,7 +468,34 @@ namespace Anathema.Net
             l.color = color;
             l.intensity = intensity;
             l.shadows = LightShadows.None;
+            l.enabled = false;
             go.transform.SetParent(GameObject.Find("CharacterSelectStage").transform, true);
+            return l;
+        }
+
+        // The stage shares its scene with the arena behind the menus (MenuBackdrop), and directional light, ambient light and haze
+        // reach everywhere. So each has its own: the stage's are there only while `render` draws it, and the arena's only while
+        // it doesn't.
+        void OnStage(System.Action render)
+        {
+            Light sun = MenuBackdrop.Sun;
+            bool sunShone = sun != null && sun.enabled, fog = RenderSettings.fog;
+            var ambientMode = RenderSettings.ambientMode;
+            Color ambient = RenderSettings.ambientLight;
+            if (sunShone) sun.enabled = false;
+            foreach (Light l in stageLights) l.enabled = true;
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+            try { render(); }
+            finally
+            {
+                RenderSettings.ambientMode = ambientMode;
+                RenderSettings.ambientLight = ambient;
+                RenderSettings.fog = fog;
+                foreach (Light l in stageLights) l.enabled = false;
+                if (sunShone) sun.enabled = true;
+            }
         }
 
         public static Bounds Measure(GameObject model)
@@ -507,7 +536,7 @@ namespace Anathema.Net
         {
             var rt = new RenderTexture(PortraitSize, PortraitSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             Portraits[index] = rt;
-            RenderHeadShot(stageCamera, model, rt);
+            OnStage(() => RenderHeadShot(stageCamera, model, rt));
         }
 
         // Frames the model's head and renders it into rt with the given (disabled, hand-rendered) camera.
@@ -566,7 +595,7 @@ namespace Anathema.Net
             stageCamera.transform.position = f + new Vector3(0f, 0.15f, distance[index]);
             stageCamera.transform.LookAt(f);
             stageCamera.targetTexture = StageTexture;
-            stageCamera.Render();
+            OnStage(stageCamera.Render);
             stageCamera.targetTexture = null;
         }
 

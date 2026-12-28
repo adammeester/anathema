@@ -1,27 +1,52 @@
 using System.Collections.Generic;
 using System.Globalization;
 using Anathema.Abilities;
+using Anathema.Player;
 using UnityEngine;
 
 namespace Anathema.Siege
 {
     public enum SiegeRarity : byte { Common, Rare }
 
-    // One upgrade a player can be offered. Tied to a key rather than to an ability, so every champion can use it.
+    // One number of one ability that a champion's own card changes. Every stack changes it by as much again.
+    public readonly struct SiegeChange
+    {
+        public readonly string Ability, Field; // as in the stats JSON: the ability's class and the field's name
+        public readonly float Amount;
+        public readonly bool Share;            // a share of what the number is, rather than something added to it
+
+        internal SiegeChange(string ability, string field, float amount, bool share)
+        {
+            Ability = ability;
+            Field = field;
+            Amount = amount;
+            Share = share;
+        }
+
+        public bool IsCooldown => SiegeRankTable.IsCooldown(Field);
+        internal string Words => Share ? SiegeBoonCatalog.P(Mathf.Abs(Amount)) : SiegeRanks.Value(Field, Mathf.Abs(Amount));
+    }
+
+    // One upgrade a player can be offered. Each of them improves the basic attack or an ability. Most belong to one champion
+    // and change that ability's own numbers; the others are tied to a key instead, so every champion can use them.
     public sealed class SiegeBoon
     {
-        public const string Passive = "PASSIVE";
-        public const string Kill = "KILL"; // answers a kill; for any champion, like Passive, but drawn like a key of its own
+        public const string Abilities = "ABILITIES"; // for a card that works on more than one key
 
         public readonly int Id;
-        public readonly string Name, Description, Slot; // Slot: LMB, RMB, Q, E, R, SPACE, F, EX, PASSIVE or KILL
+        public readonly string Name, Description, Slot; // Slot: LMB, RMB, Q, E, R, SPACE, F, EX or ABILITIES
         public readonly SiegeRarity Rarity;
         public readonly Color Tint;
         public readonly int MaxStacks;
         public readonly uint Unlock; // the SiegeProfile.Unlocks bit it needs; 0 = in the pool from the first run
+        public readonly string Champion; // the only one it is offered to, as CharacterStats.Identify names them; null = anyone
+        public readonly IReadOnlyList<SiegeChange> Changes; // applied by SiegeHero; empty for a card that does something of its own
 
-        internal SiegeBoon(int id, string slot, SiegeRarity rarity, int maxStacks, uint unlock, Color tint, string name, string description)
+        internal SiegeBoon(int id, string slot, SiegeRarity rarity, int maxStacks, uint unlock, Color tint, string name, string description,
+            string champion = null, SiegeChange[] changes = null)
         {
+            Champion = champion;
+            Changes = changes ?? System.Array.Empty<SiegeChange>();
             Id = id;
             Slot = slot;
             Rarity = rarity;
@@ -59,12 +84,11 @@ namespace Anathema.Siege
         public const float OpportunistBonus = 0.2f, OpportunistStack = 0.1f;
         public const float BreakerStaggered = 0.4f, BreakerElite = 0.2f;
         public const float RiteBelow = 0.5f, RiteShare = 0.15f, RiteStack = 0.1f;
-        public const float BastionBelow = 0.35f, BastionTaken = 0.3f;
-        public const float SparkDamage = 10f, SparkStack = 6f, SparkGap = 1.5f, SparkRadius = 10f;
+        public const float BastionSeconds = 2.5f, BastionTaken = 0.3f;
         public const float StepBonus = 0.2f, StepSeconds = 2f;
-        public const float VigilRadius = 6f, VigilTaken = 0.2f;
         public const float HandsCut = 0.15f, HandsStack = 0.1f;
-        public const float ThornDamage = 18f, ThornRadius = 4f, ThornSlow = 0.3f, ThornSeconds = 2f, ThornGap = 5f;
+        public const float ThornDamage = 18f, ThornRadius = 4f, ThornSlow = 0.3f, ThornSeconds = 2f;
+        public const float DreadRadius = 8f, DreadSeconds = 2.5f;
 
         public const float SkyDamage = 25f, SkyStun = 0.6f, SkyRadius = 8f;
         public const int SkyTargets = 4;
@@ -78,27 +102,24 @@ namespace Anathema.Siege
         public const float FlowSeconds = 1.2f;
 
         // Answers to a kill. A solo wave holds about 10 enemies at first and 35 near the end; a boss brings few.
-        public const int TributeEvery = 6;
-        public const float TributeMend = 10f, TributeStack = 6f;
         public const float HarvestHeal = 4f, HarvestStack = 2f;
         public const float SpreeBonus = 0.05f, SpreeSeconds = 5f;
         public const int SpreeMost = 5;
-        public const float DreadRadius = 5f, DreadSeconds = 1.5f, DreadGap = 6f;
         // The delay is what makes a chain of explosions ripple through a crowd instead of landing as one.
         public const float RemainsDamage = 14f, RemainsRadius = 3f, RemainsDelay = 0.15f;
         public const float MomentumSeconds = 0.7f;
     }
 
     // Every upgrade there is, and the drawing of a player's cards.
-    public static class SiegeBoonCatalog
+    public static partial class SiegeBoonCatalog
     {
-        // Ids travel between machines and index All: add new ones at the end.
+        // Ids travel between machines and index All. The champions' own cards follow these (SiegeBoonCatalog.Champions.cs).
         public const int ShardRing = 0, BurningGround = 1, FrostWave = 2, Aftershock = 3, Repulse = 4, BattleTrance = 5, SpellWard = 6,
                          RendingWave = 7, ArcLightning = 8, Opportunist = 9, BreakersEye = 10, BloodRite = 11, LastBastion = 12,
-                         ShrineSpark = 13, Quickstep = 14, Vigil = 15, PractisedHands = 16, ThornBurst = 17,
-                         Overflow = 18, Skyfall = 19, WintersGrasp = 20, EchoingBlast = 21, ReapersCircle = 22, KeepersCovenant = 23,
-                         GlassOath = 24, KineticFlow = 25,
-                         ShrineTribute = 26, GrimHarvest = 27, KillingSpree = 28, Dread = 29, VolatileRemains = 30, Momentum = 31;
+                         Quickstep = 13, PractisedHands = 14, ThornBurst = 15, Dread = 16,
+                         Overflow = 17, Skyfall = 18, WintersGrasp = 19, EchoingBlast = 20, ReapersCircle = 21, KeepersCovenant = 22,
+                         GlassOath = 23, KineticFlow = 24,
+                         GrimHarvest = 25, KillingSpree = 26, VolatileRemains = 27, Momentum = 28;
 
         static readonly Color Steel = new Color(0.8f, 0.86f, 0.95f), Fire = new Color(1f, 0.5f, 0.15f), Frost = new Color(0.5f, 0.85f, 1f),
                               Earth = new Color(0.85f, 0.62f, 0.3f), Wind = new Color(0.7f, 1f, 0.8f), Gold = new Color(1f, 0.85f, 0.4f),
@@ -142,26 +163,24 @@ namespace Anathema.Siege
                 $"EX abilities grant you a {N(SiegeBoonTuning.WardAmount)} health barrier for {N(SiegeBoonTuning.WardSeconds)} s, once every {N(SiegeBoonTuning.WardGap)} s. Second stack: +{N(SiegeBoonTuning.WardStack)}.");
             Common(RendingWave, "LMB", 2, Steel, "Rending Wave",
                 $"Every {Nth(SiegeBoonTuning.WaveEvery)} LMB sends a {N(SiegeBoonTuning.WaveLength)} m wave along your aim: {N(SiegeBoonTuning.WaveDamage)} damage. Second stack: +{N(SiegeBoonTuning.WaveStack)} damage.");
-            Common(ArcLightning, SiegeBoon.Passive, 2, Storm, "Arc Lightning",
-                $"Every {N(SiegeBoonTuning.ArcGap)} s, a hit arcs to {SiegeBoonTuning.ArcTargets} other enemies within {N(SiegeBoonTuning.ArcRadius)} m for {N(SiegeBoonTuning.ArcDamage)} damage. Second stack: +{SiegeBoonTuning.ArcStack} enemies.");
-            Common(Opportunist, SiegeBoon.Passive, 2, Earth, "Opportunist",
-                $"You deal {P(SiegeBoonTuning.OpportunistBonus)} more damage to stunned, rooted or slowed enemies. Second stack: +{P(SiegeBoonTuning.OpportunistStack)}.");
-            Common(BreakersEye, SiegeBoon.Passive, 1, Gold, "Breaker's Eye",
-                $"You deal {P(SiegeBoonTuning.BreakerStaggered)} more damage to staggered bosses and {P(SiegeBoonTuning.BreakerElite)} more to elites.", SiegeProfile.FirstBoss);
-            Common(BloodRite, SiegeBoon.Passive, 2, Blood, "Blood Rite",
-                $"Below {P(SiegeBoonTuning.RiteBelow)} health, your hits restore healable health equal to {P(SiegeBoonTuning.RiteShare)} of the damage. Second stack: +{P(SiegeBoonTuning.RiteStack)}.");
-            Common(LastBastion, SiegeBoon.Passive, 1, Steel, "Last Bastion",
-                $"Below {P(SiegeBoonTuning.BastionBelow)} health, you take {P(SiegeBoonTuning.BastionTaken)} less damage.");
-            Common(ShrineSpark, SiegeBoon.Passive, 3, Gold, "Shrine Spark",
-                $"Every {N(SiegeBoonTuning.SparkGap)} s the shrine strikes the nearest enemy within {N(SiegeBoonTuning.SparkRadius)} m: {N(SiegeBoonTuning.SparkDamage)} damage. Per extra stack: +{N(SiegeBoonTuning.SparkStack)}.");
-            Common(Quickstep, SiegeBoon.Passive, 1, Wind, "Quickstep",
+            Common(ArcLightning, "LMB", 2, Storm, "Arc Lightning",
+                $"Every {N(SiegeBoonTuning.ArcGap)} s, an LMB hit arcs to {SiegeBoonTuning.ArcTargets} other enemies within {N(SiegeBoonTuning.ArcRadius)} m for {N(SiegeBoonTuning.ArcDamage)} damage. Second stack: +{SiegeBoonTuning.ArcStack} enemies.");
+            Common(Opportunist, "LMB", 2, Earth, "Opportunist",
+                $"LMB deals {P(SiegeBoonTuning.OpportunistBonus)} more damage to stunned, rooted or slowed enemies. Second stack: +{P(SiegeBoonTuning.OpportunistStack)}.");
+            Common(BreakersEye, SiegeBoon.Abilities, 1, Gold, "Breaker's Eye",
+                $"Your abilities deal {P(SiegeBoonTuning.BreakerStaggered)} more damage to staggered bosses and {P(SiegeBoonTuning.BreakerElite)} more to elites.", SiegeProfile.FirstBoss);
+            Common(BloodRite, "LMB", 2, Blood, "Blood Rite",
+                $"Below {P(SiegeBoonTuning.RiteBelow)} health, LMB hits restore healable health equal to {P(SiegeBoonTuning.RiteShare)} of the damage. Second stack: +{P(SiegeBoonTuning.RiteStack)}.");
+            Common(LastBastion, "SPACE", 1, Steel, "Last Bastion",
+                $"For {N(SiegeBoonTuning.BastionSeconds)} s after Space, you take {P(SiegeBoonTuning.BastionTaken)} less damage.");
+            Common(Quickstep, SiegeBoon.Abilities, 1, Wind, "Quickstep",
                 $"Using Q, E or R increases your movement speed by {P(SiegeBoonTuning.StepBonus)} for {N(SiegeBoonTuning.StepSeconds)} s.");
-            Common(Vigil, SiegeBoon.Passive, 1, Ward, "Vigil",
-                $"Within {N(SiegeBoonTuning.VigilRadius)} m of the shrine, you take {P(SiegeBoonTuning.VigilTaken)} less damage.");
-            Common(PractisedHands, SiegeBoon.Passive, 2, Wind, "Practised Hands",
+            Common(PractisedHands, SiegeBoon.Abilities, 2, Wind, "Practised Hands",
                 $"The cooldowns of Q and E are {P(SiegeBoonTuning.HandsCut)} shorter. Second stack: a further {P(SiegeBoonTuning.HandsStack)}.", SiegeProfile.Champions);
-            Common(ThornBurst, SiegeBoon.Passive, 1, Thorn, "Thorn Burst",
-                $"Once every {N(SiegeBoonTuning.ThornGap)} s, an enemy hit on you deals {N(SiegeBoonTuning.ThornDamage)} damage and a {P(SiegeBoonTuning.ThornSlow)} slow for {N(SiegeBoonTuning.ThornSeconds)} s to all within {N(SiegeBoonTuning.ThornRadius)} m.", SiegeProfile.WaveEight);
+            Common(ThornBurst, "SPACE", 1, Thorn, "Thorn Burst",
+                $"Space deals {N(SiegeBoonTuning.ThornDamage)} damage within {N(SiegeBoonTuning.ThornRadius)} m and slows by {P(SiegeBoonTuning.ThornSlow)} for {N(SiegeBoonTuning.ThornSeconds)} s.", SiegeProfile.WaveEight);
+            Common(Dread, "F", 1, Storm, "Dread",
+                $"F makes enemies within {N(SiegeBoonTuning.DreadRadius)} m flee for {N(SiegeBoonTuning.DreadSeconds)} s. Bosses ignore it.");
 
             Rare(Overflow, "F", Storm, "Overflow",
                 "F resets the cooldowns of RMB, Q, E, R and Space.");
@@ -175,24 +194,22 @@ namespace Anathema.Siege
                 $"Every {Nth(SiegeBoonTuning.ReapEvery)} LMB deals {N(SiegeBoonTuning.ReapDamage)} within {N(SiegeBoonTuning.ReapRadius)} m and restores {N(SiegeBoonTuning.ReapHeal)} healable health per enemy hit, up to {N(SiegeBoonTuning.ReapHealMax)}.");
             Rare(KeepersCovenant, "EX", Gold, "Keeper's Covenant",
                 $"Every {N(SiegeBoonTuning.CovenantGap)} s, an EX ability mends the shrine by {N(SiegeBoonTuning.CovenantMend)} and gives allies within {N(SiegeBoonTuning.CovenantRadius)} m a {N(SiegeBoonTuning.CovenantBarrier)} health barrier.");
-            Rare(GlassOath, SiegeBoon.Passive, Blood, "Glass Oath",
-                $"You deal {P(SiegeBoonTuning.OathDealt)} more damage and take {P(SiegeBoonTuning.OathTaken)} more damage.", SiegeProfile.CursedVictory);
+            Rare(GlassOath, SiegeBoon.Abilities, Blood, "Glass Oath",
+                $"Your abilities deal {P(SiegeBoonTuning.OathDealt)} more damage, and you take {P(SiegeBoonTuning.OathTaken)} more damage.", SiegeProfile.CursedVictory);
             Rare(KineticFlow, "LMB", Wind, "Kinetic Flow",
                 $"Every {Nth(SiegeBoonTuning.FlowEvery)} LMB reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.FlowSeconds)} s.", SiegeProfile.SoloVictory);
 
             // On-kill payoffs belong to this mode only. In the arena the first kill usually decides the round.
-            Common(ShrineTribute, SiegeBoon.Kill, 2, Gold, "Shrine Tribute",
-                $"Every {Nth(SiegeBoonTuning.TributeEvery)} kill mends the shrine by {N(SiegeBoonTuning.TributeMend)}. Second stack: +{N(SiegeBoonTuning.TributeStack)}.");
-            Common(GrimHarvest, SiegeBoon.Kill, 2, Blood, "Grim Harvest",
-                $"Each kill restores {N(SiegeBoonTuning.HarvestHeal)} healable health. Second stack: +{N(SiegeBoonTuning.HarvestStack)}.");
-            Common(KillingSpree, SiegeBoon.Kill, 1, Fire, "Killing Spree",
-                $"Each kill increases your damage by {P(SiegeBoonTuning.SpreeBonus)}, up to {P(SiegeBoonTuning.SpreeBonus * SiegeBoonTuning.SpreeMost)}. The bonus ends {N(SiegeBoonTuning.SpreeSeconds)} s after your last kill.");
-            Common(Dread, SiegeBoon.Kill, 1, Storm, "Dread",
-                $"Once every {N(SiegeBoonTuning.DreadGap)} s, a kill makes enemies within {N(SiegeBoonTuning.DreadRadius)} m of it flee for {N(SiegeBoonTuning.DreadSeconds)} s. Bosses ignore it.");
-            Rare(VolatileRemains, SiegeBoon.Kill, Fire, "Volatile Remains",
-                $"Enemies you kill explode: {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m. Enemies killed by an explosion explode as well.");
-            Rare(Momentum, SiegeBoon.Kill, Wind, "Momentum",
+            Common(GrimHarvest, "LMB", 2, Blood, "Grim Harvest",
+                $"Each enemy killed by LMB restores {N(SiegeBoonTuning.HarvestHeal)} healable health. Second stack: +{N(SiegeBoonTuning.HarvestStack)}.");
+            Common(KillingSpree, "LMB", 1, Fire, "Killing Spree",
+                $"Each kill increases LMB damage by {P(SiegeBoonTuning.SpreeBonus)}, up to {P(SiegeBoonTuning.SpreeBonus * SiegeBoonTuning.SpreeMost)}. The bonus ends {N(SiegeBoonTuning.SpreeSeconds)} s after your last kill.");
+            Rare(VolatileRemains, SiegeBoon.Abilities, Fire, "Volatile Remains",
+                $"Enemies killed by your abilities explode: {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m. The explosions chain.");
+            Rare(Momentum, SiegeBoon.Abilities, Wind, "Momentum",
                 $"Each kill reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.MomentumSeconds)} s.");
+
+            AddChampions(list);
             return list.ToArray();
         }
 
@@ -201,57 +218,70 @@ namespace Anathema.Siege
         // --- Drawing cards ----------------------------------------------------------------------------------------------
 
         const float CommonWeight = 4f, RareWeight = 1f;
-        const float OwnedWeight = 0.6f;    // a further stack of something already taken
+        const float OwnedWeight = 0.6f;    // a further stack of something already taken...
+        const float BuildWeight = 2f;      // ...but a champion's own card comes up more, so a run can be built around it
         const float SameSlotWeight = 0.2f; // a second card for a key that is already on offer
+        public const int OwnCards = 2;     // the first so many cards are the champion's own
 
         // Server: `count` different cards this player can take, fewer only when nothing else is left. Commons come up more
-        // often; `rareOnly` draws rares, and commons only once those run out. A card that only improves abilities the hero
-        // hasn't learned comes after all the others.
-        public static int[] Roll(SiegeBoons owned, int count, uint unlocks, bool rareOnly, System.Random random)
+        // often; `withRare` makes sure of at least one rare. A card that only improves abilities the hero hasn't learned comes
+        // after all the others. Without a player, only the cards any champion can use are drawn.
+        public static int[] Roll(SiegeBoons owned, int count, uint unlocks, bool withRare, System.Random random)
         {
+            string champion = owned != null ? CharacterStats.Identify(owned.gameObject) : null;
             List<SiegeBoon> pool = new List<SiegeBoon>(), later = new List<SiegeBoon>();
             foreach (SiegeBoon boon in all)
-                if ((boon.Unlock & ~unlocks) == 0 && (owned == null || (owned.Count(boon.Id) < boon.MaxStacks && Usable(owned, boon.Slot))))
+                if ((boon.Unlock & ~unlocks) == 0 && (boon.Champion == null || boon.Champion == champion)
+                    && (owned == null || (owned.Count(boon.Id) < boon.MaxStacks && Usable(owned, boon.Slot))))
                     (owned == null || Learned(owned, boon) ? pool : later).Add(boon);
 
             var cards = new List<int>();
             var slots = new HashSet<string>();
+            bool rareYet = false;
             while (cards.Count < count && pool.Count + later.Count > 0)
             {
                 if (pool.Count == 0) (pool, later) = (later, pool);
-                bool rares = rareOnly && pool.Exists(b => b.Rarity == SiegeRarity.Rare);
+                List<SiegeBoon> from = pool;
+                if (withRare && !rareYet && cards.Count == count - 1) from = Only(b => b.Rarity == SiegeRarity.Rare);
+                else if (cards.Count < OwnCards) from = Only(b => b.Champion != null);
+
                 float total = 0f;
-                foreach (SiegeBoon boon in pool) total += Weight(boon);
+                foreach (SiegeBoon boon in from) total += Weight(boon);
                 float at = (float)random.NextDouble() * total;
                 SiegeBoon chosen = null;
-                foreach (SiegeBoon boon in pool)
+                foreach (SiegeBoon boon in from)
                 {
-                    float weight = Weight(boon);
-                    if (weight <= 0f) continue;
-                    chosen = boon; // the last one with any weight stands if rounding runs past the end
-                    at -= weight;
+                    chosen = boon; // the last one stands if rounding runs past the end
+                    at -= Weight(boon);
                     if (at < 0f) break;
                 }
                 cards.Add(chosen.Id);
-                if (chosen.Slot != SiegeBoon.Passive) slots.Add(chosen.Slot);
+                rareYet |= chosen.Rarity == SiegeRarity.Rare;
+                if (chosen.Slot != SiegeBoon.Abilities) slots.Add(chosen.Slot);
                 pool.Remove(chosen);
-
-                float Weight(SiegeBoon boon)
-                {
-                    if (rares && boon.Rarity != SiegeRarity.Rare) return 0f;
-                    float weight = boon.Rarity == SiegeRarity.Rare ? RareWeight : CommonWeight;
-                    if (owned != null && owned.Count(boon.Id) > 0) weight *= OwnedWeight;
-                    if (slots.Contains(boon.Slot)) weight *= SameSlotWeight;
-                    return weight;
-                }
             }
             return cards.ToArray();
+
+            // Those that fit, or everything when none does.
+            List<SiegeBoon> Only(System.Predicate<SiegeBoon> fits)
+            {
+                List<SiegeBoon> some = pool.FindAll(fits);
+                return some.Count > 0 ? some : pool;
+            }
+
+            float Weight(SiegeBoon boon)
+            {
+                float weight = boon.Rarity == SiegeRarity.Rare ? RareWeight : CommonWeight;
+                if (owned != null && owned.Count(boon.Id) > 0) weight *= boon.Champion != null ? BuildWeight : OwnedWeight;
+                if (slots.Contains(boon.Slot)) weight *= SameSlotWeight;
+                return weight;
+            }
         }
 
         // A card for a key this champion has nothing on would be a wasted pick.
         static bool Usable(SiegeBoons owned, string slot)
         {
-            if (slot == SiegeBoon.Passive || slot == SiegeBoon.Kill) return true;
+            if (slot == SiegeBoon.Abilities) return true;
             Ability[] abilities = owned.GetComponents<Ability>();
             if (abilities.Length == 0) return true;
             foreach (Ability a in abilities)
@@ -277,7 +307,7 @@ namespace Anathema.Siege
             }
             switch (boon.Slot)
             {
-                case SiegeBoon.Passive: case SiegeBoon.Kill: return true;
+                case SiegeBoon.Abilities: return slot != "LMB";
                 case "EX": return ability.ExCost > 0f || ability.ExSibling != null;
                 default: return boon.Slot == slot;
             }

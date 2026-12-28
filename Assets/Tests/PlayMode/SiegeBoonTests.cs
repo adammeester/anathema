@@ -27,7 +27,7 @@ namespace Anathema.Tests
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         const uint Everything = uint.MaxValue;
 
-        static readonly string[] Slots = { "LMB", "RMB", "Q", "E", "R", "SPACE", "F", "EX", "PASSIVE", SiegeBoon.Kill };
+        static readonly string[] Slots = { "LMB", "RMB", "Q", "E", "R", "SPACE", "F", "EX", SiegeBoon.Abilities };
         static readonly string[] PrefNames = { "Unlocks", "BestWave", "Victories", "Champions" };
 
         readonly List<GameObject> spawned = new List<GameObject>();
@@ -99,25 +99,26 @@ namespace Anathema.Tests
                 Assert.AreEqual(3, cards.Distinct().Count());
                 foreach (int id in cards) Assert.AreEqual(0u, SiegeBoonCatalog.Get(id).Unlock, SiegeBoonCatalog.Get(id).Name + " is locked");
             }
-            int open = SiegeBoonCatalog.All.Count(b => b.Unlock == 0);
-            Assert.Less(open, SiegeBoonCatalog.All.Count);
-            Assert.AreEqual(open, SiegeBoonCatalog.Roll(null, 100, 0u, false, random).Length);
-            Assert.AreEqual(SiegeBoonCatalog.All.Count, SiegeBoonCatalog.Roll(null, 100, Everything, false, random).Length);
+            SiegeBoon[] anyone = SiegeBoonCatalog.All.Where(b => b.Champion == null).ToArray();
+            int open = anyone.Count(b => b.Unlock == 0);
+            Assert.Less(open, anyone.Length);
+            Assert.AreEqual(open, SiegeBoonCatalog.Roll(null, 1000, 0u, false, random).Length);
+            Assert.AreEqual(anyone.Length, SiegeBoonCatalog.Roll(null, 1000, Everything, false, random).Length);
         }
 
         [Test]
-        public void Roll_ForRares_GivesOnlyRares_ThenCommonsOnceTheyRunOut()
+        public void Roll_ForARare_AlwaysHoldsOne()
         {
             var random = new System.Random(2);
-            int rares = SiegeBoonCatalog.All.Count(b => b.Rarity == SiegeRarity.Rare && b.Unlock == 0);
-            Assert.GreaterOrEqual(rares, 3);
-            for (int i = 0; i < 200; i++)
-                foreach (int id in SiegeBoonCatalog.Roll(null, 3, 0u, true, random)) Assert.AreEqual(SiegeRarity.Rare, SiegeBoonCatalog.Get(id).Rarity);
+            int without = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                Assert.IsTrue(HoldsRare(SiegeBoonCatalog.Roll(null, 3, 0u, true, random)));
+                if (!HoldsRare(SiegeBoonCatalog.Roll(null, 3, 0u, false, random))) without++;
+            }
+            Assert.Greater(without, 50, "a rare is nothing special if it always comes");
 
-            int[] cards = SiegeBoonCatalog.Roll(null, rares + 2, 0u, true, random);
-            Assert.AreEqual(rares + 2, cards.Length);
-            Assert.AreEqual(rares, cards.Count(id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare));
-            Assert.AreEqual(SiegeRarity.Common, SiegeBoonCatalog.Get(cards[rares]).Rarity);
+            static bool HoldsRare(int[] cards) => cards.Any(id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare);
         }
 
         [Test]
@@ -145,7 +146,7 @@ namespace Anathema.Tests
             {
                 for (int i = 0; i < boon.MaxStacks + 2; i++) owned.Take(boon.Id);
                 Assert.AreEqual(boon.MaxStacks, owned.Count(boon.Id), boon.Name);
-                if (boon.Id == 0) CollectionAssert.DoesNotContain(SiegeBoonCatalog.Roll(owned, 100, Everything, false, new System.Random(4)), 0);
+                if (boon.Id == 0) CollectionAssert.DoesNotContain(SiegeBoonCatalog.Roll(owned, 1000, Everything, false, new System.Random(4)), 0);
             }
             owned.Take(-1);
             owned.Take(999);
@@ -163,9 +164,10 @@ namespace Anathema.Tests
                 GameObject go = Object.Instantiate(Resources.Load<GameObject>(info.prefabPath));
                 try
                 {
-                    int[] cards = SiegeBoonCatalog.Roll(go.AddComponent<SiegeBoons>(), 100, Everything, false, new System.Random(5));
+                    int[] cards = SiegeBoonCatalog.Roll(go.AddComponent<SiegeBoons>(), 1000, Everything, false, new System.Random(5));
+                    string champion = CharacterStats.Identify(go);
                     var keys = new HashSet<string>(go.GetComponents<Ability>().Select(SiegeBoons.SlotOf));
-                    IEnumerable<int> usable = SiegeBoonCatalog.All.Where(b => b.Slot == SiegeBoon.Passive || b.Slot == SiegeBoon.Kill || b.Slot == "EX" || keys.Contains(b.Slot)).Select(b => b.Id);
+                    IEnumerable<int> usable = SiegeBoonCatalog.All.Where(b => b.Champion == null ? b.Slot == SiegeBoon.Abilities || b.Slot == "EX" || keys.Contains(b.Slot) : b.Champion == champion).Select(b => b.Id);
                     CollectionAssert.AreEquivalent(usable, cards, info.prefabPath);
                     foreach (string key in new[] { "LMB", "RMB", "Q", "E", "SPACE" }) CollectionAssert.Contains(keys, key, info.prefabPath);
                 }
@@ -371,7 +373,14 @@ namespace Anathema.Tests
                 yield return null;
                 yield return null;
             }
-            Assert.AreEqual(T.ShardDamage + 20f, Lost(a), 0.01f);
+            Assert.AreEqual(T.ShardDamage, Lost(b), 0.01f, "it answers the basic attack only");
+            for (int i = 0; i < 2; i++)
+            {
+                a.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
+                yield return null;
+                yield return null;
+            }
+            Assert.AreEqual(T.ShardDamage + 40f, Lost(a), 0.01f);
             Assert.AreEqual(T.ShardDamage + T.ArcDamage, Lost(b), 0.01f, "it should jump once, then recharge");
         }
 
@@ -384,23 +393,20 @@ namespace Anathema.Tests
             int deaths = 0;
             a.Health.Died += (_, __) => deaths++;
             b.Health.Died += (_, __) => deaths++;
-            a.Health.Strike(Hit.Direct(10f), me.gameObject);
+            a.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
             yield return null;
             yield return null;
             Assert.AreEqual(2, deaths);
         }
 
         [UnityTest]
-        public IEnumerator ThornBurst_AnswersAnEnemyHit_ThenRecharges()
+        public IEnumerator ThornBurst_AnswersSpace()
         {
             yield return Stand(SiegeBoonCatalog.ThornBurst);
             SiegeEnemy enemy = Enemy(Vector3.forward * 2f);
-            for (int i = 0; i < 2; i++)
-            {
-                me.Strike(Hit.Direct(5f), enemy.gameObject, null, true);
-                yield return null;
-                yield return null;
-            }
+            Use("E");
+            Assert.AreEqual(0f, Lost(enemy));
+            Use("SPACE");
             Assert.AreEqual(T.ThornDamage, Lost(enemy), 0.01f);
             Assert.AreEqual(1f - T.ThornSlow, Slowed.Multiplier(enemy.gameObject), 0.001f);
         }
@@ -445,21 +451,27 @@ namespace Anathema.Tests
             Assert.AreEqual(1f, SiegeBoons.DealtScale(self, enemy));
             Assert.AreEqual(1f, boons.TakenScale(null));
 
+            // What the hits themselves lose the enemy, since the basic attack and abilities are scaled apart.
+            float Dealt(SiegeEnemy victim, Hit hit)
+            {
+                float before = Lost(victim);
+                victim.Health.Strike(hit, self);
+                return Lost(victim) - before;
+            }
+
             boons.Take(SiegeBoonCatalog.Opportunist);
-            Assert.AreEqual(1f, SiegeBoons.DealtScale(self, enemy), 0.001f);
+            Assert.AreEqual(10f, Dealt(enemy, Hit.Direct(10f).AsBasic()), 0.01f);
             Slowed.Apply(enemy.gameObject, 5f, 0.3f);
-            Assert.AreEqual(1f + T.OpportunistBonus, SiegeBoons.DealtScale(self, enemy), 0.001f);
-            enemy.Health.Strike(Hit.Direct(10f), self);
-            Assert.AreEqual(10f * (1f + T.OpportunistBonus), Lost(enemy), 0.01f, "the hit itself isn't scaled");
+            Assert.AreEqual(10f * (1f + T.OpportunistBonus), Dealt(enemy, Hit.Direct(10f).AsBasic()), 0.01f);
+            Assert.AreEqual(10f, Dealt(enemy, Hit.Direct(10f)), 0.01f, "an ability gained from it");
 
             boons.Take(SiegeBoonCatalog.BreakersEye);
-            Assert.AreEqual(1f + T.BreakerElite, SiegeBoons.DealtScale(self, elite), 0.001f);
+            Assert.AreEqual(10f * (1f + T.BreakerElite), Dealt(elite, Hit.Direct(10f)), 0.01f);
+            Assert.AreEqual(10f, Dealt(elite, Hit.Direct(10f).AsBasic()), 0.01f, "the basic attack gained from it");
 
             boons.Take(SiegeBoonCatalog.LastBastion);
             Assert.AreEqual(1f, boons.TakenScale(null), 0.001f);
-            // In steps, since the Nob puts part of every hit off until later.
-            while (me.Normalized >= T.BastionBelow) me.ApplyDamageLocal(me.Max * 0.05f, null);
-            Assert.IsFalse(me.IsDead);
+            Use("SPACE");
             Assert.AreEqual(1f - T.BastionTaken, boons.TakenScale(null), 0.001f);
 
             boons.Take(SiegeBoonCatalog.BattleTrance);
@@ -549,10 +561,10 @@ namespace Anathema.Tests
         // --- Effects of a kill, offline ------------------------------------------------------------------------------------------
 
         // A weak enemy, killed by the player's own hit.
-        SiegeEnemy Kill(Vector3 offset)
+        SiegeEnemy Kill(Vector3 offset, bool basic = false)
         {
             SiegeEnemy enemy = Enemy(offset, 5f);
-            enemy.Health.Strike(Hit.Direct(10f), me.gameObject);
+            enemy.Health.Strike(basic ? Hit.Direct(10f).AsBasic() : Hit.Direct(10f), me.gameObject);
             Assert.IsTrue(enemy.Health.IsDead);
             return enemy;
         }
@@ -566,20 +578,21 @@ namespace Anathema.Tests
             Assert.Less(hurt, me.Max);
 
             SiegeEnemy survivor = Enemy(Vector3.forward * 2f), stranger = Enemy(Vector3.back * 2f, 5f);
-            survivor.Health.Strike(Hit.Direct(10f), me.gameObject);
+            survivor.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
+            Kill(Vector3.left * 3f); // by an ability
             stranger.Health.TakeDamage(10f, null, true);
             Assert.IsTrue(stranger.Health.IsDead);
             yield return null;
             yield return null;
-            Assert.AreEqual(hurt, me.Current, 0.01f, "healed without a kill of their own");
+            Assert.AreEqual(hurt, me.Current, 0.01f, "healed without a kill of their basic attack");
 
-            Kill(Vector3.forward * 3f);
+            Kill(Vector3.forward * 3f, true);
             yield return null;
             yield return null;
             Assert.AreEqual(hurt + T.HarvestHeal, me.Current, 0.01f);
 
             boons.Take(SiegeBoonCatalog.GrimHarvest);
-            Kill(Vector3.forward * 4f);
+            Kill(Vector3.forward * 4f, true);
             yield return null;
             yield return null;
             Assert.AreEqual(hurt + T.HarvestHeal * 2f + T.HarvestStack, me.Current, 0.01f);
@@ -596,12 +609,11 @@ namespace Anathema.Tests
             {
                 Kill(Vector3.back * 3f);
                 yield return null;
-                int counted = Mathf.Min(kills, T.SpreeMost);
-                Assert.AreEqual(counted, boons.Spree);
-                Assert.AreEqual(1f + counted * T.SpreeBonus, SiegeBoons.DealtScale(me.gameObject, target), 0.001f);
+                Assert.AreEqual(Mathf.Min(kills, T.SpreeMost), boons.Spree);
             }
-            target.Health.Strike(Hit.Direct(10f), me.gameObject);
+            target.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
             Assert.AreEqual(10f * (1f + T.SpreeMost * T.SpreeBonus), Lost(target), 0.01f, "the hit itself isn't scaled");
+            Assert.AreEqual(1f, SiegeBoons.DealtScale(me.gameObject, target), 0.001f, "it is for the basic attack only");
 
             Time.timeScale = 4f;
             yield return new WaitForSeconds(T.SpreeSeconds + 0.2f);
@@ -612,35 +624,22 @@ namespace Anathema.Tests
             Assert.AreEqual(1, boons.Spree, "a new spree starts over");
         }
 
-        // The circle is round the body, not round the player.
         [UnityTest]
-        public IEnumerator Dread_ScaresThoseNearTheBody_ThenRecharges()
+        public IEnumerator Dread_ScaresThoseNearby_WhenTheUltimateIsUsed()
         {
             yield return Stand(SiegeBoonCatalog.Dread);
-            Vector3 body = Vector3.forward * 12f, elsewhere = Vector3.back * 20f;
-            SiegeEnemy near = Enemy(body + Vector3.right * (T.DreadRadius - 1f)), outside = Enemy(body + Vector3.left * (T.DreadRadius + 2f)),
-                       byThePlayer = Enemy(Vector3.back * 1.5f), boss = Enemy(body + Vector3.forward * (T.DreadRadius - 2f), 500f, SiegeEnemyKind.BossBreaker),
-                       later = Enemy(elsewhere + Vector3.right * 2f);
-            Kill(body);
+            SiegeEnemy near = Enemy(Vector3.right * (T.DreadRadius - 1f)), outside = Enemy(Vector3.left * (T.DreadRadius + 2f)),
+                       boss = Enemy(Vector3.forward * (T.DreadRadius - 2f), 500f, SiegeEnemyKind.BossBreaker);
+            Use("R");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Panicked.IsPanicked(near.gameObject), "the wrong key set it off");
+            Use("F");
             yield return null;
             yield return null;
             Assert.IsTrue(Panicked.IsPanicked(near.gameObject));
-            Assert.IsFalse(Panicked.IsPanicked(outside.gameObject), "out of reach of the body");
-            Assert.IsFalse(Panicked.IsPanicked(byThePlayer.gameObject), "near the player, far from the body");
+            Assert.IsFalse(Panicked.IsPanicked(outside.gameObject), "out of reach");
             Assert.IsFalse(Panicked.IsPanicked(boss.gameObject), "bosses don't run");
-
-            Kill(elsewhere);
-            yield return null;
-            yield return null;
-            Assert.IsFalse(Panicked.IsPanicked(later.gameObject), "set off again before it had recharged");
-
-            Time.timeScale = 4f;
-            yield return new WaitForSeconds(T.DreadGap + 0.2f);
-            Assert.IsFalse(Panicked.IsPanicked(near.gameObject), "still running long after");
-            Kill(elsewhere);
-            yield return null;
-            yield return null;
-            Assert.IsTrue(Panicked.IsPanicked(later.gameObject));
         }
 
         [UnityTest]
@@ -649,6 +648,10 @@ namespace Anathema.Tests
             yield return Stand(SiegeBoonCatalog.VolatileRemains);
             Vector3 body = Vector3.forward * 6f;
             SiegeEnemy near = Enemy(body + Vector3.right * 2f), outside = Enemy(body + Vector3.left * (T.RemainsRadius + 2f));
+            Kill(body, true);
+            yield return new WaitForSeconds(T.RemainsDelay + 0.1f);
+            yield return null;
+            Assert.AreEqual(0f, Lost(near), "killed by the basic attack");
             Kill(body);
             Assert.AreEqual(0f, Lost(near), "inside the killing hit");
             yield return new WaitForSeconds(T.RemainsDelay + 0.1f);
@@ -779,46 +782,45 @@ namespace Anathema.Tests
             foreach (SiegeEnemy e in ring) Assert.GreaterOrEqual(Lost(e), T.ShardDamage * (1f + T.OathDealt) - 0.01f);
         }
 
-        // Kills reach the upgrades through the run's own deaths, and the shrine is only mended while it is under attack.
+        // Kills reach the upgrades through the run's own deaths, with what kind of hit it was, and the shrine is only mended
+        // while it is under attack.
         [UnityTest, Timeout(120000)]
-        public IEnumerator InASoloRun_ShrineTribute_MendsOnEveryFewKills_DuringAWave()
+        public IEnumerator InASoloRun_KillsReachTheUpgrades_AndTheShrineIsMendedOnlyDuringAWave()
         {
             yield return StartSoloRun();
             SiegeGame run = SiegeGame.Current;
-            Object.DestroyImmediate(me.GetComponent<SiegeHero>()); // the kills would raise a level, and with it what is mended
-            run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShrineTribute);
+            me.ApplyDamageLocal(me.Max * 0.5f, null);
+            Object.DestroyImmediate(me.GetComponent<SiegeHero>()); // the kills would raise a level, and with it what is healed
+            foreach (int card in new[] { SiegeBoonCatalog.KillingSpree, SiegeBoonCatalog.GrimHarvest, SiegeBoonCatalog.KeepersCovenant }) run.TakeBoon(game.LocalClientId, card);
+            float hurt = me.Current;
+            KillSpawned(Hit.Direct(1000f));
+            yield return null;
+            Assert.AreEqual(1, boons.Spree);
+            Assert.AreEqual(hurt, me.Current, 0.01f, "healed by an ability's kill");
+            KillSpawned(Hit.Direct(1000f).AsBasic());
+            yield return null;
+            Assert.AreEqual(2, boons.Spree);
+            Assert.AreEqual(hurt + T.HarvestHeal, me.Current, 0.01f);
+
             float shrine = run.Shrine.Max * 0.5f;
             run.Shrine.Set(shrine);
             Assert.AreEqual(SiegeStage.Warmup, run.Stage);
-            for (int i = 0; i < T.TributeEvery; i++)
-            {
-                KillSpawned();
-                yield return null;
-            }
+            Use("Q", true);
+            yield return null;
             Assert.AreEqual(shrine, run.Shrine.Current, 0.01f, "mended before the wave");
 
             SetStageEnds(0f);
             for (float end = Time.realtimeSinceStartup + 10f; run.Stage != SiegeStage.Wave && Time.realtimeSinceStartup < end;) yield return null;
             Assert.AreEqual(SiegeStage.Wave, run.Stage);
+            for (float until = Time.time + T.CovenantGap + 0.1f; Time.time < until;) yield return null;
+            Use("Q", true);
+            yield return null;
+            Assert.AreEqual(shrine + T.CovenantMend, run.Shrine.Current, 0.01f);
 
-            // Two rounds, the second with a second stack. The wave's own enemies are still far from the shrine by the end.
-            foreach (float mend in new[] { T.TributeMend, T.TributeMend + T.TributeStack })
-            {
-                for (int i = 1; i <= T.TributeEvery; i++)
-                {
-                    Assert.AreEqual(shrine, run.Shrine.Current, 0.01f, "mended after " + (i - 1) + " kills");
-                    KillSpawned();
-                    yield return null;
-                }
-                shrine += mend;
-                Assert.AreEqual(shrine, run.Shrine.Current, 0.01f);
-                run.TakeBoon(game.LocalClientId, SiegeBoonCatalog.ShrineTribute);
-            }
-
-            void KillSpawned()
+            void KillSpawned(Hit hit)
             {
                 SiegeEnemy enemy = run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(9f, 0f, 9f));
-                enemy.Health.Strike(Hit.Direct(1000f), me.gameObject);
+                enemy.Health.Strike(hit, me.gameObject);
                 Assert.IsTrue(enemy.Health.IsDead);
             }
         }
