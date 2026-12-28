@@ -86,12 +86,14 @@ won run, and the result screen shows the wave it reached.
 - The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The three
   bosses take turns, each as tough as the last wave's. Upgrades keep coming until none are left, then the choice is skipped.
 - Every wave multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they double
-  every nine waves. Heroes stop growing at about wave 20, at the highest level and with nothing better to buy, so this
-  overtakes every build.
+  every nine waves. Heroes reach the highest level at about wave 20. After that only better items and the upgrades from bosses
+  make them stronger, so this overtakes every build.
 - The number of enemies and the time they arrive over stay those of the last wave, or late waves would only take longer.
 - The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
 
 ### Balance so far
+
+These runs are from before the forge and the upgrades from bosses, which both make heroes stronger. They have to be measured again.
 
 Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
 three seeds on every tier:
