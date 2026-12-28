@@ -259,7 +259,7 @@ namespace Anathema.Siege
             Own(LoadedGuard, T.Medium, "ItMe", "Loaded Guard",
                 $"While your LMB is fully charged, you take {P(T.LoadedCut)} less damage.");
             Own(ComeCloser, T.Large, "BigChoppa", "Come Closer",
-                $"A charged LMB swing forces enemies within {N(T.DareRadius)} m to come at you for {N(T.DareSeconds)} s. Elites and bosses resist part of it.");
+                $"A charged LMB swing forces enemies within {N(T.DareRadius)} m to come at you for {N(T.DareSeconds)} s, less for elites and bosses.");
 
             return list.ToArray();
         }

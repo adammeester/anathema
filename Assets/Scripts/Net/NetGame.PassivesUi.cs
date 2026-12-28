@@ -68,9 +68,9 @@ namespace Anathema.Net
             DrawChampionPassives(new Rect(list.xMax + 20f, list.y, panel.xMax - 24f - list.xMax - 20f, list.height), roster[passivesOf]);
 
             bool fromLobby = phase == Phase.Lobby;
-            if (GUI.Button(new Rect(panel.center.x - 170f, panel.yMax - 74f, 340f, 56f), fromLobby ? "BACK TO CHAMPIONS" : "BACK", button)) siegeScreen = SiegeScreen.None;
+            if (GUI.Button(new Rect(panel.center.x - 200f, panel.yMax - 74f, 400f, 56f), fromLobby ? "BACK TO CHAMPIONS" : "BACK", button)) siegeScreen = SiegeScreen.None;
             if (fromLobby)
-                SiegeLabel(new Rect(panel.x + 24f, panel.yMax - 74f, panel.center.x - 200f - panel.x, 56f), "Changes count from the next run on", 18, SiegeMuted, TextAnchor.MiddleLeft, false);
+                SiegeLabel(new Rect(panel.x + 24f, panel.yMax - 74f, panel.center.x - 230f - panel.x, 56f), "Changes count from the next run on", 18, SiegeMuted, TextAnchor.MiddleLeft, false);
         }
 
         // Every champion, with how many of their passives are unlocked and a mark for each one equipped.
@@ -112,19 +112,11 @@ namespace Anathema.Net
             var head = new Rect(area.x, area.y, area.width, headH);
             Rect(head, new Color(0.09f, 0.095f, 0.125f, 1f));
             Rect(new Rect(head.x, head.y, head.width, 5f), info.accent);
-            // Head and shoulders of the full figure.
-            Texture figure = HeroFigure.Get(key);
             float textX = head.x + 20f;
-            if (figure != null)
-            {
-                const float size = headH - 5f;
-                GUI.DrawTextureWithTexCoords(new Rect(head.x + 10f, head.y + 5f, size, size), figure, new Rect(0.12f, 0.56f, 0.76f, 0.76f * HeroFigure.Width / HeroFigure.Height));
-                textX += size + 4f;
-            }
             SiegeLabel(new Rect(textX, head.y + 12f, head.width * 0.5f, 42f), info.name, 32, Color.white, TextAnchor.MiddleLeft);
             float slotsW = Mathf.Min(270f, head.width * 0.32f);
             SiegeParagraph(new Rect(textX, head.y + 56f, head.xMax - slotsW - 24f - textX, 54f),
-                $"{PlayerAccount.Currency} spent here unlock a passive for this champion only. Every other champion unlocks their own.", 20, 15, SiegeText);
+                $"{PlayerAccount.Currency} spent here unlock a passive for this champion only. The others unlock their own.", 20, 15, SiegeText);
 
             var slots = new Rect(head.xMax - slotsW - 14f, head.y + 14f, slotsW, headH - 22f);
             SiegeLabel(new Rect(slots.x, slots.y, slots.width, 24f), $"EQUIPPED   {loadout.Length} / {SiegePassiveCatalog.MaxEquipped}", 17, Gold, TextAnchor.MiddleLeft);
@@ -240,6 +232,7 @@ namespace Anathema.Net
         // Between the curses and the upgrades in the list on the right edge (DrawSiegeList, whose row and hover text it uses).
         void DrawPassiveRows(float x, ref float y, float width, float row, bool canHover, ref string tipTitle, ref string tipText, ref Color tipTint, ref float tipY)
         {
+            siegeScreen = SiegeScreen.None; // or a screen left open as the others started the run would be back after it
             SiegePassives passives = NetPlayer.Local != null ? SiegePassives.Of(NetPlayer.Local.gameObject) : null;
             if (passives == null || passives.Equipped.Count == 0) return;
             SiegeWorldLabel(new Rect(x, y, width, 24f), "PASSIVES", 17, Gold);
