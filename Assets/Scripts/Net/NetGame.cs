@@ -521,6 +521,7 @@ namespace Anathema.Net
             msg.RegisterNamedMessageHandler("chargeOrbTimer", OnChargeOrbTimerMessage);
             msg.RegisterNamedMessageHandler("bestOf", OnBestOfMessage);
             msg.RegisterNamedMessageHandler("mode", OnModeMessage);
+            msg.RegisterNamedMessageHandler("tier", OnTierMessage);
             msg.RegisterNamedMessageHandler("matchChoice", OnMatchChoiceMessage);
             msg.RegisterNamedMessageHandler("surrender", OnSurrenderMessage);
             msg.RegisterNamedMessageHandler("surrenderVote", OnSurrenderVoteMessage);
@@ -1031,6 +1032,7 @@ namespace Anathema.Net
             if (leaving) return;
             leaving = true;
             pendingNotice = message ?? "";
+            NoteAccountLeave();
             frozen = false;
             if (manager != null && manager.IsListening) manager.Shutdown();
             Destroy(gameObject);
@@ -1185,6 +1187,7 @@ namespace Anathema.Net
         void BroadcastLobby()
         {
             if (!manager.IsServer || phase != Phase.Lobby) return;
+            ServerCheckTier();
             // A host alone has nobody to tell; a dedicated server's first player needs the lobby straight away.
             if (UsedSeats() < (dedicated ? 1 : 2)) return;
 
@@ -1201,6 +1204,7 @@ namespace Anathema.Net
             writer.WriteValueSafe(bestOf);
             writer.WriteValueSafe((int)mode);
             writer.WriteValueSafe(partySize);
+            writer.WriteValueSafe(siegeTier);
             manager.CustomMessagingManager.SendNamedMessageToAll("lobby", writer);
         }
 
@@ -1221,6 +1225,8 @@ namespace Anathema.Net
             mode = (GameMode)Mathf.Clamp(modeValue, 0, 2);
             reader.ReadValueSafe(out int size);
             partySize = Mathf.Clamp(size, 1, Siege.SiegeTuning.MaxPlayers);
+            reader.ReadValueSafe(out int tier);
+            siegeTier = Siege.SiegeDifficulty.Clamp(tier);
 
             int mine = MySeat();
             if (mine >= 0)
@@ -1798,7 +1804,7 @@ namespace Anathema.Net
                 }
             if (SiegeMode)
             {
-                Siege.SiegeGame.Begin(manager.IsServer);
+                Siege.SiegeGame.Begin(manager.IsServer, siegeTier);
                 return;
             }
             GasZone gas = FindAnyObjectByType<GasZone>();
@@ -2498,7 +2504,7 @@ namespace Anathema.Net
             arenaName.normal.textColor = Gold;
             GUI.Label(new Rect(0, top + 10, w, 140), SiegeMode ? "SIEGE" : ArenaDisplayName(SceneManager.GetActiveScene().name).ToUpperInvariant(), arenaName);
             string modeText = mode == GameMode.Teams ? "TEAMS" : "FREE FOR ALL";
-            GUI.Label(new Rect(0, top + 160, w, 50), SiegeMode ? $"DEFEND THE SHRINE      ·      {Siege.SiegeTuning.WaveCount} WAVES"
+            GUI.Label(new Rect(0, top + 160, w, 50), SiegeMode ? SiegeTitleLine()
                 : $"{modeText}      ·      BEST OF {bestOf}", subtitle);
             GUI.color = old;
 

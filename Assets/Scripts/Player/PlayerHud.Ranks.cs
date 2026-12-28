@@ -159,7 +159,7 @@ namespace Anathema.Player
         void DrawPoints()
         {
             int points = siege.Points;
-            if (points == 0) return;
+            if (points == 0 || (SiegeGame.Current != null && SiegeGame.Current.Finished)) return; // over: nothing left to spend them on
             Rect plate = PointsRect(Screen.width, Screen.height, Ultimates);
             DrawPill(plate, Gold);
             DrawText(plate, points == 1 ? "1 ABILITY POINT" : $"{points} ABILITY POINTS", Mathf.RoundToInt(16f * scale), FontStyle.Bold, new Color(1f, 0.88f, 0.55f));

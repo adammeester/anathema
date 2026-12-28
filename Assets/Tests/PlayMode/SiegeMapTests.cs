@@ -16,6 +16,60 @@ using Object = UnityEngine.Object;
 
 namespace Anathema.Tests
 {
+    // What the shrine shows of its health. Whether enemies can hurt it is tested with them (SiegeBossTests).
+    public class SiegeShrineTests
+    {
+        SiegeShrine shrine;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (shrine != null) Object.Destroy(shrine.gameObject);
+        }
+
+        int Lit()
+        {
+            int lit = 0;
+            foreach (Renderer r in shrine.GetComponentsInChildren<Renderer>())
+                if (r.name.StartsWith("Flame") && r.transform.lossyScale.magnitude > 0.1f) lit++;
+            return lit;
+        }
+
+        [UnityTest]
+        public IEnumerator ItsFiresGoOut_AsItFails_AndLightAgain_WhenItIsMended()
+        {
+            shrine = SiegeShrine.Build(new Vector3(500f, 0f, 0f), 1200f);
+            foreach ((float health, int fires) in new[] { (1200f, 8), (1199f, 8), (1050f, 7), (600f, 4), (1f, 1), (0f, 0), (1200f, 8) })
+            {
+                shrine.Set(health);
+                Assert.AreEqual(fires, shrine.Burning, "at " + health);
+                yield return new WaitForSeconds(0.5f);
+                Assert.AreEqual(fires, Lit(), "burning at " + health);
+            }
+        }
+
+        // Bodies stop at its radius, so nothing of it may stand further out; and only its own collider may stop them.
+        [UnityTest]
+        public IEnumerator ItStandsInsideItsRadius_WithOneCollider()
+        {
+            shrine = SiegeShrine.Build(new Vector3(500f, 0f, 0f), 1200f);
+            yield return null;
+            Assert.AreEqual(1, shrine.GetComponentsInChildren<Collider>().Length);
+            Renderer[] parts = shrine.GetComponentsInChildren<Renderer>();
+            Assert.AreEqual(3 + SiegeShrine.Fires, parts.Length);
+            foreach (Renderer r in parts)
+            {
+                Bounds b = r.bounds;
+                Assert.That(b.min.x, Is.GreaterThanOrEqualTo(500f - SiegeShrine.Radius), r.name);
+                Assert.That(b.max.x, Is.LessThanOrEqualTo(500f + SiegeShrine.Radius), r.name);
+                Assert.That(b.min.z, Is.GreaterThanOrEqualTo(-SiegeShrine.Radius), r.name);
+                Assert.That(b.max.z, Is.LessThanOrEqualTo(SiegeShrine.Radius), r.name);
+                Assert.That(b.min.y, Is.GreaterThan(-0.05f), r.name);
+                Assert.That(b.max.y, Is.LessThan(3.4f), r.name); // higher, and it would hide whoever stands behind it
+            }
+        }
+    }
+
     // The shape of the map and finding the way through it: plain functions, no scene needed.
     public class SiegeMapRuleTests
     {

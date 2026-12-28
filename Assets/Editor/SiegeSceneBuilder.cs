@@ -16,14 +16,15 @@ namespace Anathema.EditorTools
     // - The chasm is what tells players where they can't go, so the walls stay low: the camera looks down at 55 degrees from
     //   the bottom of the screen, and a wall there would hide whoever stands behind it (see Headroom). What really holds
     //   characters in is invisible and solid all the way out, so a leap can't find a landing spot beyond the edge either.
-    // - The merchant and what stands in the room are models (Art/siege_shop.py). The counter and the merchant are put there by
-    //   the game (SiegeShop.Build), from the prefab made here.
+    // - The merchant and what stands in the room are models (Art/siege_shop.py), and so is the shrine (Art/siege_shrine.py). The
+    //   counter with the merchant and the shrine are put there by the game (SiegeShop.Build, SiegeShrine.Build), from the
+    //   prefabs made here.
     // - All stonework is collected by Masonry into one mesh per material and part of the map, saved inside the scene: over a
     //   thousand stones in a few dozen objects.
     public static class SiegeSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/" + SiegeMap.Scene + ".unity";
-        const string MaterialDir = "Assets/Materials", ModelDir = "Assets/Models", StallPrefab = "Assets/Resources/" + SiegeStall.Prefab + ".prefab";
+        const string MaterialDir = "Assets/Materials", ModelDir = "Assets/Models", StallPrefab = "Assets/Resources/" + SiegeStall.Prefab + ".prefab", ShrinePrefab = "Assets/Resources/" + SiegeShrine.Prefab + ".prefab";
 
         const float Half = SiegeMap.LaneWidth * 0.5f, Plaza = SiegeMap.PlazaRadius;
         const float Depth = -11f; // the floor of the chasm
@@ -40,7 +41,7 @@ namespace Anathema.EditorTools
             // Run from the command line, Unity starts in an untitled scene, and none can be made beside that.
             if (Application.isBatchMode) EditorSceneManager.OpenScene($"Assets/Scenes/{Net.NetGame.MenuScene}.unity");
             Scene previous = SceneManager.GetActiveScene();
-            BuildStallPrefab();
+            BuildPrefabs();
             BuildScene();
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
             NetSceneBuilder.RegisterScenes();
@@ -352,10 +353,20 @@ namespace Anathema.EditorTools
         {
             string path = $"{ModelDir}/{name}.fbx";
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (asset == null) throw new FileNotFoundException("Run Art/siege_shop.py first", path);
+            if (asset == null) throw new FileNotFoundException("Run Art/siege_shop.py and Art/siege_shrine.py first", path);
             var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
             model.name = name;
             return model;
+        }
+
+        // What a run puts on the map itself, loaded from Resources.
+        public static void BuildPrefabs()
+        {
+            BuildStallPrefab();
+            var shrine = new GameObject("Shrine");
+            Model("SiegeShrine", shrine.transform);
+            PrefabUtility.SaveAsPrefabAsset(shrine, ShrinePrefab);
+            UnityEngine.Object.DestroyImmediate(shrine);
         }
 
         // The counter with the merchant behind it: the origin is on the floor at the middle of the counter's front, which faces +Z.
