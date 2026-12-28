@@ -54,6 +54,10 @@ namespace Anathema.EditorTools
             Directory.CreateDirectory(PrefabDir);
             Directory.CreateDirectory(Path.GetDirectoryName(MenuPath));
 
+            // Run from the command line, Unity starts in an untitled scene, and none can be made beside that. The training scene is the
+            // one that isn't rebuilt here.
+            if (Application.isBatchMode && File.Exists(TrainingPath)) EditorSceneManager.OpenScene(TrainingPath);
+
             // Build in additive scenes so whatever the user has open is left untouched.
             Scene previous = SceneManager.GetActiveScene();
 
