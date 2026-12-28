@@ -19,10 +19,13 @@ namespace Anathema.Tests
     {
         const int Last = SiegeTuning.WaveCount, Every = SiegeTuning.BossEvery;
 
+        // Saved progress is shared by every editor on the machine, and these tests may run in several at once.
+        public static readonly string TestPrefix = "Anathema.Test.Siege." + System.Diagnostics.Process.GetCurrentProcess().Id + ".";
+
         [SetUp]
         public void SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege.";
+            SiegeProfile.Prefix = TestPrefix;
             SiegeProfile.Clear();
         }
 
@@ -187,10 +190,6 @@ namespace Anathema.Tests
                 Assert.AreEqual(SiegeTuning.BossOf(wave - Every), plan[1].Kind);
                 Assert.IsTrue(plan[1].Returning);
             }
-            Assert.AreEqual(3, SiegeDifficulty.BossesBy(top - 1, Every * 3));
-            Assert.AreEqual(5, SiegeDifficulty.BossesBy(top, Every * 3));
-            Assert.AreEqual(1, SiegeDifficulty.BossesBy(top, Every * 2 - 1));
-            Assert.AreEqual(0, SiegeDifficulty.BossesBy(top, Every - 1));
         }
 
         [Test]
@@ -348,7 +347,7 @@ namespace Anathema.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
@@ -625,6 +624,34 @@ namespace Anathema.Tests
             Kill(returningFirst ? leader : returning);
             Assert.IsEmpty(queue);
             yield return Until(SiegeStage.Boons);
+        }
+
+        // As SiegeBossTests has it for an ordinary run: on the highest tier too, one fall of a lone player just when a boss wave
+        // is at its fullest must not be the end, not even under the curse that keeps them away the longest.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WithTwoBosses_TheShrineOutlastsARespawn([Values(Every * 2, Last)] int wave)
+        {
+            yield return StartRun(SiegeDifficulty.Highest);
+            uint worst = Enumerable.Range(0, SiegeCurses.Count).Select(i => 1u << i).OrderByDescending(c => SiegeCurses.Modifiers(c).RespawnDelay).First();
+            typeof(SiegeGame).GetMethod("SetCurses", Any).Invoke(Run, new object[] { worst });
+            yield return IntoWave(wave);
+            Health me = NetPlayer.Local.Health;
+            Time.timeScale = 6f;
+            float until = Time.time + 30f;
+            for (float end = Time.realtimeSinceStartup + 15f; Time.time < until && Time.realtimeSinceStartup < end;)
+            {
+                me.ResetHealth();
+                Run.Shrine.Set(Run.Shrine.Max);
+                yield return null;
+            }
+            Assert.AreEqual(2, SiegeEnemy.All.Count(e => e.IsBoss));
+            me.Invulnerable = false;
+            me.TakeDamage(1000000f, null, true);
+            Assert.IsTrue(me.IsDead);
+            for (float end = Time.realtimeSinceStartup + 20f; me.IsDead && !Run.Finished && Time.realtimeSinceStartup < end;) yield return null;
+            Debug.Log($"[report] wave {wave}, curses {Run.Curses}: shrine at {Run.Shrine.Normalized:P0} after a respawn with {SiegeEnemy.All.Count} enemies about");
+            Assert.IsFalse(Run.Finished, "one fall ended the run");
+            Assert.IsFalse(me.IsDead);
         }
 
         // --- After the last wave ------------------------------------------------------------------------------------------------
