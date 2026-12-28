@@ -67,8 +67,12 @@ A hero should be about level 15* and well equipped by the last wave. Enemies gro
 
 ## Ability levels
 
-Each hero level gives one ability point. Click the plus above an ability, or press Ctrl and its key, to spend one; points
+Each hero level gives one ability point. Click the plus above an ability, or press Alt and its key, to spend one; points
 can be saved, and nothing is refunded. A higher rank improves two or three of that ability's own numbers.
+
+Ctrl and the key does the same, for players whose Alt is taken: AMD's and NVIDIA's overlays both open on Alt + R by default,
+and Windows opens a window's own menu on Alt + Space. Alt also shows the cursor and holds the aim, so it only spends a point on
+an ability that shows its plus; any other key still uses its ability while Alt is held.
 
 | Key | Ranks | Hero level each rank needs |
 | --- | --- | --- |
@@ -158,7 +162,7 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 - **Healing that is a share of something** (maximum health, damage dealt) passes `share: true`, or ability damage raises it
   twice.
 - **An ability can be unlearned.** Code that sets off another ability checks its `RunLocked`; an ability that reads a key other
-  than its own checks `KeyTaken`, or Ctrl and that key would use it as well as spend a point.
+  than its own checks `KeyTaken`, or Alt or Ctrl and that key would use it as well as spend a point.
 - **An ability with charges** must override `ChargeTimers` and time them with `CooldownFactor`, or cooldown upgrades won't
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill

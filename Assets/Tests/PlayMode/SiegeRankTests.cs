@@ -677,6 +677,18 @@ namespace Anathema.Tests
                 Assert.IsFalse(hud.LearnButtonAt(PlayerHud.PlusRect(slot).center, 1920f, 1080f, out _), "no point left");
         }
 
+        // Alt is held to read tooltips in a fight, so unlike Ctrl it must leave every other key to its ability.
+        [Test]
+        public void Alt_TakesOnlyThePressThatCanSpendAPoint()
+        {
+            Assert.IsTrue(SiegeHero.SpendsPoint(ctrl: false, alt: true, pressed: true, hasPoint: true, canLearn: true));
+            Assert.IsFalse(SiegeHero.SpendsPoint(ctrl: false, alt: true, pressed: true, hasPoint: true, canLearn: false), "at its highest rank, or needing a higher level");
+            Assert.IsFalse(SiegeHero.SpendsPoint(ctrl: false, alt: true, pressed: false, hasPoint: true, canLearn: true), "already held down when Alt was pressed");
+            Assert.IsFalse(SiegeHero.SpendsPoint(ctrl: false, alt: false, pressed: true, hasPoint: true, canLearn: true), "no modifier");
+            Assert.IsTrue(SiegeHero.SpendsPoint(ctrl: true, alt: false, pressed: true, hasPoint: true, canLearn: false), "Ctrl never uses the ability while there is a point");
+            Assert.IsFalse(SiegeHero.SpendsPoint(ctrl: true, alt: false, pressed: true, hasPoint: false, canLearn: false), "nothing to spend");
+        }
+
         [Test]
         public void APressThatSpendsAPoint_DoesntUseTheAbility()
         {

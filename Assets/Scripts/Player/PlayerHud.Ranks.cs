@@ -168,7 +168,7 @@ namespace Anathema.Player
             if (siege.HasLearned || health.IsDead || Net.NetGame.SiegeKeysBusy) return;
             Rect prompt = FirstPointRect(Screen.width, Screen.height);
             DrawText(new Rect(prompt.x, prompt.y, prompt.width, prompt.height * 0.6f), "CHOOSE YOUR FIRST ABILITY", Mathf.RoundToInt(26f * scale), FontStyle.Bold, new Color(1f, 0.88f, 0.55f));
-            DrawText(new Rect(prompt.x, prompt.y + prompt.height * 0.58f, prompt.width, prompt.height * 0.42f), "Click a plus, or press Ctrl and the ability's key",
+            DrawText(new Rect(prompt.x, prompt.y + prompt.height * 0.58f, prompt.width, prompt.height * 0.42f), "Click a plus, or press Alt and the ability's key",
                 Mathf.RoundToInt(17f * scale), FontStyle.Normal, new Color(0.9f, 0.88f, 0.85f));
         }
 
@@ -193,7 +193,7 @@ namespace Anathema.Player
             int slot = siege != null ? SiegeRanks.IndexOf(SiegeBoons.SlotOf(ability)) : -1;
             if (slot < 0) return "";
             string text = siege.DescribeNext(slot);
-            return siege.CanLearn(slot) ? $"{text}\nCtrl + {SiegeRanks.KeyName(slot)} spends an ability point on it." : text;
+            return siege.CanLearn(slot) ? $"{text}\nAlt or Ctrl + {SiegeRanks.KeyName(slot)} spends an ability point on it." : text;
         }
     }
 }
