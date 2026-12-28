@@ -93,21 +93,28 @@ namespace Anathema.Siege
 
         // --- Building blocks ---------------------------------------------------------------------------------------------
 
+        // Every time a boss takes over a blow goes through here, so a harder run can shorten them all alike (SiegeDifficulty):
+        // blows laid down together stay in step.
+        float Paced(float seconds) => seconds * Game.BossTime;
+
         // Begins an attack. `pause`: how long it only walks about once it has recovered.
         protected void Act(SiegeAttack attack, float pause = 0f)
         {
+            attack.Spec.Windup = Paced(attack.Spec.Windup);
+            attack.Recovery = Paced(attack.Recovery);
             Me.Begin(attack);
-            pauseUntil = Time.time + attack.Spec.Windup + attack.Recovery + pause;
+            pauseUntil = Time.time + attack.Spec.Windup + attack.Recovery + Paced(pause);
         }
 
         // More marked ground laid down beside the attack in progress. It doesn't hold the boss in place.
         protected void Extra(SiegeAttack attack)
         {
+            attack.Spec.Windup = Paced(attack.Spec.Windup);
             extras.RemoveAll(e => e.Value < Time.time - 0.1f);
             extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup));
         }
 
-        protected void After(float seconds, Action action) => timed.Add(new Timed { At = Time.time + seconds, Do = action });
+        protected void After(float seconds, Action action) => timed.Add(new Timed { At = Time.time + Paced(seconds), Do = action });
 
         void RunTimed()
         {

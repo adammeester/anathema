@@ -41,6 +41,8 @@ namespace Anathema.Siege
         static string BestWaveKey => Prefix + "BestWave";
         static string VictoriesKey => Prefix + "Victories";
         static string ChampionsKey => Prefix + "Champions"; // comma-separated
+        static string TierWinsKey => Prefix + "TierWins";   // a bit per difficulty tier won on
+        static string TierWaveKey(int tier) => Prefix + "TierWave" + tier; // the furthest wave on it, those past a victory included
 
         static readonly SiegeMilestone[] milestones =
         {
@@ -69,14 +71,58 @@ namespace Anathema.Siege
             }
         }
 
-        // The furthest wave ever reached, 0 before the first run.
+        // The furthest wave ever reached on the way to a victory, 0 before the first run.
         public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, SiegeTuning.WaveCount);
         public static int Victories => Mathf.Max(0, PlayerPrefs.GetInt(VictoriesKey, 0));
 
-        // Every machine, once, as a run ends: notes this player's progress and returns what it newly unlocked.
+        // --- Per difficulty tier (SiegeDifficulty) ------------------------------------------------------------------------
+        // Progress saved before there were tiers was all made on tier 0, and counts as that until something is recorded.
+
+        const int MostWaves = 999; // what is shown for a record beyond it
+
+        static int TierWins => PlayerPrefs.HasKey(TierWinsKey) ? PlayerPrefs.GetInt(TierWinsKey, 0) : Victories > 0 ? 1 : 0;
+
+        public static bool WonOn(int tier) => tier >= 0 && tier <= SiegeDifficulty.Highest && (TierWins & 1 << tier) != 0;
+
+        // The furthest wave reached on this tier, 0 if it was never played.
+        public static int BestWaveOn(int tier) =>
+            Mathf.Clamp(PlayerPrefs.GetInt(TierWaveKey(tier), tier == 0 ? BestWave : 0), 0, MostWaves);
+
+        // The highest tier this player may choose: the one above the highest they have won on. A tier has every rule of those
+        // below it, so winning on one a friend had opened makes up for those in between.
+        public static int OpenTier
+        {
+            get
+            {
+                for (int tier = SiegeDifficulty.Highest; tier >= 0; tier--)
+                    if (WonOn(tier)) return SiegeDifficulty.Clamp(tier + 1);
+                return 0;
+            }
+        }
+
+        // A wave reached past the victory. The run itself is recorded already.
+        public static void RecordWave(int tier, int wave)
+        {
+            KeepTiersApart();
+            if (wave <= BestWaveOn(tier)) return;
+            PlayerPrefs.SetInt(TierWaveKey(tier), wave);
+            PlayerPrefs.Save();
+        }
+
+        // From here on the older keys count runs on every tier, so what they say of tier 0 is written down first.
+        static void KeepTiersApart()
+        {
+            if (!PlayerPrefs.HasKey(TierWinsKey)) PlayerPrefs.SetInt(TierWinsKey, TierWins);
+            if (!PlayerPrefs.HasKey(TierWaveKey(0))) PlayerPrefs.SetInt(TierWaveKey(0), BestWaveOn(0));
+        }
+
+        // Every machine, once, when a run is won or lost: notes this player's progress and returns what it newly unlocked. What
+        // follows a victory only counts for the furthest wave (RecordWave).
         public static List<string> RecordRun(SiegeRunResult result)
         {
             int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, SiegeTuning.WaveCount);
+            RecordWave(result.Tier, reached);
+            if (result.Won) PlayerPrefs.SetInt(TierWinsKey, TierWins | 1 << SiegeDifficulty.Clamp(result.Tier));
             PlayerPrefs.SetInt(BestWaveKey, Mathf.Max(BestWave, reached));
             if (result.Won) PlayerPrefs.SetInt(VictoriesKey, Victories + 1);
 
@@ -95,7 +141,8 @@ namespace Anathema.Siege
             {
                 earned |= Victory;
                 if (result.Players == 1) earned |= SoloVictory;
-                if (result.Curses >= CursesNeeded) earned |= CursedVictory;
+                // Every curse the run was under, wherever it came from.
+                if (result.Curses + SiegeDifficulty.StartingCurses(result.Tier) >= CursesNeeded) earned |= CursedVictory;
                 if (result.ShrineShare >= ShrineNeeded) earned |= StrongShrine;
             }
             PlayerPrefs.SetInt(UnlocksKey, (int)(before | earned));
@@ -110,7 +157,8 @@ namespace Anathema.Siege
         // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
-            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey }) PlayerPrefs.DeleteKey(key);
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey }) PlayerPrefs.DeleteKey(key);
+            for (int tier = 0; tier <= SiegeDifficulty.Highest; tier++) PlayerPrefs.DeleteKey(TierWaveKey(tier));
             PlayerAccount.Clear();
         }
     }

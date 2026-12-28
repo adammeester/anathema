@@ -441,6 +441,13 @@ namespace Anathema.Net
             else SiegeAskInt(AskVote, option);
         }
 
+        // Whether to play on after the last wave: SiegeGame.GoOn or EndRun.
+        public void SiegeSendGoOn(int choice)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerGoOn(manager.LocalClientId, choice);
+            else SiegeAskInt(AskEndless, choice);
+        }
+
         public void SiegeSendBuy(int item)
         {
             if (manager.IsServer) SiegeGame.Current.ServerBuy(manager.LocalClientId, item);
@@ -508,6 +515,7 @@ namespace Anathema.Net
                     case AskReady: game.ServerReady(sender, value != 0); break;
                     case AskLearn: game.ServerLearn(sender, value); break;
                     case AskPassives: SiegePassives.ServerReceive(sender, value); break;
+                    case AskEndless: game.ServerGoOn(sender, value); break;
                 }
                 return;
             }
@@ -523,7 +531,8 @@ namespace Anathema.Net
             if (op == AskHit)
             {
                 r.ReadNetworkSerializable(out Hit hit);
-                if (hit.Damage > 0f && hit.Damage <= MaxSiegeHit) enemy.Health.ApplyHitLocal(hit, attacker.gameObject);
+                // A bolt thrown back is as strong as the wave it came from.
+                if (hit.Damage > 0f && hit.Damage <= MaxSiegeHit * SiegeTuning.EndlessGrowth(game.Wave)) enemy.Health.ApplyHitLocal(hit, attacker.gameObject);
                 return;
             }
             r.ReadValueSafe(out int kind);
