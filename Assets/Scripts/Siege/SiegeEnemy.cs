@@ -32,7 +32,9 @@ namespace Anathema.Siege
         public bool Disabled => Stunned.IsStunned(gameObject) || Silenced.IsSilenced(gameObject) || Panicked.IsPanicked(gameObject)
                                 || Petrified.IsActive(gameObject) || GetComponent<Knockback>() != null;
 
-        public bool ImmuneToKnockback => IsBoss;
+        public bool ImmuneToKnockback => IsBoss || Kind == SiegeEnemyKind.Giant;
+        // Left open by a stagger as a boss is; anything lesser is only stunned.
+        bool Opens => IsBoss || SiegeEventEnemies.IsDuelist(Kind);
 
         public Transform Body { get; private set; }
 
@@ -65,6 +67,7 @@ namespace Anathema.Siege
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
+                : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Build(kind, enemy.Body, SiegeArenas.At(position), out radius, out bossName)
                 : BuildGrunt(kind, enemy.Body, out radius, out bossName);
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
@@ -79,17 +82,18 @@ namespace Anathema.Siege
 
             Health health = go.AddComponent<Health>();
             health.Configure(maxHealth, SiegeTuning.EnemyTeam);
-            health.CrowdControlScale = enemy.IsBoss ? 0.35f : elite ? 0.6f : 1f;
+            health.CrowdControlScale = enemy.IsBoss ? 0.35f : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.ControlScale(kind) : elite ? 0.6f : 1f;
             enemy.Health = health;
-            // A boss's bar is drawn across the top of the screen instead (a chunk per 10 health would be hundreds of them).
-            if (!enemy.IsBoss && !NetGame.IsDedicated) go.AddComponent<HealthBar>().transform.Find("HealthBar").localPosition = Vector3.up * (height + 0.45f);
+            // A boss's bar is drawn across the top of the screen instead (a chunk per 10 health would be hundreds of them), and
+            // so is a duel's; the giant has none.
+            if (!enemy.IsBoss && (!SiegeEventEnemies.Is(kind) || kind == SiegeEnemyKind.Straggler) && !NetGame.IsDedicated) go.AddComponent<HealthBar>().transform.Find("HealthBar").localPosition = Vector3.up * (height + 0.45f);
 
             if (simulated)
             {
                 health.DamageScale = enemy.IncomingScale;
                 health.DamageTaken += enemy.CreditDamage;
                 health.Died += enemy.OnDied;
-                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeBrain.ForGrunt(kind);
+                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Brain(kind) : SiegeBrain.ForGrunt(kind);
                 enemy.Brain.Attach(enemy);
             }
             else
@@ -144,7 +148,7 @@ namespace Anathema.Siege
 
         // --- Being hurt -------------------------------------------------------------------------------------------------
 
-        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+        float IncomingScale(GameObject source) => SiegeEventEnemies.Untouchable(Kind) ? 0f : SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
 
         void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
 
@@ -165,7 +169,7 @@ namespace Anathema.Siege
         // Server: a status effect a client's ability laid directly on this enemy.
         public void ApplyStatus(NetPlayer.StatusKind kind, float a, float b, Vector3 direction, GameObject source)
         {
-            if (Health.IsDead) return;
+            if (Health.IsDead || SiegeEventEnemies.Untouchable(Kind)) return;
             switch (kind)
             {
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(gameObject, a); break;
@@ -209,6 +213,13 @@ namespace Anathema.Siege
             attack = null;
         }
 
+        // Taken off the field without being killed: what it had begun ends with it.
+        public void CallOff()
+        {
+            CancelAttack();
+            Brain?.Interrupted();
+        }
+
         void CancelAttack()
         {
             if (attackId != 0 && SiegeGame.Current != null) SiegeGame.Current.CancelHazard(attackId);
@@ -220,7 +231,7 @@ namespace Anathema.Siege
         public void Stagger()
         {
             if (!simulated || Health.IsDead || Staggered) return;
-            if (!IsBoss)
+            if (!Opens)
             {
                 Stunned.Apply(gameObject, 1.5f);
                 return;

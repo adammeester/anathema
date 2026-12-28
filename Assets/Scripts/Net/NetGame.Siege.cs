@@ -366,6 +366,10 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int passiveValue);
                     SiegePassives.Receive(passiveClient, passive, passiveValue);
                     break;
+                case OpRefit:
+                    r.ReadValueSafe(out bool entering);
+                    SiegeGame.Refit(entering);
+                    break;
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
                     break;
@@ -518,6 +522,7 @@ namespace Anathema.Net
                     case AskLearn: game.ServerLearn(sender, value); break;
                     case AskPassives: SiegePassives.ServerReceive(sender, value); break;
                     case AskEndless: game.ServerGoOn(sender, value); break;
+                    case AskPrize: game.ServerPrize(sender, value); break;
                 }
                 return;
             }

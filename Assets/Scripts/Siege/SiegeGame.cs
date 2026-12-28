@@ -67,7 +67,7 @@ namespace Anathema.Siege
         }
 
         // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
-        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0);
+        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0) || ChoosingPrize;
 
         // Bosses that have fallen in this run. While upgrades are chosen, or whether to go on, the wave they follow is over but
         // still counts as the current one.
@@ -155,6 +155,7 @@ namespace Anathema.Siege
             Shop = SiegeShop.Build(SiegeMap.Shop);
             Shop.transform.SetParent(transform, true);
             for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
+            SiegeArenas.Build(transform);
 
             SiegeHero.Gained += CountGold;
             foreach (NetPlayer p in NetPlayer.All)
@@ -164,7 +165,8 @@ namespace Anathema.Siege
                 foreach (SiegeBoons old in p.GetComponents<SiegeBoons>()) DestroyImmediate(old);
                 p.gameObject.AddComponent<SiegeBoons>();
                 SiegeHero hero = p.gameObject.AddComponent<SiegeHero>();
-                if (authority) p.Health.DamageScale = hero.TakenScale;
+                NetPlayer owner = p;
+                if (authority) p.Health.DamageScale = source => Sheltered(owner) ? 0f : hero.TakenScale(source);
             }
 
             if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
@@ -174,6 +176,7 @@ namespace Anathema.Siege
             if (authority)
             {
                 TakeStartingCurses();
+                PlanDuel();
                 SendState();
             }
         }
@@ -297,6 +300,9 @@ namespace Anathema.Siege
                 case SiegeStage.GoOn:
                     if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleGoOn();
                     break;
+                case SiegeStage.Event:
+                    TickEvent();
+                    break;
             }
 
             if (Time.time >= nextState) SendState();
@@ -377,6 +383,12 @@ namespace Anathema.Siege
         // `killer`: whoever dealt the killing blow; null for an enemy that fell with its boss.
         public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
+            if (Stage == SiegeStage.Event)
+            {
+                EventEnemyDied(enemy, killer);
+                return;
+            }
+            Kills++;
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
@@ -565,10 +577,16 @@ namespace Anathema.Siege
             PlayersChoosing = 0;
         }
 
-        // On to the next wave: its risk is voted on first, then comes the break.
+        // On to the next wave, by way of a special event when it is time for one.
         void NextWave()
         {
             Wave++;
+            if (!BeginEvent()) ToNextWave();
+        }
+
+        // Its risk is voted on first, then comes the break.
+        void ToNextWave()
+        {
             BreachMask = SiegeTuning.OpenGates(Wave);
             Votes.Clear();
             VoteOptions.Clear();
@@ -676,7 +694,7 @@ namespace Anathema.Siege
         // Falling never ends the run: the shrine just stands with one defender fewer until they return.
         public void ServerPlayerDied(NetPlayer player)
         {
-            if (!authority || Finished) return;
+            if (!authority || Finished || EventPlayerDied(player)) return;
             returnsAt[player.OwnerClientId] = Time.time + SiegeTuning.RespawnSeconds * Modifiers.RespawnDelay;
             if (player == NetPlayer.Local) MyDeaths++;
             SendState();
@@ -708,6 +726,7 @@ namespace Anathema.Siege
             offers.Remove(client);
             picksLeft.Remove(client);
             CountChoosing();
+            if (authority) EventPlayerLeft(client);
         }
 
         public void ServerUnlocks(ulong client, uint mask) => unlocks[client] = mask;
@@ -866,6 +885,7 @@ namespace Anathema.Siege
                 w.WriteValueSafe(r.Key);
                 w.WriteValueSafe(r.Value - Time.time);
             }
+            WriteEvents(ref w);
         }
 
         public void ReceiveState(Unity.Netcode.FastBufferReader r)
@@ -931,6 +951,7 @@ namespace Anathema.Siege
                 returnsAt[client] = Time.time + seconds;
             }
             if (!wasDown && returnsAt.ContainsKey(me)) MyDeaths++;
+            ReadEvents(r);
 
             StageEnds = Time.time + remaining;
             Victory = victory;

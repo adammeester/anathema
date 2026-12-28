@@ -42,6 +42,13 @@ namespace Anathema.Combat
             Changed?.Invoke(this);
         }
 
+        // Gives back what was put aside, whatever is there now. Unlike Gain this is no charge that was earned.
+        public void Restore(float amount)
+        {
+            Current = Mathf.Clamp(amount, 0f, maxEnergy);
+            Changed?.Invoke(this);
+        }
+
         public void Gain(float amount)
         {
             // Nothing charges during prep: hitting the ready-room training dummies must not build energy for the

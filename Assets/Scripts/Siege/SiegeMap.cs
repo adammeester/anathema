@@ -92,6 +92,8 @@ namespace Anathema.Siege
         static float Room(Vector3 p)
         {
             p.y = 0f;
+            int arena = SiegeArenas.At(p);
+            if (arena >= 0) return SiegeArenas.Room(arena, p);
             float room = PlazaRadius - p.magnitude;
             foreach (Lane lane in lanes)
                 for (int leg = 0; leg < lane.Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lane, leg, p));
@@ -121,6 +123,8 @@ namespace Anathema.Siege
         {
             p.y = 0f;
             if (Inside(p, radius)) return p;
+            int arena = SiegeArenas.At(p);
+            if (arena >= 0) return SiegeArenas.Keep(arena, p, radius);
             Vector3 best = Vector3.ClampMagnitude(p, PlazaRadius - radius);
             foreach (Rect floor in shopFloor)
             {
@@ -193,6 +197,9 @@ namespace Anathema.Siege
         {
             from.y = 0f;
             goal = Keep(goal, 0.4f);
+            // An event's arena is one open floor, with no way from it to anywhere else.
+            int arena = SiegeArenas.At(from);
+            if (arena >= 0) return SiegeArenas.At(goal) == arena ? goal : SiegeArenas.Centre(arena);
             if (Clear(from, goal)) return goal;
 
             Locate(from, out int here, out int leg);
