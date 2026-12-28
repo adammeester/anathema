@@ -165,6 +165,10 @@ namespace Anathema.Abilities
             if (Health.DamageModifier == (Func<float, GameObject, float>)OnIncomingDamage) Health.DamageModifier = null;
         }
 
+        // Raised where damage is resolved, once for each hit a guard catches: (the counter, who dealt the hit). Siege's
+        // passives listen for it; nothing in the arena does.
+        public static event Action<Counter, GameObject> Caught;
+
         // Runs where damage is resolved: the server's copy online (it replays the guard from the owner's cue), or
         // locally offline. The hit is negated there; online, every machine is then told (ResolveFromServer).
         float OnIncomingDamage(float amount, GameObject source)
@@ -172,6 +176,7 @@ namespace Anathema.Abilities
             // A hit that really landed before the guard was raised gets through, and the guard stays up for the next.
             if (Health.HitBeatsProtection) return amount;
             Cancel();
+            Caught?.Invoke(this, source);
             if (Health.Net != null && Health.Net.IsSpawned)
             {
                 OnServerCounterTriggered();

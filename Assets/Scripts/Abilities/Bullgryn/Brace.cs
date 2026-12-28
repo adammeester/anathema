@@ -325,10 +325,14 @@ namespace Anathema.Abilities.Bullgryn
             Blocked(amount, guardBreak);
         }
 
+        // Raised on every machine for each hit the shield stops: (the shield, how much it blocked). For Siege's passives.
+        public static event Action<Brace, float> HitBlocked;
+
         void Blocked(float amount, bool guardBreak)
         {
             if (amount > 0f)
             {
+                HitBlocked?.Invoke(this, amount);
                 stamina = Mathf.Max(0f, stamina - amount / Health.ShieldScale);
                 if (grit != null) grit.AddBlocked(amount);
                 if (!IsReplica && energy != null) energy.Gain(amount * energyPerBlockedDamage);

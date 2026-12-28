@@ -418,6 +418,8 @@ namespace Anathema.Net
                 y += 8f;
             }
 
+            DrawPassiveRows(x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
+
             SiegeBoons boons = CollectBoons(NetPlayer.Local);
             int choice = SiegeTuning.NextUpgradeWave(game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave);
             if (siegeOwned.Count > 0 || choice > 0)
