@@ -50,15 +50,20 @@ namespace Anathema.Siege
             if (hero == null || !hero.TryGetComponent(out Health health) || health.IsDead) return SiegeRefusal.Dead;
             deal = hero.Items.DealFor(SiegeItemCatalog.Get(item));
             if (deal.Refusal != SiegeRefusal.None) return deal.Refusal;
+            if (Locked(SiegeItemCatalog.Get(item))) return SiegeRefusal.Locked;
             if (!Within(hero.transform.position, reach)) return SiegeRefusal.TooFar;
             return deal.Cost > hero.Gold ? SiegeRefusal.TooPoor : SiegeRefusal.None;
         }
+
+        // Does the merchant still wait for a boss to fall before making this?
+        public static bool Locked(SiegeItem item) => item.Bosses > (SiegeGame.Current != null ? SiegeGame.Current.BossesDown : 0);
 
         // Is there anything this hero could buy that is a step up from what they wear? Asked from anywhere.
         public static bool Worthwhile(SiegeHero hero)
         {
             foreach (SiegeItem item in SiegeItemCatalog.All)
             {
+                if (Locked(item)) continue;
                 SiegeDeal deal = hero.Items.DealFor(item);
                 if (deal.Refusal == SiegeRefusal.None && deal.Cost <= hero.Gold && (deal.Replaces == null || deal.Upgrade || item.Price > deal.Replaces.Price)) return true;
             }
@@ -71,6 +76,8 @@ namespace Anathema.Siege
             if (Check(hero, item, Reach + Grace, out SiegeDeal deal) != SiegeRefusal.None) return;
             if (deal.Cost >= 0) hero.TrySpend(deal.Cost);
             else hero.Refund(-deal.Cost);
+            for (int place = 0; place < SiegeInventory.Places.Length; place++)
+                if (deal.Uses(place)) hero.Items.Put(place, SiegeItemCatalog.None);
             hero.Items.Put(deal.Place, item);
             hero.Changed();
         }

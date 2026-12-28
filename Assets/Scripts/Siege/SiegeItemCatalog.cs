@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace Anathema.Siege
@@ -11,14 +12,45 @@ namespace Anathema.Siege
         public int Id;            // its place in SiegeItemCatalog.All; travels between machines
         public string Name;
         public SiegeItemSlot Slot;
-        public int Tier;          // 1 to 3
-        public int Price;
+        public int Tier;          // 1 to 3; a forged item's is its recipe's, 1 to 4
+        public int Price;         // a forged item's parts and the forging together
         public SiegeStats Stats;
-        public string Description; // written from the numbers
+        public string Effect = ""; // what it does beside its numbers: trinkets and most forged items. Written from the numbers
+        public string Description; // its numbers and its effect
 
         // Items of one line are the same thing at different tiers: a worn one is upgraded for the difference in price. Also
-        // the name of their picture in Resources/SiegeItems. A trinket is a line of its own.
+        // the name of their picture in Resources/SiegeItems. A trinket is a line of its own, and so is a forged item.
         public string Line;
+
+        // What a forged item is made of (item ids, forged ones included), and what the merchant asks for the work. Nothing else
+        // has parts.
+        public int[] Parts = System.Array.Empty<int>();
+        public int Forging;
+        public bool Forged => Parts.Length > 0;
+
+        // The last tier of recipes: one of them is all a hero can wear, and none is made before enough bosses have fallen.
+        public bool Unique => Forged && Tier == SiegeItemCatalog.UniqueTier;
+        public int Bosses => Unique ? SiegeItemCatalog.UniqueBosses : 0;
+
+        // Where this goes next: the recipes that ask for it, and for a line's higher tiers also the ones of its own place that
+        // are worth more and count it in full (SiegeInventory.Counts).
+        public readonly List<SiegeItem> Into = new List<SiegeItem>();
+
+        // Is `other` this very item, or something that went into it: a lower tier, or a part, or something in one?
+        public bool Includes(SiegeItem other)
+        {
+            if (Line == other.Line) return Tier >= other.Tier;
+            foreach (int part in Parts) if (SiegeItemCatalog.Get(part).Includes(other)) return true;
+            return false;
+        }
+
+        // Did any tier of this line go into it?
+        public bool Has(string line)
+        {
+            if (Line == line) return true;
+            foreach (int part in Parts) if (SiegeItemCatalog.Get(part).Has(line)) return true;
+            return false;
+        }
 
         // What selling it, or replacing it with something else, gives back.
         public int SellValue => Mathf.FloorToInt(Price * SiegeItemCatalog.SellShare);
@@ -31,6 +63,14 @@ namespace Anathema.Siege
     // with about 200 health. A whole run pays for five tier 3 items, two of tier 2 and two trinkets. Chosen for one kind of
     // hero they come to about +70% of its main kind of damage, +25% attack speed or 20% cooldown reduction, +150 health and
     // 20% damage reduction.
+    //
+    // Forged items are made of two others. Their recipes come in four tiers, and what one tier makes goes into the next:
+    //   1. Two items of tier 1 become one: a little more than both, in one place. For the first two or three waves' gold.
+    //   2. That and a trinket: the trinket's effect as well, a little stronger. Up to wave 6 or so.
+    //   3. That and something a hero wears elsewhere: a stronger effect that does more. About wave 10.
+    //   4. Unique: the strongest effect and one nothing else has. The recipe opens when the second boss falls, and takes most of
+    //      what the last five waves pay.
+    // Whatever is worn counts in full towards every one of them, so no way there is dearer than another.
     public static class SiegeItemCatalog
     {
         public const int None = -1;
@@ -40,7 +80,38 @@ namespace Anathema.Siege
         public const int StormChime = 39, FencersToken = 40, SandGlass = 41, BoneCharm = 42, EmberFeather = 43,
                          KeepersCandle = 44, LuckyCoin = 45, SwiftAnklet = 46;
 
-        static readonly List<SiegeItem> all = Build();
+        // Forged items, by the tier of their recipe. What they do is in SiegeForgeTuning.
+        public const int UniqueTier = 4, UniqueBosses = 2;
+        public const int TemperedSabre = 47, BoundStaff = 48, LinedHelm = 49, StuddedCoat = 50, CordedGrips = 51, TwinLocket = 52,
+                         BraidedRing = 53;
+        public const int ThunderFalchion = 54, SundialStaff = 55, BonesetHelm = 56, VotiveCowl = 57, VotiveMail = 58, CouriersCoat = 59,
+                         DuellingGauntlets = 60, EmberLocket = 61, GildedRing = 62, ThunderstepAnklet = 63;
+        public const int TempestBlade = 64, StaffOfHours = 65, CrownOfBone = 66, VigilHood = 67, ShrinewardensPlate = 68,
+                         WindrunnersLeathers = 69, RiposteGauntlets = 70, StarweaversWraps = 71, PhoenixHeart = 72,
+                         RingOfTwoPaths = 73, MisersSignet = 74;
+        public const int Worldsplitter = 75, EndlessHour = 76, BoneKingsCrown = 77, SanctuaryPlate = 78, Sunheart = 79,
+                         CometfallWraps = 80;
+
+        static readonly List<SiegeItem> all;
+
+        static SiegeItemCatalog()
+        {
+            all = Build();
+            foreach (SiegeItem item in all) if (item.Tier > 1 && !item.Forged && SiegeInventory.Single(item.Slot)) LeadOn(item);
+        }
+
+        // A higher tier of a line isn't named in a recipe for its own place, but counts towards one: the first ones up that are
+        // worth more.
+        static void LeadOn(SiegeItem item)
+        {
+            int next = 0;
+            foreach (SiegeItem forged in all)
+            {
+                if (!forged.Forged || forged.Slot != item.Slot || forged.Price <= item.Price || !forged.Has(item.Line)) continue;
+                if (next == 0) next = forged.Tier;
+                if (forged.Tier == next && !item.Into.Contains(forged)) item.Into.Add(forged);
+            }
+        }
 
         public static IReadOnlyList<SiegeItem> All => all;
 
@@ -49,6 +120,7 @@ namespace Anathema.Siege
         static List<SiegeItem> Build()
         {
             var list = new List<SiegeItem>();
+            int tier = 0; // of the recipes being added
 
             // Weapons: damage and nothing else.
             Line(SiegeItemSlot.Weapon, "sword",
@@ -122,6 +194,87 @@ namespace Anathema.Siege
             Trinket(KeepersCandle, "candle", "Keeper's Candle", 380);
             Trinket(LuckyCoin, "coin", "Lucky Coin", 300);
             Trinket(SwiftAnklet, "anklet", "Swift Anklet", 320);
+
+            // Tier 1: numbers only.
+            tier = 1;
+            Forge(TemperedSabre, SiegeItemSlot.Weapon, "tempered_sabre", "Tempered Sabre", 50, Of("sword", 1), Of("ring_blade", 1),
+                new SiegeStats { AttackDamage = 0.18f, AttackSpeed = 0.03f });
+            Forge(BoundStaff, SiegeItemSlot.Weapon, "bound_staff", "Bound Staff", 50, Of("staff", 1), Of("ring_sage", 1),
+                new SiegeStats { AbilityDamage = 0.15f, CooldownReduction = 0.01f });
+            Forge(LinedHelm, SiegeItemSlot.Helmet, "lined_helm", "Lined Helm", 50, Of("helm", 1), Of("hood", 1),
+                new SiegeStats { Health = 35f, AttackDamage = 0.04f, CooldownReduction = 0.02f });
+            Forge(StuddedCoat, SiegeItemSlot.Armour, "studded_coat", "Studded Coat", 50, Of("plate", 1), Of("leather", 1),
+                new SiegeStats { Health = 42f, Armour = 0.08f, MoveSpeed = 0.03f });
+            Forge(CordedGrips, SiegeItemSlot.Gloves, "corded_grips", "Corded Grips", 50, Of("gloves", 1), Of("wraps", 1),
+                new SiegeStats { AttackSpeed = 0.09f, AbilityDamage = 0.04f });
+            Forge(TwinLocket, SiegeItemSlot.Necklace, "twin_locket", "Twin Locket", 50, Of("amulet", 1), Of("pendant", 1),
+                new SiegeStats { AbilityDamage = 0.06f, CooldownReduction = 0.04f });
+            Forge(BraidedRing, SiegeItemSlot.Ring, "braided_ring", "Braided Ring", 50, Of("ring_stone", 1), Of("ring_blade", 1),
+                new SiegeStats { Health = 15f, Armour = 0.03f, AttackDamage = 0.05f, AttackSpeed = 0.02f });
+
+            // Tier 2: a trinket's effect joins them. Every trinket is in at least one.
+            tier = 2;
+            Forge(ThunderFalchion, SiegeItemSlot.Weapon, "thunder_falchion", "Thunder Falchion", 80, TemperedSabre, StormChime,
+                new SiegeStats { AttackDamage = 0.24f, AttackSpeed = 0.04f });
+            Forge(SundialStaff, SiegeItemSlot.Weapon, "sundial_staff", "Sundial Staff", 80, BoundStaff, SandGlass,
+                new SiegeStats { AbilityDamage = 0.19f, CooldownReduction = 0.01f });
+            Forge(BonesetHelm, SiegeItemSlot.Helmet, "boneset_helm", "Boneset Helm", 80, LinedHelm, BoneCharm,
+                new SiegeStats { Health = 50f, AttackDamage = 0.06f, CooldownReduction = 0.02f });
+            Forge(VotiveCowl, SiegeItemSlot.Helmet, "votive_cowl", "Votive Cowl", 80, LinedHelm, KeepersCandle,
+                new SiegeStats { Health = 45f, AttackDamage = 0.05f, CooldownReduction = 0.04f });
+            Forge(VotiveMail, SiegeItemSlot.Armour, "votive_mail", "Votive Mail", 80, StuddedCoat, KeepersCandle,
+                new SiegeStats { Health = 60f, Armour = 0.12f, MoveSpeed = 0.03f });
+            Forge(CouriersCoat, SiegeItemSlot.Armour, "courier_coat", "Courier's Coat", 80, StuddedCoat, SwiftAnklet,
+                new SiegeStats { Health = 52f, Armour = 0.09f, MoveSpeed = 0.07f });
+            Forge(DuellingGauntlets, SiegeItemSlot.Gloves, "duelling_gauntlets", "Duelling Gauntlets", 80, CordedGrips, FencersToken,
+                new SiegeStats { AttackSpeed = 0.13f, AbilityDamage = 0.05f });
+            Forge(EmberLocket, SiegeItemSlot.Necklace, "ember_locket", "Ember Locket", 80, TwinLocket, EmberFeather,
+                new SiegeStats { AbilityDamage = 0.1f, CooldownReduction = 0.05f });
+            Forge(GildedRing, SiegeItemSlot.Ring, "gilded_ring", "Gilded Ring", 80, BraidedRing, LuckyCoin,
+                new SiegeStats { Health = 22f, Armour = 0.03f, AttackDamage = 0.06f, AttackSpeed = 0.03f });
+            Forge(ThunderstepAnklet, SiegeItemSlot.Trinket, "thunderstep", "Thunderstep Anklet", 180, StormChime, SwiftAnklet,
+                new SiegeStats());
+
+            // Tier 3.
+            tier = 3;
+            Forge(TempestBlade, SiegeItemSlot.Weapon, "tempest_blade", "Tempest Blade", 270, ThunderFalchion, Of("ring_blade", 3),
+                new SiegeStats { AttackDamage = 0.48f, AttackSpeed = 0.1f });
+            Forge(StaffOfHours, SiegeItemSlot.Weapon, "staff_hours", "Staff of Hours", 200, SundialStaff, Of("amulet", 3),
+                new SiegeStats { AbilityDamage = 0.38f, CooldownReduction = 0.01f });
+            Forge(CrownOfBone, SiegeItemSlot.Helmet, "crown_bone", "Crown of Bone", 170, BonesetHelm, Of("ring_stone", 3),
+                new SiegeStats { Health = 105f, AttackDamage = 0.11f, Armour = 0.06f, CooldownReduction = 0.02f });
+            Forge(VigilHood, SiegeItemSlot.Helmet, "vigil_hood", "Vigil Hood", 400, VotiveCowl, Of("amulet", 2),
+                new SiegeStats { Health = 70f, AttackDamage = 0.05f, AbilityDamage = 0.12f, CooldownReduction = 0.05f });
+            Forge(ShrinewardensPlate, SiegeItemSlot.Armour, "shrine_plate", "Shrinewarden's Plate", 430, VotiveMail, Of("ring_stone", 2),
+                new SiegeStats { Health = 110f, Armour = 0.22f, MoveSpeed = 0.03f });
+            Forge(WindrunnersLeathers, SiegeItemSlot.Armour, "wind_leather", "Windrunner's Leathers", 440, CouriersCoat, Of("gloves", 2),
+                new SiegeStats { Health = 85f, AttackSpeed = 0.13f, Armour = 0.13f, MoveSpeed = 0.13f });
+            Forge(RiposteGauntlets, SiegeItemSlot.Gloves, "riposte", "Riposte Gauntlets", 450, DuellingGauntlets, Of("ring_blade", 2),
+                new SiegeStats { AttackDamage = 0.09f, AbilityDamage = 0.05f, AttackSpeed = 0.21f });
+            Forge(StarweaversWraps, SiegeItemSlot.Gloves, "star_wraps", "Starweaver's Wraps", 500, CordedGrips, Of("pendant", 3),
+                new SiegeStats { AbilityDamage = 0.1f, AttackSpeed = 0.12f, CooldownReduction = 0.13f });
+            Forge(PhoenixHeart, SiegeItemSlot.Necklace, "phoenix_heart", "Phoenix Heart", 480, EmberLocket, Of("ring_sage", 2),
+                new SiegeStats { AbilityDamage = 0.21f, CooldownReduction = 0.07f });
+            Forge(RingOfTwoPaths, SiegeItemSlot.Ring, "ring_paths", "Ring of Two Paths", 300, Of("ring_blade", 3), Of("ring_sage", 3),
+                new SiegeStats { AttackDamage = 0.15f, AbilityDamage = 0.15f, AttackSpeed = 0.06f, CooldownReduction = 0.03f });
+            Forge(MisersSignet, SiegeItemSlot.Ring, "ring_miser", "Miser's Signet", 170, GildedRing, Of("ring_stone", 3),
+                new SiegeStats { Health = 68f, AttackDamage = 0.06f, AttackSpeed = 0.03f, Armour = 0.09f });
+
+            // Tier 4: unique, one for each way to play.
+            tier = UniqueTier;
+            Forge(Worldsplitter, SiegeItemSlot.Weapon, "worldsplitter", "Worldsplitter", 250, TempestBlade, ThunderstepAnklet,
+                new SiegeStats { AttackDamage = 0.62f, AttackSpeed = 0.13f });
+            Forge(EndlessHour, SiegeItemSlot.Weapon, "endless_hour", "Endless Hour", 330, StaffOfHours, Of("wraps", 3),
+                new SiegeStats { AbilityDamage = 0.5f, AttackSpeed = 0.11f, CooldownReduction = 0.01f });
+            Forge(BoneKingsCrown, SiegeItemSlot.Helmet, "bone_king", "Bone King's Crown", 340, CrownOfBone, Of("gloves", 3),
+                new SiegeStats { Health = 145f, AttackDamage = 0.17f, AttackSpeed = 0.21f, Armour = 0.08f, CooldownReduction = 0.02f });
+            Forge(SanctuaryPlate, SiegeItemSlot.Armour, "sanctuary_plate", "Sanctuary Plate", 440, ShrinewardensPlate, Of("helm", 3),
+                new SiegeStats { Health = 210f, AttackDamage = 0.11f, Armour = 0.3f, MoveSpeed = 0.03f });
+            Forge(Sunheart, SiegeItemSlot.Necklace, "sunheart", "Sunheart", 400, PhoenixHeart, Of("ring_sage", 3),
+                new SiegeStats { AbilityDamage = 0.38f, CooldownReduction = 0.1f });
+            Forge(CometfallWraps, SiegeItemSlot.Gloves, "cometfall", "Cometfall Wraps", 390, StarweaversWraps, Of("amulet", 3),
+                new SiegeStats { AbilityDamage = 0.32f, AttackSpeed = 0.14f, CooldownReduction = 0.13f });
+
             return list;
 
             void Line(SiegeItemSlot slot, string line, params (string name, int price, SiegeStats stats)[] tiers)
@@ -137,11 +290,32 @@ namespace Anathema.Siege
             void Trinket(int id, string line, string name, int price)
             {
                 Debug.Assert(id == list.Count, "Item ids must match their order: " + name);
+                string effect = Whole(SiegeTrinketTuning.Describe(id));
                 list.Add(new SiegeItem
                 {
                     Id = id, Name = name, Slot = SiegeItemSlot.Trinket, Line = line, Tier = 1, Price = price,
-                    Description = SiegeTrinketTuning.Describe(id),
+                    Effect = effect, Description = effect,
                 });
+            }
+
+            // A line may not end between a number and its unit.
+            static string Whole(string text) => Regex.Replace(text, @"(?<=\d) (?=[sm]\b)", "\u00A0");
+
+            int Of(string line, int at) => list.Find(i => i.Line == line && i.Tier == at).Id;
+
+            void Forge(int id, SiegeItemSlot slot, string line, string name, int forging, int first, int second, SiegeStats stats)
+            {
+                Debug.Assert(id == list.Count, "Item ids must match their order: " + name);
+                string numbers = SiegeStatKind.Describe(stats), effect = Whole(SiegeForgeTuning.Describe(id));
+                var item = new SiegeItem
+                {
+                    Id = id, Name = name, Slot = slot, Line = line, Tier = tier, Parts = new[] { first, second }, Forging = forging,
+                    Price = list[first].Price + list[second].Price + forging, Stats = stats,
+                    Effect = effect, Description = numbers == "" ? effect : effect == "" ? numbers + "." : numbers + ". " + effect,
+                };
+                list[first].Into.Add(item);
+                list[second].Into.Add(item);
+                list.Add(item);
             }
         }
     }

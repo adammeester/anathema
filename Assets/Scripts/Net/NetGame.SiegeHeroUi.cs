@@ -149,7 +149,7 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(x, tip.y + 38f, across, 24f), AttributeWorth(hero, i), 17, SiegeText, TextAnchor.MiddleLeft, false);
                 SiegeLabel(new Rect(x, tip.y + 62f, across, 22f), $"{(primary ? "Primary attribute: " : "")}+{SiegeAttributes.PerLevel(i, hero.Primary)} per level", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
                 SiegeParagraph(new Rect(x, tip.y + 88f, across, 40f), hero.DescribeNext(slot), 16, 12, Gold);
-                if (hero.CanLearn(slot)) SiegeLabel(new Rect(x, tip.yMax - 30f, across, 22f), $"Ctrl + {i + 1} spends an ability point on it.", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+                if (hero.CanLearn(slot)) SiegeLabel(new Rect(x, tip.yMax - 30f, across, 22f), $"Alt or Ctrl + {i + 1} spends an ability point on it.", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
                 return;
             }
         }

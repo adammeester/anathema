@@ -139,9 +139,9 @@ namespace Anathema.Siege
 
         // --- Keys and clicks (the owner's machine) ----------------------------------------------------------------------------
 
-        // Ctrl and an ability's key spend a point on it (1, 2 and 3 are the attributes), and so does a click on its plus.
-        // Neither may also use the ability, now or while the key stays down, so whatever is pressed here belongs to this until
-        // it is let go of.
+        // Alt or Ctrl and an ability's key spend a point on it (1, 2 and 3 are the attributes), and so does a click on its plus.
+        // None of these may also use the ability, now or while the key stays down, so whatever is pressed here belongs to this
+        // until it is let go of.
         void ReadLearnKeys()
         {
             for (int i = 0; i < Slots; i++)
@@ -153,10 +153,9 @@ namespace Anathema.Siege
                 heldKeys |= BasicBit;
                 AskLearn(clicked);
             }
-            if (!Spending) return;
             for (int i = 0; i < Slots; i++)
             {
-                if (!present[i] || !Pressed(i)) continue;
+                if (!present[i] || !Pressed(i) || !Spending(i)) continue;
                 heldKeys |= 1 << i;
                 AskLearn(i);
             }
@@ -168,10 +167,21 @@ namespace Anathema.Siege
         {
             if (slot == "LMB") return (heldKeys & BasicBit) != 0 || Clicking(out _);
             int i = SiegeRanks.IndexOf(slot);
-            return i >= 0 && ((heldKeys & (1 << i)) != 0 || Spending);
+            return i >= 0 && KeyTaken(i);
         }
 
-        bool Spending => (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && Points > 0 && !NetGame.SiegeKeysBusy;
+        bool KeyTaken(int slot) => (heldKeys & (1 << slot)) != 0 || Spending(slot);
+        // The same for an attribute's number key, which also picks upgrade and vote cards.
+        public bool TakesNumber(int attribute) => KeyTaken(SiegeAttributes.SlotOf(attribute));
+
+        bool Spending(int slot) => !NetGame.SiegeKeysBusy
+            && SpendsPoint(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl), MouseAim.AltHeld, Pressed(slot), Points > 0, CanLearn(slot));
+
+        // Ctrl does nothing else, so with a point in hand it never uses an ability. Alt is also held in the middle of a fight,
+        // to read tooltips: with it, only a press on an ability that shows its plus goes to the point. Any other key, and one
+        // that was already down before Alt, still uses its ability.
+        public static bool SpendsPoint(bool ctrl, bool alt, bool pressed, bool hasPoint, bool canLearn) =>
+            ctrl ? hasPoint : alt && pressed && canLearn;
 
         bool Clicking(out int slot)
         {

@@ -80,7 +80,7 @@ namespace Anathema.Siege
         public void Award(float gold, float xp)
         {
             const float Hair = 0.001f; // ten awards of 0.1 are a whole point, whatever the sum says
-            if (xp > 0f && Items.Wears(SiegeItemCatalog.LuckyCoin)) gold *= 1f + SiegeTrinketTuning.CoinShare; // enemies always pay both
+            if (xp > 0f && trinkets != null) gold *= 1f + trinkets.GoldShare; // enemies always pay both
             goldRest += Mathf.Max(0f, gold);
             xpRest += Mathf.Max(0f, xp);
             int wholeGold = Mathf.FloorToInt(goldRest + Hair), wholeXp = Mathf.FloorToInt(xpRest + Hair);
@@ -188,7 +188,7 @@ namespace Anathema.Siege
         // Server: how much of a hit on this player goes through (Health.DamageScale). Upgrades included.
         public float TakenScale(GameObject source)
         {
-            float scale = 1f - Mathf.Min(MaxArmour, Stats.Armour);
+            float scale = 1f - Mathf.Min(MaxArmour, Stats.Armour + trinkets.DamageReduction);
             return TryGetComponent(out SiegeBoons boons) ? scale * boons.TakenScale(source) : scale;
         }
 
@@ -208,7 +208,7 @@ namespace Anathema.Siege
         {
             SiegeHero hero = Of(source);
             if (hero == null) return 1f;
-            return 1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage : hero.Stats.AbilityDamage);
+            return 1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage);
         }
     }
 }

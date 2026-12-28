@@ -14,12 +14,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using M = Anathema.Siege.SiegeForgeTuning;
 using T = Anathema.Siege.SiegeTrinketTuning;
 
 namespace Anathema.Tests
 {
-    // Siege's equipment: what the shop sells, the rules of buying and selling, the trinkets and the stall itself. All but the
-    // catalog runs in a real solo run, which is a hosted session: the same path a purchase takes online, minus the wire.
+    // Siege's equipment: what the shop sells, the rules of buying, forging and selling, what trinkets and forged items do, and
+    // the stall itself. All but the catalog runs in a real solo run, which is a hosted session: the same path a purchase takes
+    // online, minus the wire.
     public class SiegeShopTests
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -136,7 +138,8 @@ namespace Anathema.Tests
             Assert.IsNull(SiegeItemCatalog.Get(SiegeItemCatalog.All.Count));
             foreach (SiegeItemSlot slot in Enum.GetValues(typeof(SiegeItemSlot)))
                 Assert.GreaterOrEqual(SiegeItemCatalog.All.Where(i => i.Slot == slot).Select(i => i.Line).Distinct().Count(), 2, slot.ToString());
-            foreach (string picture in new[] { "1", "2", "3", "trinket", "empty" })
+            Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/forge"));
+            foreach (string picture in new[] { "1", "2", "3", "trinket", "forged1", "forged2", "forged3", "forged4", "empty" })
             {
                 Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/back_" + picture));
                 Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/frame_" + picture));
@@ -146,7 +149,7 @@ namespace Anathema.Tests
         [Test]
         public void EveryLine_RisesInPriceAndInEveryStat_WithItsTier()
         {
-            foreach (IGrouping<string, SiegeItem> line in SiegeItemCatalog.All.Where(i => i.Slot != SiegeItemSlot.Trinket).GroupBy(i => i.Line))
+            foreach (IGrouping<string, SiegeItem> line in SiegeItemCatalog.All.Where(i => i.Slot != SiegeItemSlot.Trinket && !i.Forged).GroupBy(i => i.Line))
             {
                 SiegeItem[] tiers = line.OrderBy(i => i.Tier).ToArray();
                 CollectionAssert.AreEqual(new[] { 1, 2, 3 }, tiers.Select(i => i.Tier), line.Key);
@@ -163,16 +166,96 @@ namespace Anathema.Tests
                 foreach (SiegeStatKind kind in SiegeStatKind.All) Assert.AreEqual(0f, kind.Of(trinket.Stats), trinket.Name);
         }
 
+        // Forging is never a step back: what is made gives its parts' numbers and more, does what they did and better, and costs
+        // what they cost plus the work. Each tier is made of the one before, and nothing the shop sells is a dead end.
+        [Test]
+        public void EveryRecipe_IsMoreThanItsParts_AndEveryTierLeadsToTheNext()
+        {
+            SiegeItem[] forged = SiegeItemCatalog.All.Where(i => i.Forged).ToArray();
+            CollectionAssert.AreEqual(new[] { 7, 10, 11, 6 }, Enumerable.Range(1, SiegeItemCatalog.UniqueTier).Select(tier => forged.Count(i => i.Tier == tier)));
+            foreach (SiegeItem item in forged)
+            {
+                SiegeItem[] parts = item.Parts.Select(SiegeItemCatalog.Get).ToArray();
+                Assert.AreEqual(2, parts.Length, item.Name);
+                Assert.AreNotEqual(parts[0].Line, parts[1].Line, item.Name);
+                Assert.AreEqual(item.Slot, parts[0].Slot, item.Name + " isn't made from something in its own place");
+                Assert.Greater(item.Forging, 0);
+                Assert.AreEqual(parts.Sum(p => p.Price) + item.Forging, item.Price, item.Name);
+                Assert.AreEqual(item.Tier == 1, item.Effect == "", item.Name + ": tier 1 is numbers only, and nothing else is");
+                StringAssert.EndsWith(item.Effect, item.Description);
+                Assert.AreEqual(item.Tier == SiegeItemCatalog.UniqueTier, item.Unique);
+                foreach (SiegeItem part in parts)
+                {
+                    if (part.Forged) Assert.Less(part.Tier, item.Tier, item.Name);
+                    CollectionAssert.Contains(part.Into, item);
+                    Assert.IsTrue(item.Includes(part) && !part.Includes(item));
+                }
+                // From the second tier on the first part is a forged item, except where two places meet for the first time.
+                if (item.Tier == 2 || item.Unique) Assert.IsTrue(parts[0].Forged || item.Slot == SiegeItemSlot.Trinket, item.Name);
+
+                // Two parts for one place were never worn together: there the better of each number is what has to be beaten.
+                bool together = parts[0].Slot != parts[1].Slot, more = item.Slot == SiegeItemSlot.Trinket;
+                foreach (SiegeStatKind kind in SiegeStatKind.All)
+                {
+                    float of = kind.Of(item.Stats), from = together ? parts.Sum(p => kind.Of(p.Stats)) : parts.Max(p => kind.Of(p.Stats));
+                    Assert.GreaterOrEqual(of, from - 0.0001f, item.Name + " " + kind.Name);
+                    more |= of > from + 0.0001f;
+                }
+                Assert.IsTrue(more, item.Name);
+            }
+
+            foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => !i.Forged))
+                Assert.IsTrue(item.Into.Count > 0 || SiegeItemCatalog.All.Any(i => i.Line == item.Line && i.Tier == item.Tier + 1), item.Name + " leads nowhere");
+            foreach (SiegeItem item in forged.Where(i => i.Tier < 3)) Assert.IsNotEmpty(item.Into, item.Name);
+            foreach (SiegeItem item in SiegeItemCatalog.All)
+                foreach (SiegeItem into in item.Into) Assert.IsTrue(into.Has(item.Line) && into.Price > item.Price, $"{item.Name} into {into.Name}");
+            foreach (SiegeItemSlot slot in Enum.GetValues(typeof(SiegeItemSlot))) Assert.IsTrue(forged.Any(i => i.Slot == slot), slot.ToString());
+
+            // Every card in the shop has a key.
+            int keys = ((KeyCode[])typeof(NetGame).GetField("WareKeys", Any).GetValue(null)).Length;
+            Assert.AreEqual(keys, ((string)typeof(NetGame).GetField("WareKeyNames", Any).GetValue(null)).Length);
+            foreach (IGrouping<int, SiegeItem> tier in forged.GroupBy(i => i.Tier)) Assert.GreaterOrEqual(keys, tier.Count());
+            foreach (IGrouping<SiegeItemSlot, SiegeItem> tab in SiegeItemCatalog.All.Where(i => !i.Forged).GroupBy(i => i.Slot)) Assert.GreaterOrEqual(keys, tab.Count());
+        }
+
+        // Of the worn items with one effect the first on its ladder counts, so whatever goes into an item has to stand below it.
+        [Test]
+        public void EveryEffect_GetsStronger_WithWhatItGoesInto()
+        {
+            int ladders = 0, steps = 0;
+            foreach (FieldInfo field in typeof(M).GetFields(Any).Where(f => f.FieldType.IsArray))
+            {
+                var ladder = ((Array)field.GetValue(null)).Cast<ISiegeEffect>().ToArray();
+                ladders++;
+                CollectionAssert.AllItemsAreUnique(ladder.Select(e => e.Item), field.Name);
+                for (int low = 1; low < ladder.Length; low++)
+                    for (int high = 0; high < low; high++)
+                    {
+                        Assert.IsFalse(Item(ladder[low].Item).Includes(Item(ladder[high].Item)), field.Name + ": " + Item(ladder[low].Item).Name + " counts less than what it is made of");
+                        if (Item(ladder[high].Item).Includes(Item(ladder[low].Item))) steps++;
+                    }
+                // And nothing on the way loses it.
+                foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => i.Forged && ladder.Any(e => i.Id != e.Item && i.Includes(Item(e.Item)))))
+                    CollectionAssert.Contains(ladder.Select(e => e.Item), item.Id, $"{item.Name} lost one of the {field.Name}");
+            }
+            Assert.AreEqual(9, ladders);
+            Assert.Greater(steps, 20);
+        }
+
         // What a hero can add up to stays inside the caps, and a full set of the best costs more than a run pays.
         [Test]
         public void TheBestSets_StayWithinTheirMeans()
         {
             float Most(Func<SiegeStats, float> stat) => SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot).Max(i => stat(i.Stats)));
-            Assert.LessOrEqual(Most(s => s.Armour), SiegeHero.MaxArmour);
-            Assert.LessOrEqual(Most(s => s.CooldownReduction), SiegeHero.MaxCooldownReduction);
-            int cheapestFull = SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot && (i.Tier == 3 || slot == SiegeItemSlot.Trinket)).Min(i => i.Price));
+            Assert.LessOrEqual(Most(s => s.Armour), SiegeHero.MaxArmour + 0.0001f);
+            Assert.LessOrEqual(Most(s => s.CooldownReduction), SiegeHero.MaxCooldownReduction + 0.0001f);
+            int cheapestFull = SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot && (i.Tier >= 3 || slot == SiegeItemSlot.Trinket)).Min(i => i.Price));
             Assert.Greater(cheapestFull, 5500);
-            Debug.Log($"[report] full tier 3 set from {cheapestFull} gold; most armour {Most(s => s.Armour):P0}, cooldown {Most(s => s.CooldownReduction):P0}, LMB {Most(s => s.AttackDamage):P0}, ability {Most(s => s.AbilityDamage):P0}, attack speed {Most(s => s.AttackSpeed):P0}, health {Most(s => s.Health)}");
+            // Each tier of recipes asks for more than the one before, and there is time to make each.
+            int Cheapest(int tier) => SiegeItemCatalog.All.Where(i => i.Forged && i.Tier == tier).Min(i => i.Price);
+            int Dearest(int tier) => SiegeItemCatalog.All.Where(i => i.Forged && i.Tier == tier).Max(i => i.Price);
+            for (int tier = 2; tier <= SiegeItemCatalog.UniqueTier; tier++) Assert.Greater(Cheapest(tier), Dearest(tier - 1), "tier " + tier);
+            Debug.Log($"[report] recipes {string.Join(", ", Enumerable.Range(1, 4).Select(tier => $"{Cheapest(tier)}-{Dearest(tier)}"))}; full tier 3 set from {cheapestFull} gold; most armour {Most(s => s.Armour):P0}, cooldown {Most(s => s.CooldownReduction):P0}, LMB {Most(s => s.AttackDamage):P0}, ability {Most(s => s.AbilityDamage):P0}, attack speed {Most(s => s.AttackSpeed):P0}, health {Most(s => s.Health)}");
         }
 
         // --- Where an item goes and what it costs ---------------------------------------------------------------------------
@@ -212,6 +295,117 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeRefusal.NotSold, items.DealFor(null).Refusal);
         }
 
+        [Test]
+        public void Forging_UsesUpWhatIsWornOfTheRecipe_HoweverDeep()
+        {
+            var items = new SiegeInventory();
+            SiegeItem sword = Item("sword"), band = Item("ring_blade"), band3 = Item("ring_blade", 3), chime = Item(SiegeItemCatalog.StormChime);
+            SiegeItem sabre = Item(SiegeItemCatalog.TemperedSabre), falchion = Item(SiegeItemCatalog.ThunderFalchion), blade = Item(SiegeItemCatalog.TempestBlade);
+            SiegeItem step = Item(SiegeItemCatalog.ThunderstepAnklet), anklet = Item(SiegeItemCatalog.SwiftAnklet), staff2 = Item("staff", 2);
+
+            SiegeDeal deal = items.DealFor(blade);
+            Assert.AreEqual((SiegeRefusal.None, 0, blade.Price, false), (deal.Refusal, deal.Place, deal.Cost, deal.Upgrade), "outright, at its full price");
+
+            // Two tier 1 items become one, in the first one's place.
+            items.Put(0, sword.Id);
+            items.Put(5, band.Id);
+            deal = items.DealFor(sabre);
+            Assert.AreEqual((0, sabre.Forging, true), (deal.Place, deal.Cost, deal.Upgrade));
+            Assert.IsTrue(deal.Uses(0) && deal.Uses(5) && !deal.Uses(6));
+            Assert.AreEqual(sword.Stats.AttackDamage + band.Stats.AttackDamage, items.Loses(deal).AttackDamage, 0.0001f);
+
+            // The same two count for a recipe three steps on. Its other part takes the ring first: what is worn is used once.
+            items.Put(8, chime.Id);
+            deal = items.DealFor(falchion);
+            Assert.AreEqual((0, falchion.Price - sword.Price - band.Price - chime.Price, true), (deal.Place, deal.Cost, deal.Upgrade));
+            deal = items.DealFor(blade);
+            Assert.AreEqual((0, blade.Price - sword.Price - band.Price - chime.Price, true), (deal.Place, deal.Cost, deal.Upgrade));
+            Assert.AreEqual(sword.Price + band.Price + chime.Price, deal.Credit);
+            items.Put(6, band3.Id);
+            Assert.AreEqual(blade.Price - sword.Price - band.Price - chime.Price - band3.Price, items.DealFor(blade).Cost);
+
+            // Something else in its place is traded in for half, as anywhere; the rest still counts in full.
+            items.Set(null);
+            items.Put(0, staff2.Id);
+            items.Put(8, chime.Id);
+            deal = items.DealFor(blade);
+            Assert.AreEqual((0, blade.Price - chime.Price - staff2.SellValue, false, chime.Price), (deal.Place, deal.Cost, deal.Upgrade, deal.Credit));
+            Assert.AreSame(staff2, deal.Replaces);
+
+            // Two trinkets become one.
+            items.Put(7, anklet.Id);
+            deal = items.DealFor(step);
+            Assert.AreEqual((7, step.Forging, true), (deal.Place, deal.Cost, deal.Upgrade));
+            Assert.IsTrue(deal.Uses(7) && deal.Uses(8));
+
+            // Worn, it can't be bought again, and neither can what went into it at any depth.
+            items.Set(null);
+            items.Put(0, blade.Id);
+            Assert.AreEqual(SiegeRefusal.AlreadyWorn, items.DealFor(blade).Refusal);
+            foreach (SiegeItem part in new[] { sword, sabre, falchion, chime })
+                Assert.AreEqual((SiegeRefusal.Included, 0), (items.DealFor(part).Refusal, items.DealFor(part).Place), part.Name);
+            Assert.AreEqual(SiegeRefusal.None, items.DealFor(step).Refusal, "another recipe with the chime does more than that");
+            Assert.AreSame(blade, items.DealFor(staff2).Replaces);
+
+            // Rings: a second of its parts may be worn beside it, but never takes its place.
+            SiegeItem paths = Item(SiegeItemCatalog.RingOfTwoPaths);
+            items.Put(5, paths.Id);
+            Assert.AreEqual((SiegeRefusal.None, 6), (items.DealFor(band).Refusal, items.DealFor(band).Place));
+            items.Put(6, Item("ring_stone", 3).Id);
+            Assert.AreEqual(6, items.DealFor(band).Place);
+            Assert.AreEqual(SiegeRefusal.AlreadyWorn, items.DealFor(paths).Refusal);
+            items.Put(6, band3.Id);
+            Assert.AreEqual((SiegeRefusal.AlreadyWorn, 5), (items.DealFor(paths).Refusal, items.DealFor(paths).Place), "a part on the other hand doesn't make a second");
+        }
+
+        // Somebody who bought a line's higher tiers before looking at the recipes hasn't wasted anything.
+        [Test]
+        public void HigherTiers_CountInFull_ExceptTowardsSomethingCheaper()
+        {
+            var items = new SiegeInventory();
+            SiegeItem sword3 = Item("sword", 3), sabre = Item(SiegeItemCatalog.TemperedSabre), blade = Item(SiegeItemCatalog.TempestBlade);
+            items.Put(0, sword3.Id);
+            SiegeDeal deal = items.DealFor(blade);
+            Assert.AreEqual((0, blade.Price - sword3.Price, true), (deal.Place, deal.Cost, deal.Upgrade));
+
+            deal = items.DealFor(sabre);
+            Assert.AreEqual((0, sabre.Price - sword3.SellValue, false), (deal.Place, deal.Cost, deal.Upgrade), "that is a step down: a trade-in");
+            Assert.AreSame(sword3, deal.Replaces);
+
+            // Better things worn elsewhere stay where they are.
+            items.Set(null);
+            items.Put(5, Item("ring_blade", 3).Id);
+            deal = items.DealFor(sabre);
+            Assert.AreEqual((sabre.Price, false), (deal.Cost, deal.Uses(5)));
+
+            // What is worn can't be worth more than what is made of it, whatever the recipe.
+            foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => i.Forged))
+                foreach (SiegeItem worn in SiegeItemCatalog.All)
+                {
+                    items.Set(null);
+                    items.Put(items.DealFor(worn).Place, worn.Id);
+                    deal = items.DealFor(item);
+                    if (deal.Refusal != SiegeRefusal.None) continue;
+                    Assert.GreaterOrEqual(deal.Cost, item.Price - worn.Price, $"{worn.Name} towards {item.Name}");
+                    if (worn.Into.Contains(item)) Assert.AreEqual(item.Price - worn.Price, deal.Cost, $"{worn.Name} goes into {item.Name}, but doesn't count in full");
+                }
+        }
+
+        [Test]
+        public void OneUniqueItem_IsAllAHeroWears()
+        {
+            var items = new SiegeInventory();
+            SiegeItem crown = Item(SiegeItemCatalog.BoneKingsCrown), splitter = Item(SiegeItemCatalog.Worldsplitter);
+            items.Put(1, crown.Id);
+            Assert.AreEqual((SiegeRefusal.UniqueWorn, 1), (items.DealFor(splitter).Refusal, items.DealFor(splitter).Place));
+            Assert.AreEqual(SiegeRefusal.AlreadyWorn, items.DealFor(crown).Refusal);
+            Assert.AreEqual(SiegeRefusal.Included, items.DealFor(Item(SiegeItemCatalog.CrownOfBone)).Refusal);
+            Assert.AreEqual(SiegeRefusal.None, items.DealFor(Item(SiegeItemCatalog.TempestBlade)).Refusal, "tier 3 isn't unique");
+            Assert.AreSame(crown, items.DealFor(Item("hood", 2)).Replaces);
+            items.Put(1, SiegeItemCatalog.None);
+            Assert.AreEqual(SiegeRefusal.None, items.DealFor(splitter).Refusal);
+        }
+
         // --- Buying and selling -----------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(120000)]
@@ -245,6 +439,79 @@ namespace Anathema.Tests
             Assert.IsNull(hero.Items.At(2));
             Assert.AreEqual(before + leather.SellValue, hero.Gold);
             Assert.AreEqual(health, me.Max, 0.01f);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Forging_ClimbsEveryTier_ForTheSameGoldAsBuyingOutright()
+        {
+            yield return StartRun(4000);
+            SetSiege("Wave", 11);
+            SiegeItem unique = Item(SiegeItemCatalog.CometfallWraps), star = Item(SiegeItemCatalog.StarweaversWraps), grips = Item(SiegeItemCatalog.CordedGrips);
+            Buy(Item("gloves"));
+            Buy(grips);
+            Assert.AreSame(grips, hero.Items.At(3));
+            Assert.AreEqual(4000 - grips.Price, hero.Gold);
+            Buy(Item("pendant", 2)); // a lower tier of the part
+            Buy(star);
+            Assert.AreEqual(4000 - star.Price, hero.Gold, "the parts and the rest come to the full price, however it is paid");
+            Assert.AreSame(star, hero.Items.At(3));
+            Assert.IsNull(hero.Items.At(4), "the pendant is still worn");
+            Assert.AreEqual(star.Stats.CooldownReduction, hero.Stats.CooldownReduction, 0.0001f);
+            Buy(Item("amulet", 3));
+            Buy(unique);
+            Assert.AreSame(unique, hero.Items.At(3));
+            Assert.IsNull(hero.Items.At(4));
+            Assert.AreEqual(4000 - unique.Price, hero.Gold);
+            Assert.AreEqual(unique.Stats.AbilityDamage, hero.Stats.AbilityDamage, 0.0001f);
+
+            hero.Award(5000, 0);
+            Buy(Item("pendant", 2)); // the place it left is free for a necklace, this one included
+            Assert.AreSame(Item("pendant", 2), hero.Items.At(4));
+            int before = hero.Gold;
+            Buy(unique);
+            Buy(star);
+            Buy(grips);
+            Buy(Item(SiegeItemCatalog.Sunheart));
+            Assert.AreEqual(before, hero.Gold, "bought again, or a part of it over it, or a second unique item");
+            SiegeItem blade = Item(SiegeItemCatalog.TempestBlade);
+            Buy(blade);
+            Assert.AreSame(blade, hero.Items.At(0));
+            Assert.AreEqual(before - blade.Price, hero.Gold);
+            game.SiegeSendSell(0);
+            Assert.AreEqual(before - blade.Price + blade.SellValue, hero.Gold);
+
+            hero.TrySpend(hero.Gold);
+            string worn = Worn;
+            Buy(Item(SiegeItemCatalog.PhoenixHeart));
+            Assert.AreEqual((worn, 0), (Worn, hero.Gold), "too poor");
+        }
+
+        // The last tier waits for the second boss, on the server as well as on the card.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator UniqueItems_WaitForTheSecondBoss()
+        {
+            yield return StartRun(9000);
+            SiegeItem unique = Item(SiegeItemCatalog.SanctuaryPlate);
+            void Locked(int wave, SiegeStage stage, bool locked)
+            {
+                SetSiege("Wave", wave);
+                SetSiege("Stage", stage);
+                Assert.AreEqual(locked ? SiegeRefusal.Locked : SiegeRefusal.None, run.Shop.Check(hero, unique.Id, out SiegeDeal deal), $"{stage} {wave}");
+                Assert.AreEqual((SiegeRefusal.None, unique.Price), (deal.Refusal, deal.Cost), "what it would cost is still told");
+                SetSiege("Stage", SiegeStage.Warmup);
+            }
+            Locked(1, SiegeStage.Warmup, true);
+            Locked(6, SiegeStage.Warmup, true);
+            Locked(10, SiegeStage.Wave, true);
+            Buy(unique);
+            Assert.IsNull(hero.Items.At(2), "sold before its boss fell");
+            Assert.AreEqual(9000, hero.Gold);
+            Assert.AreEqual(SiegeRefusal.None, run.Shop.Check(hero, SiegeItemCatalog.ShrinewardensPlate, out _), "the tier before isn't locked");
+            Locked(10, SiegeStage.Boons, false);
+            Locked(11, SiegeStage.Warmup, false);
+            Buy(unique);
+            Assert.AreSame(unique, hero.Items.At(2));
+            Assert.AreEqual(9000 - unique.Price, hero.Gold);
         }
 
         [UnityTest, Timeout(120000)]
@@ -298,11 +565,13 @@ namespace Anathema.Tests
         {
             yield return StartRun(5000);
             var random = new System.Random(7);
+            SetSiege("Wave", 11); // unique items included
             int Worth() => hero.Gold + Enumerable.Range(0, SiegeInventory.Places.Length).Sum(i => hero.Items.At(i)?.SellValue ?? 0);
             int worth = Worth(), trades = 0;
             for (int i = 0; i < 4000; i++)
             {
                 string before = Worn;
+                if (i % 40 == 0) game.SiegeSendSell(Enumerable.Range(0, SiegeInventory.Places.Length).FirstOrDefault(p => hero.Items.At(p)?.Unique ?? false));
                 if (random.Next(4) == 0) game.SiegeSendSell(random.Next(SiegeInventory.Places.Length));
                 else game.SiegeSendBuy(random.Next(SiegeItemCatalog.All.Count));
                 if (Worn != before) trades++;
@@ -489,6 +758,296 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(run.Shrine.Current, shrine + T.CandleMend - 0.01f);
         }
 
+        // --- Forged items ------------------------------------------------------------------------------------------------------------
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ForgedItems_ThatAnswerAttacks()
+        {
+            yield return StartRun();
+            MoveTo(new Vector3(0f, 0f, -9f));
+            var crowd = Enumerable.Range(0, 6).Select(i => Enemy(Vector3.forward * (2f + i))).ToList();
+            float Struck()
+            {
+                float lost = crowd.Sum(Lost);
+                foreach (SiegeEnemy e in crowd) e.Health.ResetHealth();
+                return lost;
+            }
+
+            // The lightning, at every tier it comes in.
+            foreach (int id in new[] { SiegeItemCatalog.ThunderFalchion, SiegeItemCatalog.TempestBlade, SiegeItemCatalog.Worldsplitter })
+            {
+                StormEffect storm = M.Of(M.Storms, id);
+                Wear();
+                Wear(id);
+                while (me.GetComponent<SiegeTrinkets>().Readout(id) != $"0/{storm.Every}") Use("LMB"); // uses are counted on through a change of weapon
+                Struck();
+                for (int i = 0; i < storm.Every - 1; i++) Use("LMB");
+                Assert.AreEqual(0f, Struck(), 0.001f, Item(id).Name + ": too early");
+                Use("LMB");
+                Assert.AreEqual(storm.Damage * storm.Targets, Struck(), 0.01f, Item(id).Name);
+            }
+            Use("SPACE");
+            StormEffect split = M.Of(M.Storms, SiegeItemCatalog.Worldsplitter), step = M.Of(M.Storms, SiegeItemCatalog.ThunderstepAnklet), tempest = M.Of(M.Storms, SiegeItemCatalog.TempestBlade);
+            Assert.AreEqual(split.Damage * split.Targets, Struck(), 0.01f, "Space calls it as well");
+            Assert.AreEqual(1f + M.Of(M.Swifts, SiegeItemCatalog.Worldsplitter).Bonus, me.GetComponent<SiegeTrinkets>().MoveSpeedMultiplier, 0.001f);
+
+            // Two items with the chime's effect: the stronger one counts, once.
+            Wear(SiegeItemCatalog.TempestBlade, SiegeItemCatalog.ThunderstepAnklet);
+            while (me.GetComponent<SiegeTrinkets>().Readout(SiegeItemCatalog.TempestBlade) != $"0/{tempest.Every}") Use("LMB");
+            Struck();
+            for (int i = 0; i < tempest.Every; i++) Use("LMB");
+            Assert.AreEqual(tempest.Damage * tempest.Targets, Struck(), 0.01f);
+            Assert.AreEqual("", me.GetComponent<SiegeTrinkets>().Readout(SiegeItemCatalog.ThunderstepAnklet));
+            Use("SPACE");
+            Assert.AreEqual(step.Damage * step.Targets, Struck(), 0.01f, "Space calls the anklet's");
+
+            RiposteEffect riposte = M.Of(M.Ripostes, SiegeItemCatalog.RiposteGauntlets), duel = M.Of(M.Ripostes, SiegeItemCatalog.DuellingGauntlets);
+            Wear(SiegeItemCatalog.RiposteGauntlets);
+            SiegeEnemy target = Enemy(Vector3.left * 9f), beside = Enemy(Vector3.left * 10.5f), away = Enemy(Vector3.left * 16f);
+            void Slash() => target.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
+            Use("Q");
+            Slash();
+            yield return null;
+            yield return null;
+            // The gauntlets raise both: the hit is an LMB hit, what they add is ability damage.
+            SiegeStats raised = Item(SiegeItemCatalog.RiposteGauntlets).Stats;
+            Assert.AreEqual(10f * (1f + raised.AttackDamage) + riposte.Damage * (1f + raised.AbilityDamage), Lost(target), 0.01f);
+            Assert.AreEqual(riposte.Splash * (1f + raised.AbilityDamage), Lost(beside), 0.01f);
+            Assert.AreEqual(0f, Lost(away));
+
+            // A tier earlier it strikes only whoever was hit.
+            yield return Wait(T.TokenGap + 0.1f);
+            Wear(SiegeItemCatalog.DuellingGauntlets);
+            target.Health.ResetHealth();
+            beside.Health.ResetHealth();
+            Use("Q");
+            Slash();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(10f + duel.Damage * (1f + Item(SiegeItemCatalog.DuellingGauntlets).Stats.AbilityDamage), Lost(target), 0.01f);
+            Assert.AreEqual(0f, Lost(beside));
+
+            // Abilities raise LMB, and only for a while.
+            Wear(SiegeItemCatalog.RingOfTwoPaths);
+            float bonus = Item(SiegeItemCatalog.RingOfTwoPaths).Stats.AttackDamage;
+            target.Health.ResetHealth();
+            Slash();
+            Assert.AreEqual(10f * (1f + bonus), Lost(target), 0.01f, "without an ability first");
+            Use("RMB");
+            target.Health.ResetHealth();
+            Slash();
+            Assert.AreEqual(10f * (1f + bonus + M.PathsBonus), Lost(target), 0.01f);
+            yield return Wait(M.PathsSeconds + 0.1f);
+            target.Health.ResetHealth();
+            Slash();
+            Assert.AreEqual(10f * (1f + bonus), Lost(target), 0.01f, "it should have lapsed");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ForgedItems_ThatAnswerAbilities()
+        {
+            yield return StartRun();
+            MoveTo(new Vector3(0f, 0f, -9f));
+            Wear(SiegeItemCatalog.StaffOfHours);
+            Ability[] abilities = me.GetComponents<Ability>().Where(a => new[] { "RMB", "Q", "E", "R", "SPACE" }.Contains(SiegeBoons.SlotOf(a))).ToArray();
+            FieldInfo next = typeof(Ability).GetField("nextUseTime", Any);
+            HasteEffect hours = M.Of(M.Hastes, SiegeItemCatalog.StaffOfHours);
+            for (int i = 0; i < hours.Every - 1; i++)
+            {
+                Use("Q");
+                yield return Wait(T.GlassUseGap + 0.05f);
+            }
+            foreach (Ability a in abilities) next.SetValue(a, Time.time + 10f);
+            yield return null;
+            Assert.Greater(abilities.Min(a => a.CooldownRemaining), 9.5f, "too early");
+            Use("E");
+            yield return null;
+            yield return null;
+            foreach (Ability a in abilities) Assert.AreEqual(10f - hours.Seconds, a.CooldownRemaining, 0.2f, a.GetType().Name);
+
+            // The unique one's F makes the rest ready, and leaves F itself alone.
+            Ability ultimate = me.GetComponents<Ability>().First(a => SiegeBoons.SlotOf(a) == "F");
+            next.SetValue(ultimate, Time.time + 10f);
+            Use("F");
+            yield return null;
+            yield return null;
+            Assert.Greater(abilities.Min(a => a.CooldownRemaining), 5f, "the staff before it can't do that");
+            Wear(SiegeItemCatalog.EndlessHour);
+            Use("F");
+            yield return null;
+            yield return null;
+            foreach (Ability a in abilities) Assert.AreEqual(0f, a.CooldownRemaining, 0.001f, a.GetType().Name);
+            Assert.Greater(ultimate.CooldownRemaining, 9f);
+            next.SetValue(ultimate, 0f);
+
+            // The star waits for somebody to fall on, then rests.
+            Wear(SiegeItemCatalog.StarweaversWraps);
+            float star = M.Of(M.Stars, SiegeItemCatalog.StarweaversWraps).Damage * (1f + Item(SiegeItemCatalog.StarweaversWraps).Stats.AbilityDamage);
+            Use("Q");
+            SiegeEnemy near = Enemy(Vector3.forward * 4f), beside = Enemy(Vector3.forward * 6f), away = Enemy(Vector3.forward * 12f);
+            Use("E");
+            Assert.AreEqual(star, Lost(near), 0.01f);
+            Assert.AreEqual(star, Lost(beside), 0.01f);
+            Assert.AreEqual(0f, Lost(away));
+            Use("R");
+            Assert.AreEqual(star, Lost(near), 0.01f, "within the gap");
+            yield return Wait(M.StarGap + 0.1f);
+            Use("RMB");
+            Assert.AreEqual(star, Lost(near), 0.01f, "RMB doesn't call it");
+            Use("R");
+            Assert.AreEqual(star * 2f, Lost(near), 0.01f);
+
+            // Three stars, but nobody is struck by two of them.
+            yield return Wait(M.StarGap + 0.1f);
+            Wear(SiegeItemCatalog.CometfallWraps);
+            foreach (SiegeEnemy e in new[] { near, beside, away }) e.Health.ResetHealth();
+            SiegeEnemy third = Enemy(Vector3.forward * 4f + Vector3.right * 5f), fourth = Enemy(Vector3.forward * 4f + Vector3.left * 6.5f);
+            Use("Q");
+            star = M.Of(M.Stars, SiegeItemCatalog.CometfallWraps).Damage * (1f + Item(SiegeItemCatalog.CometfallWraps).Stats.AbilityDamage);
+            foreach (SiegeEnemy e in new[] { near, beside, third }) Assert.AreEqual(star, Lost(e), 0.01f);
+            Assert.AreEqual(0f, Lost(fourth), "a fourth star");
+            Assert.AreEqual(0f, Lost(away));
+
+            SwiftEffect wind = M.Of(M.Swifts, SiegeItemCatalog.WindrunnersLeathers);
+            Wear(SiegeItemCatalog.WindrunnersLeathers);
+            float armour = Item(SiegeItemCatalog.WindrunnersLeathers).Stats.Armour;
+            Assert.AreEqual(1f - armour, hero.TakenScale(null), 0.001f);
+            Use("SPACE");
+            Assert.AreEqual(1f - armour - wind.Guard, hero.TakenScale(null), 0.001f);
+            Assert.AreEqual(1f + wind.Bonus, me.GetComponent<SiegeTrinkets>().MoveSpeedMultiplier, 0.001f);
+            yield return Wait(wind.Seconds + 0.1f);
+            Assert.AreEqual(1f - armour, hero.TakenScale(null), 0.001f);
+            Assert.AreEqual(1f, me.GetComponent<SiegeTrinkets>().MoveSpeedMultiplier);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ForgedItems_ThatAnswerKillsAndGold()
+        {
+            yield return StartRun(champion: "Psyker");
+            me.Invulnerable = false;
+            BonesEffect crown = M.Of(M.Bones, SiegeItemCatalog.CrownOfBone), king = M.Of(M.Bones, SiegeItemCatalog.BoneKingsCrown);
+            Wear(SiegeItemCatalog.CrownOfBone);
+            me.TakeDamage(30f, null, true);
+            float hurt = me.Current;
+            var boons = me.GetComponent<SiegeBoons>();
+            boons.Killed(me.transform.position);
+            Assert.AreEqual(crown.Barrier, Shield, 0.01f);
+            Assert.AreEqual(hurt + crown.Heal, me.Current, 0.05f);
+            for (int i = 0; i < 9; i++) boons.Killed(me.transform.position);
+            Assert.AreEqual(T.CharmCap, Shield, 0.01f);
+
+            // The unique one counts kills towards a wave of its own.
+            Wear(SiegeItemCatalog.BoneKingsCrown);
+            SiegeEnemy near = Enemy(Vector3.forward * 4f), away = Enemy(Vector3.forward * (M.BoneRadius + 3f));
+            for (int i = 0; i < M.BoneKills - 1; i++) boons.Killed(me.transform.position);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0f, Lost(near), "too early");
+            Assert.AreEqual($"{M.BoneKills - 1}/{M.BoneKills}", me.GetComponent<SiegeTrinkets>().Readout(SiegeItemCatalog.BoneKingsCrown));
+            boons.Killed(me.transform.position);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(M.BoneDamage, Lost(near), 0.01f);
+            Assert.AreEqual(0f, Lost(away));
+            Assert.Greater(king.Barrier, crown.Barrier);
+
+            int gold = hero.Gold;
+            Wear(SiegeItemCatalog.GildedRing);
+            hero.Award(100, 1);
+            Assert.AreEqual(gold + 115, hero.Gold);
+            hero.TrySpend(hero.Gold);
+
+            Wear(SiegeItemCatalog.MisersSignet);
+            float armour = Item(SiegeItemCatalog.MisersSignet).Stats.Armour;
+            Assert.AreEqual(1f - armour, hero.TakenScale(null), 0.001f);
+            hero.Award(250, 1);
+            Assert.AreEqual(300, hero.Gold);
+            Assert.AreEqual(1f - armour - 3f * M.SignetStep, hero.TakenScale(null), 0.001f);
+            hero.Award(5000, 0);
+            Assert.AreEqual(5300, hero.Gold, "a refund, not a kill");
+            Assert.AreEqual(1f - armour - M.SignetMost, hero.TakenScale(null), 0.001f);
+
+            // However much comes together, the cap on damage reduction holds.
+            Wear(SiegeItemCatalog.MisersSignet, SiegeItemCatalog.WindrunnersLeathers, Item("ring_stone", 3).Id);
+            Use("SPACE");
+            Assert.GreaterOrEqual(hero.TakenScale(null), 1f - SiegeHero.MaxArmour - 0.001f);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ForgedItems_ThatRestore()
+        {
+            yield return StartRun(champion: "Psyker");
+            me.Invulnerable = false;
+            MoveTo(new Vector3(0f, 0f, -15f));
+            Wear(SiegeItemCatalog.PhoenixHeart);
+            SiegeEnemy near = Enemy(Vector3.forward * 3f), away = Enemy(Vector3.forward * 9f);
+            CutTo(0.28f);
+            yield return null;
+            yield return null;
+            RebirthEffect heart = M.Of(M.Rebirths, SiegeItemCatalog.PhoenixHeart), sun = M.Of(M.Rebirths, SiegeItemCatalog.Sunheart);
+            Assert.AreEqual(0.28f + heart.Heal, me.Normalized, 0.01f);
+            Assert.AreEqual(heart.Damage * (1f + Item(SiegeItemCatalog.PhoenixHeart).Stats.AbilityDamage), Lost(near), 0.01f);
+            Assert.AreEqual(0f, Lost(away));
+
+            FieldInfo rest = typeof(SiegeTrinkets).GetField("featherReadyAt", Any);
+            rest.SetValue(me.GetComponent<SiegeTrinkets>(), 0f);
+            Wear(SiegeItemCatalog.Sunheart);
+            me.ResetHealth();
+            near.Health.ResetHealth();
+            CutTo(0.2f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0.2f + sun.Heal, me.Normalized, 0.01f);
+            Assert.AreEqual(sun.Damage * (1f + Item(SiegeItemCatalog.Sunheart).Stats.AbilityDamage), Lost(near), 0.01f);
+            Assert.AreEqual(sun.Gap, (float)rest.GetValue(me.GetComponent<SiegeTrinkets>()) - Time.time, 0.5f);
+
+            Wear(SiegeItemCatalog.VigilHood);
+            me.ResetHealth();
+            me.TakeDamage(40f, null, true);
+            float hurt = me.Current, healed = hurt + M.HoodHeal * (1f + Item(SiegeItemCatalog.VigilHood).Stats.AbilityDamage);
+            Use("Q");
+            Assert.AreEqual(healed, me.Current, 0.05f);
+            Use("E");
+            Assert.AreEqual(healed, me.Current, 0.05f, "within the gap");
+
+            // Further from the shrine than a candle reaches.
+            VigilEffect warden = M.Of(M.Vigils, SiegeItemCatalog.ShrinewardensPlate), sanctuary = M.Of(M.Vigils, SiegeItemCatalog.SanctuaryPlate);
+            Wear(SiegeItemCatalog.ShrinewardensPlate);
+            me.ResetHealth();
+            MoveTo(new Vector3(0f, 0f, -(M.Of(M.Vigils, SiegeItemCatalog.VotiveMail).Radius + warden.Radius) * 0.5f));
+            run.Shrine.Set(run.Shrine.Max * 0.5f);
+            float shrine = run.Shrine.Current;
+            SetSiege("StageEnds", 0f); // the wave begins; its enemies are still far off
+            yield return Wait(T.CandleGap + 0.1f);
+            Assert.AreEqual(SiegeStage.Wave, run.Stage);
+            me.TakeDamage(60f, null, true);
+            hurt = me.Current;
+            float mended = run.Shrine.Current;
+            Assert.GreaterOrEqual(mended, shrine + warden.Mend - 0.01f);
+            yield return Wait(T.CandleGap + 0.1f);
+            Assert.AreEqual(hurt + warden.Heal, me.Current, 0.05f);
+            Assert.AreEqual(mended + warden.Mend, run.Shrine.Current, 0.01f);
+
+            // The unique one reaches further, and keeps part of every blow off the shrine for as long as its wearer stands by it.
+            float Blow()
+            {
+                float before = run.Shrine.Current;
+                run.DamageShrine(20f, false);
+                return before - run.Shrine.Current;
+            }
+            float full = Blow();
+            Assert.Greater(full, 0f);
+            Wear(SiegeItemCatalog.SanctuaryPlate);
+            MoveTo(new Vector3(0f, 0f, -(warden.Radius + sanctuary.Radius) * 0.5f));
+            Assert.AreEqual(full * (1f - M.SanctuaryGuard), Blow(), 0.01f);
+            MoveTo(new Vector3(0f, 0f, -(sanctuary.Radius + 2f)));
+            Assert.AreEqual(full, Blow(), 0.01f, "from too far away");
+            MoveTo(new Vector3(0f, 0f, -(warden.Radius + sanctuary.Radius) * 0.5f));
+            me.TakeDamage(99999f, null, true);
+            Assert.IsTrue(me.IsDead);
+            Assert.AreEqual(full, Blow(), 0.01f, "by somebody who is down");
+        }
+
         // --- The stall ------------------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(240000)]
@@ -583,6 +1142,49 @@ namespace Anathema.Tests
             Call("AskToBuy", 3);
             yield return null;
             Assert.AreSame(Item("staff"), hero.Items.At(0));
+
+            // A recipe is shown first. What it would trade in is asked about, its own parts aren't.
+            hero.Award(5000, 0);
+            Call("OpenForge", 1);
+            const int sabre = 0, bound = 1;
+            Call("AskToBuy", bound);
+            yield return null;
+            Assert.AreSame(Item("staff"), hero.Items.At(0), "forged at the first press");
+            Call("AskToBuy", bound);
+            yield return null;
+            Assert.AreSame(Item(SiegeItemCatalog.BoundStaff), hero.Items.At(0));
+            Call("AskToBuy", sabre);
+            Call("AskToBuy", sabre);
+            yield return null;
+            Assert.AreSame(Item(SiegeItemCatalog.BoundStaff), hero.Items.At(0), "traded in without asking");
+            Call("AskToBuy", sabre);
+            yield return null;
+            Assert.AreSame(Item(SiegeItemCatalog.TemperedSabre), hero.Items.At(0));
+
+            // The keys that change tabs go through the tiers one by one, and out at either end.
+            int Tab() => Convert.ToInt32(Field("shopTab"));
+            int Tier() => (int)Field("forgeTier");
+            var seen = new List<(int, int)>();
+            for (int i = 0; i < 5; i++)
+            {
+                seen.Add((Tab(), Tier()));
+                yield return null; // each is drawn
+                Call("StepShopTab", 1);
+            }
+            CollectionAssert.AreEqual(new[] { (7, 1), (7, 2), (7, 3), (7, 4), (0, 1) }, seen);
+            Call("OpenForge", 1);
+            Call("StepShopTab", -1);
+            Assert.AreEqual(6, Tab());
+            Call("StepShopTab", 1);
+            Assert.AreEqual((7, 1), (Tab(), Tier()));
+
+            // A locked one can be looked at, not made.
+            Call("OpenForge", 4);
+            Call("AskToBuy", 0);
+            Call("AskToBuy", 0);
+            Call("AskToBuy", 0);
+            yield return null;
+            Assert.AreSame(Item(SiegeItemCatalog.TemperedSabre), hero.Items.At(0));
 
             MoveTo(TooFar);
             yield return null;
