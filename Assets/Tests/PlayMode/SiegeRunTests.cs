@@ -31,16 +31,25 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void Upgrades_FollowEveryBossButTheLast()
+        public void TheNextUpgrades_AreAnnouncedForEveryBossButTheLast()
         {
-            var after = new List<int>();
-            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
-                if (SiegeTuning.UpgradesAfter(wave)) after.Add(wave);
-            CollectionAssert.AreEqual(new[] { 5, 10 }, after);
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(1));
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(5));
             Assert.AreEqual(10, SiegeTuning.NextUpgradeWave(6));
             Assert.AreEqual(0, SiegeTuning.NextUpgradeWave(11));
+        }
+
+        [Test]
+        public void EveryBoss_IsWorthARarePick_AndTimeToChoose()
+        {
+            for (int bosses = 1; bosses <= 3; bosses++)
+            {
+                int picks = bosses * SiegeTuning.BoonPicks, rare = 0;
+                for (int left = picks; left > 0; left--) if (SiegeTuning.RareChoice(left)) rare++;
+                Assert.AreEqual(bosses * SiegeTuning.RarePicks, rare);
+                Assert.IsTrue(SiegeTuning.RareChoice(picks), "the first of them");
+                Assert.AreEqual(bosses * SiegeTuning.BoonSeconds, SiegeTuning.BoonTime(picks), 0.01f);
+            }
         }
 
         // What a wave pays follows from what is in it, so its make-up must not depend on luck, and must never jump.
@@ -197,8 +206,12 @@ namespace Anathema.Tests
                 {
                     Assert.AreEqual(SiegeTuning.BoonChoices, run.MyOffers.Length);
                     Assert.AreEqual(run.MyOffers.Length, new HashSet<int>(run.MyOffers).Count, "the same card twice");
+                    Assert.AreEqual(SiegeTuning.BoonPicks, run.MyPicksTotal);
+                    Assert.AreEqual(SiegeTuning.BoonPicks - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
                     if (SiegeTuning.RareChoice(run.MyPicksLeft))
-                        foreach (int id in run.MyOffers) Assert.AreEqual(SiegeRarity.Rare, SiegeBoonCatalog.Get(id).Rarity);
+                        Assert.IsTrue(System.Array.Exists(run.MyOffers, id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare));
+                    int own = System.Array.FindAll(run.MyOffers, id => SiegeBoonCatalog.Get(id).Champion == "OrkNob").Length;
+                    Assert.GreaterOrEqual(own, SiegeBoonCatalog.OwnCards);
                     run.ChooseBoon(picks.Count % run.MyOffers.Length);
                     picks.Add(run.Wave);
                 }
@@ -245,6 +258,35 @@ namespace Anathema.Tests
             Assert.AreEqual(health, NetPlayer.Local.Health.Max, 0.01f);
             Assert.AreEqual(health, NetPlayer.Local.Health.Current, 0.01f);
             Assert.IsEmpty(NetPlayer.Local.GetComponent<SiegeBoons>().Taken);
+        }
+
+        // Upgrades are for the boss, not for the wave: an ordinary wave brings none, an extra boss in it brings its own, and two
+        // bosses in one wave bring twice as many.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Upgrades_AreEarnedPerBossKilled_WhateverTheWave([Values(0, 1, 2)] int bosses)
+        {
+            yield return StartRun("Psyker");
+            yield return IntoTheWave();
+            Assert.IsFalse(SiegeTuning.IsBossWave(Run.Wave));
+            for (int i = 0; i < bosses; i++) Run.SpawnEnemy(SiegeEnemyKind.BossBreaker, false, new Vector3(6f + 3f * i, 0f, 6f));
+            Time.timeScale = 8f;
+            int picks = 0;
+            for (float end = Time.realtimeSinceStartup + 60f; Run.Stage != SiegeStage.Vote && Time.realtimeSinceStartup < end;)
+            {
+                NetPlayer.Local.Health.Invulnerable = true;
+                Run.Shrine.Set(Run.Shrine.Max);
+                if (Run.Stage == SiegeStage.Wave) KillEverything();
+                if (Run.Stage == SiegeStage.Boons && Run.Choosing)
+                {
+                    Assert.AreEqual(bosses * SiegeTuning.BoonPicks, Run.MyPicksTotal);
+                    Run.ChooseBoon(0);
+                    picks++;
+                }
+                yield return null;
+            }
+            Assert.AreEqual(SiegeStage.Vote, Run.Stage);
+            Assert.AreEqual(bosses * SiegeTuning.BoonPicks, picks);
+            Assert.AreEqual(picks, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
         }
 
         // Falls on the boss wave, which ends at once: the choices that follow are still theirs, and the time isn't cut short.

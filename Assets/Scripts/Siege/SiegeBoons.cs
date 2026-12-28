@@ -15,6 +15,7 @@ namespace Anathema.Siege
     //   - The server's copy: damage, healing, barriers, status effects and the damage scales.
     //   - The owner's copy: cooldown reductions and resets.
     //   - Every copy: movement speed and the cooldown scale, which must agree between the two, and the counts of kills.
+    // The cards that change an ability's own numbers are applied by SiegeHero, on every copy, together with the ranks.
     public class SiegeBoons : MonoBehaviour, IMoveSpeedModifier
     {
         readonly List<int> taken = new List<int>();
@@ -24,12 +25,9 @@ namespace Anathema.Siege
         Health health;
         MouseAim aim;
         int basicAttacks;
-        float tranceUntil, quickUntil;
-        int tributeKills, spree;
+        float tranceUntil, quickUntil, bastionUntil;
+        int spree;
         float spreeUntil;
-
-        // Above zero while an upgrade is dealing damage, so its hits never set off another upgrade. Its kills do: see Killed.
-        static int resolving;
 
         public IReadOnlyList<int> Taken => taken; // in the order taken, repeats for stacks
 
@@ -70,9 +68,31 @@ namespace Anathema.Siege
         }
 
         // What these upgrades leave of an ability's cooldown. SiegeHero applies it together with levels and equipment.
-        public float CooldownScale(Ability ability) =>
-            Has(SiegeBoonCatalog.PractisedHands) && (SlotOf(ability) == "Q" || SlotOf(ability) == "E")
+        public float CooldownScale(Ability ability)
+        {
+            float scale = Has(SiegeBoonCatalog.PractisedHands) && (SlotOf(ability) == "Q" || SlotOf(ability) == "E")
                 ? 1f - Stacked(SiegeBoonCatalog.PractisedHands, T.HandsCut, T.HandsStack) : 1f;
+            string name = ability.GetType().Name;
+            foreach (int id in taken)
+                foreach (SiegeChange change in SiegeBoonCatalog.Get(id).Changes)
+                    if (change.IsCooldown && change.Ability == name) scale *= 1f + change.Amount;
+            return scale;
+        }
+
+        // What the cards taken make of one number of an ability: its own value times `scale`, plus `add`. Shares compound,
+        // so no number of stacks takes one down to nothing.
+        public void ChangeTo(string ability, string field, out float scale, out float add)
+        {
+            scale = 1f;
+            add = 0f;
+            foreach (int id in taken)
+                foreach (SiegeChange change in SiegeBoonCatalog.Get(id).Changes)
+                {
+                    if (change.Field != field || change.Ability != ability) continue;
+                    if (change.Share) scale *= 1f + change.Amount;
+                    else add += change.Amount;
+                }
+        }
 
         // Server: everything on a timer starts the wave ready.
         public void WaveStarted() => Array.Clear(readyAt, 0, readyAt.Length);
@@ -83,31 +103,33 @@ namespace Anathema.Siege
         public float TakenScale(GameObject source)
         {
             float scale = 1f;
-            if (Has(SiegeBoonCatalog.LastBastion) && health.Normalized < T.BastionBelow) scale *= 1f - T.BastionTaken;
-            if (Has(SiegeBoonCatalog.Vigil) && Flat(transform.position, ShrinePosition) <= T.VigilRadius) scale *= 1f - T.VigilTaken;
+            if (Time.time < bastionUntil) scale *= 1f - T.BastionTaken;
             if (Time.time < tranceUntil) scale *= 1f - T.TranceTaken;
             if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathTaken;
             return scale;
         }
 
-        // Server: how much harder `source` hits this enemy. Damage from the upgrades themselves is scaled too, so a slowing
-        // upgrade and Opportunist work together.
+        // Server: how much harder `source` hits this enemy, which is being hit right now.
         public static float DealtScale(GameObject source, SiegeEnemy victim)
         {
             return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim) : 1f;
         }
 
+        // Some of these are for the basic attack and some for abilities, which here means everything else: damage over time
+        // and what the upgrades deal themselves as well.
         float DealtTo(SiegeEnemy victim)
         {
-            float scale = 1f;
-            if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
+            float scale = Time.time < tranceUntil ? 1f + T.TranceDealt : 1f;
+            if (victim.Health.ResolvingBasic)
+            {
+                if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
+                return scale * (1f + Spree * T.SpreeBonus);
+            }
             if (Has(SiegeBoonCatalog.BreakersEye))
             {
                 if (victim.IsBoss && victim.Staggered) scale *= 1f + T.BreakerStaggered;
                 if (victim.Elite) scale *= 1f + T.BreakerElite;
             }
-            if (Time.time < tranceUntil) scale *= 1f + T.TranceDealt;
-            scale *= 1f + Spree * T.SpreeBonus;
             if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathDealt;
             return scale;
         }
@@ -149,6 +171,8 @@ namespace Anathema.Siege
                     Quicken();
                     break;
                 case "SPACE":
+                    if (Has(SiegeBoonCatalog.LastBastion)) bastionUntil = Time.time + T.BastionSeconds;
+                    if (Triggers(SiegeBoonCatalog.ThornBurst)) Thorns();
                     if (Triggers(SiegeBoonCatalog.Repulse)) Shove();
                     break;
                 case "F": UltimateUsed(); break;
@@ -204,6 +228,8 @@ namespace Anathema.Siege
                 tranceUntil = Time.time + T.TranceSeconds;
                 if (Authority) Fx(SiegeBoonCatalog.BattleTrance, SiegeFxKind.Ring, transform.position, 3f, 0.5f);
             }
+            // Once the ultimate's own blow is over, or it would snap its victims out of their panic.
+            if (Triggers(SiegeBoonCatalog.Dread)) After(0f, Terrify);
             if (!Has(SiegeBoonCatalog.Overflow)) return;
             if (Authority) Fx(SiegeBoonCatalog.Overflow, SiegeFxKind.Burst, transform.position, 2f, 0.5f);
             if (health.IsReplica) return; // cooldowns run on the owner's machine
@@ -231,8 +257,9 @@ namespace Anathema.Siege
 
         // Every machine: this player dealt the killing blow to an enemy at `at`. Whatever dealt it counts, the upgrades' own
         // damage included, which is how one explosion sets off the next. That can't run away: an enemy dies once.
-        // The server gets here in the middle of a hit being resolved, so anything that touches other enemies waits.
-        public void Killed(Vector3 at)
+        // The server gets here in the middle of a hit being resolved, so anything that touches other enemies waits. Only it
+        // knows whether that hit was a `basic` attack, so only what it decides may ask.
+        public void Killed(Vector3 at, bool basic = false)
         {
             Kill?.Invoke(at);
             if (Has(SiegeBoonCatalog.KillingSpree))
@@ -242,14 +269,11 @@ namespace Anathema.Siege
                 spreeUntil = Time.time + T.SpreeSeconds;
                 if (Authority && before < T.SpreeMost && spree == T.SpreeMost) Fx(SiegeBoonCatalog.KillingSpree, SiegeFxKind.Ring, transform.position, 2.5f, 0.4f);
             }
-            if (Has(SiegeBoonCatalog.ShrineTribute) && ++tributeKills % T.TributeEvery == 0 && Authority) Tribute();
             if (Has(SiegeBoonCatalog.Momentum)) Hasten(T.MomentumSeconds);
             if (!Authority) return;
 
-            if (Has(SiegeBoonCatalog.GrimHarvest)) Healing.Apply(health, Stacked(SiegeBoonCatalog.GrimHarvest, T.HarvestHeal, T.HarvestStack), gameObject);
-            // Once the attack is over, or the rest of the same swing would snap its victims out of their panic.
-            if (Has(SiegeBoonCatalog.Dread)) After(0f, () => Terrify(at));
-            if (Has(SiegeBoonCatalog.VolatileRemains)) After(T.RemainsDelay, () => Explode(at));
+            if (basic && Has(SiegeBoonCatalog.GrimHarvest)) Healing.Apply(health, Stacked(SiegeBoonCatalog.GrimHarvest, T.HarvestHeal, T.HarvestStack), gameObject);
+            if (!basic && Has(SiegeBoonCatalog.VolatileRemains)) After(T.RemainsDelay, () => Explode(at));
         }
 
         // --- What they do (server) ------------------------------------------------------------------------------------------
@@ -359,28 +383,19 @@ namespace Anathema.Siege
         }
 
         // Only while it is being fought for: a fallen shrine stays fallen.
-        static bool MendShrine(float amount)
+        static void MendShrine(float amount)
         {
             SiegeGame game = SiegeGame.Current;
-            if (game == null || game.Shrine == null || game.Stage != SiegeStage.Wave || game.Shrine.Current <= 0f) return false;
+            if (game == null || game.Shrine == null || game.Stage != SiegeStage.Wave || game.Shrine.Current <= 0f) return;
             game.Shrine.Set(game.Shrine.Current + amount);
-            return true;
         }
 
-        void Tribute()
+        // A boss is left out: fleeing would break its channel and stagger it.
+        void Terrify()
         {
-            if (MendShrine(Stacked(SiegeBoonCatalog.ShrineTribute, T.TributeMend, T.TributeStack) * SiegeHero.HealingScale(gameObject)))
-                Fx(SiegeBoonCatalog.ShrineTribute, SiegeFxKind.Ring, ShrinePosition, 3.5f, 0.6f);
-        }
-
-        // Holds its charge until there is somebody to scare. A boss is left out: fleeing would break its channel and stagger it.
-        void Terrify(Vector3 at)
-        {
-            List<SiegeEnemy> near = Within(at, T.DreadRadius);
-            near.RemoveAll(e => e.IsBoss);
-            if (near.Count == 0 || !Triggers(SiegeBoonCatalog.Dread, T.DreadGap)) return;
-            Fx(SiegeBoonCatalog.Dread, SiegeFxKind.Ring, at, T.DreadRadius, 0.4f);
-            foreach (SiegeEnemy e in near) Panicked.Apply(e.gameObject, gameObject, T.DreadSeconds);
+            Fx(SiegeBoonCatalog.Dread, SiegeFxKind.Ring, transform.position, T.DreadRadius, 0.4f);
+            foreach (SiegeEnemy e in Within(transform.position, T.DreadRadius))
+                if (!e.IsBoss) Panicked.Apply(e.gameObject, gameObject, T.DreadSeconds);
         }
 
         void Explode(Vector3 at)
@@ -393,14 +408,7 @@ namespace Anathema.Siege
         // the same victim here could kill it twice.
         void OnDamageResolved(Health victim, float dealt, GameObject source)
         {
-            if (taken.Count == 0 || resolving > 0 || !Authority || dealt <= 0f || source == null) return;
-
-            if (victim == health)
-            {
-                if (source.TryGetComponent(out SiegeEnemy _) && !health.IsDead && Triggers(SiegeBoonCatalog.ThornBurst, T.ThornGap)) After(0f, Thorns);
-                return;
-            }
-            if (source != gameObject || !victim.TryGetComponent(out SiegeEnemy struck)) return;
+            if (taken.Count == 0 || !Authority || dealt <= 0f || source != gameObject || !victim.ResolvingBasic || !victim.TryGetComponent(out SiegeEnemy struck)) return;
 
             if (Has(SiegeBoonCatalog.BloodRite) && health.Normalized < T.RiteBelow)
                 Healing.Apply(health, dealt * Stacked(SiegeBoonCatalog.BloodRite, T.RiteShare, T.RiteStack), gameObject, share: true);
@@ -448,27 +456,19 @@ namespace Anathema.Siege
                 pending.RemoveAt(i);
                 run();
             }
-
-            // The shrine's own doing, so it carries on while this player is down.
-            if (!Has(SiegeBoonCatalog.ShrineSpark) || Time.time < readyAt[SiegeBoonCatalog.ShrineSpark]) return;
-            List<SiegeEnemy> near = Within(ShrinePosition, T.SparkRadius);
-            if (near.Count == 0 || !Triggers(SiegeBoonCatalog.ShrineSpark, T.SparkGap)) return;
-            Fx(SiegeBoonCatalog.ShrineSpark, SiegeFxKind.Beam, ShrinePosition + Vector3.up * 2.9f, 0.3f, 0.25f, near[0].transform.position + Vector3.up);
-            Strike(near[0], Hit.Direct(Stacked(SiegeBoonCatalog.ShrineSpark, T.SparkDamage, T.SparkStack)));
         }
 
         // --- Shared -----------------------------------------------------------------------------------------------------------
 
         void After(float seconds, Action run) => pending.Add((Time.time + seconds, run));
 
-        // Counts as area damage that isn't an attack: it doesn't set off champion effects that wait for the next hit.
+        // Counts as area damage that isn't an attack: it sets off neither champion effects that wait for the next hit nor the
+        // upgrades that answer a hit of the basic attack.
         bool Strike(SiegeEnemy enemy, Hit hit)
         {
             if (!Alive(enemy)) return false;
             bool landed = false;
-            resolving++;
-            try { enemy.Health.Strike(hit.AsAoe().AsDot(), gameObject, result => landed = result, trusted: true); }
-            finally { resolving--; }
+            enemy.Health.Strike(hit.AsAoe().AsDot(), gameObject, result => landed = result, trusted: true);
             return landed;
         }
 
@@ -490,8 +490,6 @@ namespace Anathema.Siege
             a.y = b.y = 0f;
             return Vector3.Distance(a, b);
         }
-
-        static Vector3 ShrinePosition => SiegeGame.Current != null && SiegeGame.Current.Shrine != null ? SiegeGame.Current.Shrine.transform.position : Vector3.zero;
 
         // From the player to their aim point, never zero. Another player's comes with their input, not from this mouse.
         Vector3 ToAim()

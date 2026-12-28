@@ -55,16 +55,17 @@ namespace Anathema.Siege
         // --- The run ----------------------------------------------------------------------------------------------------
 
         public const int WaveCount = 15;
-        public const int BossEvery = 5;              // every so many waves ends with a boss, and upgrade cards follow it
+        public const int BossEvery = 5;              // every so many waves is led by a boss
 
         public const float FirstBreakSeconds = 10f;  // before wave 1, when there is nothing to spend yet
         public const float BreakSeconds = 20f;       // before every other wave; cut short once everyone is ready
         public const float VoteSeconds = 15f;
-        public const float BoonSeconds = 40f;        // for all of a player's picks together
+        public const float BoonSeconds = 40f;        // for all of a player's picks for one boss together
 
-        public const int BoonPicks = 2;              // upgrades each player takes after a boss, one after the other
+        // Upgrades are what a boss is killed for: every one that falls earns each player this many, whatever the wave.
+        public const int BoonPicks = 2;              // taken one after the other, once the wave is over
         public const int BoonChoices = 3;            // cards to choose each one from
-        public const int RarePicks = 1;              // the first so many picks offer rare upgrades only
+        public const int RarePicks = 1;              // for each boss, the first so many of them are sure to include a rare one
 
         public const float RespawnSeconds = 20f;     // from falling to standing at the shrine again, on every wave
         public const float WaveHeal = 0.35f;         // share of maximum health every standing player gets back after a wave
@@ -123,17 +124,18 @@ namespace Anathema.Siege
         public static SiegeEnemyKind BossOf(int wave) =>
             (SiegeEnemyKind)Mathf.Min((int)SiegeEnemyKind.BossBreaker + (wave - 1) / BossEvery, (int)SiegeEnemyKind.BossTyrant);
 
-        // The picks offering rare upgrades only come first: that is what a boss's fall is worth.
-        public static bool RareChoice(int picksLeft) => picksLeft > BoonPicks - RarePicks;
+        // Whether the next of a player's remaining picks is sure to include a rare upgrade.
+        public static bool RareChoice(int picksLeft) => (picksLeft - 1) % BoonPicks >= BoonPicks - RarePicks;
 
-        // The last wave ends the run, so there is nothing left to choose for.
-        public static bool UpgradesAfter(int wave) => IsBossWave(wave) && wave < WaveCount;
+        public static float BoonTime(int picks) => BoonSeconds * picks / BoonPicks;
 
-        // The first wave from `wave` on that upgrade cards follow, or 0 when there is none left.
+        // For telling players what is ahead: the first wave from `wave` on whose boss earns them upgrades, or 0 when there is
+        // none left. The last boss ends the run, so there is nothing left to choose for. What grants upgrades is the kill
+        // itself (SiegeGame.ServerEnemyDied).
         public static int NextUpgradeWave(int wave)
         {
             for (; wave < WaveCount; wave++)
-                if (UpgradesAfter(wave)) return wave;
+                if (IsBossWave(wave)) return wave;
             return 0;
         }
 

@@ -38,6 +38,7 @@ namespace Anathema.Siege
 
         public int[] MyOffers { get; private set; } = Array.Empty<int>(); // boon ids to choose from; empty once chosen
         public int MyPicksLeft { get; private set; }
+        public int MyPicksTotal { get; private set; } // with those already made since the wave ended
         public int PlayersChoosing { get; private set; }      // still to choose an upgrade
 
         bool riskDone; // the ground was held, or the hunted elite has fallen
@@ -99,6 +100,7 @@ namespace Anathema.Siege
         readonly Dictionary<ulong, uint> unlocks = new Dictionary<ulong, uint>();
         readonly Dictionary<ulong, int[]> offers = new Dictionary<ulong, int[]>();
         readonly Dictionary<ulong, int> picksLeft = new Dictionary<ulong, int>();
+        int picksEarned; // by the bosses that fell this wave, for each player
         float nextSpawn, spawnGap, nextState, nextSnapshot;
         int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
 
@@ -237,7 +239,12 @@ namespace Anathema.Siege
             Stage = stage;
             StageEnds = Time.time + seconds;
             if (authority) Ready.Clear();
-            if (stage != SiegeStage.Boons) MyOffers = Array.Empty<int>();
+            // A client may hear of its first cards before it hears of the stage they belong to, so entering that clears nothing.
+            if (stage != SiegeStage.Boons)
+            {
+                MyOffers = Array.Empty<int>();
+                MyPicksLeft = 0;
+            }
             StageChanged?.Invoke(stage);
         }
 
@@ -361,6 +368,7 @@ namespace Anathema.Siege
                 SendState();
             }
             if (!enemy.IsBoss) return;
+            picksEarned += SiegeTuning.BoonPicks;
             // The attack breaks with its leader.
             queue.Clear();
             foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
@@ -442,21 +450,24 @@ namespace Anathema.Siege
 
             Risk = SiegeRisk.Steady;
             Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one" : "");
-            if (SiegeTuning.UpgradesAfter(Wave)) OfferUpgrades();
+            if (picksEarned > 0) OfferUpgrades();
             else NextWave();
         }
 
         // --- Upgrades -------------------------------------------------------------------------------------------------------
 
+        // Every player gets what the bosses were worth, whoever landed the blow and whether or not they are standing.
         void OfferUpgrades()
         {
-            EnterStage(SiegeStage.Boons, SiegeTuning.BoonSeconds);
+            int picks = picksEarned;
+            picksEarned = 0;
+            EnterStage(SiegeStage.Boons, SiegeTuning.BoonTime(picks));
             offers.Clear();
             picksLeft.Clear();
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p == null) continue;
-                picksLeft[p.OwnerClientId] = SiegeTuning.BoonPicks;
+                picksLeft[p.OwnerClientId] = picks;
                 Offer(p);
             }
             CountChoosing();
@@ -466,8 +477,8 @@ namespace Anathema.Siege
         void Offer(NetPlayer p)
         {
             ulong id = p.OwnerClientId;
-            bool rares = SiegeTuning.RareChoice(picksLeft[id]);
-            int[] cards = SiegeBoonCatalog.Roll(p.GetComponent<SiegeBoons>(), SiegeTuning.BoonChoices, unlocks.TryGetValue(id, out uint mask) ? mask : 0u, rares, random);
+            bool rare = SiegeTuning.RareChoice(picksLeft[id]);
+            int[] cards = SiegeBoonCatalog.Roll(p.GetComponent<SiegeBoons>(), SiegeTuning.BoonChoices, unlocks.TryGetValue(id, out uint mask) ? mask : 0u, rare, random);
             if (cards.Length == 0) picksLeft[id] = 0;
             offers[id] = cards;
             NetGame.Instance.SiegeSendOffer(id, cards, picksLeft[id]);
@@ -479,12 +490,14 @@ namespace Anathema.Siege
             if (Stage != SiegeStage.Boons || index < 0 || index >= MyOffers.Length) return;
             int boon = MyOffers[index];
             MyOffers = Array.Empty<int>(); // answered: another offer, if any, comes from the server
+            MyPicksLeft--;
             NetGame.Instance.SiegeSendPick(boon);
         }
 
         public void ReceiveOffer(int[] cards, int left)
         {
             MyOffers = cards;
+            if (left > MyPicksLeft) MyPicksTotal = left; // the first of a new round of picks
             MyPicksLeft = left;
         }
 

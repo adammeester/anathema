@@ -1,8 +1,8 @@
 # Siege
 
 A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
-from every kill, buy equipment at a shop on the map, and choose upgrades after the first two bosses. A run is meant to
-take 20 to 30 minutes.
+from every kill, buy equipment at a shop on the map, and earn upgrades to their abilities by killing bosses. A run is meant
+to take 20 to 30 minutes.
 
 Champions start a run exactly as they are in the arena. Everything they gain lasts for that run only.
 
@@ -31,8 +31,7 @@ The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It nev
 A run is 15 waves (`WaveCount`). Every fifth (`BossEvery`) is a boss wave: the Breaker on 5, the Herald on 10 and the
 Tyrant on 15. Between two waves:
 
-1. **Upgrades**, after waves 5 and 10 only. Each player chooses two, one after the other, from three cards each. The first
-   three are all rare.
+1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
 2. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
 3. **Break** of 20 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
    starts at once when every living player has. Alone, that is one press.
@@ -82,6 +81,21 @@ The Bullgryn has nothing on F: his ultimate is Living Wall, on R. What a rank is
 A renamed ability field has to be renamed there too; `SiegeRankTests` checks every champion.
 Upgrade cards for an ability the hero hasn't learned come last, and appear only if nothing else is left.
 
+## Upgrades
+
+Upgrades improve the basic attack or an ability, and only killing a boss earns them. Every boss that falls gives each player
+two (`BoonPicks`), whichever wave it came in and whoever landed the blow; no other wave gives any. They are chosen when the
+wave is over, one after the other, from three cards each. The boss of the last wave ends the run, so it gives none.
+
+- **A champion's own cards** (`SiegeBoonCatalog.Champions.cs`) change numbers of one ability, such as one more jump for the
+  Psyker's Chain Lightning. Most can be taken two to four times, and every stack does the same again: an amount is added
+  once more, and shares compound. A card shows what the numbers would become, with the ability's rank included.
+- **General cards** (`SiegeBoonCatalog.cs`) are tied to a key instead of a champion, such as "Every 3rd hit of LMB".
+- Each offer holds at least two of the champion's own cards (`OwnCards`), and ones already taken come up more often
+  (`BuildWeight`), so a run can be built around one key. The first offer for each boss holds at least one rare card.
+
+"Abilities" on a card means everything that isn't a basic hit: damage over time and the damage of upgrades as well.
+
 ## Shop and equipment
 
 Walk up to the shop (`SiegeShop.Reach`) and press `B` to trade, also during a wave. `I` shows what is worn, anywhere.
@@ -106,9 +120,9 @@ A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more d
 
 ## On-kill upgrades
 
-Cards marked KILL answer an enemy's death. The kill belongs to whoever lands the killing blow, and any damage of theirs
-counts: attacks, damage over time and other upgrades. Enemies that fall with their boss count for nobody. Elsewhere
-an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+Some general cards answer an enemy's death. The kill belongs to whoever lands the killing blow. Killing Spree and Momentum
+count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
+boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
 
 ## Unlocks
 
@@ -127,11 +141,12 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
-| `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds and what they change |
+| `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
 | `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
-| `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
+| `Siege/SiegeBoonCatalog.cs`, `SiegeBoonCatalog.Champions.cs` | General upgrade cards, their numbers and the draw; each champion's own cards |
+| `Siege/SiegeBoons.cs` | The upgrades a player has taken, and what the general ones do |
 | `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
@@ -172,15 +187,18 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
   a metre or attacking is put on the nearest open floor with a clear way on (`SiegeEnemy.FreeIfStuck`). Bosses are left out,
   and so is whoever is stunned, rooted or waiting behind others. An enemy that attacks counts as fine, so an attack that can
   never land needs its own check: a marksman walks on until no scenery is in its line of fire. `SiegeMapTests` covers both.
-- **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
-  bits are saved: add new ones at the end and never renumber them.
+- **Card and curse texts are generated from the numbers.** Unlock bits are saved: add new ones at the end and never renumber
+  them. Upgrade, item and curse ids only travel between machines.
+- **A champion's own card names an ability class and one of its fields,** as the rank tables do, so a renamed field has to be
+  renamed there too. `SiegeAugmentTests` checks every card. A field that is only read in `Awake` can't be used, and an ability
+  must read its fields as it is used rather than keep copies.
+- **What earns upgrades is the boss's death** (`SiegeGame.ServerEnemyDied`), not the wave, so any boss added to a run pays.
 - **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 
 ## Known limits
 
-- Damage over time counts as a hit for Arc Lightning and Blood Rite.
 - A tether click by the Hospitaller that finds no target still counts towards "every 3rd" and "every 5th" LMB upgrades.
 - When a remote player's counter takes back a hit through defender's grace, the boss is not staggered.
 - The result screen shows only your own deaths.
