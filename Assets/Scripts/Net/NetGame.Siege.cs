@@ -85,7 +85,7 @@ namespace Anathema.Net
 
         // --- Messages -------------------------------------------------------------------------------------------------------
         // "siege": server -> clients, "siegeAsk": client -> server; both start with one of these. Enemy snapshots go
-        // unreliably on "siegeSnap", since the next one replaces a lost one.
+        // unreliably on "siegeSnap", since the next one replaces a lost one (NetGame.SiegeSnapshots).
 
         const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11,
                    OpPassives = 12, OpEndless = 13;
@@ -369,44 +369,6 @@ namespace Anathema.Net
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
                     break;
-            }
-        }
-
-        public void SiegeSendSnapshot()
-        {
-            if (!SiegeListeners) return;
-            using var w = new FastBufferWriter(8 + SiegeEnemy.All.Count * 32, Allocator.Temp);
-            int count = 0;
-            foreach (SiegeEnemy e in SiegeEnemy.All) if (e != null) count++;
-            w.WriteValueSafe((byte)count);
-            foreach (SiegeEnemy e in SiegeEnemy.All)
-            {
-                if (e == null) continue;
-                Vector3 p = e.transform.position;
-                w.WriteValueSafe(e.Id);
-                w.WriteValueSafe((short)Mathf.RoundToInt(p.x * 100f));
-                w.WriteValueSafe((short)Mathf.RoundToInt(p.z * 100f));
-                w.WriteValueSafe((byte)Mathf.RoundToInt(Mathf.Repeat(e.transform.eulerAngles.y, 360f) / 360f * 255f));
-                w.WriteValueSafe(e.Health.Current);
-                w.WriteValueSafe((ushort)e.ReadFlags());
-            }
-            manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
-        }
-
-        void OnSiegeSnapshot(ulong sender, FastBufferReader r)
-        {
-            if (manager.IsServer || SiegeGame.Current == null) return;
-            r.ReadValueSafe(out byte count);
-            for (int i = 0; i < count; i++)
-            {
-                r.ReadValueSafe(out int id);
-                r.ReadValueSafe(out short x);
-                r.ReadValueSafe(out short z);
-                r.ReadValueSafe(out byte yaw);
-                r.ReadValueSafe(out float health);
-                r.ReadValueSafe(out ushort flags);
-                SiegeEnemy e = SiegeEnemy.Find(id);
-                if (e != null) e.ReceiveSnapshot(new Vector3(x / 100f, 0f, z / 100f), yaw / 255f * 360f, health, flags);
             }
         }
 
