@@ -96,6 +96,84 @@ Items come in three tiers. A better tier of an item that is already worn costs t
 replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
 effect instead.
 
+### Forging
+
+The shop's last tab makes items out of others. Its recipes come in four tiers, and what one tier makes goes into the next. A
+forged item gives all its parts' numbers and more, and takes one place where its parts took two.
+
+| Tier | Made of | What it adds | Price* |
+| --- | --- | --- | --- |
+| 1 | Two shop items of tier 1 | Numbers only | 250 to 310 |
+| 2 | A tier 1 recipe and a trinket | The trinket's effect, a little stronger | 630 to 900 |
+| 3 | Mostly a tier 2 recipe and an item from another place | More of the effect, or something added to it | 1,480 to 1,760 |
+| Unique | A tier 3 recipe and something dear | An effect nothing else has | 2,700 to 2,900 |
+
+- **Whatever is worn of a recipe is used up and counts at its full price**, however deep in the recipe it is: two tier 1 items
+  count towards a unique one. The merchant adds the rest, so anything can be built up step by step or bought outright for
+  the same gold. A lower tier of a part counts too, and so does a higher one worn in the new item's place, unless that is
+  worth more than what is being made.
+- If something else is worn in its place, that is traded in like any other item.
+- **Unique items open when the second boss falls** (`SiegeItemCatalog.UniqueBosses`), at the end of wave 10. A hero wears one at most.
+- The same effect from two worn items never adds up: the stronger one counts. That is why a trinket isn't sold to a hero who
+  wears something made with it, and why no forged item can be worn twice.
+
+**Tier 1**
+
+| Item | Made of | Price* |
+| --- | --- | --- |
+| Tempered Sabre | Militia Sword, Copper Band | 300 |
+| Bound Staff | Ashwood Staff, Quartz Ring | 300 |
+| Lined Helm | Iron Helm, Woollen Hood | 290 |
+| Studded Coat | Iron Plate, Hide Jerkin | 310 |
+| Corded Grips | Leather Gloves, Linen Wraps | 290 |
+| Twin Locket | Garnet Amulet, Silver Pendant | 290 |
+| Braided Ring | Stone Ring, Copper Band | 250 |
+
+**Tier 2**
+
+| Item | Made of | Price* | Effect, in short |
+| --- | --- | --- | --- |
+| Thunder Falchion | Tempered Sabre, Storm Chime | 780 | Lightning every 6 LMB uses, harder than the chime's |
+| Sundial Staff | Bound Staff, Sand Glass | 800 | Ability uses shorten cooldowns more |
+| Boneset Helm | Lined Helm, Bone Charm | 730 | Kills give a larger barrier for longer |
+| Votive Cowl | Lined Helm, Keeper's Candle | 750 | The candle's healing and mending, more and from further away |
+| Votive Mail | Studded Coat, Keeper's Candle | 770 | The same, on armour |
+| Courier's Coat | Studded Coat, Swift Anklet | 710 | More speed after Space |
+| Duelling Gauntlets | Corded Grips, Fencer's Token | 750 | A harder prepared LMB hit |
+| Ember Locket | Twin Locket, Ember Feather | 820 | Restores more health, sooner again |
+| Gilded Ring | Braided Ring, Lucky Coin | 630 | More gold from enemies |
+| Thunderstep Anklet | Storm Chime, Swift Anklet | 900 | Both effects, and Space calls the lightning too |
+
+**Tier 3**
+
+| Item | Made of | Price* | Effect, in short |
+| --- | --- | --- | --- |
+| Tempest Blade | Thunder Falchion, Champion's Band | 1,750 | Lightning on more enemies, more often and harder |
+| Staff of Hours | Sundial Staff, Heartfire Amulet | 1,760 | Cooldowns shortened more often |
+| Crown of Bone | Boneset Helm, Warden's Ring | 1,600 | Kills also restore health |
+| Vigil Hood | Votive Cowl, Ruby Amulet | 1,480 | Q, E and R heal the wearer and nearby allies |
+| Shrinewarden's Plate | Votive Mail, Guard's Ring | 1,500 | Heals everyone near the shrine and mends it faster |
+| Windrunner's Leathers | Courier's Coat, Fencer's Gloves | 1,480 | Space also gives damage reduction |
+| Riposte Gauntlets | Duelling Gauntlets, Duelist's Band | 1,500 | The prepared hit also strikes enemies around the target |
+| Starweaver's Wraps | Corded Grips, Starlit Pendant | 1,550 | Q, E and R call down a star |
+| Phoenix Heart | Ember Locket, Amethyst Ring | 1,600 | Restores more, and burns enemies nearby |
+| Ring of Two Paths | Champion's Band, Archmage's Ring | 1,700 | RMB, Q, E and R raise LMB damage for a moment |
+| Miser's Signet | Gilded Ring, Warden's Ring | 1,500 | More gold, and damage reduction for gold that is carried |
+
+**Unique**
+
+| Item | Made of | Price* | Effect, in short |
+| --- | --- | --- | --- |
+| Worldsplitter | Tempest Blade, Thunderstep Anklet | 2,900 | The strongest lightning, also with Space, which gives speed |
+| Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | F makes RMB, Q, E, R and Space ready at once |
+| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every tenth kill sends out a wave of bone |
+| Sanctuary Plate | Shrinewarden's Plate, Champion's Helm | 2,700 | Heals further and more; the shrine takes less damage while the wearer is near |
+| Sunheart | Phoenix Heart, Archmage's Ring | 2,700 | Restores the most, burns the hardest, and heals allies nearby |
+| Cometfall Wraps | Starweaver's Wraps, Heartfire Amulet | 2,700 | Three stars, each on an enemy of its own |
+
+A run pays about 5,500 gold a hero: one or two tier 1 recipes by wave 3, tier 2 around wave 5, tier 3 from wave 8, and one
+unique item with a modest set around it, or two of tier 3.
+
 ## Reading attacks
 
 Every enemy attack marks the ground before it lands.
@@ -134,12 +212,13 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds and what they change |
 | `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
-| `Siege/SiegeShop.cs`, `SiegeStall.cs`, `SiegeTrinkets.cs` | Buying and selling; how the stall looks; what trinkets do |
+| `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
+| `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoons.cs` | Upgrade cards and numbers; what a taken upgrade does |
 | `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks and records |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
-| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel |
+| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
 | `Player/PlayerHud.Ranks.cs` | Rank pips, padlocks and the plus buttons on the ability bar |
 | `Siege/SiegeShrine.cs` | The shrine's health, and how it shows: crystal, votive fires, light |
@@ -179,6 +258,10 @@ modes are unaffected. Progress is kept in this machine's `PlayerPrefs` under `An
 - **Card and curse texts are generated from the numbers.** Upgrade, item and curse ids travel between machines, and unlock
   bits are saved: add new ones at the end and never renumber them.
 - **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
+- **A recipe** is one `Forge` line in `SiegeItemCatalog`, under its tier and after everything it is made of, and a picture named
+  after its line. An effect that several items share is a ladder in `SiegeForgeTuning`, the strongest first: a new item has to
+  stand above what goes into it. `SiegeShopTests` checks that no recipe is weaker than its parts or loses their effect. The shop
+  has twelve keys for a tab (`WareKeys`), so a tier holds twelve recipes at most.
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - Tests must set `SiegeProfile.Prefix`, or finishing a run writes to the player's own progress.
 

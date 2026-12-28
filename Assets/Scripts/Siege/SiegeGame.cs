@@ -68,11 +68,15 @@ namespace Anathema.Siege
         // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
         public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || (Stage == SiegeStage.Vote && MyVote < 0);
 
+        // Bosses that have fallen in this run. While upgrades are chosen the wave they follow is over but still counts as
+        // the current one.
+        public int BossesDown => SiegeTuning.BossesBy(Stage == SiegeStage.Won || Stage == SiegeStage.Boons ? Wave : Wave - 1);
+
         public SiegeRunResult Result => new SiegeRunResult
         {
             Won = Stage == SiegeStage.Won,
             WavesCleared = Stage == SiegeStage.Won ? Wave : Wave - 1,
-            BossesKilled = SiegeTuning.BossesBy(Stage == SiegeStage.Won ? Wave : Wave - 1),
+            BossesKilled = BossesDown,
             Curses = CountBits(Curses),
             Players = NetPlayer.All.Count,
             Deaths = MyDeaths,
@@ -418,7 +422,7 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage);
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
             if (Shrine.Current <= 0f) Finish(false);
         }
 
@@ -441,7 +445,8 @@ namespace Anathema.Siege
             }
 
             Risk = SiegeRisk.Steady;
-            Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one" : "");
+            Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one"
+                : Wave == SiegeItemCatalog.UniqueBosses * SiegeTuning.BossEvery ? "The merchant can now forge unique items" : "");
             if (SiegeTuning.UpgradesAfter(Wave)) OfferUpgrades();
             else NextWave();
         }
