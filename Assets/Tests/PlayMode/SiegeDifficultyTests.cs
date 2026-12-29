@@ -78,7 +78,8 @@ namespace Anathema.Tests
             }
         }
 
-        static readonly SiegeEnemyKind[] Kinds = (SiegeEnemyKind[])System.Enum.GetValues(typeof(SiegeEnemyKind));
+        // Not those that only come once players break a gate (SiegeGateTuning).
+        static readonly SiegeEnemyKind[] Kinds = ((SiegeEnemyKind[])System.Enum.GetValues(typeof(SiegeEnemyKind))).Where(k => k <= SiegeEnemyKind.BossTyrant).ToArray();
 
         [Test]
         public void TierZero_IsTheRunAsItWas_NumberForNumber()

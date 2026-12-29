@@ -24,7 +24,7 @@ namespace Anathema.Siege
         public static float Gold(SiegeEnemyKind kind, bool elite, int wave, int players)
         {
             // There is one boss however many players there are, so its reward isn't divided.
-            if (SiegeTuning.IsBoss(kind)) return BossGold + BossGoldPerWave * wave;
+            if (SiegeTuning.IsBoss(kind)) return (BossGold + BossGoldPerWave * wave) * (kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenReward : 1f);
             float total = (WaveGold + WaveGoldGrowth * (wave - 1)) * (SiegeTuning.IsBossWave(wave) ? Escort : 1f);
             return total * Worth(kind) * (elite ? Elite : 1f) / PlannedWorth(wave) / SiegeTuning.CountScale(players);
         }

@@ -34,8 +34,9 @@ namespace Anathema.Siege
         public static float BreakSeconds(int tier) => tier >= ShortBreaks ? ShortBreakSeconds : SiegeTuning.BreakSeconds;
         public static float ArrivalTime(int tier) => tier >= ShortBreaks ? DenseArrival : 1f;
         public static float BossTime(int tier) => tier >= FastBosses ? FastBossTime : 1f;
+        public static bool BossesReturn(int tier) => tier >= SecondBoss;
         // The first boss has none before it.
-        public static bool HasSecondBoss(int tier, int wave) => tier >= SecondBoss && SiegeTuning.IsBossWave(wave) && wave > SiegeTuning.BossEvery;
+        public static bool HasSecondBoss(int tier, int wave) => BossesReturn(tier) && SiegeTuning.IsBossWave(wave) && wave > SiegeTuning.BossEvery;
         public static SiegeEnemyKind SecondBossOf(int wave) => SiegeTuning.BossOf(wave - SiegeTuning.BossEvery);
 
         // Changes the enemies of a wave as planned (SiegeTuning.Plan).

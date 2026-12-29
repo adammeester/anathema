@@ -13,8 +13,8 @@ namespace Anathema.Siege
         public const int GoOn = 0, EndRun = 1; // what a player can vote for in SiegeStage.GoOn
 
         public bool Victory { get; private set; }                   // the last boss has fallen
-        public bool Endless => Wave > SiegeTuning.WaveCount;        // playing on after it
-        public int EndlessWave => Mathf.Max(0, Wave - SiegeTuning.WaveCount);
+        public bool Endless => Wave > WonAt && (Victory || FinaleFrom == 0); // playing on after it
+        public int EndlessWave => Endless ? Wave - WonAt : 0;
         public float BossTime => SiegeDifficulty.BossTime(Tier);
 
         // Each relic brought one curse, on top of any the run began with. Those pay nothing by themselves, neither here nor to the
@@ -43,6 +43,7 @@ namespace Anathema.Siege
         // The line under the wave's number: who leads it, or the curse the run begins with. Null for any other wave.
         string WaveLine()
         {
+            if (InFinale) return FinaleLine();
             if (SiegeTuning.IsBossWave(Wave))
             {
                 string leader = SiegeBosses.Title(SiegeTuning.BossOf(Wave));
@@ -66,7 +67,7 @@ namespace Anathema.Siege
             SiegeHazard.ClearAll();
             EnterStage(SiegeStage.GoOn, SiegeTuning.GoOnSeconds);
             RecordRun();
-            Announce("VICTORY", $"The shrine stands after {SiegeTuning.WaveCount} waves");
+            Announce("VICTORY", VictoryLine());
             SendState();
         }
 

@@ -19,6 +19,7 @@ namespace Anathema.Siege
         public SiegeEnemyKind Kind { get; private set; }
         public bool Elite { get; private set; }
         public bool IsBoss => SiegeTuning.IsBoss(Kind);
+        public bool LeadsWave => SiegeTuning.LeadsWave(Kind);
         public Health Health { get; private set; }
         public SiegeBrain Brain { get; private set; }
         public float Radius { get; private set; } = 0.5f;

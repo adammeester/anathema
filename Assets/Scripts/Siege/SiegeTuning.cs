@@ -35,6 +35,9 @@ namespace Anathema.Siege
         BossBreaker,
         BossHerald,
         BossTyrant,
+        // Numbered apart, so kinds added elsewhere don't move them (SiegeGateTuning).
+        GateWarden = 20,     // comes out of a gate that was destroyed; leads no wave
+        BossGatemaster = 21, // the last of the final bosses
     }
 
     public struct SiegeSpawn
@@ -131,7 +134,9 @@ namespace Anathema.Siege
         // ----------------------------------------------------------------------------------------------------------------
 
         public static bool IsBossWave(int wave) => wave % BossEvery == 0;
-        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker;
+        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker && kind <= SiegeEnemyKind.BossTyrant || SiegeGateTuning.Adds(kind);
+        // The attack breaks once the last of these in a wave has fallen, and each earns upgrades.
+        public static bool LeadsWave(SiegeEnemyKind kind) => IsBoss(kind) && kind != SiegeEnemyKind.GateWarden;
 
         // How many bosses have fallen once this many waves are cleared.
         public static int BossesBy(int waves) => waves / BossEvery;
@@ -168,6 +173,7 @@ namespace Anathema.Siege
 
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
+            if (SiegeGateTuning.Adds(kind)) return SiegeGateTuning.HealthOf(kind, wave, players);
             float growth = (1f + HealthPerWave * (Sized(wave) - 1)) * EndlessGrowth(wave);
             // Each boss is made for one wave. Past the last they are all as tough as the toughest.
             if (wave > WaveCount && IsBoss(kind)) return TyrantHealth * BossHealthScale(players) * EndlessGrowth(wave);
@@ -195,6 +201,7 @@ namespace Anathema.Siege
                 case SiegeEnemyKind.Swarmer: return 4.3f; // champions walk at 4.8 to 5.2
                 case SiegeEnemyKind.Marksman: return 3.4f;
                 case SiegeEnemyKind.Brute: return 3f;
+                case SiegeEnemyKind.GateWarden: return SiegeGateTuning.WardenSpeed;
                 default: return 3.6f;
             }
         }
@@ -258,6 +265,7 @@ namespace Anathema.Siege
     {
         public bool Won;
         public int WavesCleared, BossesKilled, Players, Deaths;
+        public int GatesDown;     // destroyed (SiegeGame.Gates)
         public int Curses;        // taken with relics; the one a tier starts with is part of the tier (SiegeDifficulty.StartingCurses)
         public int Tier;          // SiegeDifficulty
         public string Champion;
