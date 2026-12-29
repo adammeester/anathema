@@ -244,7 +244,7 @@ namespace Anathema.Net
         static readonly Color[] ForgeColors = { Color.white, new Color(0.74f, 0.86f, 0.44f), new Color(0.47f, 0.68f, 1f), new Color(0.4f, 0.93f, 0.95f), new Color(1f, 0.52f, 0.3f) };
         static readonly Color GoldText = new Color(1f, 0.85f, 0.42f);
 
-        static readonly Color ArtefactColor = new Color(1f, 0.56f, 0.78f); // nothing else a hero wears is rose
+        static readonly Color ArtefactColor = new Color(1f, 0.68f, 0.73f); // nothing else a hero wears is rose
 
         static Color TierColor(SiegeItem item) => item.Artefact ? ArtefactColor : item.Forged ? ForgeColors[item.Tier] : item.Slot == SiegeItemSlot.Trinket ? new Color(0.78f, 0.62f, 1f)
             : item.Tier == 1 ? new Color(0.87f, 0.64f, 0.44f) : item.Tier == 2 ? new Color(0.75f, 0.85f, 0.97f) : new Color(1f, 0.82f, 0.4f);
