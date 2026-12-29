@@ -30,16 +30,18 @@ namespace Anathema.Siege
     }
 
     // Runs at the nearest player and swings, slowly and weakly. A crowd comes at them from every side rather than in a heap:
-    // each keeps to a side of its own.
+    // each keeps to a side of its own, and steps back after a blow to let another one in.
     public class StragglerBrain : SiegeBrain
     {
         const float Reach = 1.6f;
-        // A swarmer takes 10 with a blow, about every 1.2 seconds.
-        public const float Damage = 3.3f, Windup = 0.9f, Recovery = 1.6f;
+        // A swarmer takes 10 with a blow, about every 1.2 seconds. This is an event about killing: standing in the middle of
+        // a full crowd wears a hero down, but no single blow is worth stepping back for.
+        public const float Damage = 1.8f, Windup = 0.9f, Recovery = 1.2f;
+        const float Beside = 1.1f, Back = 2.8f, BackFor = 1.4f; // metres from the player, waiting for a chance and after a blow; seconds
 
         int arena;
         Vector3 side, stroll;
-        float strollUntil;
+        float strollUntil, backUntil;
 
         protected override void Started()
         {
@@ -57,7 +59,8 @@ namespace Anathema.Siege
             }
             Vector3 target = player.transform.position;
             float distance = Flat(target, At);
-            if (distance <= Reach && Me.Ready)
+            bool back = Time.time < backUntil;
+            if (distance <= Reach && Me.Ready && !back)
             {
                 Me.Begin(new SiegeAttack
                 {
@@ -65,10 +68,11 @@ namespace Anathema.Siege
                     Damage = Damage,
                     Recovery = Recovery,
                 });
+                backUntil = Time.time + Windup + Recovery + BackFor;
                 return;
             }
             // Wide of them while it is far away, and closing in from its own side.
-            Me.WalkTo(SiegeMap.Keep(target + side * Mathf.Clamp(distance * 0.35f, 1.1f, 4f), Me.Radius), 0.3f);
+            Me.WalkTo(SiegeMap.Keep(target + side * Mathf.Clamp(distance * 0.35f, back ? Back : Beside, 4f), Me.Radius), 0.3f);
         }
 
         // Nobody to be seen: about the arena, from one spot to another.

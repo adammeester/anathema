@@ -472,9 +472,10 @@ namespace Anathema.Tests
             int alive = 60, most = 0;
             Me.Health.DamageTaken += (dealt, _) => taken += dealt;
             Time.timeScale = 6f;
-            // Far longer than it takes, for a machine that is busy with other things.
-            for (float end = Time.realtimeSinceStartup + 70f; Run.EventFighting && Time.realtimeSinceStartup < end;)
+            for (float end = Time.realtimeSinceStartup + 40f; Run.EventFighting && Time.realtimeSinceStartup < end;)
             {
+                // Kills bring levels, and those put the maximum health of this wave back.
+                Me.Health.HealPermanent(10000f, null);
                 left = Run.StageRemaining;
                 alive = Run.EventLeft;
                 most = Mathf.Max(most, SiegeEnemy.All.Count);
@@ -491,7 +492,7 @@ namespace Anathema.Tests
             Time.timeScale = 1f;
             float share = 1f - (float)alive / SiegeEventTuning.FarmingCount(1);
             Debug.Log($"[report] {dps} dps on wave 10: {share:P0} killed, {left:0.0} s left, at most {most} alive, {taken:0} damage taken");
-            Assert.That(share, dps < 40f ? Is.InRange(0.5f, 0.9f) : dps < 55f ? Is.InRange(0.7f, 1f) : Is.InRange(0.85f, 1f));
+            Assert.That(share, dps < 40f ? Is.InRange(0.4f, 0.8f) : Is.InRange(0.65f, 1f)); // three hits each, or two
         }
 
         [UnityTest, Timeout(120000)]
@@ -555,6 +556,7 @@ namespace Anathema.Tests
             Assert.Greater(Hero.Gold, gold);
             Vector3 centre = SiegeArenas.Centre(SiegeArenas.Common);
             friend.transform.position = centre + Vector3.forward * 12f;
+            yield return WaitFor(() => SiegeEnemy.All.Count >= 4);
             var old = new List<SiegeEnemy>(SiegeEnemy.All);
             float until = Time.time + 10f; // from one edge to the other at their pace, and a little more
             yield return WaitFor(() => Time.time > until, 30f, 5f);
