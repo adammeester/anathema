@@ -137,6 +137,7 @@ namespace Anathema.Abilities.Mandrake
                     Hit hit = Hit.Direct(dealt).AsBasic();
                     int stacks = finisher ? finisherPoisonStacks : 0;
                     if (stacks > 0 && MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.EnvenomedEdge)) stacks += MandrakeUpgrade.EnvenomedEdgeExtraStacks;
+                    stacks += MandrakeKit.JumpVenomStacks(gameObject, bonus);
                     if (stacks > 0) hit = hit.WithPoison(stacks, poisonDamagePerSecond, poisonDuration);
                     if (fromStealth) hit = hit.WithStun(MandrakeKit.StealthStrikeStun);
                     hits++;

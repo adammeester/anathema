@@ -20,6 +20,8 @@ namespace Anathema.Net
         public static bool Solo => Instance != null && Instance.solo;
         public ulong LocalClientId => manager != null ? manager.LocalClientId : 0UL;
         bool SiegeMode => mode == GameMode.Siege;
+        // Talents belong to the arena: a Siege run is played with the base kit and has its own upgrades.
+        public static bool TalentsInPlay => Instance == null || !Instance.SiegeMode;
 
         void StartSolo()
         {

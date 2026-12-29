@@ -74,6 +74,10 @@ namespace Anathema.Abilities.Mandrake
         {
             if (source != gameObject || victim == null || upgrades == null) return;
 
+            // Path of Balefire: the burst brings the next bolt closer (his own machine runs the cooldown).
+            if (upgrades.Has(MandrakeUpgrade.PathOfBalefire) && TryGetComponent(out BalefireBolt bolt))
+                bolt.RefundFromAuthority(MandrakeUpgrade.PathOfBalefireRefund);
+
             // Smothering Fire: a deeper healing cut (CutHealing keeps the stronger share).
             if (!victim.IsDead && upgrades.Has(MandrakeUpgrade.SmotheringFire))
                 victim.CutHealing(MandrakeUpgrade.SmotheringHealingCut, Balefire.BurstHealingCutSeconds);

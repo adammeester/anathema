@@ -27,7 +27,9 @@ namespace Anathema.Abilities.OrkNob
 
         // The Pain waiting to land. On a replica (or the owner's copy online) it follows the server's number.
         public float Pool => pool;
-        public float DeferFraction => deferFraction;
+        public float DeferFraction => NobUpgrade.Has(gameObject, NobUpgrade.EavyArmour) ? NobUpgrade.EavyArmourShare : deferFraction;
+        // Shrug It Off: longer to land means longer to shake it off.
+        float TickSeconds => Mathf.Max(0.1f, NobUpgrade.Has(gameObject, NobUpgrade.ShrugItOff) ? NobUpgrade.ShrugItOffSeconds : tickSeconds);
 
         void Awake()
         {
@@ -56,11 +58,11 @@ namespace Anathema.Abilities.OrkNob
         // Damage sharer: runs on the authority for every hit, after armour and before shields. Returns what lands now.
         float Defer(float amount, GameObject source)
         {
-            if (ticking || health.IsDead || amount <= 0f || deferFraction <= 0f) return amount;
-            float deferred = amount * deferFraction;
+            if (ticking || health.IsDead || amount <= 0f || DeferFraction <= 0f) return amount;
+            float deferred = amount * DeferFraction;
             pool += deferred;
             if (source != null && source != gameObject) lastSource = source;
-            drainRate = pool / Mathf.Max(0.1f, tickSeconds);
+            drainRate = pool / TickSeconds;
             return amount - deferred;
         }
 
@@ -70,7 +72,7 @@ namespace Anathema.Abilities.OrkNob
             if (!health.IsAuthority || victim.Structure || victim.Team == health.Team) return;
             float share = NobKit.Waaaghing(gameObject) ? waaaghShakeOffFraction : shakeOffFraction;
             pool = Mathf.Max(0f, pool - dealt * share);
-            drainRate = Mathf.Min(drainRate, pool / Mathf.Max(0.1f, tickSeconds));
+            drainRate = Mathf.Min(drainRate, pool / TickSeconds);
             if (pool <= 0f) pendingTick = 0f;
         }
 

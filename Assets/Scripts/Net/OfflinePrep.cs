@@ -6,13 +6,13 @@ using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Offline stand-in for the online prep phase, so the prep area and the upgrade pick can be tried in the training
+    // Offline stand-in for the online prep phase, so the prep area and the talent screen can be tried in the training
     // arena without hosting a match. Start it from the upgrade test panel (F1 -> "Restart round into prep", or F2).
     //
     // It follows the same flow as NetGame's Prep phase: you are put back at your spawn at full health, confined to the
     // barrier ring, unable to fight and invulnerable (NetGame.InPrep is true, so the leash, the ability block and the
-    // gas hold all apply), the upgrade menu opens, then picks lock (idle = random non-weapon pick), a 3s countdown
-    // runs and the "round" begins. Training dummies keep behaving normally.
+    // gas hold all apply) and the talent screen opens: a whole build the first time, one row after that. Locking in (or
+    // running out of time) starts a 3s countdown and the "round" begins. Training dummies keep behaving normally.
     public class OfflinePrep : MonoBehaviour
     {
         public static bool Active { get; private set; }
@@ -23,13 +23,14 @@ namespace Anathema.Net
         Energy energy;
         CharacterController controller;
         PrepArea area;
-        readonly UpgradePickerView picker = new UpgradePickerView();
+        readonly TalentScreen talents = new TalentScreen();
         Vector3 fallbackSpawn;
         Quaternion fallbackRotation;
         float startTime;
         float goTime;
         bool locked;
         int round;
+        float window;
         GUIStyle big, small;
 
         public static void Begin(GameObject player)
@@ -72,7 +73,12 @@ namespace Anathema.Net
             HealingOrb.ClearAll();
             Anathema.Arena.ChargeOrb.Despawn();
 
-            if (state != null) state.BeginPick(round);
+            window = round == 1 ? NetGame.BuildWindow : NetGame.PrepWindow;
+            if (state != null)
+            {
+                talents.Open(state.Character, state.Mask, round == 1);
+                state.Choosing = talents.IsOpen;
+            }
         }
 
         // Back to the spawn point at full health (the CharacterController would otherwise override a teleport).
@@ -91,6 +97,8 @@ namespace Anathema.Net
         void Leave()
         {
             Active = false;
+            talents.Close();
+            if (state != null) state.Choosing = false;
             if (area != null) Destroy(area.gameObject);
             if (health != null) health.Invulnerable = false;
         }
@@ -111,17 +119,22 @@ namespace Anathema.Net
             if (gas != null) gas.Restart();
         }
 
+        void LockIn()
+        {
+            state.SetMask(talents.LockIn());
+            state.Choosing = false;
+        }
+
         void Update()
         {
             if (!Active) return;
+            if (Input.GetKeyDown(KeyCode.Escape)) talents.CloseMenu();
 
             if (!locked)
             {
-                picker.HandleKeys(state);
-                bool chosen = state == null || !state.Pending;
-                if ((chosen && Time.time >= startTime + NetGame.PrepMin) || Time.time >= startTime + NetGame.PrepWindow)
+                if ((!talents.IsOpen && Time.time >= startTime + NetGame.PrepMin) || Time.time >= startTime + window)
                 {
-                    if (state != null) state.AutoPickIfPending();
+                    if (talents.IsOpen) LockIn();
                     locked = true;
                     goTime = Time.time + NetGame.PrepCountdown;
                 }
@@ -140,7 +153,7 @@ namespace Anathema.Net
         void OnGUI()
         {
             if (!Active) return;
-            GUI.depth = 0; // PlayerHud draws at -10, on top of the upgrade picker
+            GUI.depth = 0;
 
             float scale = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
@@ -160,9 +173,10 @@ namespace Anathema.Net
                 GUI.Label(new Rect(0, h * 0.28f, w, 50), $"ROUND BEGINS IN", small);
                 GUI.Label(new Rect(0, h * 0.28f + 40, w, 170), go.ToString(), big);
             }
-            else if (state != null && state.Pending)
+            else if (talents.IsOpen)
             {
-                picker.Draw(w, h, state, round + 1, startTime + NetGame.PrepWindow - Time.time);
+                string subtitle = round == 1 ? "Choose one talent from each row" : "You may change one row, or keep your build";
+                if (talents.Draw(w, h, subtitle, startTime + window - Time.time, null)) LockIn();
             }
             else
             {

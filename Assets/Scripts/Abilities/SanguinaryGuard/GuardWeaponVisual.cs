@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Anathema.Abilities.SanguinaryGuard
 {
     // What the Sanguinary Guard holds: his own power sword (part of the model, on the "Chainsword" bone), or the
-    // Encarmine Axe or Glaive Encarmine (Armament upgrades), built here from primitives in his right hand. Also hides
+    // Encarmine Axe or Glaive Encarmine (weapon talents), built here from primitives in his right hand. Also hides
     // whichever weapon he holds while Blade Hurl has it in the air, and points the Vitae blade glow at the right blade.
     // Driven by the replicated upgrade mask, so every machine shows the same weapon. Added by UpgradeState.
     [DefaultExecutionOrder(150)] // after the poses (50-100), before BloodBladeEffect (200) reads the blade

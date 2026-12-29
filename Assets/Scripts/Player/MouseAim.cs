@@ -49,10 +49,12 @@ namespace Anathema.Player
             // so the mouse can go to the HUD (ability tooltips) without spinning the character round.
             bool altHeld = AltHeld;
             bool fighting = !health.IsDead && InFight();
-            // The in-game menu (Esc) and a pending surrender vote need the cursor too; the menu also freezes aim like Alt.
+            // The in-game menu (Esc), a pending surrender vote and another player's talents (Inspect) need the cursor too;
+            // the menu and Inspect also freeze aim like Alt.
             // Over a button that spends an ability point (Siege) it shows by itself: there it clicks instead of aiming.
-            Cursor.visible = !fighting || altHeld || Net.NetGame.WantsCursor || (hud != null && hud.PointerOnLearnButton(out _));
-            if (fighting && (altHeld || Net.NetGame.MenuOpen))
+            Cursor.visible = !fighting || altHeld || Net.NetGame.WantsCursor || Upgrades.TalentInspect.IsOpen
+                || (hud != null && hud.PointerOnLearnButton(out _));
+            if (fighting && (altHeld || Net.NetGame.MenuOpen || Upgrades.TalentInspect.IsOpen))
             {
                 // Aim held where it was, relative to the character, so it follows them as they move.
                 AimPoint = transform.position + frozenOffset;

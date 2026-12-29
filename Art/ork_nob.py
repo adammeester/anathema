@@ -1,7 +1,7 @@
 """Builds the Ork Nob: a hulking, hunched greenskin in bolted scrap-plate 'eavy armour over a leather jerkin, red eyes
 over a bolted-on iron jaw, a red-painted glyph plate on his chest, a fan of trophy spikes on his back (one skewering a
-Space Marine helmet), a jagged big choppa in his right fist and a power klaw on his left arm with a kustom shoota
-strapped on top of it.
+Space Marine helmet), a jagged big choppa in his right fist and a power klaw on his left arm with a kombi-shoota
+bolted to its outer side.
 
     blender -b --python Art/ork_nob.py                     # writes Assets/Models/OrkNob.fbx
     blender -b --python Art/ork_nob.py -- --render DIR     # also renders preview PNGs into DIR
@@ -43,7 +43,7 @@ mat("check_k", (0.04, 0.04, 0.04), rough=0.6)
 mat("check_w", (0.85, 0.82, 0.74), rough=0.6)
 mat("bone", (0.85, 0.8, 0.65), rough=0.6)                     # tusks, trophies
 mat("eye", (1.0, 0.15, 0.05), emit=(1.0, 0.15, 0.05), emit_strength=6.0)
-mat("power", (0.35, 0.75, 1.0), emit=(0.35, 0.75, 1.0), emit_strength=5.0)  # the klaw's power field
+mat("klaw", (0.075, 0.08, 0.125), metallic=0.7, rough=0.45)     # the klaw's blue-black slab
 mat("marine", (0.55, 0.05, 0.04), metallic=0.3, rough=0.35)                    # trophy helmet: glossy red
 mat("lens", (0.05, 0.2, 0.06), metallic=0.4, rough=0.15)                       # its dead eye lenses
 
@@ -310,10 +310,16 @@ def big_choppa():
     return tuple(g)
 
 
+KLAW_SHIFT = 0.12   # how far the klaw and its gun sit out from the arm's axis, clear of his thigh
+
+
 def power_klaw():
-    """The power klaw: a fat red-painted housing over the whole forearm with hydraulic rams down its sides, an iron
-    palm block, two great curved upper talons and a thumb talon below, their inner edges crackling with a blue power
-    field. A kustom shoota is strapped along the top, twin barrels forward, drum magazine on the outside."""
+    """The power klaw: a long slab of blue-black iron over the whole forearm, studded, rusty at the edges, with a check
+    band along its lower flanks. Two great hooked talons in front, a short hooked jaw below, a hydraulic ram along the
+    top, ribbed hoses looped underneath and an elbow plate painted with a white flame. A kombi-shoota is bolted to the
+    outer side.
+
+    Drawn in its own frame, then moved onto the arm: X runs forward along the forearm from the wrist, Y outward, Z up."""
     a = ARMS["L"]
     el, wr = Vector(a["el"]), Vector(a["wr"])
     fwd = (wr - el).normalized()
@@ -323,48 +329,130 @@ def power_klaw():
     up = side.cross(fwd).normalized()
     if up.z < 0:
         up = -up
+    flip = 1 if fwd.cross(side).dot(up) > 0 else -1  # keeps the frame right-handed, so no mesh is mirrored inside out
+    o = wr + side * KLAW_SHIFT
+    y = side * flip
+    xf = Matrix(((fwd.x, y.x, up.x, o.x), (fwd.y, y.y, up.y, o.y), (fwd.z, y.z, up.z, o.z), (0, 0, 0, 1)))
 
-    def P(f, u=0.0, s=0.0, origin=wr):
-        return tuple(origin + fwd * f + up * u + side * s)
+    def box(f0, f1, u0, u1, s0, s1, material, bone, bevel=0.0, rot=(0, 0, 0)):
+        prim("cube", ((f0 + f1) / 2, flip * (s0 + s1) / 2, (u0 + u1) / 2), (f1 - f0, abs(s1 - s0), u1 - u0),
+             material, bone, rot=rot, bevel=bevel, xf=xf)
 
-    # Housing over the forearm (the bones: Forearm_L for the housing, Hand_L/Klaw for what's past the wrist).
-    box_along(P(-0.42), P(0.08), 0.5, 0.46, "red", "Forearm_L", bevel=0.05)
-    for f in (-0.32, -0.08):
-        box_along(P(f), P(f + 0.06), 0.54, 0.5, "iron", "Forearm_L")
-    for s in (-1, 1):
-        limb(P(-0.36, -0.02, 0.27 * s), P(0.12, -0.02, 0.27 * s), 0.05, 0.05, "steel", "Forearm_L", verts=8)
-        limb(P(-0.36, -0.02, 0.27 * s), P(-0.18, -0.02, 0.27 * s), 0.07, 0.07, "iron", "Forearm_L", verts=8)
-    prim("cube", P(-0.2, 0.0, 0.26), (0.03, 0.18, 0.14), "check_k", "Forearm_L")
+    def rod(p0, p1, r0, r1, material, bone, verts=12):
+        limb((p0[0], flip * p0[1], p0[2]), (p1[0], flip * p1[1], p1[2]), r0, r1, material, bone, xf=xf, verts=verts)
 
-    bone = "Klaw"
-    # Palm block.
-    box_along(P(0.06), P(0.32), 0.5, 0.48, "iron", bone, bevel=0.04)
-    for s in (-1, 1):
-        prim("sphere", P(0.2, 0.0, 0.26 * s), (0.08, 0.08, 0.08), "brass", bone, verts=10)  # knuckle hinge
-    # Upper talons: two big curved blades, curling down at the tips.
-    for s in (-0.14, 0.14):
-        b0, b1, b2 = P(0.3, 0.12, s), P(0.74, 0.22, s), P(1.08, -0.04, s)
-        limb(b0, b1, 0.13, 0.1, "iron", bone, verts=8)
-        limb(b1, b2, 0.1, 0.0, "steel", bone, verts=8)
-        limb(P(0.38, 0.03, s), P(0.98, -0.04, s), 0.03, 0.0, "power", bone, verts=6)          # power field on the edge
-    # The thumb talon, curling up to meet them.
-    t0, t1, t2 = P(0.3, -0.18), P(0.68, -0.28), P(0.98, -0.08)
-    limb(t0, t1, 0.14, 0.11, "iron", bone, verts=8)
-    limb(t1, t2, 0.11, 0.0, "steel", bone, verts=8)
-    limb(P(0.42, -0.12), P(0.92, -0.1), 0.03, 0.0, "power", bone, verts=6)
+    def ball(f, s, u, size, material, bone):
+        prim("sphere", (f, flip * s, u), size, material, bone, xf=xf, verts=8)
 
-    # Kustom shoota strapped along the top of the housing.
-    box_along(P(-0.3, 0.32), P(0.2, 0.32), 0.2, 0.18, "rust", "Forearm_L", bevel=0.02)
-    box_along(P(-0.24, 0.43), P(0.1, 0.43), 0.1, 0.05, "iron", "Forearm_L")
-    for sx in (-0.05, 0.05):
-        limb(P(0.18, 0.33, sx), P(0.62, 0.33, sx), 0.045, 0.045, "iron", "Forearm_L", verts=10)
-        limb(P(0.6, 0.33, sx), P(0.65, 0.33, sx), 0.056, 0.056, "brass", "Forearm_L", verts=10)
-    limb(P(-0.06, 0.3, 0.12), P(-0.06, 0.3, 0.3), 0.15, 0.15, "iron", "Forearm_L", verts=16)       # drum mag
-    limb(P(-0.06, 0.3, 0.3), P(-0.06, 0.3, 0.32), 0.11, 0.11, "brass", "Forearm_L", verts=16)
-    for f in (-0.2, 0.04):
-        box_along(P(f, 0.16), P(f + 0.04, 0.16), 0.56, 0.14, "leather", "Forearm_L")              # straps
-    prim("cube", P(0.06, 0.47), (0.05, 0.05, 0.08), "brass", "Forearm_L")                         # sight
-    return P(0.06)
+    def slab(pts, s, thick, material, bone):
+        flat_poly(pts, flip * s, thick, material, bone, xf=xf)
+
+    def hook(outer, inner, s, thick, material, bone, taper=0.0):
+        """A curved blade as a strip of quads between its outer and inner edges, given from root to tip. It loses `taper`
+        of its thickness on the way there."""
+        for i in range(len(outer) - 1):
+            pts = [outer[i], outer[i + 1], inner[i + 1], inner[i]]
+            if outer[i + 1] == inner[i + 1]:
+                pts = [outer[i], outer[i + 1], inner[i]]
+            slab(pts, s, thick * (1 - taper * i / max(1, len(outer) - 2)), material, bone)
+
+    # --- The housing. The rear block stays on his arm; the front slab flies out with the talons.
+    arm, bone = "Forearm_L", "Klaw"
+    box(-0.56, 0.0, -0.3, 0.34, -0.3, 0.3, "klaw", arm, bevel=0.04)
+    box(-0.5, -0.06, -0.37, -0.28, -0.22, 0.22, "iron", arm, bevel=0.02)
+    slab([(-0.02, -0.36), (0.42, -0.36), (0.46, -0.08), (0.66, 0.08), (0.66, 0.26), (0.6, 0.32), (-0.02, 0.32)], 0, 0.66, "klaw", bone)
+    box(-0.03, 0.03, -0.37, 0.33, -0.345, 0.345, "iron", bone, bevel=0.01)
+    box(0.0, 0.44, -0.385, -0.33, -0.32, 0.32, "rust", bone, bevel=0.01)
+    for sd in (-1, 1):
+        # Check band along the lower flank, three rows deep.
+        for i in range(6):
+            for j in range(3):
+                box(0.04 + i * 0.066, 0.104 + i * 0.066, -0.31 + j * 0.066, -0.246 + j * 0.066, sd * 0.325, sd * 0.338,
+                    "check_k" if (i + j) % 2 else "check_w", bone)
+        # Studs, and rust eating the plate edges.
+        for f, u in ((0.12, 0.23), (0.3, 0.23), (0.48, 0.23), (0.2, 0.05), (0.38, 0.05), (0.56, 0.1)):
+            ball(f, sd * 0.335, u, (0.06, 0.04, 0.06), "steel", bone)
+        for f, u in ((-0.48, 0.25), (-0.12, 0.25), (-0.48, -0.2), (-0.12, -0.2), (-0.12, 0.02)):
+            ball(f, sd * 0.305, u, (0.075, 0.05, 0.075), "rust", arm)
+        box(-0.42, -0.2, -0.1, -0.04, sd * 0.3, sd * 0.32, "brass", arm)
+
+    # --- Talons: two great hooks side by side, dark along the back with a bare steel cutting edge inside the curve.
+    outer = [(0.5, 0.33), (0.88, 0.4), (1.2, 0.33), (1.46, 0.12), (1.58, -0.16), (1.55, -0.52)]
+    inner = [(0.5, 0.06), (0.84, 0.13), (1.08, 0.1), (1.26, -0.04), (1.38, -0.22), (1.55, -0.52)]
+    for sp, df in ((0.18, 0.0), (-0.18, -0.08)):
+        back = [(f + df, u) for f, u in outer]
+        edge = [(f + df, u) for f, u in inner]
+        mid = [((f0 + 2 * f1) / 3, (u0 + 2 * u1) / 3) for (f0, u0), (f1, u1) in zip(back, edge)]
+        low = [(f - 0.05, u - 0.05) for f, u in edge[:-1]] + [edge[-1]]
+        fine = lambda pts: [pts[0]] + [q for p0, p1 in zip(pts, pts[1:])                          # halve the steps
+                                       for q in (((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2), p1)]
+        hook(fine(back), fine(edge), sp, 0.22, "iron", bone, taper=0.8)
+        hook(fine(mid[1:]), fine(low[1:]), sp, 0.14, "steel", bone, taper=0.8)
+        slab([(0.5 + df, 0.345), (0.8 + df, 0.4), (0.7 + df, 0.33), (0.5 + df, 0.25)], sp, 0.23, "rust", bone)
+
+    # --- The lower jaw: a stubby hook hinged under the front of the slab, curling up to meet the talons.
+    slab([(0.12, -0.34), (0.46, -0.34), (0.44, -0.56), (0.2, -0.66)], 0, 0.36, "iron", bone)
+    hook([(0.2, -0.66), (0.56, -0.8), (0.86, -0.78), (1.1, -0.5)], [(0.44, -0.46), (0.56, -0.6), (0.8, -0.63), (1.1, -0.5)],
+         0, 0.28, "iron", bone, taper=0.6)
+    hook([(0.5, -0.64), (0.82, -0.69), (1.1, -0.5)], [(0.52, -0.54), (0.78, -0.59), (1.1, -0.5)], 0, 0.2, "steel", bone, taper=0.6)
+    for sd in (-1, 1):
+        ball(0.28, sd * 0.185, -0.46, (0.1, 0.05, 0.1), "brass", bone)
+
+    # --- The hydraulic ram along the top, pulling on a brass knuckle at the root of the talons.
+    box(0.56, 0.7, 0.3, 0.5, -0.12, 0.12, "brass", bone, bevel=0.04)
+    for sd in (-1, 1):
+        ball(0.63, sd * 0.12, 0.41, (0.08, 0.05, 0.08), "red", bone)
+    rod((0.24, 0, 0.42), (0.58, 0, 0.42), 0.045, 0.045, "steel", bone)
+    rod((0.02, 0, 0.42), (0.34, 0, 0.42), 0.08, 0.08, "iron", bone)
+    rod((-0.36, 0, 0.42), (0.0, 0, 0.42), 0.13, 0.13, "klaw", arm, verts=16)
+    for f in (-0.3, -0.08):
+        rod((f, 0, 0.42), (f + 0.05, 0, 0.42), 0.145, 0.145, "steel", arm, verts=16)
+    for sd in (-1, 1):
+        box(-0.2, -0.1, 0.2, 0.46, sd * 0.12, sd * 0.2, "red", arm, bevel=0.015)                  # red tag over the collar
+
+    # --- Ribbed hoses slung underneath, red-and-black and plain rubber.
+    for sp, drop, f0, f1, stripe in ((0.1, 0.3, -0.5, 0.0, True), (-0.1, 0.38, -0.44, -0.02, False)):
+        n = 16
+        pts = [((f0 + f1) / 2 - math.cos(i / n * math.pi) * (f1 - f0) / 2, sp, -0.34 - math.sin(i / n * math.pi) * drop)
+               for i in range(n + 1)]
+        for i in range(n):
+            dark = i % 2 or not stripe
+            r = 0.042 if stripe and i % 2 else 0.05
+            rod(pts[i], pts[i + 1], r, r, "boot" if dark else "red", arm, verts=10)
+
+    # --- The elbow plate, flaring up and back off the housing, with a white flame daubed on it.
+    slab([(-0.42, 0.14), (-0.5, 0.42), (-0.7, 0.56), (-0.98, 0.5), (-0.86, 0.36), (-0.78, 0.14)], 0.3, 0.09, "klaw", arm)
+    slab([(-0.42, 0.14), (-0.5, 0.42), (-0.54, 0.45), (-0.47, 0.14)], 0.3, 0.1, "rust", arm)
+    for tip, root0, root1 in (((-0.93, 0.48), (-0.6, 0.42), (-0.62, 0.32)), ((-0.84, 0.36), (-0.58, 0.34), (-0.6, 0.24)),
+                              ((-0.77, 0.24), (-0.57, 0.27), (-0.57, 0.18))):
+        slab([tip, root0, root1], 0.35, 0.012, "check_w", arm)
+
+    # --- The kombi-shoota, bolted to the outer flank so it reads from the game camera: twin shoota barrels over one fat
+    # tube (the burna or rokkit half). It rides the forearm: the gun stays on his arm when the klaw flies out on its
+    # chain. KustomShoota's muzzle offsets are where these barrels end once the arm is raised.
+    g, h = 0.5, 0.2
+    box(-0.38, -0.02, h - 0.24, h + 0.12, 0.29, 0.36, "iron", arm, bevel=0.015)                   # mounting plate
+    for f in (-0.34, -0.1):
+        box(f, f + 0.06, h - 0.2, h + 0.15, 0.32, g + 0.15, "steel", arm, bevel=0.01)             # clamps
+        for u in (h - 0.13, h + 0.08):
+            rod((f + 0.03, g + 0.14, u), (f + 0.03, g + 0.18, u), 0.035, 0.035, "brass", arm, verts=6)
+    box(-0.42, 0.3, h - 0.07, h + 0.13, g - 0.13, g + 0.13, "red", arm, bevel=0.025)              # receiver
+    box(-0.36, 0.16, h + 0.12, h + 0.17, g - 0.07, g + 0.07, "iron", arm, bevel=0.01)             # top rail
+    box(-0.54, -0.4, h - 0.05, h + 0.1, g - 0.09, g + 0.09, "rust", arm, bevel=0.02)              # breech
+    for ds in (-0.068, 0.068):
+        rod((0.28, g + ds, h + 0.04), (0.98, g + ds, h + 0.04), 0.05, 0.05, "iron", arm)
+        rod((0.92, g + ds, h + 0.04), (1.04, g + ds, h + 0.04), 0.066, 0.066, "brass", arm)
+        rod((1.035, g + ds, h + 0.04), (1.045, g + ds, h + 0.04), 0.042, 0.042, "check_k", arm)   # bore
+    box(0.62, 0.68, h - 0.03, h + 0.11, g - 0.14, g + 0.14, "rust", arm, bevel=0.01)              # barrel clamp
+    rod((-0.24, g, h - 0.16), (0.72, g, h - 0.16), 0.1, 0.1, "rust", arm, verts=14)               # the fat second tube
+    rod((0.68, g, h - 0.16), (0.88, g, h - 0.16), 0.1, 0.135, "iron", arm, verts=14)
+    rod((0.875, g, h - 0.16), (0.885, g, h - 0.16), 0.105, 0.105, "check_k", arm, verts=14)
+    rod((-0.08, g + 0.12, h), (-0.08, g + 0.28, h), 0.15, 0.15, "iron", arm, verts=16)            # drum mag, outside
+    rod((-0.08, g + 0.27, h), (-0.08, g + 0.3, h), 0.1, 0.1, "brass", arm, verts=16)
+    box(0.08, 0.12, h + 0.15, h + 0.23, g - 0.025, g + 0.025, "brass", arm)                       # sight
+    global MUZZLES
+    MUZZLES = [tuple(xf @ Vector((1.04, flip * g, h + 0.04))), tuple(xf @ Vector((0.88, flip * g, h - 0.16)))]
+    return tuple(wr + fwd * 0.06)
 
 
 BONES = [

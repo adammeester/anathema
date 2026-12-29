@@ -197,6 +197,8 @@ namespace Anathema.Abilities.SkitariiRanger
             bool executioner = full && RangerUpgrade.Has(gameObject, RangerUpgrade.ExecutionersRound);
             bool irradiate = full && RangerUpgrade.Has(gameObject, RangerUpgrade.RadSaturation);
             bool overpenetrate = RangerUpgrade.Has(gameObject, RangerUpgrade.Overpenetration);
+            // Marksman: a fully charged shot that hits brings Disengage back sooner, once however many it goes through.
+            bool marksman = full && RangerUpgrade.Has(gameObject, RangerUpgrade.Marksman);
             int pierced = 0; // enemies this bolt has already gone through
             LaunchBolt(gameObject, Health.Team, start, dir, range, boltSpeed, shotRadius, t, damage, root, true,
                 real ? (System.Action<Health>)(target =>
@@ -215,6 +217,9 @@ namespace Anathema.Abilities.SkitariiRanger
                         if (!landed) return;
                         HitMarkerSound.Play();
                         if (energy != null) energy.Gain(energyPerHit);
+                        if (!marksman) return;
+                        marksman = false;
+                        if (TryGetComponent(out Disengage disengage)) disengage.ReduceCooldown(RangerUpgrade.MarksmanRefund);
                     });
                 }) : null);
 

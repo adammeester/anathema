@@ -6,9 +6,7 @@ namespace Anathema.Abilities.Bullgryn
     // The Bullgryn's upgrade list. The bit numbers are the saved/synced identity of each upgrade, so only ever append
     // new ones; never renumber or reuse a retired bit.
     //
-    // The round-1 Armament pick is the weapon fork: trade the maul for the Grenadier Gauntlet (a ranged character), or
-    // keep it with Haymaker, which also opens the maul-only upgrades. Owning any maul upgrade takes the gauntlet off
-    // the table, so those cards are never wasted.
+    // Row 1 is the weapon fork: the Slab Maul, or the Grenadier Gauntlet that makes him a ranged character.
     public static class BullgrynUpgrade
     {
         public const string WeaponGroup = "BullgrynWeapon";
@@ -27,7 +25,7 @@ namespace Anathema.Abilities.Bullgryn
         // Maul only (appended). Bits 5 (Bodyguard) and 8 (Bone Rattler) are retired: too strong.
         public const int BigSwings = 6;         // Armament
         public const int GroundPounder = 7;     // Ferocity
-        public const int Haymaker = 9;          // Armament: the round-1 keep-the-maul card
+        public const int Haymaker = 9;          // Armament: a Slab Maul talent
 
         // Tunables shared with the code that applies them.
         public const float ThickSkullHealth = 25f;
@@ -47,49 +45,34 @@ namespace Anathema.Abilities.Bullgryn
         public const float HaymakerShove = 3f;                  // instead of 1.5m
         public const float HaymakerPinStun = 0.75f;             // knocked into terrain
 
-        const int MaulMask = (1 << BigSwings) | (1 << GroundPounder) | (1 << Haymaker);
-
-        static bool NoGauntlet(int mask) => (mask & (1 << GrenadierGauntlet)) == 0;
-        static bool NoMaulUpgrades(int mask) => (mask & MaulMask) == 0;
-
         public static bool HasGauntlet(GameObject bullgryn) => UpgradeState.Has(bullgryn, GrenadierGauntlet);
         public static bool Has(GameObject bullgryn, int bit) => UpgradeState.Has(bullgryn, bit);
 
-        // Sets[pick][slot] lists alternatives for one card; the first still available is shown, so a gauntlet
-        // Bullgryn falls through the maul cards to a general one.
-        //
-        //   after round 1   Grenadier Gauntlet | Haymaker (keep the maul) | Thick Skull | Bonebreaker
-        //   after round 2   Big Swings / Haymaker / Reinforced Slab / Headlong   Reinforced Slab / Thick Skull / Bonebreaker   Ground Pounder / Headlong / Bonebreaker
-        //   after round 3   the same alternatives, whatever is still left
-        //   later           random draws from what is left
-        public static readonly int[][][] Sets =
-        {
-            new[]
-            {
-                new[] { GrenadierGauntlet },
-                new[] { Haymaker },
-                new[] { ThickSkull },
-                new[] { Bonebreaker },
-            },
-            new[]
-            {
-                new[] { BigSwings, Haymaker, ReinforcedSlab, Headlong },
-                new[] { ReinforcedSlab, ThickSkull, Bonebreaker },
-                new[] { GroundPounder, Headlong, Bonebreaker },
-            },
-            new[]
-            {
-                new[] { BigSwings, Haymaker, Headlong, Bonebreaker },
-                new[] { ThickSkull, ReinforcedSlab, Bonebreaker },
-                new[] { GroundPounder, Bonebreaker, Headlong },
-            },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int SlabMaul = 10;
+        public const int ShortFuse = 11;
+        public const int ClusterShell = 12;
+        public const int Suppression = 13;
+        public const int GoodCatch = 14;
+        public const int GetBehindMe = 15;
+        public const int Stubborn = 16;
+
+        public const float ShortFuseMinRange = 2.5f;            // instead of 4m
+        public const float ShortFuseFlightTime = 0.45f;         // instead of 0.6s
+        public const float ClusterDamage = 8f;                  // Krak Shell's second explosion...
+        public const float ClusterDelay = 0.35f;                // ...this long after the first
+        public const float SuppressionSlowSeconds = 2.5f;       // instead of 1.5s
+        public const float GoodCatchRefund = 3f;                // seconds off Chain Haul when it lands on an enemy
+        public const float GetBehindMeBarrier = 20f;
+        public const float GetBehindMeSeconds = 3f;
+        public const float StubbornDecayDelay = 6f;             // Grit's decay starts after this, instead of 4s
 
         public static readonly UpgradeDef[] All =
         {
             new UpgradeDef(GrenadierGauntlet, UpgradeCategory.Armament, "Grenadier Gauntlet",
                 "Trade the maul for a grenade launcher. Your basic attack lobs a grenade to the cursor (4-11m) that bursts for " +
-                "area damage. A full Grit bar fires a wider Krak Shell that slows.").InGroup(WeaponGroup).Requires(NoMaulUpgrades),
+                "area damage. A full Grit bar fires a wider Krak Shell that slows.").InGroup(WeaponGroup),
 
             new UpgradeDef(ThickSkull, UpgradeCategory.Endurance, "Thick Skull",
                 "+25 maximum health.").Health(ThickSkullHealth),
@@ -103,14 +86,28 @@ namespace Anathema.Abilities.Bullgryn
 
             new UpgradeDef(BigSwings, UpgradeCategory.Armament, "Big Swings",
                 "Slab Maul only. The maul sweeps 150 degrees out to 3.1m, and every second connecting swing in a row shoves " +
-                "instead of every third.").Requires(NoGauntlet),
+                "instead of every third."),
             new UpgradeDef(GroundPounder, UpgradeCategory.Ferocity, "Ground Pounder",
                 "Slab Maul only. Slab Slam pounds the ground all around you: every enemy within 3.6m is hit, shoved and " +
-                "stunned for 1s.").Requires(NoGauntlet),
+                "stunned for 1s."),
             new UpgradeDef(Haymaker, UpgradeCategory.Armament, "Haymaker",
-                "Keep the Slab Maul and unlock its upgrades. Every 10s your maul charges up and glows: your next maul hit is a " +
-                "Haymaker that deals 50% more damage and knocks enemies 3m. Anyone knocked into a wall is stunned for 0.75s.")
-                .Requires(NoGauntlet),
+                "Slab Maul only. Every 10s your maul charges up and glows: your next maul hit is a " +
+                "Haymaker that deals 50% more damage and knocks enemies 3m. Anyone knocked into a wall is stunned for 0.75s."),
+
+            new UpgradeDef(SlabMaul, UpgradeCategory.Armament, "Slab Maul",
+                "Melee area damage with periodic knockback; full Grit empowers a stunning slam.").InGroup(WeaponGroup),
+            new UpgradeDef(ShortFuse, UpgradeCategory.Ferocity, "Short Fuse",
+                "Minimum range 2.5m, detonation time 0.45s."),
+            new UpgradeDef(ClusterShell, UpgradeCategory.Ferocity, "Cluster Shell",
+                "Krak Shell releases a second explosion for 8 damage."),
+            new UpgradeDef(Suppression, UpgradeCategory.Ferocity, "Suppression",
+                "Krak Shell's slow lasts 2.5s."),
+            new UpgradeDef(GoodCatch, UpgradeCategory.Ferocity, "Good Catch",
+                "Chain Haul hits reduce its cooldown by 3s."),
+            new UpgradeDef(GetBehindMe, UpgradeCategory.Endurance, "Get Behind Me",
+                "Chain Haul grants pulled allies a 20-damage barrier for 3s."),
+            new UpgradeDef(Stubborn, UpgradeCategory.Endurance, "Stubborn",
+                "Grit begins to decay after 6s."),
         };
     }
 }

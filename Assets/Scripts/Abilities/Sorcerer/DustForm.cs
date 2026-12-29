@@ -30,7 +30,9 @@ namespace Anathema.Abilities.Sorcerer
 
         public override string DisplayName => "Dust Form";
         public override string KeyLabel => "Space";
-        public override float MovementRange => range;
+        public override float MovementRange => Reach;
+        // Long Pour: further in the same time.
+        float Reach => SorcererUpgrade.Has(gameObject, SorcererUpgrade.LongPour) ? SorcererUpgrade.LongPourRange : range;
         public override float MovementWindow => maxTravelTime + 1f;
         protected override bool DefensiveGrace => true; // untouchable from the press (defender's grace)
         public override bool RootsMovement => travelling;
@@ -56,13 +58,13 @@ namespace Anathema.Abilities.Sorcerer
             from = transform.position;
             Vector3 dir = Aim.AimPoint - from;
             dir.y = 0f;
-            float distance = Mathf.Min(range, dir.magnitude);
+            float distance = Mathf.Min(Reach, dir.magnitude);
             dir = dir.sqrMagnitude < 0.0001f ? transform.forward : dir.normalized;
             distance = LandingSpot.Clear(transform, from, dir, distance);
             to = from + dir * distance;
 
             start = Time.time;
-            duration = Mathf.Lerp(minTravelTime, maxTravelTime, range > 0f ? distance / range : 0f);
+            duration = Mathf.Lerp(minTravelTime, maxTravelTime, Reach > 0f ? distance / Reach : 0f);
             travelling = true;
             touched.Clear();
             touched.Add(Health);
@@ -117,9 +119,9 @@ namespace Anathema.Abilities.Sorcerer
                 touched.Add(h);
                 if (h.Team == Health.Team)
                 {
-                    h.Heal(allyHeal, gameObject);
+                    h.Heal(SorcererUpgrade.Has(gameObject, SorcererUpgrade.CultOfPavoni) ? SorcererUpgrade.PavoniDustHeal : allyHeal, gameObject);
                     Mending.Bloom(h.gameObject, gameObject);
-                    // Sandshell (upgrade): the sand hardens around both of them.
+                    // Sandshell (talent): the sand hardens around both of them.
                     if (SorcererUpgrade.Has(gameObject, SorcererUpgrade.Sandshell))
                     {
                         Barrier.Grant(h.gameObject, SorcererUpgrade.SandshellAmount, SorcererUpgrade.SandshellSeconds, SorcererUpgrade.SandshellAmount, gameObject);

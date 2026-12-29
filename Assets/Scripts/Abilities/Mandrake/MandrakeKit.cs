@@ -40,6 +40,18 @@ namespace Anathema.Abilities.Mandrake
             return jump != null ? jump.ConsumeBonus() : 0f;
         }
 
+        // Path of Venom: poison stacks that a strike empowered by Shadow Jump lays on top of its own (`jumpBonus` is what
+        // BeginStrike returned).
+        public static int JumpVenomStacks(GameObject mandrake, float jumpBonus) =>
+            jumpBonus > 0f && UpgradeState.Has(mandrake, MandrakeUpgrade.PathOfVenom) ? MandrakeUpgrade.PathOfVenomStacks : 0;
+
+        // The same, as part of a hit that carries no poison of its own.
+        public static Hit WithJumpVenom(GameObject mandrake, float jumpBonus, Hit hit)
+        {
+            int stacks = JumpVenomStacks(mandrake, jumpBonus);
+            return stacks > 0 ? hit.WithPoison(stacks, MandrakeUpgrade.PathOfVenomDamagePerSecond, MandrakeUpgrade.PathOfVenomSeconds) : hit;
+        }
+
         static readonly Collider[] hitBuffer = new Collider[64];
         static readonly List<Health> foundBuffer = new List<Health>();
 

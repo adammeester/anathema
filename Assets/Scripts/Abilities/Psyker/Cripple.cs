@@ -119,8 +119,11 @@ namespace Anathema.Abilities.Psyker
             // The stun rides on the bolt's hit, so a countered bolt stuns nobody.
             // A heavier cast than the Warp Bolt: the same recordings, deeper and louder.
             Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack2, Sfx.MagicAttack3), transform.position, 0.45f, 0.78f, 0.86f);
-            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
+            Projectile bolt = go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
                 .WithRiders(Hit.Direct(0f).WithStun(stunDuration));
+            // Overload: judged as the bolt lands, so a target Charged while it was in flight counts.
+            if (PsykerUpgrade.Has(gameObject, PsykerUpgrade.Overload))
+                bolt.WithRidersFor(target => Hit.Direct(0f).WithStun(Charged.IsCharged(target.gameObject) ? PsykerUpgrade.OverloadStun : stunDuration));
         }
 
         // Only reached for real hits that landed (a replica's visual bolt never gets here).

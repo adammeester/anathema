@@ -331,7 +331,7 @@ namespace Anathema.Tests
         {
             Strike(Hit.Direct(50f));
 
-            Assert.AreEqual(victim.Max * 0.2f, victim.Recoverable, 0.001f);
+            Assert.AreEqual(victim.Max * Health.MaxRecoverableFraction, victim.Recoverable, 0.001f);
             Assert.AreEqual(victim.Max - 50f - victim.Recoverable, victim.PermanentLoss, 0.001f);
         }
 
@@ -341,7 +341,7 @@ namespace Anathema.Tests
             victim.RaiseRecoverableCap(10f, 1f);
             Strike(Hit.Direct(50f));
 
-            Assert.AreEqual(victim.Max * 0.2f + 10f, victim.Recoverable, 0.001f);
+            Assert.AreEqual(victim.Max * Health.MaxRecoverableFraction + 10f, victim.Recoverable, 0.001f);
         }
 
         [Test]

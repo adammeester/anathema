@@ -44,12 +44,34 @@ namespace Anathema.Abilities.Mandrake
             if (IsReplica) return;
 
             ExActivation = TrySpendEx(energy, exEnergyCost);
-            Stealthed.Apply(gameObject, duration);
+            Stealthed.Apply(gameObject, duration + (MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.PathOfShadow) ? MandrakeUpgrade.PathOfShadowVeilBonus : 0f));
+            veiled = true;
+            extended = false;
             if (!ExActivation) return;
 
             // Hasted's default bonus is what the server and replicas assume, so it is used as is.
             Purge.Apply(gameObject, gameObject);
             Hasted.Apply(gameObject, exHasteSeconds);
+        }
+
+        // Owner: this veil is still up, and whether Unseen Passage has already lengthened it.
+        bool veiled, extended;
+
+        // Unseen Passage: a Shadow Jump made inside the veil lengthens it, once per veil.
+        public void OnShadowJump()
+        {
+            if (!veiled || extended || !MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.UnseenPassage)) return;
+            extended = Stealthed.Extend(gameObject, MandrakeUpgrade.UnseenPassageSeconds);
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (!veiled || Stealthed.IsStealthed(gameObject)) return;
+            veiled = false;
+            // Ghost Step: he comes out of the veil at a run, whether it ran out or he struck from it.
+            if (!Health.IsDead && MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.GhostStep))
+                Hasted.Apply(gameObject, MandrakeUpgrade.GhostStepSeconds);
         }
 
         protected override void Cancel()

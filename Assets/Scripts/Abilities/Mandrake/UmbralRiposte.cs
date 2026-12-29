@@ -77,6 +77,10 @@ namespace Anathema.Abilities.Mandrake
                 Barrier.Grant(gameObject, MandrakeUpgrade.ShadesEmbraceBarrier, MandrakeUpgrade.ShadesEmbraceSeconds,
                     MandrakeUpgrade.ShadesEmbraceBarrier, gameObject);
 
+            // Slip Free: he leaves whatever was slowing, bleeding or burning him behind.
+            if (!IsReplica && MandrakeUpgradeEffects.Has(gameObject, MandrakeUpgrade.SlipFree))
+                Purge.Shed(gameObject, Purge.Slows | Purge.DamageOverTime);
+
             if (attacker == null) return;
             Health target = attacker.GetComponentInParent<Health>();
             if (target == null || target.IsDead || target.Team == Health.Team) return;

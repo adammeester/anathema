@@ -18,6 +18,7 @@ namespace Anathema.Combat
         float startTime;
         float endTime;
         float shield;
+        GameObject encasedBy;
         bool visualOnly;
         Health health;
 
@@ -42,6 +43,7 @@ namespace Anathema.Combat
             p.startTime = Time.time + Mathf.Max(0f, delay);
             p.endTime = p.startTime + seconds;
             p.shield = shieldAmount;
+            p.encasedBy = source;
             if (h.IsAuthority) h.StatusAbsorber = p.Absorb;
         }
 
@@ -76,6 +78,9 @@ namespace Anathema.Combat
                 if (health != null && health.Net != null && health.Net.IsSpawned)
                     health.Net.ForwardStatusToOwner(Anathema.Net.NetPlayer.StatusKind.PetrifyBreak, 0f, 0f, Vector3.zero, source);
                 Shatter();
+                // Brittle Glass: a shell that is broken (not one that runs out) leaves the Curse behind.
+                if (Anathema.Abilities.Sorcerer.SorcererUpgrade.Has(encasedBy, Anathema.Abilities.Sorcerer.SorcererUpgrade.BrittleGlass))
+                    RubricMark.Apply(gameObject, encasedBy, Anathema.Abilities.Sorcerer.SorcererUpgrade.CurseDamage, Anathema.Abilities.Sorcerer.SorcererUpgrade.CurseSeconds);
             }
             return amount - taken;
         }

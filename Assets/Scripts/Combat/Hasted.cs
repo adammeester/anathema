@@ -38,6 +38,16 @@ namespace Anathema.Combat
             return h;
         }
 
+        // Hastes a character who may belong to another player (a teammate in the Plague Surgeon's cloud). Their own machine
+        // holds the buff, so it is sent there through the server.
+        public static void Grant(GameObject target, float duration)
+        {
+            if (target == null || !target.TryGetComponent(out Health h) || h.IsDead) return;
+            if (!h.IsReplica) Apply(target, duration);
+            else if (h.IsAuthority) h.Net.ForwardStatusToOwner(Anathema.Net.NetPlayer.StatusKind.Haste, duration, 0f, Vector3.zero, null);
+            else h.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.Haste, duration, 0f, Vector3.zero);
+        }
+
         // Online: draws the buff the owner reports; lasts until the owner's mask clears.
         public static void ShowReplica(GameObject target)
         {
