@@ -174,6 +174,10 @@ namespace Anathema.Combat
         bool lastStandUsed;
         float lastStandUntil = float.NegativeInfinity;
 
+        // Siege has no rounds to give it back, so an item that grants it decides when (SiegeTrinkets).
+        public bool LastStandSpent => lastStandUsed;
+        public void RenewLastStand() => lastStandUsed = false;
+
         // Sloughing Flesh (Plague Surgeon): once per round a lethal hit is offered to this handler (given the hit's
         // source); returning true leaves the character at 1 health, with no immunity. Authority only.
         public Func<GameObject, bool> LethalSave;
@@ -250,13 +254,13 @@ namespace Anathema.Combat
 
         // Each passes part of every hit (after armour, before shields) to someone else, in the order added. Receives
         // (amount, source); returns the amount this character still takes. Added by the Hospitaller's Sanctified Tether
-        // and Martyrdom on allies; runs on the authority.
+        // and Martyrdom on allies; runs on the authority. `first`: ahead of the others, for one that has to see the whole hit.
         readonly System.Collections.Generic.List<Func<float, GameObject, float>> damageSharers =
             new System.Collections.Generic.List<Func<float, GameObject, float>>();
 
-        public void AddDamageSharer(Func<float, GameObject, float> sharer)
+        public void AddDamageSharer(Func<float, GameObject, float> sharer, bool first = false)
         {
-            if (sharer != null && !damageSharers.Contains(sharer)) damageSharers.Add(sharer);
+            if (sharer != null && !damageSharers.Contains(sharer)) damageSharers.Insert(first ? 0 : damageSharers.Count, sharer);
         }
 
         public void RemoveDamageSharer(Func<float, GameObject, float> sharer) => damageSharers.Remove(sharer);

@@ -45,15 +45,17 @@ namespace Anathema.Siege
     // cost, up to the new one's price, and everything else gives back half.
     public sealed class SiegeInventory
     {
-        // One entry per place on the hero. Two rings and two trinkets fit.
+        // One entry per place on the hero. Two rings and two trinkets fit, and the prizes of two duels, which have places of their
+        // own so that nothing bought comes off for them.
         public static readonly SiegeItemSlot[] Places =
         {
             SiegeItemSlot.Weapon, SiegeItemSlot.Helmet, SiegeItemSlot.Armour, SiegeItemSlot.Gloves, SiegeItemSlot.Necklace,
             SiegeItemSlot.Ring, SiegeItemSlot.Ring, SiegeItemSlot.Trinket, SiegeItemSlot.Trinket,
+            SiegeItemSlot.Artefact, SiegeItemSlot.Artefact,
         };
 
         // Is there one place only for items of this slot, so that a new one always takes the old one off?
-        public static bool Single(SiegeItemSlot slot) => slot != SiegeItemSlot.Ring && slot != SiegeItemSlot.Trinket;
+        public static bool Single(SiegeItemSlot slot) => slot != SiegeItemSlot.Ring && slot != SiegeItemSlot.Trinket && slot != SiegeItemSlot.Artefact;
 
         readonly int[] worn = new int[Places.Length];
 
@@ -88,10 +90,10 @@ namespace Anathema.Siege
         //   3. Otherwise it takes the place of the cheapest item there. To choose another, that one is sold first.
         // An item never replaces its own line's equal or better, nor a forged item it is part of. A trinket or forged item can't be
         // worn twice, nor a trinket beside something made with it, because the effect wouldn't add up; and of the unique
-        // items a hero wears one at most.
+        // items a hero wears one at most. Artefacts aren't for sale and get in the way of nothing that is.
         public SiegeDeal DealFor(SiegeItem item)
         {
-            if (item == null) return new SiegeDeal(SiegeRefusal.NotSold, -1);
+            if (item == null || item.Artefact) return new SiegeDeal(SiegeRefusal.NotSold, -1);
             // Before its parts are looked for: a ring that goes into a worn one may be worn on the other hand, and would make a
             // second.
             for (int i = 0; i < Places.Length; i++)

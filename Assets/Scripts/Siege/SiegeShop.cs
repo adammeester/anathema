@@ -86,7 +86,8 @@ namespace Anathema.Siege
         {
             if (hero == null || place < 0 || place >= SiegeInventory.Places.Length) return;
             SiegeItem item = hero.Items.At(place);
-            if (item == null || !hero.TryGetComponent(out Health health) || health.IsDead || !Within(hero.transform.position, Reach + Grace)) return;
+            // An artefact can't be won twice, so it can't be given away for nothing either.
+            if (item == null || item.Artefact || !hero.TryGetComponent(out Health health) || health.IsDead || !Within(hero.transform.position, Reach + Grace)) return;
             hero.Items.Put(place, SiegeItemCatalog.None);
             hero.Refund(item.SellValue);
             hero.Changed();
