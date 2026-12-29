@@ -14,7 +14,7 @@ namespace Anathema.Siege
         // opponent's health is so many seconds of that, so a duel takes as long whenever it is held.
         public static float HeroDamage(int wave) => Mathf.Max(15f, 40f + 5f * (wave - 7));
 
-        const float Seconds = 30f;
+        const float Seconds = 36f;
         public static float HealthOn(int wave) => Seconds * HeroDamage(wave);
 
         // A tall fighter in teal and ivory with a crest, half a cape and a blade in each hand, one of them as long as it is tall:
@@ -304,10 +304,11 @@ namespace Anathema.Siege
 
         const float Reach = 3.4f, LongReach = 4.8f;
         const float DashFrom = 4.5f, FlurryWithin = 9f, Away = 6f, Patience = 2.5f; // seconds further than Away before it throws
-        const float DashCooldown = 7f, SpinCooldown = 7f, ThrowCooldown = 5f, FlurryCooldown = 13f;
+        const float Stride = 2.2f; // how far it springs forward to begin a chain
+        const float DashCooldown = 6f, SpinCooldown = 7f, ThrowCooldown = 4f, FlurryCooldown = 12f, StrideCooldown = 3f;
 
         int chains;
-        float dashAt, spinAt, throwAt, flurryAt, nearAt;
+        float dashAt, spinAt, throwAt, flurryAt, strideAt, nearAt;
 
         bool Angry => Me.Health.Normalized <= 0.5f;
 
@@ -333,6 +334,12 @@ namespace Anathema.Siege
             if (distance <= Away) nearAt = Time.time;
             bool away = Time.time >= throwAt && (Time.time - nearAt >= Patience || Lingering && distance > Away);
             Move move = Choose(distance, Angry && Time.time >= flurryAt && !Held, Time.time >= dashAt && !Held, Time.time >= spinAt, away, Lingering, chains);
+            if (MayAct && move == Move.Approach && distance <= Reach + Stride && Time.time >= strideAt && !Held)
+            {
+                strideAt = Time.time + StrideCooldown;
+                Press(Reach, Stride, FirstCut);
+                return;
+            }
             if (!MayAct || move == Move.Approach)
             {
                 // Waiting for its next chance it stays just out of reach; seeing one it comes in quicker.
@@ -342,7 +349,7 @@ namespace Anathema.Siege
             switch (move)
             {
                 case Move.Flurry:
-                    if (TryCharge(Target, 12f, 1.8f, 20f, 32f, 1f, 0.12f, FlurryCut))
+                    if (TryCharge(Target, 12f, 1.8f, 20f, 35f, 1f, 0.12f, FlurryCut))
                     {
                         flurryAt = Time.time + FlurryCooldown;
                         dashAt = Time.time + DashCooldown;
@@ -351,35 +358,40 @@ namespace Anathema.Siege
                     else flurryAt = Time.time + 1.5f;
                     break;
                 case Move.Dash:
-                    dashAt = Time.time + (TryCharge(Target, 12f, 1.8f, 20f, 32f, 1f, 1.2f) ? DashCooldown : 1.5f);
+                    dashAt = Time.time + (TryCharge(Target, 12f, 1.8f, 20f, 35f, 1f, 1.1f) ? DashCooldown : 1.5f);
                     break;
                 case Move.Throw:
                     throwAt = Time.time + ThrowCooldown;
                     nearAt = Time.time;
-                    Volley(Ahead(0.4f), 3, 15f, 0.8f, 0.7f, 0.3f, Angry);
+                    Volley(Ahead(0.4f), 3, 16f, 0.8f, 0.6f, 0.2f, Angry);
                     break;
                 case Move.Spin:
                     spinAt = Time.time + SpinCooldown;
                     chains = 0;
-                    Spin(3.8f, 34f, 1.1f, 1.7f, 3f);
+                    Spin(3.8f, 38f, 1.1f, 1.6f, 3f);
                     break;
                 default:
-                    chains++;
-                    Cut(Reach, 110f, 14f, 0.7f, 0f, 0f, () => Press(LongReach, 1.4f, SecondCut));
+                    FirstCut();
                     break;
             }
+        }
+
+        void FirstCut()
+        {
+            chains++;
+            Cut(Reach, 110f, 17f, 0.7f, 0f, 0f, () => Press(LongReach, 1.4f, SecondCut));
         }
 
         // Longer than the first, so one step back isn't enough, but narrower.
         void SecondCut()
         {
-            if (chains % 2 == 1) Cut(LongReach, 75f, 15f, 0.65f, 0.9f, 0.4f);
-            else Cut(LongReach, 75f, 15f, 0.65f, 0f, 0f, Thrust);
+            if (chains % 2 == 1) Cut(LongReach, 75f, 18f, 0.65f, 0.8f, 0.25f);
+            else Cut(LongReach, 75f, 18f, 0.65f, 0f, 0f, Thrust);
         }
 
-        void Thrust() => Act(new SiegeAttack { Spec = LineTo(Toward(Target), 6.5f, 1.3f, 0.7f), Damage = 17f, Recovery = 1.2f }, 0.4f);
+        void Thrust() => Act(new SiegeAttack { Spec = LineTo(Toward(Target), 6.5f, 1.3f, 0.7f), Damage = 19f, Recovery = 1.1f }, 0.25f);
 
         // Out of the dash into a wide cut and then the turn. Whoever has seen it through finds it open for longer than ever.
-        void FlurryCut() => Press(Reach + 1f, 3f, () => Cut(Reach + 1f, 150f, 15f, 0.7f, 0f, 0f, () => Spin(4.2f, 34f, 1f, 2.4f, 3f)));
+        void FlurryCut() => Press(Reach + 1f, 3f, () => Cut(Reach + 1f, 150f, 17f, 0.7f, 0f, 0f, () => Spin(4.2f, 38f, 1f, 2.4f, 3f)));
     }
 }

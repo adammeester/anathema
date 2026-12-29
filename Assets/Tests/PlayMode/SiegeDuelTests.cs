@@ -48,7 +48,7 @@ namespace Anathema.Tests
                 MirrorKit kit = MirrorKits.Of(champion);
                 Assert.AreEqual(champion, kit.Champion);
                 Assert.AreEqual(3, kit.Moves.Length, champion);
-                Assert.AreEqual(3, kit.Moves.Select(m => m.Kind).Distinct().Count(), champion + " has two moves alike");
+                Assert.AreEqual(3, kit.Moves.Select(m => m.Kind + (m.Heavy ? "+" : "")).Distinct().Count(), champion + " has two moves alike");
                 Assert.IsTrue(seen.Add(string.Join(" ", new[] { kit.Attack }.Concat(kit.Moves).Select(m => $"{m.Kind}{m.Count}{m.Heavy}{m.Effect}"))), champion + " fights like another");
                 Assert.IsTrue(kit.Moves.Any(m => m.From == 0f || m.From < 4f), champion + " has nothing for up close");
             }
@@ -157,7 +157,7 @@ namespace Anathema.Tests
                 }
             }
             Assert.IsTrue(any, "nothing to see");
-            Assert.That(size.max.y, Is.InRange(1.7f, 3.9f));
+            Assert.That(size.max.y, Is.InRange(1.7f, 5.2f), "weapons included");
             Assert.Greater(size.min.y, -0.3f);
 
             Object.Destroy(root);

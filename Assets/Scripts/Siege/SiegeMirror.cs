@@ -16,7 +16,7 @@ namespace Anathema.Siege
     {
         public const float Speed = 4.8f;
 
-        const float Seconds = 34f;
+        const float Seconds = 40f;
         public static float HealthOn(int wave) => Seconds * SiegeDuelist.HeroDamage(wave); // see there
 
         const float Larger = 1.12f; // than the champion
@@ -171,7 +171,7 @@ namespace Anathema.Siege
     }
 
     // The table: one line for the basic attack and three for the abilities a champion is best known by. On wave 13 damage grows
-    // by 3.4 and a hero has about 460 health, so 13 takes a tenth of it and 30 a good fifth.
+    // by 3.4 and a hero has about 460 health, so 15 takes a ninth of it and 32 not quite a quarter.
     public static class MirrorKits
     {
         static MirrorKit Kit(string champion, string basic, MirrorMove attack, params MirrorMove[] moves) =>
@@ -180,60 +180,60 @@ namespace Anathema.Siege
         static readonly MirrorKit[] all =
         {
             Kit("GreyKnight", "BasicAttack",
-                new MirrorMove { Kind = MirrorKind.Shots, Damage = 13f, Windup = 0.7f, Open = 0.5f },
-                new MirrorMove { Like = "TeleportStrike", Kind = MirrorKind.Blink, From = 3.5f, Reach = 2.6f, Damage = 27f, Windup = 1.1f, Open = 1f, Cooldown = 9f, Heavy = true },
-                new MirrorMove { Like = "Smite", Kind = MirrorKind.Line, From = 4f, Reach = 16f, Width = 1.1f, Damage = 28f, Windup = 1.1f, Open = 1.2f, Cooldown = 7f, Heavy = true },
-                new MirrorMove { Like = "Consecrate", Kind = MirrorKind.Blasts, Reach = 2.6f, Count = 2, Damage = 12f, Windup = 0.9f, Cooldown = 10f, Effect = MirrorEffect.Root }),
+                new MirrorMove { Kind = MirrorKind.Shots, Damage = 16f, Windup = 0.7f, Open = 0.5f },
+                new MirrorMove { Like = "TeleportStrike", Kind = MirrorKind.Blink, From = 3.5f, Reach = 2.6f, Damage = 29.5f, Windup = 1.1f, Open = 1f, Cooldown = 9f, Heavy = true },
+                new MirrorMove { Like = "Smite", Kind = MirrorKind.Line, From = 4f, Reach = 16f, Width = 1.1f, Damage = 31f, Windup = 1.1f, Open = 1.2f, Cooldown = 7f, Heavy = true },
+                new MirrorMove { Like = "Consecrate", Kind = MirrorKind.Blasts, Reach = 2.6f, Count = 2, Damage = 14.5f, Windup = 0.9f, Cooldown = 10f, Effect = MirrorEffect.Root }),
             Kit("KhorneBerserker", "AxeChop",
-                new MirrorMove { Kind = MirrorKind.Cuts, Width = 100f, Count = 3, Damage = 12f, Windup = 0.65f, Open = 0.7f },
-                new MirrorMove { Like = "AxeRush", Kind = MirrorKind.Dash, From = 4f, Reach = 9f, Width = 1.8f, Damage = 27f, Windup = 1f, Open = 0.3f, Cooldown = 7f, Heavy = true, ThenCut = true },
-                new MirrorMove { Like = "AxeToss", Kind = MirrorKind.Shots, From = 4.5f, Reach = 12f, Count = 2, Damage = 8f, Windup = 0.75f, Cooldown = 5f },
-                new MirrorMove { Like = "WhirlingCarnage", Kind = MirrorKind.Nova, To = 3f, Reach = 3.2f, Count = 3, Damage = 9f, Windup = 0.9f, Open = 1.2f, Cooldown = 10f }),
+                new MirrorMove { Kind = MirrorKind.Cuts, Width = 100f, Count = 3, Damage = 14.5f, Windup = 0.65f, Open = 0.7f },
+                new MirrorMove { Like = "AxeRush", Kind = MirrorKind.Dash, From = 4f, Reach = 9f, Width = 1.8f, Damage = 29.5f, Windup = 1f, Open = 0.3f, Cooldown = 7f, Heavy = true, ThenCut = true },
+                new MirrorMove { Like = "AxeToss", Kind = MirrorKind.Shots, From = 4.5f, Reach = 12f, Count = 2, Damage = 10f, Windup = 0.75f, Cooldown = 5f },
+                new MirrorMove { Like = "WhirlingCarnage", Kind = MirrorKind.Nova, To = 3f, Reach = 3.2f, Count = 3, Damage = 11f, Windup = 0.9f, Open = 1.2f, Cooldown = 10f }),
             Kit("PlagueSurgeon", "PlagueSpit",
-                new MirrorMove { Kind = MirrorKind.Shots, Count = 2, Damage = 6.5f, Windup = 0.7f, Open = 0.5f },
-                new MirrorMove { Like = "PlagueCloud", Kind = MirrorKind.Cloud, Reach = 3.2f, Count = 6, Damage = 5f, Windup = 1f, Cooldown = 9f },
-                new MirrorMove { Like = "PoxFlask", Kind = MirrorKind.Blasts, Reach = 2.4f, Count = 3, Damage = 13f, Windup = 0.95f, Cooldown = 7f, Effect = MirrorEffect.Slow },
-                new MirrorMove { Like = "WingedEscape", Kind = MirrorKind.Vault, To = 4f, Reach = 3f, Width = 8f, Damage = 27f, Windup = 1f, Open = 1f, Cooldown = 9f, Heavy = true }),
+                new MirrorMove { Kind = MirrorKind.Shots, Count = 2, Damage = 8f, Windup = 0.7f, Open = 0.5f },
+                new MirrorMove { Like = "PlagueCloud", Kind = MirrorKind.Cloud, Reach = 3.2f, Count = 6, Damage = 6f, Windup = 1f, Cooldown = 9f },
+                new MirrorMove { Like = "PoxFlask", Kind = MirrorKind.Blasts, Reach = 2.4f, Count = 3, Damage = 16f, Windup = 0.95f, Cooldown = 7f, Effect = MirrorEffect.Slow },
+                new MirrorMove { Like = "WingedEscape", Kind = MirrorKind.Vault, To = 4f, Reach = 3f, Width = 8f, Damage = 29.5f, Windup = 1f, Open = 1f, Cooldown = 9f, Heavy = true }),
             Kit("Psyker", "WarpBolt",
-                new MirrorMove { Kind = MirrorKind.Shots, Damage = 13f, Windup = 0.65f, Open = 0.45f },
-                new MirrorMove { Like = "PsychicBlast", Kind = MirrorKind.Line, From = 3f, Reach = 15f, Width = 1.6f, Damage = 30f, Windup = 1.3f, Open = 1.6f, Cooldown = 11f, Heavy = true },
-                new MirrorMove { Like = "ChainLightning", Kind = MirrorKind.Chase, Reach = 1.7f, Count = 4, Damage = 11f, Windup = 0.8f, Cooldown = 7f },
-                new MirrorMove { Like = "WarpStep", Kind = MirrorKind.Vault, To = 4f, Reach = 2.6f, Width = 9f, Count = 4, Damage = 6f, Windup = 0.8f, Cooldown = 8f }),
+                new MirrorMove { Kind = MirrorKind.Shots, Damage = 16f, Windup = 0.65f, Open = 0.45f },
+                new MirrorMove { Like = "PsychicBlast", Kind = MirrorKind.Line, From = 3f, Reach = 15f, Width = 1.6f, Damage = 33f, Windup = 1.3f, Open = 1.6f, Cooldown = 11f, Heavy = true },
+                new MirrorMove { Like = "ChainLightning", Kind = MirrorKind.Chase, Reach = 1.7f, Count = 4, Damage = 13.5f, Windup = 0.8f, Cooldown = 7f },
+                new MirrorMove { Like = "WarpStep", Kind = MirrorKind.Vault, To = 4f, Reach = 2.6f, Width = 9f, Count = 4, Damage = 7.5f, Windup = 0.8f, Cooldown = 8f }),
             Kit("SkitariiRanger", "GalvanicShot",
-                new MirrorMove { Kind = MirrorKind.Shots, Count = 3, Damage = 4.5f, Windup = 0.75f, Open = 0.45f },
-                new MirrorMove { Like = "TransuranicShot", Kind = MirrorKind.Line, From = 5f, Reach = 24f, Width = 1f, Damage = 32f, Windup = 1.4f, Open = 1.4f, Cooldown = 8f, Heavy = true },
-                new MirrorMove { Like = "ShrapnelField", Kind = MirrorKind.Cloud, Reach = 3.5f, Count = 5, Damage = 4.5f, Windup = 1f, Cooldown = 10f, Effect = MirrorEffect.Slow },
-                new MirrorMove { Like = "Disengage", Kind = MirrorKind.Vault, To = 4f, Reach = 2.4f, Width = 7f, Damage = 11f, Windup = 0.8f, Open = 0.4f, Cooldown = 7f }),
+                new MirrorMove { Kind = MirrorKind.Shots, Count = 3, Damage = 5.5f, Windup = 0.75f, Open = 0.45f },
+                new MirrorMove { Like = "TransuranicShot", Kind = MirrorKind.Line, From = 5f, Reach = 24f, Width = 1f, Damage = 35f, Windup = 1.4f, Open = 1.4f, Cooldown = 8f, Heavy = true },
+                new MirrorMove { Like = "ShrapnelField", Kind = MirrorKind.Cloud, Reach = 3.5f, Count = 5, Damage = 5.5f, Windup = 1f, Cooldown = 10f, Effect = MirrorEffect.Slow },
+                new MirrorMove { Like = "Disengage", Kind = MirrorKind.Vault, To = 4f, Reach = 2.4f, Width = 7f, Damage = 13.5f, Windup = 0.8f, Open = 0.4f, Cooldown = 7f }),
             Kit("Hospitaller", "SanctifiedTether",
-                new MirrorMove { Kind = MirrorKind.Line, Width = 0.9f, Damage = 12f, Windup = 0.8f, Open = 0.6f },
-                new MirrorMove { Like = "BlindingRadiance", Kind = MirrorKind.Cone, To = 4f, Reach = 4.2f, Width = 110f, Damage = 13f, Windup = 0.8f, Open = 0.9f, Cooldown = 6f, Effect = MirrorEffect.Knock },
-                new MirrorMove { Like = "DoveStrike", Kind = MirrorKind.Volley, From = 4f, Count = 3, Damage = 12f, Windup = 0.9f, Open = 0.8f, Cooldown = 7f },
+                new MirrorMove { Kind = MirrorKind.Line, Width = 0.9f, Damage = 14.5f, Windup = 0.8f, Open = 0.6f },
+                new MirrorMove { Like = "BlindingRadiance", Kind = MirrorKind.Cone, To = 4f, Reach = 4.2f, Width = 110f, Damage = 16f, Windup = 0.8f, Open = 0.9f, Cooldown = 6f, Effect = MirrorEffect.Knock },
+                new MirrorMove { Like = "DoveStrike", Kind = MirrorKind.Volley, From = 4f, Count = 3, Damage = 14.5f, Windup = 0.9f, Open = 0.8f, Cooldown = 7f },
                 new MirrorMove { Like = "SanctusPulse", Kind = MirrorKind.Mend, From = 3f, Reach = 2.2f, Damage = 0.04f, Windup = 2f, Cooldown = 15f }),
             Kit("Mandrake", "GlimmersteelBlade",
-                new MirrorMove { Kind = MirrorKind.Cuts, Width = 90f, Count = 3, Damage = 11f, Windup = 0.65f, Open = 0.8f },
-                new MirrorMove { Like = "ShadowJump", Kind = MirrorKind.Blink, From = 3.5f, Reach = 1.9f, Damage = 26f, Windup = 1f, Open = 0.25f, Cooldown = 7f, Heavy = true, ThenCut = true },
-                new MirrorMove { Like = "ShadowCross", Kind = MirrorKind.Cross, Reach = 9f, Width = 1.4f, Damage = 30f, Windup = 1.2f, Open = 1.6f, Cooldown = 12f, Heavy = true },
-                new MirrorMove { Like = "BalefireBolt", Kind = MirrorKind.Volley, From = 4.5f, Count = 2, Damage = 12f, Windup = 0.8f, Open = 0.6f, Cooldown = 6f }),
+                new MirrorMove { Kind = MirrorKind.Cuts, Width = 90f, Count = 3, Damage = 13.5f, Windup = 0.65f, Open = 0.8f },
+                new MirrorMove { Like = "ShadowJump", Kind = MirrorKind.Blink, From = 3.5f, Reach = 1.9f, Damage = 28.5f, Windup = 1f, Open = 0.25f, Cooldown = 7f, Heavy = true, ThenCut = true },
+                new MirrorMove { Like = "ShadowCross", Kind = MirrorKind.Cross, Reach = 9f, Width = 1.4f, Damage = 33f, Windup = 1.2f, Open = 1.6f, Cooldown = 12f, Heavy = true },
+                new MirrorMove { Like = "BalefireBolt", Kind = MirrorKind.Volley, From = 4.5f, Count = 2, Damage = 14.5f, Windup = 0.8f, Open = 0.6f, Cooldown = 6f }),
             Kit("Bullgryn", "SlabMaul",
-                new MirrorMove { Kind = MirrorKind.Cuts, Width = 110f, Count = 2, Damage = 15f, Windup = 0.8f, Open = 0.9f },
-                new MirrorMove { Like = "BullCharge", Kind = MirrorKind.Dash, From = 4f, Reach = 11f, Width = 2.6f, Damage = 29f, Windup = 1.1f, Open = 1.4f, Cooldown = 9f, Heavy = true },
-                new MirrorMove { Like = "ChainHaul", Kind = MirrorKind.Line, From = 3.5f, Reach = 10f, Width = 1f, Damage = 9f, Windup = 0.85f, Open = 0.3f, Cooldown = 8f, Effect = MirrorEffect.Pull, ThenCut = true },
-                new MirrorMove { Like = "ShieldBash", Kind = MirrorKind.Cone, To = 3.2f, Reach = 3.4f, Width = 95f, Damage = 12f, Windup = 0.75f, Open = 0.7f, Cooldown = 7f, Effect = MirrorEffect.Knock }),
+                new MirrorMove { Kind = MirrorKind.Cuts, Width = 110f, Count = 2, Damage = 17.5f, Windup = 0.8f, Open = 0.9f },
+                new MirrorMove { Like = "BullCharge", Kind = MirrorKind.Dash, From = 4f, Reach = 11f, Width = 2.6f, Damage = 32f, Windup = 1.1f, Open = 1.4f, Cooldown = 9f, Heavy = true },
+                new MirrorMove { Like = "ChainHaul", Kind = MirrorKind.Line, From = 3.5f, Reach = 10f, Width = 1f, Damage = 11f, Windup = 0.85f, Open = 0.3f, Cooldown = 8f, Effect = MirrorEffect.Pull, ThenCut = true },
+                new MirrorMove { Like = "ShieldBash", Kind = MirrorKind.Cone, To = 3.2f, Reach = 3.4f, Width = 95f, Damage = 14.5f, Windup = 0.75f, Open = 0.7f, Cooldown = 7f, Effect = MirrorEffect.Knock }),
             Kit("Sorcerer", "SandsOfProspero",
-                new MirrorMove { Kind = MirrorKind.Shots, Damage = 14f, Windup = 0.8f, Open = 0.4f },
-                new MirrorMove { Like = "SinkingSands", Kind = MirrorKind.Cloud, Reach = 2.8f, Count = 4, Damage = 6f, Windup = 1f, Cooldown = 7f, Effect = MirrorEffect.Slow },
-                new MirrorMove { Like = "DustglassTouch", Kind = MirrorKind.Cone, To = 4f, Reach = 3.8f, Width = 140f, Damage = 12f, Windup = 0.9f, Open = 0.3f, Cooldown = 10f, Effect = MirrorEffect.Stun, ThenCut = true },
+                new MirrorMove { Kind = MirrorKind.Shots, Damage = 17f, Windup = 0.8f, Open = 0.4f },
+                new MirrorMove { Like = "SinkingSands", Kind = MirrorKind.Cloud, Reach = 2.8f, Count = 4, Damage = 7.5f, Windup = 1f, Cooldown = 7f, Effect = MirrorEffect.Slow },
+                new MirrorMove { Like = "DustglassTouch", Kind = MirrorKind.Cone, To = 4f, Reach = 3.8f, Width = 140f, Damage = 14.5f, Windup = 0.9f, Open = 0.3f, Cooldown = 10f, Effect = MirrorEffect.Stun, ThenCut = true },
                 new MirrorMove { Like = "MendingSands", Kind = MirrorKind.Mend, From = 3f, Reach = 2.2f, Damage = 0.03f, Windup = 1.6f, Cooldown = 12f }),
             Kit("SanguinaryGuard", "Chainsword",
-                new MirrorMove { Kind = MirrorKind.Cuts, Width = 100f, Count = 2, Damage = 13f, Windup = 0.7f, Open = 0.7f },
-                new MirrorMove { Like = "JumpPackDescent", Kind = MirrorKind.Leap, From = 4f, Reach = 3f, Damage = 30f, Windup = 1.2f, Open = 1.4f, Cooldown = 9f, Heavy = true, Effect = MirrorEffect.Slow },
-                new MirrorMove { Like = "CrimsonRush", Kind = MirrorKind.Dash, From = 3.5f, Reach = 8f, Width = 1.6f, Damage = 27f, Windup = 1f, Open = 1f, Cooldown = 9f, Heavy = true },
-                new MirrorMove { Like = "Chainsword", Kind = MirrorKind.Nova, To = 3.2f, Reach = 3.4f, Damage = 15f, Windup = 0.9f, Open = 1f, Cooldown = 8f, Effect = MirrorEffect.Drain }),
+                new MirrorMove { Kind = MirrorKind.Cuts, Width = 100f, Count = 2, Damage = 16f, Windup = 0.7f, Open = 0.7f },
+                new MirrorMove { Like = "JumpPackDescent", Kind = MirrorKind.Leap, From = 4f, Reach = 3f, Damage = 33f, Windup = 1.2f, Open = 1.4f, Cooldown = 9f, Heavy = true, Effect = MirrorEffect.Slow },
+                new MirrorMove { Like = "CrimsonRush", Kind = MirrorKind.Dash, From = 3.5f, Reach = 8f, Width = 1.6f, Damage = 29.5f, Windup = 1f, Open = 1f, Cooldown = 9f, Heavy = true },
+                new MirrorMove { Like = "Chainsword", Kind = MirrorKind.Nova, To = 3.2f, Reach = 3.4f, Damage = 17.5f, Windup = 0.9f, Open = 1f, Cooldown = 8f, Effect = MirrorEffect.Drain }),
             Kit("OrkNob", "BigChoppa",
-                new MirrorMove { Kind = MirrorKind.Cuts, Width = 110f, Count = 2, Damage = 14f, Windup = 0.7f, Open = 0.8f },
-                new MirrorMove { Like = "KustomShoota", Kind = MirrorKind.Cone, From = 4f, Reach = 11f, Width = 22f, Count = 3, Damage = 7f, Windup = 0.85f, Open = 0.7f, Cooldown = 7f },
-                new MirrorMove { Like = "Stikkbomb", Kind = MirrorKind.Chase, From = 3f, Reach = 2.4f, Count = 3, Damage = 13f, Windup = 0.95f, Cooldown = 9f, Effect = MirrorEffect.Knock },
-                new MirrorMove { Like = "BigChoppa", Kind = MirrorKind.Cone, To = 3.2f, Reach = 3.6f, Width = 90f, Damage = 32f, Windup = 1.1f, Open = 1.6f, Cooldown = 8f, Heavy = true, Effect = MirrorEffect.Silence }),
+                new MirrorMove { Kind = MirrorKind.Cuts, Width = 110f, Count = 2, Damage = 17f, Windup = 0.7f, Open = 0.8f },
+                new MirrorMove { Like = "KustomShoota", Kind = MirrorKind.Cone, From = 4f, Reach = 11f, Width = 22f, Count = 3, Damage = 8.5f, Windup = 0.85f, Open = 0.7f, Cooldown = 7f },
+                new MirrorMove { Like = "Stikkbomb", Kind = MirrorKind.Chase, From = 3f, Reach = 2.4f, Count = 3, Damage = 16f, Windup = 0.95f, Cooldown = 9f, Effect = MirrorEffect.Knock },
+                new MirrorMove { Like = "BigChoppa", Kind = MirrorKind.Cone, To = 3.2f, Reach = 3.6f, Width = 90f, Damage = 35f, Windup = 1.1f, Open = 1.6f, Cooldown = 8f, Heavy = true, Effect = MirrorEffect.Silence }),
         };
 
         public static IReadOnlyList<MirrorKit> All => all;
@@ -261,10 +261,10 @@ namespace Anathema.Siege
     // champion would.
     public class MirrorBrain : DuelBrain
     {
-        const float Between = 2.6f, Sooner = 1.2f;   // seconds between two of its other blows; if the player stands still
+        const float Between = 2f, Sooner = 1f;   // seconds between two of its other blows; if the player stands still
         const float Again = 0.65f, Gap = 0.03f;      // the warning of each further blow of one that strikes again and again
         const float InARow = 0.13f;                  // seconds between two bolts down the same line
-        const float WalkAfterShot = 0.7f, WalkAfterCut = 0.35f; // seconds it only walks about after a blow
+        const float WalkAfterShot = 0.5f, WalkAfterCut = 0.25f; // seconds it only walks about after a blow
         const float BoltSpeed = 17f, BoltRadius = 0.28f, BlastGap = 0.6f;
         static readonly Color Healing = new Color(0.3f, 0.85f, 0.5f); // green ground hurts nobody
 
