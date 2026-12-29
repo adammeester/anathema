@@ -87,7 +87,16 @@ namespace Anathema.Tests
             CollectionAssert.AreEqual(new[] { 81, 82, 83, 84, 85, 86 }, new[] { C.Skybreaker, C.RingOfCommand, C.AnsweringShield, C.HornOfEchoes, C.UndyingMask, C.WellspringOrb });
         }
 
-        const string Before = "?";
+        // As they were before there were artefacts: picture and tier, in order.
+        const string Before =
+            "sword1 sword2 sword3 staff1 staff2 staff3 helm1 helm2 helm3 hood1 hood2 hood3 plate1 plate2 plate3 leather1 leather2 " +
+            "leather3 gloves1 gloves2 gloves3 wraps1 wraps2 wraps3 amulet1 amulet2 amulet3 pendant1 pendant2 pendant3 ring_blade1 " +
+            "ring_blade2 ring_blade3 ring_sage1 ring_sage2 ring_sage3 ring_stone1 ring_stone2 ring_stone3 chime1 token1 glass1 charm1 " +
+            "feather1 candle1 coin1 anklet1 tempered_sabre1 bound_staff1 lined_helm1 studded_coat1 corded_grips1 twin_locket1 " +
+            "braided_ring1 thunder_falchion2 sundial_staff2 boneset_helm2 votive_cowl2 votive_mail2 courier_coat2 duelling_gauntlets2 " +
+            "ember_locket2 gilded_ring2 thunderstep2 tempest_blade3 staff_hours3 crown_bone3 vigil_hood3 shrine_plate3 wind_leather3 " +
+            "riposte3 star_wraps3 phoenix_heart3 ring_paths3 ring_miser3 worldsplitter4 endless_hour4 bone_king4 sanctuary_plate4 " +
+            "sunheart4 cometfall4";
 
         [Test]
         public void EachDuel_HasThreePrizesOfItsOwn()
@@ -159,7 +168,7 @@ namespace Anathema.Tests
         [Test]
         public void ThePanels_HaveACellForEveryPlace()
         {
-            object Table(string name) => typeof(NetGame).GetField(name, Any).GetValue(null);
+            object Table(string name) => typeof(NetGame).GetField(name, Any | System.Reflection.BindingFlags.Static).GetValue(null);
             CollectionAssert.AreEquivalent(Enumerable.Range(0, SiegeInventory.Places.Length), (int[])Table("GridPlaces"));
             var cells = (Vector2Int[])Table("SheetCells");
             Assert.AreEqual(SiegeInventory.Places.Length, cells.Length);
@@ -379,6 +388,7 @@ namespace Anathema.Tests
             yield return StartWith(C.UndyingMask);
             SiegeEnemy near = Enemy(Vector3.forward * 3f), away = Enemy(Vector3.forward * (A.MaskRadius + 5f));
             float from = Vector3.Distance(near.transform.position, Me.transform.position);
+            yield return Frames(); // it is made ready by the hero's next step
             Me.Health.TakeDamage(5000f, near.gameObject, true);
             yield return Frames();
             Assert.IsFalse(Me.Health.IsDead);
