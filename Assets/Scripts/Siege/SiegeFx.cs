@@ -10,6 +10,7 @@ namespace Anathema.Siege
         Burst,  // a ring plus flying shards
         Beam,   // a streak from Position to To, Size wide
         Ground, // a disc of Size left on the floor for Seconds
+        Critical, // a four-pointed star that faces the camera, Size to its points
     }
 
     // Shared placeholder effects. The server calls SiegeGame.Fx, which plays one here and on every other machine.
@@ -21,6 +22,7 @@ namespace Anathema.Siege
             var go = new GameObject("Siege Fx " + kind);
             go.transform.position = position;
             go.AddComponent<Runner>().Begin(kind, color, size, Mathf.Max(0.05f, seconds), to);
+            if (kind == SiegeFxKind.Critical) Sfx.PlayAt(Sfx.MeleeImpact, position, 0.4f, 1.45f, 1.6f);
         }
 
         // The moment marked ground goes off.
@@ -76,7 +78,7 @@ namespace Anathema.Siege
                     {
                         line.useWorldSpace = false;
                         line.loop = true;
-                        line.positionCount = 32;
+                        line.positionCount = kind == SiegeFxKind.Critical ? 8 : 32;
                     }
                 }
                 if (kind == SiegeFxKind.Burst)
@@ -88,6 +90,8 @@ namespace Anathema.Siege
                         shards[i].localScale = Vector3.one * 0.18f;
                     }
                 }
+                // In front of the body it is about, which would hide most of it.
+                if (kind == SiegeFxKind.Critical && Camera.main != null) transform.position -= Camera.main.transform.forward * size;
                 Tick(0f);
             }
 
@@ -113,6 +117,7 @@ namespace Anathema.Siege
                 c.a = kind == SiegeFxKind.Ground ? 0.35f * Mathf.Clamp01((1f - t) * 4f) : color.a * (1f - t);
                 material.color = c;
                 if (kind == SiegeFxKind.Beam) line.widthMultiplier = Mathf.Max(0.08f, size) * (1f - t);
+                else if (kind == SiegeFxKind.Critical) Star(t);
                 else if (line != null)
                 {
                     float r = Mathf.Lerp(0.2f, size, 1f - (1f - t) * (1f - t));
@@ -128,6 +133,19 @@ namespace Anathema.Siege
                 {
                     float a = (i + 0.5f) * Mathf.PI * 2f / shards.Length;
                     shards[i].localPosition = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (size * 0.8f * t) + Vector3.up * (0.4f + 2.2f * t * (1f - t) * 2f);
+                }
+            }
+
+            // Out at once, then it lingers and thins, so it reads as an impact among the slower rings.
+            void Star(float t)
+            {
+                if (Camera.main != null) transform.rotation = Camera.main.transform.rotation;
+                float r = size * Mathf.Lerp(0.5f, 1f, 1f - Mathf.Pow(1f - t, 4f));
+                line.widthMultiplier = 0.13f * (1f - t) + 0.02f;
+                for (int i = 0; i < line.positionCount; i++)
+                {
+                    float a = i * Mathf.PI * 2f / line.positionCount, reach = i % 2 == 0 ? r : r * 0.24f;
+                    line.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * reach);
                 }
             }
 

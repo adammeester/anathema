@@ -470,6 +470,7 @@ namespace Anathema.Net
             SiegeRefusal refusal = game.Shop.Check(hero, item.Id, out SiegeDeal deal);
             bool worn = hero.Items.Wears(item.Id), sold = deal.Refusal == SiegeRefusal.None;
             bool asking = confirmBuy == item.Id, over = PanelLive && r.Contains(Event.current.mousePosition);
+            if (over) HintCritical(item);
             Color tint = TierColor(item);
             Color edge = asking ? Color.Lerp(Gold, Color.white, SiegePulse(8f)) : worn ? SiegeGreen : over && sold ? tint : new Color(tint.r * 0.42f, tint.g * 0.42f, tint.b * 0.42f);
             Frame(r, over && sold ? new Color(0.13f, 0.14f, 0.19f, 1f) : new Color(0.085f, 0.09f, 0.125f, 1f), edge, asking || worn ? 3f : 2f);
@@ -588,6 +589,12 @@ namespace Anathema.Net
                 $"Q / E  change slot      1 - {shelf.Count}  buy      Selling returns {Percent(SiegeItemCatalog.SellShare)}%, upgrading costs the difference");
         }
 
+        // The cards only have room for the chance.
+        void HintCritical(SiegeItem item)
+        {
+            if (item.Stats.CriticalChance > 0f) shopHint = $"Critical chance is for LMB hits: a critical one deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
+        }
+
         void DrawHelp(Rect r, string help) =>
             SiegeLabel(r, shopHint ?? help, r.width < 900f ? 14 : 16, shopHint != null ? SiegeText : SiegeMuted, TextAnchor.MiddleCenter, false);
 
@@ -691,12 +698,12 @@ namespace Anathema.Net
             }
 
             float column = r.width < 420f ? 66f : 84f, y = r.y + 106f;
-            const float row = 23f;
+            const float row = 20f;
             Cells(y, "BONUS", "LEVELS", "ITEMS", "TOTAL", 13, SiegeMuted, SiegeMuted, SiegeMuted);
             y += 24f;
             Rect(new Rect(r.x, y - 2f, r.width, 2f), DarkGold);
             SiegeStats levels = hero.Grown, items = hero.Items.Total;
-            int size = r.width < 420f ? 15 : 17;
+            int size = r.width < 420f ? 15 : 16;
             for (int i = 0; i < SiegeStatKind.All.Count; i++, y += row)
             {
                 SiegeStatKind kind = SiegeStatKind.All[i];
@@ -761,7 +768,10 @@ namespace Anathema.Net
         // What an item gives now, and beside it what its next tier would. Returns where it ends.
         float DrawTiers(Rect r, SiegeItem item, SiegeItem next)
         {
-            const float row = 26f;
+            // Closer together where there are many, or nothing would be left for what the item does.
+            int lines = 0;
+            foreach (SiegeStatKind kind in SiegeStatKind.All) if (!SiegeStatKind.Nothing(kind.Of(item.Stats))) lines++;
+            float row = lines > 5 ? 19f : lines > 4 ? 21f : 26f;
             float column = Mathf.Min(200f, r.width * 0.46f), y = r.y + (next != null ? 28f : 0f);
             var right = new Rect(r.xMax - column, r.y, column, 22f);
             if (next != null)

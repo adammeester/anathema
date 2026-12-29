@@ -61,8 +61,11 @@ namespace Anathema.Siege
     //
     // For scale: a hero has earned about 1,200 gold by the end of wave 5, 3,000 by wave 10 and 5,500 by wave 15, and starts
     // with about 200 health. A whole run pays for five tier 3 items, two of tier 2 and two trinkets. Chosen for one kind of
-    // hero they come to about +70% of its main kind of damage, +25% attack speed or 20% cooldown reduction, +150 health and
-    // 20% damage reduction.
+    // hero they come to about +70% of its main kind of damage, +15% attack speed and 20% critical chance or 20% cooldown
+    // reduction, +150 health and 20% damage reduction.
+    //
+    // Critical chance is on what suits an LMB hero: rings and gloves, and whatever is forged from them. At a run's usual
+    // numbers 1% of it is worth about as much LMB damage as 0.6% attack speed.
     //
     // Forged items are made of two others. Their recipes come in four tiers, and what one tier makes goes into the next:
     //   1. Two items of tier 1 become one: a little more than both, in one place. For the first two or three waves' gold.
@@ -152,11 +155,11 @@ namespace Anathema.Siege
                 ("Scout's Leathers", 360, new SiegeStats { Health = 40f, Armour = 0.06f, MoveSpeed = 0.06f }),
                 ("Ranger's Leathers", 820, new SiegeStats { Health = 70f, Armour = 0.1f, MoveSpeed = 0.1f }));
 
-            // Gloves: attack speed.
+            // Gloves: attack speed and a second stat.
             Line(SiegeItemSlot.Gloves, "gloves",
-                ("Leather Gloves", 120, new SiegeStats { AttackSpeed = 0.06f }),
-                ("Fencer's Gloves", 330, new SiegeStats { AttackSpeed = 0.12f }),
-                ("Champion's Gloves", 760, new SiegeStats { AttackSpeed = 0.19f }));
+                ("Leather Gloves", 120, new SiegeStats { AttackSpeed = 0.05f, CriticalChance = 0.02f }),
+                ("Fencer's Gloves", 330, new SiegeStats { AttackSpeed = 0.1f, CriticalChance = 0.04f }),
+                ("Champion's Gloves", 760, new SiegeStats { AttackSpeed = 0.15f, CriticalChance = 0.07f }));
             Line(SiegeItemSlot.Gloves, "wraps",
                 ("Linen Wraps", 120, new SiegeStats { AttackSpeed = 0.03f, AbilityDamage = 0.03f }),
                 ("Runed Wraps", 330, new SiegeStats { AttackSpeed = 0.06f, AbilityDamage = 0.05f }),
@@ -174,9 +177,9 @@ namespace Anathema.Siege
 
             // Rings: a little of two things. Two are worn.
             Line(SiegeItemSlot.Ring, "ring_blade",
-                ("Copper Band", 100, new SiegeStats { AttackDamage = 0.04f, AttackSpeed = 0.02f }),
-                ("Duelist's Band", 300, new SiegeStats { AttackDamage = 0.07f, AttackSpeed = 0.03f }),
-                ("Champion's Band", 700, new SiegeStats { AttackDamage = 0.11f, AttackSpeed = 0.05f }));
+                ("Copper Band", 100, new SiegeStats { AttackDamage = 0.04f, CriticalChance = 0.03f }),
+                ("Duelist's Band", 300, new SiegeStats { AttackDamage = 0.07f, CriticalChance = 0.05f }),
+                ("Champion's Band", 700, new SiegeStats { AttackDamage = 0.11f, CriticalChance = 0.08f }));
             Line(SiegeItemSlot.Ring, "ring_sage",
                 ("Quartz Ring", 100, new SiegeStats { AbilityDamage = 0.04f, CooldownReduction = 0.01f }),
                 ("Amethyst Ring", 300, new SiegeStats { AbilityDamage = 0.07f, CooldownReduction = 0.02f }),
@@ -198,7 +201,7 @@ namespace Anathema.Siege
             // Tier 1: numbers only.
             tier = 1;
             Forge(TemperedSabre, SiegeItemSlot.Weapon, "tempered_sabre", "Tempered Sabre", 50, Of("sword", 1), Of("ring_blade", 1),
-                new SiegeStats { AttackDamage = 0.18f, AttackSpeed = 0.03f });
+                new SiegeStats { AttackDamage = 0.18f, CriticalChance = 0.05f });
             Forge(BoundStaff, SiegeItemSlot.Weapon, "bound_staff", "Bound Staff", 50, Of("staff", 1), Of("ring_sage", 1),
                 new SiegeStats { AbilityDamage = 0.15f, CooldownReduction = 0.01f });
             Forge(LinedHelm, SiegeItemSlot.Helmet, "lined_helm", "Lined Helm", 50, Of("helm", 1), Of("hood", 1),
@@ -206,16 +209,16 @@ namespace Anathema.Siege
             Forge(StuddedCoat, SiegeItemSlot.Armour, "studded_coat", "Studded Coat", 50, Of("plate", 1), Of("leather", 1),
                 new SiegeStats { Health = 42f, Armour = 0.08f, MoveSpeed = 0.03f });
             Forge(CordedGrips, SiegeItemSlot.Gloves, "corded_grips", "Corded Grips", 50, Of("gloves", 1), Of("wraps", 1),
-                new SiegeStats { AttackSpeed = 0.09f, AbilityDamage = 0.04f });
+                new SiegeStats { AttackSpeed = 0.08f, CriticalChance = 0.02f, AbilityDamage = 0.04f });
             Forge(TwinLocket, SiegeItemSlot.Necklace, "twin_locket", "Twin Locket", 50, Of("amulet", 1), Of("pendant", 1),
                 new SiegeStats { AbilityDamage = 0.06f, CooldownReduction = 0.04f });
             Forge(BraidedRing, SiegeItemSlot.Ring, "braided_ring", "Braided Ring", 50, Of("ring_stone", 1), Of("ring_blade", 1),
-                new SiegeStats { Health = 15f, Armour = 0.03f, AttackDamage = 0.05f, AttackSpeed = 0.02f });
+                new SiegeStats { Health = 15f, Armour = 0.03f, AttackDamage = 0.05f, CriticalChance = 0.03f });
 
             // Tier 2: a trinket's effect joins them. Every trinket is in at least one.
             tier = 2;
             Forge(ThunderFalchion, SiegeItemSlot.Weapon, "thunder_falchion", "Thunder Falchion", 80, TemperedSabre, StormChime,
-                new SiegeStats { AttackDamage = 0.24f, AttackSpeed = 0.04f });
+                new SiegeStats { AttackDamage = 0.24f, CriticalChance = 0.07f });
             Forge(SundialStaff, SiegeItemSlot.Weapon, "sundial_staff", "Sundial Staff", 80, BoundStaff, SandGlass,
                 new SiegeStats { AbilityDamage = 0.19f, CooldownReduction = 0.01f });
             Forge(BonesetHelm, SiegeItemSlot.Helmet, "boneset_helm", "Boneset Helm", 80, LinedHelm, BoneCharm,
@@ -227,18 +230,18 @@ namespace Anathema.Siege
             Forge(CouriersCoat, SiegeItemSlot.Armour, "courier_coat", "Courier's Coat", 80, StuddedCoat, SwiftAnklet,
                 new SiegeStats { Health = 52f, Armour = 0.09f, MoveSpeed = 0.07f });
             Forge(DuellingGauntlets, SiegeItemSlot.Gloves, "duelling_gauntlets", "Duelling Gauntlets", 80, CordedGrips, FencersToken,
-                new SiegeStats { AttackSpeed = 0.13f, AbilityDamage = 0.05f });
+                new SiegeStats { AttackSpeed = 0.11f, CriticalChance = 0.04f, AbilityDamage = 0.05f });
             Forge(EmberLocket, SiegeItemSlot.Necklace, "ember_locket", "Ember Locket", 80, TwinLocket, EmberFeather,
                 new SiegeStats { AbilityDamage = 0.1f, CooldownReduction = 0.05f });
             Forge(GildedRing, SiegeItemSlot.Ring, "gilded_ring", "Gilded Ring", 80, BraidedRing, LuckyCoin,
-                new SiegeStats { Health = 22f, Armour = 0.03f, AttackDamage = 0.06f, AttackSpeed = 0.03f });
+                new SiegeStats { Health = 22f, Armour = 0.03f, AttackDamage = 0.06f, CriticalChance = 0.05f });
             Forge(ThunderstepAnklet, SiegeItemSlot.Trinket, "thunderstep", "Thunderstep Anklet", 180, StormChime, SwiftAnklet,
                 new SiegeStats());
 
             // Tier 3.
             tier = 3;
             Forge(TempestBlade, SiegeItemSlot.Weapon, "tempest_blade", "Tempest Blade", 270, ThunderFalchion, Of("ring_blade", 3),
-                new SiegeStats { AttackDamage = 0.48f, AttackSpeed = 0.1f });
+                new SiegeStats { AttackDamage = 0.48f, CriticalChance = 0.16f });
             Forge(StaffOfHours, SiegeItemSlot.Weapon, "staff_hours", "Staff of Hours", 200, SundialStaff, Of("amulet", 3),
                 new SiegeStats { AbilityDamage = 0.38f, CooldownReduction = 0.01f });
             Forge(CrownOfBone, SiegeItemSlot.Helmet, "crown_bone", "Crown of Bone", 170, BonesetHelm, Of("ring_stone", 3),
@@ -248,32 +251,32 @@ namespace Anathema.Siege
             Forge(ShrinewardensPlate, SiegeItemSlot.Armour, "shrine_plate", "Shrinewarden's Plate", 430, VotiveMail, Of("ring_stone", 2),
                 new SiegeStats { Health = 110f, Armour = 0.22f, MoveSpeed = 0.03f });
             Forge(WindrunnersLeathers, SiegeItemSlot.Armour, "wind_leather", "Windrunner's Leathers", 440, CouriersCoat, Of("gloves", 2),
-                new SiegeStats { Health = 85f, AttackSpeed = 0.13f, Armour = 0.13f, MoveSpeed = 0.13f });
+                new SiegeStats { Health = 85f, AttackSpeed = 0.11f, CriticalChance = 0.04f, Armour = 0.13f, MoveSpeed = 0.13f });
             Forge(RiposteGauntlets, SiegeItemSlot.Gloves, "riposte", "Riposte Gauntlets", 450, DuellingGauntlets, Of("ring_blade", 2),
-                new SiegeStats { AttackDamage = 0.09f, AbilityDamage = 0.05f, AttackSpeed = 0.21f });
+                new SiegeStats { AttackDamage = 0.09f, AbilityDamage = 0.05f, AttackSpeed = 0.15f, CriticalChance = 0.1f });
             Forge(StarweaversWraps, SiegeItemSlot.Gloves, "star_wraps", "Starweaver's Wraps", 500, CordedGrips, Of("pendant", 3),
-                new SiegeStats { AbilityDamage = 0.1f, AttackSpeed = 0.12f, CooldownReduction = 0.13f });
+                new SiegeStats { AbilityDamage = 0.1f, AttackSpeed = 0.11f, CriticalChance = 0.02f, CooldownReduction = 0.13f });
             Forge(PhoenixHeart, SiegeItemSlot.Necklace, "phoenix_heart", "Phoenix Heart", 480, EmberLocket, Of("ring_sage", 2),
                 new SiegeStats { AbilityDamage = 0.21f, CooldownReduction = 0.07f });
             Forge(RingOfTwoPaths, SiegeItemSlot.Ring, "ring_paths", "Ring of Two Paths", 300, Of("ring_blade", 3), Of("ring_sage", 3),
-                new SiegeStats { AttackDamage = 0.15f, AbilityDamage = 0.15f, AttackSpeed = 0.06f, CooldownReduction = 0.03f });
+                new SiegeStats { AttackDamage = 0.15f, AbilityDamage = 0.15f, CriticalChance = 0.1f, CooldownReduction = 0.03f });
             Forge(MisersSignet, SiegeItemSlot.Ring, "ring_miser", "Miser's Signet", 170, GildedRing, Of("ring_stone", 3),
-                new SiegeStats { Health = 68f, AttackDamage = 0.06f, AttackSpeed = 0.03f, Armour = 0.09f });
+                new SiegeStats { Health = 68f, AttackDamage = 0.06f, CriticalChance = 0.05f, Armour = 0.09f });
 
             // Tier 4: unique, one for each way to play.
             tier = UniqueTier;
             Forge(Worldsplitter, SiegeItemSlot.Weapon, "worldsplitter", "Worldsplitter", 250, TempestBlade, ThunderstepAnklet,
-                new SiegeStats { AttackDamage = 0.62f, AttackSpeed = 0.13f });
+                new SiegeStats { AttackDamage = 0.62f, CriticalChance = 0.21f });
             Forge(EndlessHour, SiegeItemSlot.Weapon, "endless_hour", "Endless Hour", 330, StaffOfHours, Of("wraps", 3),
                 new SiegeStats { AbilityDamage = 0.5f, AttackSpeed = 0.11f, CooldownReduction = 0.01f });
             Forge(BoneKingsCrown, SiegeItemSlot.Helmet, "bone_king", "Bone King's Crown", 340, CrownOfBone, Of("gloves", 3),
-                new SiegeStats { Health = 145f, AttackDamage = 0.17f, AttackSpeed = 0.21f, Armour = 0.08f, CooldownReduction = 0.02f });
+                new SiegeStats { Health = 145f, AttackDamage = 0.17f, AttackSpeed = 0.17f, CriticalChance = 0.08f, Armour = 0.08f, CooldownReduction = 0.02f });
             Forge(SanctuaryPlate, SiegeItemSlot.Armour, "sanctuary_plate", "Sanctuary Plate", 440, ShrinewardensPlate, Of("helm", 3),
                 new SiegeStats { Health = 210f, AttackDamage = 0.11f, Armour = 0.3f, MoveSpeed = 0.03f });
             Forge(Sunheart, SiegeItemSlot.Necklace, "sunheart", "Sunheart", 400, PhoenixHeart, Of("ring_sage", 3),
                 new SiegeStats { AbilityDamage = 0.38f, CooldownReduction = 0.1f });
             Forge(CometfallWraps, SiegeItemSlot.Gloves, "cometfall", "Cometfall Wraps", 390, StarweaversWraps, Of("amulet", 3),
-                new SiegeStats { AbilityDamage = 0.32f, AttackSpeed = 0.14f, CooldownReduction = 0.13f });
+                new SiegeStats { AbilityDamage = 0.32f, AttackSpeed = 0.13f, CriticalChance = 0.02f, CooldownReduction = 0.13f });
 
             return list;
 

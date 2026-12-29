@@ -22,6 +22,8 @@ namespace Anathema.Siege
         public Health Health { get; private set; }
         public SiegeBrain Brain { get; private set; }
         public float Radius { get; private set; } = 0.5f;
+        public Vector3 Middle => transform.position + Vector3.up * middle; // of its body, for effects on it
+        float middle = 1f;
         public string DisplayName { get; private set; }
 
         public bool Attacking => attackId != 0;
@@ -70,6 +72,7 @@ namespace Anathema.Siege
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
             height *= scale;
+            enemy.middle = height * 0.6f;
             enemy.DisplayName = elite ? "Hunted " + bossName : bossName;
 
             var body = go.AddComponent<CapsuleCollider>();
@@ -144,7 +147,7 @@ namespace Anathema.Siege
 
         // --- Being hurt -------------------------------------------------------------------------------------------------
 
-        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * SiegeHero.CriticalScale(source, this) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
 
         void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
 

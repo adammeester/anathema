@@ -92,7 +92,7 @@ won run, and the result screen shows the wave it reached.
 
 ### Balance so far
 
-These runs are from before the forge and the upgrades from bosses, which both make heroes stronger. They have to be measured again.
+These runs are from before the forge, the upgrades from bosses, attributes and critical hits. They have to be measured again.
 
 Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
 three seeds on every tier:
@@ -189,6 +189,19 @@ necklace, and two each for rings and trinkets.
 Items come in three tiers. A better tier of an item that is already worn costs the difference, and an item that is sold or
 replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
 effect instead.
+
+### Critical hits
+
+An LMB hit can be a critical one, which deals 1.5 times its damage (`SiegeHero.CriticalDamage`). The chance comes from
+equipment alone: the Copper Band's line of rings, the Leather Gloves' line, and whatever is forged from them. It adds up over
+everything worn: 23%* with the best of each the shop sells, 53%* with everything forged for it.
+
+- The server rolls once for every enemy a hit strikes, so a swing through a crowd can be critical for some of them, and a beam
+  rolls each time it strikes.
+- Abilities, damage over time and what trinkets and upgrades add to an LMB hit are never critical.
+- A pale star on the enemy and a sharper sound show it to every player.
+- It multiplies LMB damage and attack speed. At a run's usual numbers 1% is worth about as much as 0.6% attack speed, which is
+  how items are weighed against each other.
 
 ### Forging
 
@@ -379,7 +392,7 @@ needs one first.
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
 | `Siege/SiegeAttributes.cs` | Strength, Agility and Intelligence: growth, worth, and the ranks ability points buy |
-| `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
+| `Siege/SiegeStats.cs`, `SiegeStatKind.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are, and how they are written; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |

@@ -28,6 +28,7 @@ namespace Anathema.Siege
             new SiegeStatKind("LMB damage", "LMB damage", true, s => s.AttackDamage),
             new SiegeStatKind("ability damage", "ability damage and healing", true, s => s.AbilityDamage),
             new SiegeStatKind("attack speed", "attack speed", true, s => s.AttackSpeed),
+            new SiegeStatKind("critical chance", $"LMB critical chance (x{SiegeHero.CriticalDamage.ToString("0.##", CultureInfo.InvariantCulture)} damage)", true, s => s.CriticalChance),
             new SiegeStatKind("damage reduction", "damage reduction", true, s => s.Armour),
             new SiegeStatKind("cooldown reduction", "cooldown reduction", true, s => s.CooldownReduction),
             new SiegeStatKind("movement speed", "movement speed", true, s => s.MoveSpeed),

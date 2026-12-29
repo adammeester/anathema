@@ -19,6 +19,9 @@ namespace Anathema.Siege
     {
         public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f, MaxAttackSpeed = 1.25f;
 
+        // What a critical hit deals of the same hit's damage.
+        public const float CriticalDamage = 1.5f;
+
         // A crowd can fall within a few frames, so awards go out gathered, at most this often. The server's own numbers
         // never wait. The repeat mends a message that arrived before this component existed on the other machine.
         const float SendEvery = 0.25f, RepeatEvery = 4f;
@@ -213,5 +216,20 @@ namespace Anathema.Siege
             if (hero == null) return 1f;
             return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim);
         }
+
+        static Func<float> luck = () => UnityEngine.Random.value; // the tests decide it themselves
+
+        // Server: rolls whether `source`'s hit on `victim`, which is being hit right now, is a critical one, and shows it on every
+        // machine. Only a basic hit can be. A swing rolls for each enemy it strikes and a beam each time it strikes; what
+        // trinkets and upgrades add to a hit is damage of its own and never rolls.
+        public static float CriticalScale(GameObject source, SiegeEnemy victim)
+        {
+            SiegeHero hero = victim.Health.ResolvingBasic ? Of(source) : null;
+            if (hero == null || hero.Stats.CriticalChance <= 0f || luck() >= hero.Stats.CriticalChance) return 1f;
+            if (SiegeGame.Current != null) SiegeGame.Current.Fx(SiegeFxKind.Critical, CriticalTint, victim.Middle, victim.Radius * 0.8f + 0.5f, 0.3f);
+            return CriticalDamage;
+        }
+
+        static readonly Color CriticalTint = new Color(1f, 0.95f, 0.7f);
     }
 }
