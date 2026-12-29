@@ -191,7 +191,6 @@ namespace Anathema.Siege
         {
             EnterPhase(SiegeEventPhase.Fight, SiegeEventTuning.FightSeconds(Event));
             farmingNext = Time.time;
-            Announce(SiegeEventTuning.Name(Event), SiegeEventTuning.Goal(Event));
             SendState();
         }
 
