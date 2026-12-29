@@ -8,7 +8,7 @@ namespace Anathema.Siege
     // One attacker. The server's copy thinks, moves, takes damage and holds every status effect; other machines show a copy
     // that follows the server's snapshots and passes this player's hits on (the same arrangement as the charge orb).
     // What it does is decided by its SiegeBrain; this class carries it out and handles being stunned, shoved or staggered.
-    public class SiegeEnemy : MonoBehaviour, IKnockbackImmune
+    public partial class SiegeEnemy : MonoBehaviour, IKnockbackImmune
     {
         // Enemies sit on their own collision layer so a crowd can't pin a player in place. Attacks still find them.
         public const int Layer = 29;
@@ -29,8 +29,13 @@ namespace Anathema.Siege
         public bool Staggered => simulated ? Time.time < staggerUntil : (shownFlags & FlagStagger) != 0;
         // Free to choose its next move.
         public bool Ready => !Attacking && !Recovering && !Staggered && !Disabled;
-        public bool Disabled => Stunned.IsStunned(gameObject) || Silenced.IsSilenced(gameObject) || Panicked.IsPanicked(gameObject)
-                                || Petrified.IsActive(gameObject) || GetComponent<Knockback>() != null;
+        public bool Disabled => !Untouched && (Stunned.IsStunned(gameObject) || Silenced.IsSilenced(gameObject) || Panicked.IsPanicked(gameObject)
+                                || Petrified.IsActive(gameObject) || GetComponent<Knockback>() != null);
+
+        // Nothing has been laid on it: every status effect is a component of its own, and most of a crowd has none most of the
+        // time. One question instead of ten.
+        bool Untouched => gameObject.GetComponentCount() == bareComponents;
+        int bareComponents;
 
         public bool ImmuneToKnockback => IsBoss;
 
@@ -44,7 +49,7 @@ namespace Anathema.Siege
         public static SiegeEnemy Find(int id)
         {
             foreach (SiegeEnemy e in All)
-                if (e != null && e.Id == id) return e;
+                if (e.Id == id && e != null) return e; // the number first: whether an object is still there is the dearer question
             return null;
         }
 
@@ -69,6 +74,11 @@ namespace Anathema.Siege
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
+            enemy.Weight = enemy.IsBoss ? 2 : kind == SiegeEnemyKind.Brute ? 1 : 0;
+            // Enemies that arrive together don't all look for their way in the same frame.
+            float share = id * 0.618f % 1f;
+            enemy.routeUntil = Time.time + RouteSeconds * share;
+            enemy.nextPlace = Time.time + PlaceSeconds * share;
             height *= scale;
             enemy.DisplayName = elite ? "Hunted " + bossName : bossName;
 
@@ -97,6 +107,7 @@ namespace Anathema.Siege
                 health.StrikeRelay = enemy.RelayStrike;
                 health.StatusRelay = (statusKind, a, b, direction) => NetGame.Instance.SiegeSendStatus(id, statusKind, a, b, direction);
             }
+            enemy.bareComponents = go.GetComponentCount();
             All.Add(enemy);
             return enemy;
         }
@@ -259,19 +270,23 @@ namespace Anathema.Siege
                 Brain.Interrupted();
             }
 
+            moved = false;
+            bool clean = Untouched;
             // Panic and taunts take over the feet, exactly as they do for a champion.
-            if (Panicked.TryGetFleeDirection(gameObject, out Vector3 flee))
+            if (!clean && Panicked.TryGetFleeDirection(gameObject, out Vector3 flee))
             {
                 if (!Attacking) Walk(flee, Panicked.MoveScale(gameObject));
             }
-            else if (!Attacking && !Staggered && !Stunned.IsStunned(gameObject) && !Petrified.IsActive(gameObject)) Brain.Tick();
+            else if (!Attacking && !Staggered && (clean || !Stunned.IsStunned(gameObject) && !Petrified.IsActive(gameObject))) Brain.Tick();
             else if (Attacking) Brain.TickDuringAttack();
+            MakeRoom();
 
             // Whatever shoved it, it never leaves the floor.
             Vector3 p = transform.position;
             p.y = 0f;
             transform.position = SiegeMap.Keep(p, Radius);
             if (!IsBoss) FreeIfStuck();
+            SiegeCrowd.Moved(this);
         }
 
         // --- Getting stuck --------------------------------------------------------------------------------------------------
@@ -281,7 +296,7 @@ namespace Anathema.Siege
         const float StuckSeconds = 10f, StuckDistance = 1f;
         Vector3 stuckAt, walkingTo;
         float stuckFor;
-        bool walking;
+        bool walking, moved;
 
         void FreeIfStuck()
         {
@@ -290,24 +305,11 @@ namespace Anathema.Siege
                 stuckAt = transform.position;
                 stuckFor = 0f;
             }
-            else if (walking && !Queueing()) stuckFor += Time.deltaTime;
+            else if (walking && !SiegeCrowd.Queueing(this, walkingTo, 0.3f)) stuckFor += Time.deltaTime;
             walking = false;
             if (stuckFor < StuckSeconds) return;
             stuckFor = 0f;
             if (OpenFloor(out Vector3 spot)) transform.position = spot;
-        }
-
-        // Up against another enemy that is closer to where this one is going, as when a crowd stands round the shrine.
-        bool Queueing()
-        {
-            float mine = (walkingTo - transform.position).sqrMagnitude;
-            foreach (SiegeEnemy other in All)
-            {
-                if (other == this || other == null || other.Health.IsDead) continue;
-                float room = Radius + other.Radius + 0.3f;
-                if ((other.transform.position - transform.position).sqrMagnitude < room * room && (walkingTo - other.transform.position).sqrMagnitude < mine) return true;
-            }
-            return false;
         }
 
         // The nearest spot in plain sight with room for it and a clear way on from there.
@@ -339,22 +341,58 @@ namespace Anathema.Siege
         static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
         static readonly RaycastHit[] hits = new RaycastHit[16];
         float detourSide = 1f, detourUntil, probe = Probe;
-        bool throughShrine;
+        bool throughShrine, squeezing; // the last step into a ring, shoulder to shoulder
+
+        // Finding the way means feeling along the walls of the lanes, and was half of what a crowd on the march cost. It holds
+        // for a moment: the next bend is nowhere else a fifth of a second later. Somebody in plain sight is followed as they move.
+        const float RouteSeconds = 0.2f;
+        Vector3 routeGoal, routeVia;
+        float routeUntil;
+        bool routed, inSight;
+
+        Vector3 Via(Vector3 point)
+        {
+            Vector3 left = routeVia - transform.position;
+            left.y = 0f;
+            if (!routed || Time.time >= routeUntil || (point - routeGoal).sqrMagnitude > 1f || !inSight && left.sqrMagnitude < 0.5f)
+            {
+                if (routed) routeUntil = Time.time + RouteSeconds; // the first time it keeps to its own beat (Create)
+                routed = true;
+                routeVia = SiegeMap.Next(transform.position, point);
+                routeGoal = point;
+                left = routeVia - point;
+                left.y = 0f;
+                inSight = left.sqrMagnitude < 0.01f;
+            }
+            return inSight ? point : routeVia;
+        }
 
         // Walks toward a point, by way of the lanes (SiegeMap.Next), round scenery and without stacking on other enemies.
-        // Returns true once within `stop`.
+        // Near its goal it looks for a place to stand in the ring round it (SiegeEnemy.Places). Returns true once within `stop`.
         public bool WalkTo(Vector3 point, float stop, float speedScale = 1f)
         {
             Vector3 to = point - transform.position;
             to.y = 0f;
-            if (to.magnitude <= stop) return true;
+            float distance = to.magnitude;
+            if (distance <= stop)
+            {
+                ForgetPlace();
+                return true;
+            }
+            walking = false;
+            if (Recovering) return false;
             // Only what stands between it and the target counts: not a wall behind the target, nor the shrine it is after.
-            probe = Mathf.Min(Probe, to.magnitude);
+            probe = Mathf.Min(Probe, distance);
             throughShrine = SiegeGame.Current != null && SiegeGame.Current.Shrine != null
                             && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
-            Vector3 way = SiegeMap.Next(transform.position, point) - transform.position;
+            Vector3 way = Via(point) - transform.position;
             way.y = 0f;
-            walking = Walk(way.normalized, speedScale);
+            if (inSight) way = ToPlace(point, to, distance, stop);
+            else ForgetPlace();
+            squeezing = distance < stop + 0.3f;
+            if (way.sqrMagnitude > 0f) walking = Walk(way.normalized, speedScale);
+            else Turn(to);
+            squeezing = false;
             walkingTo = point;
             probe = Probe;
             throughShrine = false;
@@ -364,28 +402,28 @@ namespace Anathema.Siege
         // Returns whether it was free to move, not whether it got anywhere.
         public bool Walk(Vector3 direction, float speedScale = 1f)
         {
-            if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
-            float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
-                          * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
+            bool clean = Untouched;
+            if (!clean && (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null) || Recovering) return false;
+            float speed = SiegeTuning.SpeedOf(Kind) * speedScale * ReflectDome.SlowMultiplier(gameObject)
+                          * (clean ? 1f : Slowed.Multiplier(gameObject) * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f))
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = speed * Time.deltaTime;
             if (step <= 0f) return false;
 
             Vector3 heading = Steer(direction);
-            Vector3 push = Vector3.zero;
-            foreach (SiegeEnemy other in All)
-            {
-                if (other == this || other == null) continue;
-                Vector3 apart = transform.position - other.transform.position;
-                apart.y = 0f;
-                float room = Radius + other.Radius + 0.15f, distance = apart.magnitude;
-                if (distance < room) push += (distance > 0.01f ? apart / distance : transform.right) * (1f - distance / room);
-            }
-            Vector3 move = Vector3.ClampMagnitude(heading + push * 1.2f, 1f);
-            if (!Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
+            Vector3 move = Vector3.ClampMagnitude(heading + SiegeCrowd.Apart(this, squeezing, out _) * 1.2f, 1f);
+            // Pressed back as hard as it pushes on: it stands, or it would tremble there.
+            if (move.sqrMagnitude > 0.04f && !Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
+            Turn(heading);
+            moved = true;
+            return true;
+        }
+
+        void Turn(Vector3 heading)
+        {
+            heading.y = 0f;
             if (heading.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(heading), 540f * Time.deltaTime);
-            return true;
         }
 
         // Straight on if the way is clear, otherwise the nearest clear angle, keeping to one side so it doesn't dither.
@@ -448,8 +486,12 @@ namespace Anathema.Siege
             if (Staggered) pitch = 22f + Mathf.Sin(Time.time * 9f) * 5f;
             else if (since < 0.25f) pitch = Mathf.Lerp(30f, 0f, since / 0.25f);
             else if (Time.time < windupStart + windupSeconds && (!simulated || Attacking)) pitch = -20f * Mathf.Clamp01((Time.time - windupStart) / windupSeconds);
+            if (pitch == posed) return;
+            posed = pitch;
             Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
+
+        float posed;
 
         // --- Snapshots --------------------------------------------------------------------------------------------------
 
@@ -462,6 +504,7 @@ namespace Anathema.Siege
 
         public int ReadFlags()
         {
+            if (Untouched) return Staggered ? FlagStagger : 0;
             int f = 0;
             if (Stunned.HasStun(gameObject)) f |= FlagStun;
             if (Rooted.IsRooted(gameObject)) f |= FlagRoot;
