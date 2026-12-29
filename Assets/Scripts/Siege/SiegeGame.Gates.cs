@@ -81,6 +81,7 @@ namespace Anathema.Siege
             bool open = Stage == SiegeStage.Wave && queue.Count > 0 && !Victory && SiegeGateTuning.Breakable(Wave);
             if (open == gatesOpen) return;
             gatesOpen = open;
+            ShowGates();
             SendState();
         }
 

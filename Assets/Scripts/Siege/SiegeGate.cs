@@ -53,6 +53,7 @@ namespace Anathema.Siege
             Health health = target.AddComponent<Health>();
             health.Configure(maxHealth, SiegeTuning.EnemyTeam);
             health.CrowdControlScale = 0f; // there is nobody to stun
+            health.Invulnerable = true;
             gate.target = target;
             gate.Health = health;
             if (simulated)
