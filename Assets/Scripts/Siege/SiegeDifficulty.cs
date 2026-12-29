@@ -81,7 +81,7 @@ namespace Anathema.Siege
                 case FastBosses:
                     return $"Every attack of a boss takes {Percent(1f - FastBossTime)} less time: a shorter warning, and a shorter opening after it.";
                 case SecondBoss:
-                    return $"From wave {SiegeTuning.BossEvery * 2}, the boss before it returns beside every boss, with {Percent(SecondBossHealth)} of its health. The wave lasts until both have fallen.";
+                    return $"From wave {SiegeTuning.BossEvery * 2}, the boss before it returns beside every boss, and beside every final boss, with {Percent(SecondBossHealth)} of its health. The wave lasts until both have fallen.";
                 default:
                     return $"Defend the shrine through {SiegeTuning.WaveCount} waves, alone or with up to {SiegeTuning.MaxPlayers - 1} others.";
             }

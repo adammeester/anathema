@@ -104,6 +104,7 @@ namespace Anathema.Net
             Row("Each wave cleared", SiegeAccountRewards.Wave);
             Row($"Each wave cleared past {SiegeTuning.WaveCount}", SiegeAccountRewards.WaveBeyond);
             Row("Each boss defeated", SiegeAccountRewards.Boss);
+            Row("Each gate destroyed", SiegeAccountRewards.Gate);
             Row("Victory", SiegeAccountRewards.Victory);
             string curse = $"+{Percent(SiegeAccountRewards.CurseShare)}%";
             Line("Each relic curse taken, on all of the above", curse, curse);

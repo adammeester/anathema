@@ -178,6 +178,7 @@ namespace Anathema.Siege
         string ClearedLine() =>
             BossesBy(Wave) >= SiegeItemCatalog.UniqueBosses && BossesBy(Wave - 1) < SiegeItemCatalog.UniqueBosses ? "The merchant can now forge unique items"
             : FinaleAhead ? $"Next: {SiegeBosses.Name(FinaleBossOf(Wave + 1))}"
+            : Wave + 1 == SiegeGateTuning.FirstWave ? "A boss leads the next one. From then on the gates can be destroyed"
             : SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one" : "";
 
         string VictoryLine() => FinaleFrom > 0 ? "Every gate is destroyed and the final bosses have fallen" : $"The shrine stands after {SiegeTuning.WaveCount} waves";

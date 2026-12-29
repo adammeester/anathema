@@ -245,8 +245,9 @@ namespace Anathema.Net
             string Text(string gap)
             {
                 string line = result.Tier > 0 ? SiegeDifficulty.Name(result.Tier).ToUpperInvariant() + gap : "";
-                line += game.Endless ? $"WON AT WAVE {SiegeTuning.WaveCount}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
-                    : $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}";
+                line += game.Endless ? $"WON AT WAVE {game.WonAt}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
+                    : $"WAVES CLEARED  {result.WavesCleared} / {game.WonAt}";
+                if (result.GatesDown > 0) line += $"{gap}GATES DESTROYED  {result.GatesDown}";
                 // Worded for what the account counts: a second boss and the starting curse are part of the tier.
                 string bosses = SiegeDifficulty.HasSecondBoss(result.Tier, SiegeTuning.BossEvery * 2) ? "BOSS WAVES" : "BOSSES DEFEATED";
                 string curses = SiegeDifficulty.StartingCurses(result.Tier) > 0 ? "CURSES TAKEN" : "CURSES";
@@ -267,8 +268,8 @@ namespace Anathema.Net
 
             int chosen = CardKey(2);
             Card(SiegeGame.GoOn, "GO ON", Ember, "WHAT COMES",
-                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and {Percent(SiegeTuning.EndlessPerWave)}% damage with each wave, on top of the wave before.",
-                "WHAT YOU GAIN", $"{SiegeTuning.BoonPicks * (SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? 2 : 1)} upgrades now and {SiegeTuning.BoonPicks} for every further boss. Every further wave adds to what the run pays your account.");
+                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and {Percent(SiegeTuning.EndlessPerWave)}% damage with each wave, on top of the wave before." + (game.FallenMask != 0 ? " Destroyed gates are rebuilt." : ""),
+                "WHAT YOU GAIN", $"{UpgradesAfterVictory(game)} upgrades now and {SiegeTuning.BoonPicks} for every further boss. Every further wave adds to what the run pays your account.");
             Card(SiegeGame.EndRun, "END THE RUN", SiegeGreen, "WHAT COMES", "The run ends here and pays your account.",
                 "EITHER WAY", $"The victory is recorded. If you go on, the run lasts until the shrine falls, and that doesn't take the victory back.");
             if (chosen >= 0 && chosen != mine) game.CastGoOn(chosen);
