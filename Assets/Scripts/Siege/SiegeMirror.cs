@@ -28,11 +28,13 @@ namespace Anathema.Siege
             return player != null ? CharacterStats.Identify(player.gameObject) : null;
         }
 
-        public static float Build(Transform root, int arena, out float radius, out string displayName)
+        public static float Build(Transform root, int arena, out float radius, out string displayName) =>
+            Build(root, ChampionIn(arena), out radius, out displayName);
+
+        public static float Build(Transform root, string champion, out float radius, out string displayName)
         {
             radius = 0.55f;
             displayName = "Your Image";
-            string champion = ChampionIn(arena);
             Transform source = null;
             if (champion != null && !NetGame.IsDedicated)
             {
