@@ -235,7 +235,7 @@ namespace Anathema.Siege
 
         void ShieldByCrowd()
         {
-            if (StruckWithin(ArcWindow) >= T.CrowdSize) Barrier.Grant(gameObject, T.CrowdBarrier, T.CrowdSeconds, T.BarrierCap, gameObject);
+            if (StruckWithin(ArcWindow, true) >= T.CrowdSize) Barrier.Grant(gameObject, T.CrowdBarrier, T.CrowdSeconds, T.BarrierCap, gameObject);
         }
 
         void DareThem()
@@ -442,15 +442,16 @@ namespace Anathema.Siege
 
         static bool Stands(SiegeEnemy enemy) => enemy != null && !enemy.Health.IsDead;
 
-        // How many living enemies this player's basic attack has hit in the last `seconds`.
-        int StruckWithin(float seconds)
+        // How many enemies this player's basic attack has hit in the last `seconds`. With the `fallen`, those it killed count
+        // too: a swing through a crowd leaves few of them standing.
+        int StruckWithin(float seconds, bool fallen = false)
         {
             int count = 0;
             forgotten.Clear();
             foreach (KeyValuePair<Health, float> hit in struck)
             {
-                if (hit.Key == null || Time.time - hit.Value > seconds) forgotten.Add(hit.Key);
-                else count++;
+                if (Time.time - hit.Value > seconds) forgotten.Add(hit.Key);
+                else if (fallen || hit.Key != null && !hit.Key.IsDead) count++;
             }
             foreach (Health gone in forgotten) struck.Remove(gone);
             return count;

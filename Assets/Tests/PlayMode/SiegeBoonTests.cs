@@ -687,6 +687,21 @@ namespace Anathema.Tests
             Assert.AreEqual(T.RemainsDamage, Lost(last), 0.01f, "only the body next to it reaches it, and only once");
         }
 
+        // Shoulder to shoulder, as they stand round a hero. Three fresh ones killed at once must not take the other thirty-seven
+        // with them; when everybody is nearly down, one is enough.
+        [UnityTest]
+        public IEnumerator VolatileRemains_InACrowd_NeedItWornDown([Values(false, true)] bool wornDown)
+        {
+            yield return Stand(SiegeBoonCatalog.VolatileRemains);
+            var crowd = new List<SiegeEnemy>();
+            for (int i = 0; i < 40; i++)
+                crowd.Add(Enemy(new Vector3(i % 8 - 3.5f, 0f, 6f + i / 8), wornDown ? T.RemainsDamage - 0.5f : SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, 1, 1)));
+            foreach (int i in wornDown ? new[] { 19 } : new[] { 18, 19, 20 }) crowd[i].Health.Strike(Hit.Direct(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, 1, 1)), me.gameObject);
+            yield return new WaitForSeconds(T.RemainsDelay * 10f + 0.3f);
+            yield return null;
+            Assert.AreEqual(wornDown ? 0 : 37, crowd.Count(e => e != null && !e.Health.IsDead));
+        }
+
         [UnityTest]
         public IEnumerator Momentum_CutsTheCooldownsOfQEAndR()
         {

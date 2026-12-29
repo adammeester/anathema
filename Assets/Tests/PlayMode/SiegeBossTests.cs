@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Anathema.Combat;
 using Anathema.Net;
@@ -340,6 +341,26 @@ namespace Anathema.Tests
             Assert.IsFalse(run.Finished, "one fall ended the run");
             Assert.IsFalse(me.IsDead);
             Assert.GreaterOrEqual(run.Shrine.Normalized, 0.15f);
+        }
+
+        // There is nearly always a crowd about by now, and he calls all the same, as many as are worth calling.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheHerald_CallsSwarmers_BesideAnEscort()
+        {
+            yield return StartRun();
+            SiegeEnemy boss = Face(10);
+            me.Invulnerable = true;
+            for (int i = 0; i < 2 * SiegeTuning.PackSize; i++) run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Gate(i % 3));
+            yield return null;
+            foreach (string other in new[] { "channelAt", "shockwaveAt", "bombardAt" }) typeof(HeraldBrain).GetField(other, Any).SetValue(boss.Brain, float.MaxValue);
+            typeof(HeraldBrain).GetField("callAt", Any).SetValue(boss.Brain, 0f);
+            int before = SiegeEnemy.All.Count, called = (2 + NetPlayer.All.Count) * SiegeTuning.SwarmersPerPoint;
+            Time.timeScale = 4f;
+            for (Func<bool> on = Within(20f, 10f); SiegeEnemy.All.Count == before && on();) yield return null;
+            for (Func<bool> on = Within(1f, 5f); on();) yield return null;
+            Assert.AreEqual(before + called, SiegeEnemy.All.Count);
+            foreach (SiegeEnemy e in SiegeEnemy.All.Skip(before))
+                Assert.IsTrue(SiegeMap.Inside(e.transform.position, 0.3f), "called into a wall at " + e.transform.position);
         }
 
         [UnityTest, Timeout(120000)]

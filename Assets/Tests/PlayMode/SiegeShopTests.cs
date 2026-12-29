@@ -766,7 +766,7 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             MoveTo(new Vector3(0f, 0f, -9f));
-            var crowd = Enumerable.Range(0, 6).Select(i => Enemy(Vector3.forward * (2f + i))).ToList();
+            var crowd = Enumerable.Range(0, 12).Select(i => Enemy(Vector3.forward * (2f + i % 6) + Vector3.right * (i / 6))).ToList();
             float Struck()
             {
                 float lost = crowd.Sum(Lost);
@@ -934,7 +934,7 @@ namespace Anathema.Tests
             boons.Killed(me.transform.position);
             Assert.AreEqual(crown.Barrier, Shield, 0.01f);
             Assert.AreEqual(hurt + crown.Heal, me.Current, 0.05f);
-            for (int i = 0; i < 9; i++) boons.Killed(me.transform.position);
+            for (float up = crown.Barrier; up < T.CharmCap; up += crown.Barrier) boons.Killed(me.transform.position);
             Assert.AreEqual(T.CharmCap, Shield, 0.01f);
 
             // The unique one counts kills towards a wave of its own.
