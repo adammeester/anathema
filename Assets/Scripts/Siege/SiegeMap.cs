@@ -95,12 +95,15 @@ namespace Anathema.Siege
             float room = PlazaRadius - p.magnitude;
             foreach (Lane lane in lanes)
                 for (int leg = 0; leg < lane.Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lane, leg, p));
-            return Mathf.Max(room, RoomIn(ShopRoom, p), RoomIn(ShopDoor, p));
+            // Two at a time: given three or more, Mathf.Max and Min make an array, and a crowd on the march asks this thousands of
+            // times a frame.
+            return Mathf.Max(room, Mathf.Max(RoomIn(ShopRoom, p), RoomIn(ShopDoor, p)));
         }
 
         static readonly Rect[] shopFloor = { ShopRoom, ShopDoor };
 
-        static float RoomIn(Rect floor, Vector3 p) => Mathf.Min(p.x - floor.xMin, floor.xMax - p.x, p.z - floor.yMin, floor.yMax - p.z);
+        static float RoomIn(Rect floor, Vector3 p) =>
+            Mathf.Min(Mathf.Min(p.x - floor.xMin, floor.xMax - p.x), Mathf.Min(p.z - floor.yMin, floor.yMax - p.z));
 
         static float RoomInLeg(Lane lane, int leg, Vector3 p)
         {

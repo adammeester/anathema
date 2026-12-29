@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Anathema.Combat;
 using Anathema.Net;
 using UnityEngine;
@@ -13,127 +14,153 @@ namespace Anathema.Siege
     }
 
     // Shared placeholder effects. The server calls SiegeGame.Fx, which plays one here and on every other machine.
+    // All of them are drawn as one mesh (SiegeCanvas): a crowd strikes and falls by the dozen.
     public static class SiegeFx
     {
+        struct Effect
+        {
+            public SiegeFxKind Kind;
+            public Color Color;
+            public Vector3 Position, To;
+            public float Size, Seconds, Start;
+        }
+
+        static readonly List<Effect> playing = new List<Effect>();
+
+        public static int Playing => playing.Count;
+
         public static void Play(SiegeFxKind kind, Color color, Vector3 position, float size, float seconds, Vector3 to)
         {
             if (NetGame.IsDedicated) return;
-            var go = new GameObject("Siege Fx " + kind);
-            go.transform.position = position;
-            go.AddComponent<Runner>().Begin(kind, color, size, Mathf.Max(0.05f, seconds), to);
+            SiegeCanvas.Ensure();
+            playing.Add(new Effect { Kind = kind, Color = color, Position = position, To = to, Size = size, Seconds = Mathf.Max(0.05f, seconds), Start = Time.time });
         }
 
-        // The moment marked ground goes off.
-        public static void PlayStrike(HazardSpec spec)
+        // The moment marked ground goes off. `faint`: one of a crowd's small blows, as its mark was.
+        public static void PlayStrike(HazardSpec spec, bool faint = false)
         {
             if (spec.Shape == HazardShape.Line)
                 Play(SiegeFxKind.Beam, spec.Tint, spec.Origin + Vector3.up * 0.5f, spec.Width, 0.2f, spec.Origin + spec.Direction.normalized * spec.Length + Vector3.up * 0.5f);
             else if (spec.Shape == HazardShape.Cone)
-                Play(SiegeFxKind.Ring, spec.Tint, spec.Origin + spec.Direction.normalized * spec.Length * 0.5f, spec.Length * 0.5f, 0.2f, default);
+            {
+                Color tint = spec.Tint;
+                if (faint) tint.a *= 0.5f;
+                Play(SiegeFxKind.Ring, tint, spec.Origin + spec.Direction.normalized * spec.Length * 0.5f, spec.Length * 0.5f, 0.2f, default);
+            }
             else
                 Play(spec.Length > SiegeMap.PlazaRadius ? SiegeFxKind.Ring : SiegeFxKind.Burst, spec.Tint, spec.Origin, spec.Length, 0.3f, default); // a burst the size of the map hides it
+            if (faint && !RoomToHear(blows)) return;
             bool big = spec.Length > 3f;
             Sfx.PlayAt(big ? Sfx.HammerSmash : Sfx.MeleeSlash, spec.Origin, big ? 0.5f : 0.25f);
         }
 
-        sealed class Runner : MonoBehaviour
+        public static void PlayDeath(SiegeEnemy enemy)
         {
-            SiegeFxKind kind;
-            Color color;
-            float size, seconds, start;
-            LineRenderer line;
-            Material material;
-            Transform disc;
-            Transform[] shards;
+            Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
+            if (RoomToHear(deaths) || enemy.Weight > 0) Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+        }
 
-            public void Begin(SiegeFxKind fxKind, Color fxColor, float fxSize, float fxSeconds, Vector3 to)
+        // --- Heard ------------------------------------------------------------------------------------------------------------
+
+        // A crowd that strikes and falls would play dozens of the same sound over each other: noise that drowns the shots and
+        // slams worth hearing. This many of each start within half a second, about the length of one.
+        const float HeardFor = 0.5f;
+        static readonly float[] blows = new float[3], deaths = new float[4];
+
+        static bool RoomToHear(float[] started)
+        {
+            for (int i = 0; i < started.Length; i++)
             {
-                kind = fxKind;
-                color = fxColor;
-                size = fxSize;
-                seconds = fxSeconds;
-                start = Time.time;
-                material = VisualUtil.UnlitMaterial(color, 3000);
-
-                if (kind == SiegeFxKind.Ground)
-                {
-                    disc = Primitive(PrimitiveType.Cylinder);
-                    disc.localPosition = Vector3.up * 0.14f;
-                    disc.localScale = new Vector3(size * 2f, 0.005f, size * 2f);
-                }
-                else
-                {
-                    line = gameObject.AddComponent<LineRenderer>();
-                    line.sharedMaterial = material;
-                    line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    if (kind == SiegeFxKind.Beam)
-                    {
-                        line.positionCount = 2;
-                        line.SetPosition(0, transform.position);
-                        line.SetPosition(1, to);
-                    }
-                    else
-                    {
-                        line.useWorldSpace = false;
-                        line.loop = true;
-                        line.positionCount = 32;
-                    }
-                }
-                if (kind == SiegeFxKind.Burst)
-                {
-                    shards = new Transform[8];
-                    for (int i = 0; i < shards.Length; i++)
-                    {
-                        shards[i] = Primitive(PrimitiveType.Cube);
-                        shards[i].localScale = Vector3.one * 0.18f;
-                    }
-                }
-                Tick(0f);
+                float since = Time.unscaledTime - started[i];
+                if (started[i] > 0f && since >= 0f && since < HeardFor) continue;
+                started[i] = Time.unscaledTime;
+                return true;
             }
+            return false;
+        }
 
-            Transform Primitive(PrimitiveType shape)
-            {
-                Transform t = SiegeBody.Part(transform, shape, color, Vector3.zero, Vector3.one);
-                var r = t.GetComponent<Renderer>();
-                r.sharedMaterial = material;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                return t;
-            }
+        // --- Drawn ------------------------------------------------------------------------------------------------------------
 
-            void Update()
-            {
-                float t = (Time.time - start) / seconds;
-                if (t >= 1f) Destroy(gameObject);
-                else Tick(t);
-            }
+        public static void Clear() => playing.Clear();
 
-            void Tick(float t)
+        // `view`: the camera; null if there is none to draw for.
+        public static void Draw(SiegeSheet sheet, Transform view)
+        {
+            for (int i = playing.Count - 1; i >= 0; i--)
+                if (Time.time - playing[i].Start >= playing[i].Seconds) playing.RemoveAt(i);
+            if (view == null) return;
+
+            Vector3 ahead = view.forward;
+            foreach (Effect e in playing)
             {
-                Color c = color;
-                c.a = kind == SiegeFxKind.Ground ? 0.35f * Mathf.Clamp01((1f - t) * 4f) : color.a * (1f - t);
-                material.color = c;
-                if (kind == SiegeFxKind.Beam) line.widthMultiplier = Mathf.Max(0.08f, size) * (1f - t);
-                else if (line != null)
+                float t = Mathf.Clamp01((Time.time - e.Start) / e.Seconds);
+                Color c = e.Color;
+                c.a *= 1f - t;
+                switch (e.Kind)
                 {
-                    float r = Mathf.Lerp(0.2f, size, 1f - (1f - t) * (1f - t));
-                    line.widthMultiplier = 0.25f * (1f - t) + 0.05f;
-                    for (int i = 0; i < line.positionCount; i++)
-                    {
-                        float a = i * Mathf.PI * 2f / line.positionCount;
-                        line.SetPosition(i, new Vector3(Mathf.Cos(a) * r, 0.2f, Mathf.Sin(a) * r));
-                    }
-                }
-                if (shards == null) return;
-                for (int i = 0; i < shards.Length; i++)
-                {
-                    float a = (i + 0.5f) * Mathf.PI * 2f / shards.Length;
-                    shards[i].localPosition = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (size * 0.8f * t) + Vector3.up * (0.4f + 2.2f * t * (1f - t) * 2f);
+                    case SiegeFxKind.Ground:
+                        c.a = SiegeSheet.BothSides(0.35f * Mathf.Clamp01((1f - t) * 4f));
+                        sheet.Fan(e.Position + Vector3.up * 0.145f, Vector3.forward, 360f, 0f, e.Size, c);
+                        break;
+                    case SiegeFxKind.Beam:
+                        Streak(sheet, e.Position, e.To, Mathf.Max(0.08f, e.Size) * (1f - t), ahead, c);
+                        break;
+                    default:
+                        Ring(sheet, e.Position + Vector3.up * 0.2f, Mathf.Lerp(0.2f, e.Size, 1f - (1f - t) * (1f - t)), 0.25f * (1f - t) + 0.05f, ahead, c);
+                        if (e.Kind == SiegeFxKind.Burst) Shards(sheet, e.Position, e.Size, t, ahead, c);
+                        break;
                 }
             }
+        }
 
-            void OnDestroy()
+        // Its flat side is always to the camera, as a line's is.
+        static void Streak(SiegeSheet sheet, Vector3 from, Vector3 to, float width, Vector3 ahead, Color32 color)
+        {
+            Vector3 aside = Vector3.Cross(to - from, ahead).normalized * (width * 0.5f);
+            sheet.Quad(from - aside, from + aside, to + aside, to - aside, color);
+        }
+
+        static void Ring(SiegeSheet sheet, Vector3 centre, float radius, float width, Vector3 ahead, Color32 color)
+        {
+            int corners = Mathf.Clamp(Mathf.CeilToInt(radius * 12f), 12, 32); // a corner every half metre or closer looks round
+            int first = 0;
+            for (int i = 0; i < corners; i++)
             {
-                if (material != null) Destroy(material);
+                float a = i * Mathf.PI * 2f / corners;
+                var way = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 aside = Vector3.Cross(new Vector3(-way.z, 0f, way.x), ahead).normalized * (width * 0.5f);
+                int at = sheet.Point(centre + way * radius - aside, color);
+                sheet.Point(centre + way * radius + aside, color);
+                if (i == 0) first = at;
+                else sheet.Strip(at - 2, at);
+                if (i == corners - 1) sheet.Strip(at, first);
+            }
+        }
+
+        const int ShardCount = 8;
+        const float ShardSize = 0.18f;
+
+        // Little cubes thrown up and outward. Only the three sides the camera sees are drawn.
+        static void Shards(SiegeSheet sheet, Vector3 centre, float size, float t, Vector3 ahead, Color color)
+        {
+            color.a = SiegeSheet.BothSides(color.a);
+            Color32 c = color;
+            const float Half = ShardSize * 0.5f;
+            float x = ahead.x > 0f ? -Half : Half, z = ahead.z > 0f ? -Half : Half; // the corner nearest to the camera
+            for (int i = 0; i < ShardCount; i++)
+            {
+                float a = (i + 0.5f) * Mathf.PI * 2f / ShardCount;
+                Vector3 at = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (size * 0.8f * t) + Vector3.up * (0.4f + 2.2f * t * (1f - t) * 2f);
+                int corner = sheet.Point(at + new Vector3(x, Half, z), c);
+                sheet.Point(at + new Vector3(-x, Half, z), c);
+                sheet.Point(at + new Vector3(-x, Half, -z), c);
+                sheet.Point(at + new Vector3(x, Half, -z), c);
+                sheet.Point(at + new Vector3(x, -Half, z), c);
+                sheet.Point(at + new Vector3(-x, -Half, z), c);
+                sheet.Point(at + new Vector3(x, -Half, -z), c);
+                sheet.Four(corner, corner + 1, corner + 2, corner + 3);
+                sheet.Four(corner, corner + 1, corner + 5, corner + 4);
+                sheet.Four(corner, corner + 3, corner + 6, corner + 4);
             }
         }
     }
