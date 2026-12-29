@@ -11,10 +11,11 @@ namespace Anathema.Siege
         public const float Speed = 4.6f;
 
         // What a hero of that wave deals to a single target every second, measured with a bot: 40 on wave 7, 70 on wave 13. An
-        // opponent's health is so many seconds of that, so a duel takes as long whenever it is held.
+        // opponent's health is so many seconds of that, so a duel takes as long whenever it is held. Alone with one enemy most
+        // champions deal half as much again; the weakest healer deals two thirds and still wins before the time is up.
         public static float HeroDamage(int wave) => Mathf.Max(15f, 40f + 5f * (wave - 7));
 
-        const float Seconds = 36f;
+        const float Seconds = 40f;
         public static float HealthOn(int wave) => Seconds * HeroDamage(wave);
 
         // A tall fighter in teal and ivory with a crest, half a cape and a blade in each hand, one of them as long as it is tall:
@@ -93,7 +94,9 @@ namespace Anathema.Siege
             base.TickDuringAttack();
             NetPlayer player = Nearest(Sight);
             if (player != null) Watch(player);
-            if (leap != null) Fly();
+            if (leap == null) return;
+            if (Held) Me.CallOff(); // rooted, it can't jump
+            else if (!leapBlinks) Fly();
         }
 
         public override void Interrupted()
@@ -200,6 +203,7 @@ namespace Anathema.Siege
         SiegeAttack leap;
         Vector3 leapFrom, leapTo;
         float leapLands;
+        bool leapBlinks;
 
         // A heavy blow on a marked circle that it arrives with: through the air at the end of the warning, or, `blink`, all at
         // once. `behind`: it ends up that far past the middle of the circle.
@@ -225,7 +229,8 @@ namespace Anathema.Siege
             };
             Act(blow);
             if (then != null) FollowWith(blow, then);
-            leap = blink ? null : blow;
+            leap = blow;
+            leapBlinks = blink;
             leapFrom = At;
             leapTo = land;
             leapLands = Time.time + blow.Spec.Windup;

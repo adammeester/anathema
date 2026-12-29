@@ -194,7 +194,7 @@ namespace Anathema.Tests
         float HeroHealth => Kind == SiegeEventKind.Duel ? 350f : 460f;
 
         protected static SiegeEnemy Foe => SiegeEnemy.All.Find(e => e != null && SiegeArenas.At(e.transform.position) == Run.Mine.Arena);
-        static SiegeHazard[] Hazards => Object.FindObjectsByType<SiegeHazard>();
+        protected static SiegeHazard[] Hazards => Object.FindObjectsByType<SiegeHazard>();
 
         protected IEnumerator IntoDuel(string champion = "Psyker")
         {
@@ -203,10 +203,10 @@ namespace Anathema.Tests
             SetSiege("StageEnds", Time.time + 10000f);
         }
 
-        static void Stand(Vector3 at) => Me.GetComponent<PlayerMovement>().ServerPlace(SiegeMap.Keep(at, 0.6f) + Vector3.up * 0.1f);
+        protected static void Stand(Vector3 at) => Me.GetComponent<PlayerMovement>().ServerPlace(SiegeMap.Keep(at, 0.6f) + Vector3.up * 0.1f);
 
         // Loops run until a game time or a real one, never for a number of frames: headless frames are far shorter.
-        static Func<bool> Within(float gameSeconds, float realSeconds)
+        protected static Func<bool> Within(float gameSeconds, float realSeconds)
         {
             float gameEnd = Time.time + gameSeconds, realEnd = Time.realtimeSinceStartup + realSeconds;
             return () => Time.time < gameEnd && Time.realtimeSinceStartup < realEnd;
@@ -403,13 +403,39 @@ namespace Anathema.Tests
             Assert.AreEqual(champion, ((MirrorBrain)Foe.Brain).Kit.Champion);
             Assert.IsNotNull(Foe.Body.Find("Model"));
         }
-    }
 
-    // Every image goes through its whole table in one run, half of the roster at a time.
-    public class SiegeMirrorKitTests : SiegeDuelRun
-    {
-        protected override SiegeEventKind Kind => SiegeEventKind.Mirror;
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Rooted_ItCantLeap([Values("SanguinaryGuard", "Mandrake")] string champion)
+        {
+            yield return IntoDuel();
+            SiegeEnemy foe = Foe;
+            var brain = (MirrorBrain)foe.Brain;
+            brain.Use(MirrorKits.Of(champion));
+            Me.Health.Invulnerable = true;
+            bool Leaping() => foe.Attacking && Hazards.Any(h => h.Spec.Shape == HazardShape.Circle && h.Spec.Tint == HazardSpec.Heavy);
+            float nextMove = 0f;
+            Time.timeScale = 3f;
+            for (Func<bool> on = Within(40f, 25f); !Leaping() && on();)
+            {
+                if (Time.time >= nextMove)
+                {
+                    nextMove = Time.time + 2f;
+                    Vector3 way = SiegeArenas.Centre(Run.Mine.Arena) - foe.transform.position;
+                    way.y = 0f;
+                    Stand(foe.transform.position + (way.magnitude > 0.5f ? way.normalized : Vector3.forward) * 8f);
+                }
+                yield return null;
+            }
+            Assert.IsTrue(Leaping(), "it never leapt");
+            Time.timeScale = 1f;
+            Vector3 at = foe.transform.position;
+            Rooted.Apply(foe.gameObject, 4f);
+            yield return new WaitForSeconds(1.5f);
+            Assert.Less(Vector3.Distance(at, foe.transform.position), 0.2f);
+            Assert.IsFalse(Leaping());
+        }
 
+        // Every image goes through its whole table, half of the roster in one run.
         [UnityTest, Timeout(240000)]
         public IEnumerator EveryKit_FightsByTheRules([Values(0, 1)] int half)
         {

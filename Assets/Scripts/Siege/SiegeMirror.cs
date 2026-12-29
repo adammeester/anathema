@@ -16,7 +16,7 @@ namespace Anathema.Siege
     {
         public const float Speed = 4.8f;
 
-        const float Seconds = 40f;
+        const float Seconds = 42f;
         public static float HealthOn(int wave) => Seconds * SiegeDuelist.HeroDamage(wave); // see there
 
         const float Larger = 1.12f; // than the champion
@@ -205,7 +205,7 @@ namespace Anathema.Siege
                 new MirrorMove { Like = "ShrapnelField", Kind = MirrorKind.Cloud, Reach = 3.5f, Count = 5, Damage = 5.5f, Windup = 1f, Cooldown = 10f, Effect = MirrorEffect.Slow },
                 new MirrorMove { Like = "Disengage", Kind = MirrorKind.Vault, To = 4f, Reach = 2.4f, Width = 7f, Damage = 13.5f, Windup = 0.8f, Open = 0.4f, Cooldown = 7f }),
             Kit("Hospitaller", "SanctifiedTether",
-                new MirrorMove { Kind = MirrorKind.Line, Width = 0.9f, Damage = 14.5f, Windup = 0.8f, Open = 0.6f },
+                new MirrorMove { Kind = MirrorKind.Line, Width = 0.9f, Damage = 16.5f, Windup = 0.7f, Open = 0.45f },
                 new MirrorMove { Like = "BlindingRadiance", Kind = MirrorKind.Cone, To = 4f, Reach = 4.2f, Width = 110f, Damage = 16f, Windup = 0.8f, Open = 0.9f, Cooldown = 6f, Effect = MirrorEffect.Knock },
                 new MirrorMove { Like = "DoveStrike", Kind = MirrorKind.Volley, From = 4f, Count = 3, Damage = 14.5f, Windup = 0.9f, Open = 0.8f, Cooldown = 7f },
                 new MirrorMove { Like = "SanctusPulse", Kind = MirrorKind.Mend, From = 3f, Reach = 2.2f, Damage = 0.04f, Windup = 2f, Cooldown = 15f }),
