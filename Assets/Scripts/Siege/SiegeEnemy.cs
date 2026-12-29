@@ -23,6 +23,7 @@ namespace Anathema.Siege
         public SiegeBrain Brain { get; private set; }
         public float Radius { get; private set; } = 0.5f;
         public string DisplayName { get; private set; }
+        public float BarHeight { get; private set; } // of its health bar, above the floor
 
         public bool Attacking => attackId != 0;
         public bool Recovering => Time.time < recoverUntil;
@@ -70,7 +71,7 @@ namespace Anathema.Siege
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
-                : BuildGrunt(kind, enemy.Body, out radius, out bossName);
+                : SiegeFigure.Build(kind, enemy.Body, out radius, out bossName);
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
@@ -91,8 +92,9 @@ namespace Anathema.Siege
             health.Configure(maxHealth, SiegeTuning.EnemyTeam);
             health.CrowdControlScale = enemy.IsBoss ? 0.35f : elite ? 0.6f : 1f;
             enemy.Health = health;
-            // A boss's bar is drawn across the top of the screen instead (a chunk per 10 health would be hundreds of them).
-            if (!enemy.IsBoss && !NetGame.IsDedicated) go.AddComponent<HealthBar>().transform.Find("HealthBar").localPosition = Vector3.up * (height + 0.45f);
+            // A boss's bar is drawn across the top of the screen instead, everybody else's by the canvas (SiegeBars).
+            enemy.BarHeight = height + 0.45f;
+            SiegeCanvas.Ensure();
 
             if (simulated)
             {
@@ -110,45 +112,6 @@ namespace Anathema.Siege
             enemy.bareComponents = go.GetComponentCount();
             All.Add(enemy);
             return enemy;
-        }
-
-        static float BuildGrunt(SiegeEnemyKind kind, Transform body, out float radius, out string displayName)
-        {
-            switch (kind)
-            {
-                case SiegeEnemyKind.Marksman:
-                {
-                    var c = new Color(0.25f, 0.4f, 0.5f);
-                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.95f, 0f), new Vector3(0.6f, 0.8f, 0.6f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.5f, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.42f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.12f, 0.12f, 0.14f), new Vector3(0.28f, 1.15f, 0.55f), new Vector3(0.12f, 0.12f, 1.3f));
-                    radius = 0.42f;
-                    displayName = "Marksman";
-                    return 2.1f;
-                }
-                case SiegeEnemyKind.Brute:
-                {
-                    var c = new Color(0.45f, 0.3f, 0.2f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, c, new Vector3(0f, 1.25f, 0f), new Vector3(1.5f, 1.5f, 1f));
-                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(-0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
-                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 2.2f, 0.15f), Vector3.one * 0.55f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.3f, 0.3f, 0.33f), new Vector3(0.95f, 1.1f, 0.5f), new Vector3(0.45f, 0.45f, 1.1f));
-                    radius = 0.8f;
-                    displayName = "Brute";
-                    return 2.6f;
-                }
-                default:
-                {
-                    var c = new Color(0.5f, 0.18f, 0.2f);
-                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.7f, 0f), new Vector3(0.6f, 0.6f, 0.6f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 1.35f, 0.1f), Vector3.one * 0.4f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.6f, 0.6f, 0.62f), new Vector3(0.35f, 0.8f, 0.45f), new Vector3(0.07f, 0.16f, 0.8f));
-                    radius = 0.4f;
-                    displayName = "Swarmer";
-                    return 1.6f;
-                }
-            }
         }
 
         void OnDestroy() => All.Remove(this);

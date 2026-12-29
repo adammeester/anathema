@@ -384,8 +384,7 @@ namespace Anathema.Siege
 
         void RemoveEnemy(SiegeEnemy enemy)
         {
-            SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
-            Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            SiegeFx.PlayDeath(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
