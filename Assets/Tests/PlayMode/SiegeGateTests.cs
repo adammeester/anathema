@@ -13,11 +13,113 @@ using UnityEngine.TestTools;
 
 namespace Anathema.Tests
 {
+    // When gates can be broken, what the finale is made of, and what all of it pays. No session needed.
+    public class SiegeGateRuleTests
+    {
+        const int Last = SiegeTuning.WaveCount;
+
+        [Test]
+        public void Gates_CanBeBroken_OnceEveryLaneIsOpen_ButNotOnTheLastWave()
+        {
+            for (int wave = 1; wave <= Last + 10; wave++)
+            {
+                bool breakable = SiegeGateTuning.Breakable(wave);
+                Assert.AreEqual(wave >= 5 && wave <= 14, breakable, "wave " + wave);
+                if (breakable) Assert.AreEqual((1 << SiegeMap.Lanes) - 1, SiegeTuning.OpenGates(wave), "a gate no enemy uses");
+            }
+            Assert.AreEqual(2000f, SiegeGateTuning.HealthFor(1));
+            Assert.AreEqual(3600f, SiegeGateTuning.HealthFor(2), 0.5f);
+            Assert.AreEqual(5200f, SiegeGateTuning.HealthFor(3), 0.5f);
+        }
+
+        // No boss is skipped and none comes twice, whenever the last gate falls.
+        [Test]
+        public void TheFinale_HasEveryBossTheRunHasNotMet_InOrder_ThenTheGatemaster()
+        {
+            var all = new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster };
+            for (int broken = SiegeGateTuning.FirstWave; broken <= SiegeGateTuning.LastWave; broken++)
+            {
+                int from = broken + 1, length = SiegeGateTuning.FinaleLength(from);
+                var met = new List<SiegeEnemyKind>();
+                for (int wave = 1; wave <= broken; wave++) if (SiegeTuning.IsBossWave(wave)) met.Add(SiegeTuning.BossOf(wave));
+                for (int wave = from; wave < from + length; wave++)
+                {
+                    SiegeEnemyKind kind = SiegeGateTuning.FinaleBoss(from, wave);
+                    Assert.AreEqual(met[met.Count - 1], SiegeGateTuning.FinaleSecond(from, wave), "the one before it returns");
+                    met.Add(kind);
+
+                    List<SiegeSpawn> plan = SiegeGateTuning.FinalePlan(from, wave, 0), hardest = SiegeGateTuning.FinalePlan(from, wave, SiegeDifficulty.Highest);
+                    CollectionAssert.AreEqual(new[] { new SiegeSpawn { Kind = kind } }, plan);
+                    Assert.AreEqual(2, hardest.Count);
+                    Assert.AreEqual(kind, hardest[0].Kind);
+                    Assert.IsTrue(hardest[1].Returning);
+                }
+                CollectionAssert.AreEqual(all, met, "gates broken on wave " + broken);
+            }
+        }
+
+        [Test]
+        public void TheFinalBosses_AreFitForTheWaveTheyComeOn()
+        {
+            foreach (int players in new[] { 1, 2, 3 })
+                for (int wave = SiegeGateTuning.FirstWave + 1; wave <= Last + 1; wave++)
+                {
+                    float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, wave, players), last = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossGatemaster, wave, players);
+                    Assert.Greater(last, health, "the last one is the toughest");
+                    if (wave <= Last) Assert.Greater(health, SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, wave - 1, players), "wave " + wave);
+                    // Tougher than the boss of an ordinary wave there, who comes with an escort.
+                    if (SiegeTuning.IsBossWave(wave)) Assert.Greater(health, SiegeTuning.HealthOf(SiegeTuning.BossOf(wave), wave, players));
+                    Assert.AreEqual(last, SiegeTuning.HealthOf(SiegeEnemyKind.BossGatemaster, wave, players), 0.01f);
+                }
+        }
+
+        [Test]
+        public void TheWarden_IsABossThatLeadsNothing_AndPaysHalf()
+        {
+            Assert.IsTrue(SiegeTuning.IsBoss(SiegeEnemyKind.GateWarden));
+            Assert.IsFalse(SiegeTuning.LeadsWave(SiegeEnemyKind.GateWarden));
+            Assert.IsTrue(SiegeTuning.LeadsWave(SiegeEnemyKind.BossGatemaster));
+            foreach (SiegeEnemyKind grunt in new[] { SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute }) Assert.IsFalse(SiegeTuning.IsBoss(grunt));
+            foreach (int wave in new[] { 6, 14 })
+            {
+                Assert.AreEqual(SiegeRewards.Gold(SiegeEnemyKind.BossBreaker, false, wave, 1) * SiegeGateTuning.WardenReward, SiegeRewards.Gold(SiegeEnemyKind.GateWarden, false, wave, 1), 0.01f);
+                Assert.AreEqual(SiegeRewards.Gold(SiegeEnemyKind.GateWarden, false, wave, 1), SiegeRewards.Gold(SiegeEnemyKind.GateWarden, false, wave, 3), 0.01f, "shared by nobody");
+                Assert.Less(SiegeTuning.HealthOf(SiegeEnemyKind.GateWarden, wave, 1), SiegeTuning.HealthOf(SiegeTuning.BossOf(wave), wave, 1));
+            }
+        }
+
+        static int Pay(SiegeRunResult run) => SiegeAccountRewards.Total(SiegeAccountRewards.Itemise(run, false));
+
+        // Breaking gates must never make a run worth less to the account: not when it is won sooner for it, and not when it is
+        // lost to the final bosses after the wave that would have been the victory.
+        [Test]
+        public void BreakingGates_NeverPaysTheAccountLess()
+        {
+            int won = Pay(new SiegeRunResult { Won = true, WavesCleared = Last, BossesKilled = 3 });
+            for (int broken = SiegeGateTuning.FirstWave; broken <= SiegeGateTuning.LastWave; broken++)
+            {
+                int length = SiegeGateTuning.FinaleLength(broken + 1), before = SiegeTuning.BossesBy(broken);
+                for (int beaten = 0; beaten <= length; beaten++)
+                {
+                    var run = new SiegeRunResult { Won = beaten == length, WavesCleared = broken + beaten, BossesKilled = before + beaten, GatesDown = SiegeMap.Lanes };
+                    Assert.AreEqual(run.Won, SiegeAccountRewards.Won(run), "a victory is the last boss's");
+                    var without = new SiegeRunResult { WavesCleared = run.WavesCleared, BossesKilled = SiegeTuning.BossesBy(run.WavesCleared) };
+                    Assert.Greater(Pay(run), Mathf.Min(won, Pay(without)), $"gates down on wave {broken}, {beaten} beaten");
+                    if (run.Won) Assert.GreaterOrEqual(Pay(run), won, "won after wave " + broken);
+                }
+            }
+            for (int gates = 0; gates < SiegeMap.Lanes; gates++)
+                Assert.AreEqual(38 + gates * SiegeAccountRewards.Gate, Pay(new SiegeRunResult { WavesCleared = 7, BossesKilled = 1, GatesDown = gates }));
+            CollectionAssert.AreEqual(new[] { "7 waves cleared", "1 boss defeated", "2 gates destroyed" },
+                SiegeAccountRewards.Itemise(new SiegeRunResult { WavesCleared = 7, BossesKilled = 1, GatesDown = 2 }, false).Select(l => l.Label));
+        }
+    }
+
     // Breakable gates in a run played alone: breaking them, the wardens they let out, the finale and what follows it.
     public class SiegeGateTests
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        const int First = SiegeGateTuning.FirstWave, Lanes = SiegeMap.Lanes;
+        const int First = SiegeGateTuning.FirstWave, Lanes = SiegeMap.Lanes, Last = SiegeTuning.WaveCount;
 
         NetGame game;
         NetworkManager manager;
@@ -113,6 +215,18 @@ namespace Anathema.Tests
 
         static void Kill(SiegeEnemy e) => e.Health.Strike(Hit.Direct(1000000f), NetPlayer.Local.gameObject, null, true);
         static void Break(int lane) => Run.Gates[lane].Health.Strike(Hit.Direct(1000000f), NetPlayer.Local.gameObject, null, true);
+        static List<SiegeSpawn> Queue => (List<SiegeSpawn>)typeof(SiegeGame).GetField("queue", Any).GetValue(Run);
+        static void ClearTheField() { foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.Health.IsDead) Kill(e); }
+        static float Gold(SiegeEnemyKind kind) => SiegeRewards.Gold(kind, false, Run.Wave, 1);
+
+        static int LaneOf(Vector3 at)
+        {
+            int nearest = 0;
+            for (int i = 1; i < Lanes; i++)
+                if (Vector3.Distance(at, SiegeMap.Gate(i)) < Vector3.Distance(at, SiegeMap.Gate(nearest))) nearest = i;
+            return nearest;
+        }
+
         static List<SiegeEnemyKind> Kinds => SiegeEnemy.All.Where(e => !e.Health.IsDead).Select(e => e.Kind).ToList();
 
         // Every gate down on the first wave that allows it: the shortest run there is.
@@ -151,6 +265,464 @@ namespace Anathema.Tests
             Assert.AreEqual(0, Run.FallenMask);
             Assert.AreEqual((1 << Lanes) - 1, Run.BreachMask);
             Assert.IsTrue(Enumerable.Range(0, Lanes).All(i => Run.GateState(i) == SiegeGateState.Sealed));
+        }
+
+        // --- When a gate can be damaged -----------------------------------------------------------------------------------------
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AGate_CanOnlyBeDamaged_WhileEnemiesAreStillToCome_FromTheFifthWaveToTheOneBeforeTheLast()
+        {
+            yield return StartRun();
+            foreach (int wave in new[] { First - 1, Last })
+            {
+                yield return IntoWave(wave);
+                Assert.IsNotEmpty(Queue);
+                Assert.AreEqual(SiegeGateState.Sealed, Run.GateState(0), "wave " + wave);
+                Break(0);
+                Assert.AreEqual(1f, Run.Gates[0].Health.Normalized);
+            }
+
+            yield return IntoWave(First + 1);
+            Assert.IsTrue(Enumerable.Range(0, Lanes).All(i => Run.GateState(i) == SiegeGateState.Open));
+            Run.Gates[1].Health.Strike(Hit.Direct(100f), NetPlayer.Local.gameObject, null, true);
+            float left = Run.Gates[1].Health.Current;
+            Assert.Less(left, Run.Gates[1].Health.Max);
+            // One enemy left alive doesn't keep them open.
+            Queue.Clear();
+            Run.SpawnEnemy(SiegeEnemyKind.Brute, false, new Vector3(8f, 0f, 8f)).Health.Invulnerable = true;
+            yield return null;
+            Assert.AreEqual(SiegeGateState.Closed, Run.GateState(1));
+            Break(1);
+            Assert.AreEqual(left, Run.Gates[1].Health.Current);
+            foreach (SiegeEnemy e in SiegeEnemy.All) e.Health.Invulnerable = false;
+            ClearTheField();
+            yield return Until(SiegeStage.Vote);
+            Assert.AreEqual(SiegeGateState.Closed, Run.GateState(1));
+            Break(1);
+            yield return Until(SiegeStage.Wave);
+            yield return null;
+            Assert.AreEqual(SiegeGateState.Open, Run.GateState(1));
+            Assert.AreEqual(left, Run.Gates[1].Health.Current, "damage stays from one wave to the next");
+            Assert.AreEqual(0, Run.GatesDown);
+        }
+
+        // --- One gate down ------------------------------------------------------------------------------------------------------
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ADestroyedGate_ShutsItsLane_AndTheWaveIsAsLarge_AndPaysTheSame([Values(0, 1, 2)] int lane)
+        {
+            yield return StartRun();
+            yield return IntoWave(First + 1);
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) Kill(e);
+            int before = Run.GoldEarned(Hero), toCome = Queue.Count;
+            float worth = Queue.Sum(s => Gold(s.Kind));
+            Break(lane);
+            Assert.AreEqual(SiegeGateState.Fallen, Run.GateState(lane));
+            Assert.AreEqual(1 << lane, Run.FallenMask);
+            Assert.AreEqual(toCome, Queue.Count);
+            CollectionAssert.AreEqual(new[] { SiegeEnemyKind.GateWarden }, Kinds);
+            Assert.AreEqual(lane, LaneOf(SiegeEnemy.All[0].transform.position));
+            Assert.IsNull(Run.Boss, "a warden leads nothing");
+            Kill(SiegeEnemy.All[0]);
+            worth += Gold(SiegeEnemyKind.GateWarden);
+
+            int came = 0;
+            var lanes = new HashSet<int>();
+            Time.timeScale = 20f;
+            for (float end = Time.realtimeSinceStartup + 40f; Run.Stage == SiegeStage.Wave && Time.realtimeSinceStartup < end;)
+            {
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
+                {
+                    came++;
+                    lanes.Add(LaneOf(e.transform.position));
+                    Kill(e);
+                }
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.AreEqual(toCome, came);
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, Lanes).Where(i => i != lane), lanes);
+            Assert.AreEqual(worth, Run.GoldEarned(Hero) - before, 1.01f, "the wave paid something else");
+
+            // For the rest of the run.
+            Assert.AreEqual(SiegeStage.Boons, Run.Stage, "the warden earned an upgrade");
+            Assert.AreEqual(SiegeGateTuning.WardenPicks, Run.MyPicksTotal);
+            Assert.AreEqual(1, Run.BossesDown, "a warden doesn't count as a boss");
+            yield return Until(SiegeStage.Vote);
+            Assert.AreEqual(((1 << Lanes) - 1) & ~(1 << lane), Run.BreachMask);
+            for (int i = 0; i < 40; i++)
+                Assert.AreNotEqual(lane, LaneOf(SiegeMap.HoldPoint(new System.Random(i), Run.BreachMask)), "ground to hold where nobody comes");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheWave_GoesOnUntilTheWardenHasFallen_AndItsBossDoesntTakeItAlong()
+        {
+            yield return StartRun();
+            yield return IntoWave(First);
+            Assert.AreEqual(SiegeEnemyKind.BossBreaker, Run.Boss.Kind);
+            Break(2);
+            SiegeEnemy warden = SiegeEnemy.All.Single(e => e.Kind == SiegeEnemyKind.GateWarden);
+            Kill(Run.Boss);
+            Assert.IsEmpty(Queue, "the attack breaks with its leader");
+            Assert.IsFalse(warden.Health.IsDead);
+            CollectionAssert.AreEqual(new[] { SiegeEnemyKind.GateWarden }, Kinds);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.AreEqual(SiegeStage.Wave, Run.Stage);
+            Assert.AreEqual(1, Run.EnemiesLeft);
+            Kill(warden);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(SiegeStage.Boons, Run.Stage);
+            Assert.AreEqual(SiegeTuning.BoonPicks + SiegeGateTuning.WardenPicks, Run.MyPicksTotal);
+        }
+
+        // The other way round: a warden that falls leaves the wave as it is.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AWardensFall_LeavesTheWaveAsItIs()
+        {
+            yield return StartRun();
+            yield return IntoWave(First);
+            Break(0);
+            int toCome = Queue.Count;
+            Kill(SiegeEnemy.All.Single(e => e.Kind == SiegeEnemyKind.GateWarden));
+            Assert.AreEqual(toCome, Queue.Count);
+            Assert.AreEqual(SiegeEnemyKind.BossBreaker, Run.Boss.Kind);
+        }
+
+        // --- The last gate ------------------------------------------------------------------------------------------------------
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheLastGate_CallsTheRestOff_AndPaysForIt_ButLetsNoEliteOff()
+        {
+            yield return StartRun();
+            yield return IntoWave(First + 1);
+            Break(0);
+            Break(1);
+            ClearTheField();
+            Queue.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
+            float worth = Queue.Where(s => !s.Elite).Sum(s => Gold(s.Kind)), xp = Hero.Xp;
+            int before = Run.GoldEarned(Hero);
+            Break(2);
+            Assert.IsEmpty(Queue);
+            Assert.AreEqual(0, Run.BreachMask);
+            Assert.AreEqual(worth, Run.GoldEarned(Hero) - before, 1.01f);
+            Assert.Greater(Hero.Xp, xp);
+            CollectionAssert.AreEquivalent(new[] { SiegeEnemyKind.GateWarden, SiegeEnemyKind.Brute }, Kinds);
+            Assert.IsTrue(SiegeEnemy.All.All(e => LaneOf(e.transform.position) == 2));
+            Assert.AreEqual(Run.Wave + 1, Run.FinaleFrom);
+            Assert.IsFalse(Run.InFinale, "this wave still has to be won");
+            yield return null;
+            Assert.AreEqual(SiegeStage.Wave, Run.Stage);
+        }
+
+        // The finale's own pace: no votes, a full break before it and short ones inside it, a boss alone on the field.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheFinalBosses_ComeOneByOne_WithUpgradesAndAShortBreakBetween()
+        {
+            yield return StartRun();
+            yield return IntoWave(12);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            Assert.AreEqual(13, Run.NextUpgradeWave(12, false));
+            var stages = new List<SiegeStage>();
+            var breaks = new List<float>();
+            void Note(SiegeStage stage)
+            {
+                stages.Add(stage);
+                if (stage == SiegeStage.Warmup) breaks.Add(Run.StageRemaining);
+            }
+            SiegeGame.StageChanged += Note;
+            try
+            {
+                yield return Until(SiegeStage.Wave);
+                Assert.AreEqual(12, Run.Wave);
+                ClearTheField();
+                yield return null;
+                yield return null;
+                yield return Until(SiegeStage.Warmup);
+                Assert.IsTrue(Run.InFinale);
+                Assert.AreEqual(1, Run.FinaleNumber);
+                Assert.AreEqual(2, Run.FinaleBosses);
+                yield return Until(SiegeStage.Wave);
+                yield return null;
+                CollectionAssert.AreEqual(new[] { SiegeEnemyKind.BossTyrant }, Kinds, "nobody comes with them");
+                Assert.AreEqual(SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, 13, 1), Run.Boss.Health.Max, 0.5f);
+                Assert.IsTrue(Enumerable.Range(0, Lanes).All(i => Run.GateState(i) == SiegeGateState.Fallen));
+                Kill(Run.Boss);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(SiegeTuning.BoonPicks, Run.MyPicksTotal);
+                Assert.AreEqual(3, Run.BossesDown);
+                Assert.AreEqual(0, Run.NextUpgradeWave(14, false), "the last one ends the run");
+                yield return Until(SiegeStage.GoOn);
+            }
+            finally { SiegeGame.StageChanged -= Note; }
+            CollectionAssert.DoesNotContain(stages, SiegeStage.Vote);
+            Assert.AreEqual(2, breaks.Count);
+            Assert.AreEqual(SiegeTuning.BreakSeconds, breaks[0], 0.1f);
+            Assert.AreEqual(SiegeGateTuning.FinalePause, breaks[1], 0.1f);
+            Assert.AreEqual(14, Run.Result.WavesCleared);
+            Assert.AreEqual(4, Run.Result.BossesKilled);
+        }
+
+        // Every gate down on the last wave that allows it: the Tyrant comes when he always does, but he isn't the end any more.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheLatestFinale_GoesPastTheLastWave_AndLosingItIsADefeat_ThatPaysNoLess()
+        {
+            yield return StartRun();
+            yield return IntoWave(SiegeGateTuning.LastWave);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            Assert.AreEqual(Last, Run.FinaleFrom);
+            Assert.AreEqual(Last + 1, Run.WonAt);
+            ClearTheField();
+            yield return null;
+            yield return null;
+            yield return Until(SiegeStage.Warmup);
+            yield return Until(SiegeStage.Wave);
+            Assert.AreEqual(Last, Run.Wave);
+            Assert.AreEqual(SiegeEnemyKind.BossTyrant, Run.FinaleBossOf(Run.Wave));
+            ClearTheField();
+            yield return null;
+            yield return null;
+            yield return Until(SiegeStage.Warmup);
+            Assert.IsFalse(Run.Victory);
+            yield return Until(SiegeStage.Wave);
+            Assert.AreEqual(Last + 1, Run.Wave);
+            Assert.IsFalse(Run.Endless);
+            Assert.AreEqual(0, SiegeProfile.Victories);
+            Run.DamageShrine(Run.Shrine.Max * 100f);
+            yield return null;
+            Assert.AreEqual(SiegeStage.Lost, Run.Stage);
+            Assert.IsFalse(Run.Result.Won);
+            Assert.IsFalse(SiegeAccountRewards.Won(Run.Result));
+            Assert.AreEqual(0, SiegeProfile.Victories);
+            Assert.IsFalse(PlayerAccount.HasWon("Psyker"));
+            Assert.GreaterOrEqual(Run.Account.Sigils, 100, "less than the same run without broken gates");
+        }
+
+        // An early victory: the ordinary waves that were left come after it, without a second victory on the way.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator EndlessWaves_AfterAnEarlyFinale_PassTheLastWaveWithoutWinningAgain()
+        {
+            yield return StartRun();
+            yield return IntoWave(9);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            yield return Until(SiegeStage.GoOn, 60f);
+            Assert.AreEqual(12, Run.Wave);
+            Assert.AreEqual(1, SiegeProfile.Victories);
+            int bosses = Run.BossesDown, victories = 0;
+            Assert.AreEqual(4, bosses);
+            void Heard(string title, string line) { if (title == "VICTORY") victories++; }
+            SiegeGame.Announced += Heard;
+            try
+            {
+                Run.CastGoOn(SiegeGame.GoOn);
+                yield return Until(SiegeStage.Wave);
+                Assert.AreEqual(13, Run.Wave);
+                Assert.IsTrue(Run.Endless);
+                Break(0);
+                Assert.AreEqual(1f, Run.Gates[0].Health.Normalized, "a rebuilt gate can't be broken again");
+                yield return IntoWave(Last);
+                Assert.AreEqual(SiegeEnemyKind.BossTyrant, Run.Boss.Kind);
+                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, 1), Run.Boss.Health.Max, 0.5f);
+                ClearTheField();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(SiegeStage.Boons, Run.Stage);
+                Assert.AreEqual(bosses + 1, Run.BossesDown);
+                yield return Until(SiegeStage.Wave);
+                Assert.AreEqual(Last + 1, Run.Wave);
+                Assert.AreEqual(4, Run.EndlessWave);
+            }
+            finally { SiegeGame.Announced -= Heard; }
+            Assert.AreEqual(0, victories);
+            Assert.AreEqual(1, SiegeProfile.Victories);
+            Assert.AreEqual(Lanes, Run.Result.GatesDown);
+        }
+
+        // A run won the ordinary way with a gate down: it is there again for the waves after it.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator WithAGateStanding_TheLastWaveWins_AndTheOthersAreRebuiltAfterIt()
+        {
+            yield return StartRun();
+            yield return IntoWave(SiegeGateTuning.LastWave);
+            Break(0);
+            Break(1);
+            yield return IntoWave(Last);
+            Assert.AreEqual(SiegeGateState.Sealed, Run.GateState(2));
+            Assert.AreEqual(1 << 2, Run.BreachMask);
+            yield return Until(SiegeStage.GoOn);
+            Assert.AreEqual(Last, Run.Result.WavesCleared);
+            Assert.AreEqual(3, Run.Result.BossesKilled);
+            Assert.AreEqual(3, Run.FallenMask, "not while they are being asked");
+            Run.CastGoOn(SiegeGame.GoOn);
+            yield return Until(SiegeStage.Vote);
+            Assert.AreEqual(0, Run.FallenMask);
+            Assert.AreEqual((1 << Lanes) - 1, Run.BreachMask);
+            Assert.AreEqual(2, Run.Result.GatesDown);
+            Assert.IsTrue(Run.Gates.All(g => g.Health.Normalized == 1f));
+        }
+
+        // The hardest tier brings the boss before it back beside each of them, and each earns its own upgrades.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator OnTheHardestTier_TheFinalBosses_AreTwoAtATime()
+        {
+            yield return StartRun(SiegeDifficulty.Highest);
+            yield return IntoWave(11);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            ClearTheField();
+            yield return null;
+            yield return null;
+            yield return Until(SiegeStage.Warmup);
+            yield return Until(SiegeStage.Wave);
+            Time.timeScale = 4f;
+            for (float end = Time.realtimeSinceStartup + 15f; SiegeEnemy.All.Count < 2 && Time.realtimeSinceStartup < end;)
+            {
+                Run.Shrine.Set(Run.Shrine.Max);
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            CollectionAssert.AreEquivalent(new[] { SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossHerald }, Kinds);
+            SiegeEnemy leader = SiegeEnemy.All.Single(e => e.Kind == SiegeEnemyKind.BossTyrant), second = SiegeEnemy.All.Single(e => e.Kind == SiegeEnemyKind.BossHerald);
+            Assert.AreEqual(SiegeDifficulty.SecondBossHealth, second.Health.Max / leader.Health.Max, 0.001f);
+            Kill(leader);
+            Assert.IsFalse(second.Health.IsDead);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(SiegeStage.Wave, Run.Stage);
+            Kill(second);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(SiegeStage.Boons, Run.Stage);
+            Assert.AreEqual(SiegeTuning.BoonPicks * 2, Run.MyPicksTotal);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator UniqueItems_OpenWithTheSecondBoss_AlsoInAnEarlyFinale()
+        {
+            yield return StartRun();
+            yield return IntoWave(6);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            SiegeItem unique = SiegeItemCatalog.All.First(i => i.Unique);
+            Assert.IsTrue(SiegeShop.Locked(unique));
+            var heard = new List<string>();
+            void Heard(string title, string line) => heard.Add(line);
+            SiegeGame.Announced += Heard;
+            try
+            {
+                yield return Until(SiegeStage.Warmup);
+                Assert.IsTrue(SiegeShop.Locked(unique));
+                yield return Until(SiegeStage.Wave);
+                yield return Until(SiegeStage.Boons);
+            }
+            finally { SiegeGame.Announced -= Heard; }
+            Assert.IsFalse(SiegeShop.Locked(unique));
+            CollectionAssert.Contains(heard, "The merchant can now forge unique items");
+        }
+
+        // --- Other machines, other players, another run -------------------------------------------------------------------------
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheStateMessage_CarriesTheGates_BeforeTheAccountIsPaidFromIt()
+        {
+            yield return StartRun();
+            var go = new GameObject("Other machine");
+            var copy = go.AddComponent<SiegeGame>();
+            typeof(SiegeGame).GetProperty("Shrine", Any).SetValue(copy, SiegeShrine.Build(Vector3.up * 50f, SiegeTuning.ShrineHealth));
+            typeof(SiegeGame).GetProperty("Account", Any).SetValue(copy, new SiegeAccountRun());
+            typeof(SiegeGame).GetMethod("BuildGates", Any).Invoke(copy, null);
+            typeof(SiegeGame).GetProperty("Account", Any).SetValue(Run, null); // only what is sent here counts
+            yield return IntoWave(First + 1);
+            Run.Gates[1].Health.Strike(Hit.Direct(500f), NetPlayer.Local.gameObject, null, true);
+            Break(0);
+            Send();
+            Assert.AreEqual(1, copy.FallenMask);
+            Assert.AreEqual(1, copy.GatesDown);
+            Assert.AreEqual(SiegeGateState.Fallen, copy.GateState(0));
+            Assert.AreEqual(SiegeGateState.Open, copy.GateState(1));
+            Assert.AreEqual(Run.Gates[1].Health.Current, copy.Gates[1].Health.Current, 0.01f);
+            Assert.AreEqual(Run.Gates[1].Health.Max, copy.Gates[1].Health.Max, 0.01f);
+            Break(1);
+            Break(2);
+            Send();
+            Assert.AreEqual(Run.FinaleFrom, copy.FinaleFrom);
+            Assert.AreEqual(Run.WonAt, copy.WonAt);
+            yield return Until(SiegeStage.GoOn, 60f);
+            Send();
+            Assert.IsTrue(copy.Result.Won);
+            Assert.AreEqual(Run.Result.BossesKilled, copy.Result.BossesKilled);
+            Assert.AreEqual(Lanes, copy.Result.GatesDown);
+            Assert.AreEqual(SiegeAccountRewards.Total(SiegeAccountRewards.Itemise(Run.Result, true)), copy.Account.Sigils);
+            Object.DestroyImmediate(copy.Shrine.gameObject);
+            Object.DestroyImmediate(go);
+
+            void Send()
+            {
+                var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+                Run.WriteState(ref writer);
+                using (var reader = new FastBufferReader(writer, Unity.Collections.Allocator.Temp))
+                {
+                    copy.ReceiveState(reader);
+                    Assert.AreEqual(writer.Length, reader.Position, "something was left unread");
+                }
+                writer.Dispose();
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ARetry_StartsWithEveryGateWhole()
+        {
+            yield return StartRun();
+            yield return IntoWave(First + 1);
+            for (int lane = 0; lane < Lanes; lane++) Break(lane);
+            Run.DamageShrine(Run.Shrine.Max * 100f);
+            yield return null;
+            Assert.AreEqual(SiegeStage.Lost, Run.Stage);
+            Break(0); // nothing more happens to a run that is over
+            Assert.AreEqual(Lanes, Run.GatesDown);
+            Call("ChooseRematch");
+            for (float end = Time.realtimeSinceStartup + 20f; (Phase != "Playing" || Run == null) && Time.realtimeSinceStartup < end;)
+            {
+                if (Phase == "Prep")
+                {
+                    SetField("countdownEnd", 0f);
+                    if ((bool)Field("prepLocked")) SetField("prepGoTime", 0f);
+                }
+                yield return null;
+            }
+            Assert.AreEqual(1, Run.Wave);
+            Assert.AreEqual(0, Run.FallenMask);
+            Assert.AreEqual(0, Run.GatesDown);
+            Assert.AreEqual(0, Run.FinaleFrom);
+            Assert.AreEqual(Lanes, Run.Gates.Count);
+            Assert.AreEqual(Lanes, Object.FindObjectsByType<SiegeGate>().Length);
+            Assert.IsTrue(Run.Gates.All(g => g.Health.Normalized == 1f && g.State == SiegeGateState.Sealed));
+        }
+
+        // The gates fit the party at the start of each wave, with the damage already done to them.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WhenAPlayerLeaves_TheGatesGetWeaker_WithTheSameShareLeft()
+        {
+            yield return StartRun();
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"), new Vector3(4f, 0f, 0f), Quaternion.identity);
+            go.SetActive(false);
+            NetPlayer friend = go.GetComponent<NetPlayer>();
+            NetPlayer.All.Add(friend);
+            try
+            {
+                yield return IntoWave(First + 1);
+                Assert.AreEqual(SiegeGateTuning.HealthFor(2), Run.Gates[0].Health.Max, 0.1f);
+                Run.Gates[0].Health.Strike(Hit.Direct(900f), NetPlayer.Local.gameObject, null, true);
+                float share = Run.Gates[0].Health.Normalized;
+                Assert.Less(share, 0.9f);
+                NetPlayer.All.Remove(friend);
+                yield return IntoWave(First + 2);
+                Assert.AreEqual(SiegeGateTuning.HealthFor(1), Run.Gates[0].Health.Max, 0.1f);
+                Assert.AreEqual(share, Run.Gates[0].Health.Normalized, 0.001f);
+            }
+            finally
+            {
+                NetPlayer.All.Remove(friend);
+                Object.Destroy(go);
+            }
         }
     }
 }
