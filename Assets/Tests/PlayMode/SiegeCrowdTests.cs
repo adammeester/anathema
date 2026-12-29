@@ -39,6 +39,9 @@ namespace Anathema.Tests
         {
             SiegeProfile.Prefix = "Anathema.Test.Crowd.";
             SiegeProfile.Clear();
+            crowd.Clear(); // the same object runs every test
+            was.Clear();
+            fought.Clear();
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
             yield return null;
@@ -259,7 +262,8 @@ namespace Anathema.Tests
             Assert.Greater(alone.Min(), 4f);
         }
 
-        // Every ability that carries its champion, used in the middle of the ring.
+        // Every ability that carries its champion, used in the middle of the ring. The Crimson Rush is meant to end at the first
+        // enemy it meets, so there it only has to get that far.
         [UnityTest, Timeout(120000)]
         public IEnumerator AHero_DashesAndLeapsOutOfAFullRing([Values("Psyker", "SanguinaryGuard", "SkitariiRanger", "Mandrake", "PlagueSurgeon",
             "Sorcerer", "KhorneBerserker", "GreyKnight", "Bullgryn")] string champion)
@@ -276,6 +280,7 @@ namespace Anathema.Tests
                 me.transform.rotation = Quaternion.LookRotation(Vector3.left);
                 typeof(MouseAim).GetProperty("AimDirection").SetValue(aim, Vector3.left);
                 typeof(MouseAim).GetProperty("AimPoint").SetValue(aim, OpenFloor + Vector3.left * ability.MovementRange);
+                if (me.TryGetComponent(out Energy energy)) energy.Gain(1000f); // an ultimate needs a full bar
                 ability.ReplayActivate();
                 float furthest = 0f;
                 for (float end = Time.time + 1.6f; Time.time < end;)
@@ -286,7 +291,8 @@ namespace Anathema.Tests
                 ability.ReplayCancel();
                 used++;
                 Debug.Log($"[report] {champion} {ability.GetType().Name}: {furthest:0.0} of {ability.MovementRange:0.0} m");
-                Assert.Greater(furthest, Mathf.Min(3.5f, ability.MovementRange * 0.8f), ability.GetType().Name + " was held up by the ring");
+                bool stopsAtTheFirst = ability is Abilities.SanguinaryGuard.CrimsonRush;
+                Assert.Greater(furthest, stopsAtTheFirst ? 0.3f : Mathf.Min(3.5f, ability.MovementRange * 0.8f), ability.GetType().Name + " was held up by the ring");
             }
             Assert.Greater(used, 0);
         }
