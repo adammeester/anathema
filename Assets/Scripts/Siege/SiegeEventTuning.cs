@@ -104,11 +104,17 @@ namespace Anathema.Siege
 
         // --- Farming --------------------------------------------------------------------------------------------------------
 
-        public const int FarmingEnemies = 60;   // for one player; more for a larger party, as in a wave
-        public const int FarmingAlive = 24;     // at once; the rest wait
+        // It has to feel like more than any wave does: as many at once, and clearly more in all than the wave it follows.
+        const int FarmingFewest = 60;           // for one player; more for a larger party, as in a wave
+        const float FarmingOverWave = 1.5f;
+        public const int FarmingAlive = SiegeTuning.MaxAlive; // at once; the rest wait
         public const float FarmingArrive = 36f; // they come in evenly over this long, so the last can still be reached
 
-        public static int FarmingCount(int players) => Mathf.RoundToInt(FarmingEnemies * SiegeTuning.CountScale(players));
+        public static int FarmingCount(int players)
+        {
+            int wave = SiegeTuning.Plan(FarmingAfter, 1, 1f, new System.Random(FarmingAfter)).Count;
+            return Mathf.RoundToInt(Mathf.Max(FarmingFewest, wave * FarmingOverWave) * SiegeTuning.CountScale(players));
+        }
 
         // --- Duels ----------------------------------------------------------------------------------------------------------
 

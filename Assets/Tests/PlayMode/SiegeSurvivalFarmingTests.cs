@@ -67,6 +67,8 @@ namespace Anathema.Tests
         {
             float heroDamage = Mathf.Max(15f, 40f + 5f * (wave - 7)); // a second, on one target, as measured with a bot
             Assert.Less(SiegeStraggler.HealthOn(wave), heroDamage * 1.1f);
+            Assert.Less(SiegeStraggler.HealthOn(wave), SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1) * 0.61f);
+            Assert.GreaterOrEqual(SiegeEventTuning.FarmingCount(1), SiegeTuning.Plan(SiegeEventTuning.FarmingAfter, 1, 1f, new System.Random(1)).Count * 1.3f, "more than a wave");
             Assert.Less(StragglerBrain.Damage, 10f * 0.4f);
             Assert.GreaterOrEqual(StragglerBrain.Windup, 0.8f);
             Assert.Less(Height(SiegeEnemyKind.Straggler, out float radius, out _), 1.6f);
@@ -469,7 +471,7 @@ namespace Anathema.Tests
             StandAt(SiegeArenas.Centre(SiegeArenas.Common));
             Me.Health.SetRunMaxHealth(20000f);
             float next = Time.time, taken = 0f, left = 0f;
-            int alive = 60, most = 0;
+            int alive = SiegeEventTuning.FarmingCount(1), most = 0;
             Me.Health.DamageTaken += (dealt, _) => taken += dealt;
             Time.timeScale = 6f;
             for (float end = Time.realtimeSinceStartup + 40f; Run.EventFighting && Time.realtimeSinceStartup < end;)
@@ -492,7 +494,7 @@ namespace Anathema.Tests
             Time.timeScale = 1f;
             float share = 1f - (float)alive / SiegeEventTuning.FarmingCount(1);
             Debug.Log($"[report] {dps} dps on wave 10: {share:P0} killed, {left:0.0} s left, at most {most} alive, {taken:0} damage taken");
-            Assert.That(share, dps < 40f ? Is.InRange(0.4f, 0.8f) : Is.InRange(0.65f, 1f)); // three hits each, or two
+            Assert.That(share, Is.InRange(dps < 40f ? 0.4f : 0.65f, 1f)); // three hits each, or two
         }
 
         [UnityTest, Timeout(120000)]

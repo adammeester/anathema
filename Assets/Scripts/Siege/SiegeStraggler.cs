@@ -8,8 +8,10 @@ namespace Anathema.Siege
     {
         public const float Speed = 4f; // a little under a swarmer's: what it carries is heavy
 
-        // Well under a second of a hero's damage on any wave: one or two hits of a basic attack.
-        public static float HealthOn(int wave) => 16f * (1f + SiegeTuning.HealthPerWave * (wave - 1));
+        // Well under a second of a hero's damage on any wave: one or two hits of a basic attack, and always fewer than a swarmer
+        // takes.
+        public static float HealthOn(int wave) =>
+            Mathf.Min(16f * (1f + SiegeTuning.HealthPerWave * (wave - 1)), 0.6f * SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1));
 
         // Bent double under a sack of gold as large as itself, which is most of what shows from above.
         public static float Build(Transform root, out float radius, out string displayName)
