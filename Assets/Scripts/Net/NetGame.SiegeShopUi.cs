@@ -470,7 +470,7 @@ namespace Anathema.Net
             SiegeRefusal refusal = game.Shop.Check(hero, item.Id, out SiegeDeal deal);
             bool worn = hero.Items.Wears(item.Id), sold = deal.Refusal == SiegeRefusal.None;
             bool asking = confirmBuy == item.Id, over = PanelLive && r.Contains(Event.current.mousePosition);
-            if (over) HintCritical(item);
+            if (over) HintNumbers(item);
             Color tint = TierColor(item);
             Color edge = asking ? Color.Lerp(Gold, Color.white, SiegePulse(8f)) : worn ? SiegeGreen : over && sold ? tint : new Color(tint.r * 0.42f, tint.g * 0.42f, tint.b * 0.42f);
             Frame(r, over && sold ? new Color(0.13f, 0.14f, 0.19f, 1f) : new Color(0.085f, 0.09f, 0.125f, 1f), edge, asking || worn ? 3f : 2f);
@@ -589,14 +589,26 @@ namespace Anathema.Net
                 $"Q / E  change slot      1 - {shelf.Count}  buy      Selling returns {Percent(SiegeItemCatalog.SellShare)}%, upgrading costs the difference");
         }
 
-        // The cards only have room for the chance.
-        void HintCritical(SiegeItem item)
+        // The cards only have room for the numbers: what attribute points come to, and what a critical hit is.
+        void HintNumbers(SiegeItem item)
         {
-            if (item.Stats.CriticalChance > 0f) shopHint = $"Critical chance is for LMB hits: a critical one deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
+            string hint = "";
+            foreach (SiegeStatKind kind in SiegeStatKind.All)
+            {
+                float points = kind.Attribute < 0 ? 0f : kind.Of(item.Stats);
+                if (points > 0f) hint += $"{(hint == "" ? "" : ", ")}{kind.Amount(points)} {kind.Name}{(hint == "" ? " gives" : "")} {SiegeStatKind.Describe(SiegeAttributes.Worth(kind.Attribute, points))}";
+            }
+            if (item.Stats.CriticalChance > 0f) hint += $"{(hint == "" ? "" : ". ")}A critical LMB hit deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
+            if (hint != "") shopHint = hint;
         }
 
-        void DrawHelp(Rect r, string help) =>
-            SiegeLabel(r, shopHint ?? help, r.width < 900f ? 14 : 16, shopHint != null ? SiegeText : SiegeMuted, TextAnchor.MiddleCenter, false);
+        void DrawHelp(Rect r, string help)
+        {
+            string text = shopHint ?? help;
+            int size = r.width < 900f ? 14 : 16;
+            while (size > 11 && SiegeWidth(text, size) > r.width) size--;
+            SiegeLabel(r, text, size, shopHint != null ? SiegeText : SiegeMuted, TextAnchor.MiddleCenter, false);
+        }
 
         void DrawWornRow(Rect r, int place, SiegeHero hero)
         {
@@ -609,7 +621,7 @@ namespace Anathema.Net
             SiegeLabel(new Rect(x, r.y + (item != null ? 6f : 20f), width, 22f), item != null ? item.Name : "Nothing worn", 17, item != null ? TierColor(item) : SiegeMuted, TextAnchor.MiddleLeft);
             if (item == null) return;
             // A trinket's sentence is on its card, right above; a forged item's is too long for here.
-            if (item.Slot != SiegeItemSlot.Trinket) SiegeParagraph(new Rect(x, r.y + 27f, width, r.height - 28f), SiegeStatKind.Describe(item.Stats) + ".", 14, 11, SiegeText);
+            if (item.Slot != SiegeItemSlot.Trinket) SiegeParagraph(new Rect(x, r.y + 27f, width, r.height - 28f), SiegeStatKind.Describe(item.Stats, true) + ".", 14, 11, SiegeText);
             else SiegeLabel(new Rect(x, r.y + 28f, width, 22f), TierName(item), 14, SiegeMuted, TextAnchor.MiddleLeft, false);
             if (SellButton(new Rect(r.xMax - sell - 7f, r.y + 12f, sell, r.height - 24f), place, item)) AskToSell(place);
         }
@@ -692,7 +704,10 @@ namespace Anathema.Net
             for (int i = 0; i < SiegeAttributes.Count; i++)
             {
                 var cell = new Rect(r.x + i * third, r.y + 52f, third, 52f);
-                DrawAttribute(new Rect(cell.x, cell.y, Mathf.Min(cell.width, 110f), cell.height), hero, i);
+                var number = new Rect(cell.x, cell.y, Mathf.Min(cell.width, 110f), cell.height);
+                DrawAttribute(number, hero, i);
+                int worn = hero.ItemPoints(i);
+                if (worn > 0) SiegeLabel(new Rect(number.x, number.y + 2f, number.width - 6f, 18f), $"+{worn} items", 13, SiegeGreen, TextAnchor.MiddleRight, false);
                 int slot = SiegeAttributes.SlotOf(i);
                 if (PanelLive && hero.CanLearn(slot) && GUI.Button(cell, GUIContent.none, GUIStyle.none)) hero.AskLearn(slot);
             }
@@ -702,11 +717,11 @@ namespace Anathema.Net
             Cells(y, "BONUS", "LEVELS", "ITEMS", "TOTAL", 13, SiegeMuted, SiegeMuted, SiegeMuted);
             y += 24f;
             Rect(new Rect(r.x, y - 2f, r.width, 2f), DarkGold);
-            SiegeStats levels = hero.Grown, items = hero.Items.Total;
+            SiegeStats levels = hero.Grown, items = SiegeAttributes.Effects(hero.Items.Total);
             int size = r.width < 420f ? 15 : 16;
-            for (int i = 0; i < SiegeStatKind.All.Count; i++, y += row)
+            for (int i = 0; i < SiegeStatKind.Bonuses.Count; i++, y += row)
             {
-                SiegeStatKind kind = SiegeStatKind.All[i];
+                SiegeStatKind kind = SiegeStatKind.Bonuses[i];
                 if (i % 2 == 0) Rect(new Rect(r.x, y, r.width, row), new Color(1f, 1f, 1f, 0.03f));
                 float level = kind.Of(levels), item = kind.Of(items), all = kind.Of(hero.Stats);
                 Cells(y, char.ToUpperInvariant(kind.Name[0]) + kind.Name.Substring(1), Bonus(level), Bonus(item), Bonus(all), size,

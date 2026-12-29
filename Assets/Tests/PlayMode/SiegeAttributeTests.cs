@@ -219,9 +219,16 @@ namespace Anathema.Tests
             SiegeHero server = Maxed(champion, 34), copy = Hero(champion);
             foreach (int attribute in new[] { Strength, Agility, Intelligence, Strength, Strength, Agility })
                 Assert.IsTrue(Learn(server, attribute, server.RankOf(Slot(attribute)) + 1));
+            foreach (int id in new[] { SiegeItemCatalog.Worldsplitter, SiegeItemCatalog.CrownOfBone, SiegeItemCatalog.StarweaversWraps })
+                server.Items.Put(server.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
+            server.Refresh();
             for (int i = 0; i < 2; i++) // it is repeated every few seconds
                 copy.Receive(server.Xp, server.Gold, server.Items.ToArray(), server.PackedRanks, server.PackedAttributes);
-            for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(server.PointsOf(i), copy.PointsOf(i));
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                Assert.Greater(server.ItemPoints(i), 0);
+                Assert.AreEqual(server.PointsOf(i), copy.PointsOf(i));
+            }
             Assert.AreEqual(server.Points, copy.Points);
             AreEqual(server.Stats, copy.Stats, champion);
             Assert.AreEqual(server.GetComponent<Health>().Max, copy.GetComponent<Health>().Max, 0.01f);

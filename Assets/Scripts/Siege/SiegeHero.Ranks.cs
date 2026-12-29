@@ -69,9 +69,10 @@ namespace Anathema.Siege
             }
         }
 
-        // An attribute's points: those bought with ranks, and all of them.
+        // An attribute's points: those bought with ranks, those of the equipment, and all of them.
         int BoughtPoints(int attribute) => ranks[SiegeAttributes.SlotOf(attribute)] * SiegeAttributes.RankPoints(attribute);
-        public int PointsOf(int attribute) => SiegeAttributes.PerLevel(attribute, Primary) * (Level - 1) + BoughtPoints(attribute);
+        public int ItemPoints(int attribute) => Mathf.RoundToInt(SiegeAttributes.PointsIn(Items.Total, attribute));
+        public int PointsOf(int attribute) => SiegeAttributes.PerLevel(attribute, Primary) * (Level - 1) + BoughtPoints(attribute) + ItemPoints(attribute);
 
         // Attack speed has a limit, and more Agility would do nothing beyond it.
         bool Wasted(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && Stats.AttackSpeed > MaxAttackSpeed - 0.0005f;

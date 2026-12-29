@@ -127,7 +127,7 @@ namespace Anathema.Net
         {
             bool primary = (int)hero.Primary == attribute;
             SiegeLabel(new Rect(cell.x + 4f, cell.y + 2f, cell.width - 8f, 18f), SiegeAttributes.Short[attribute], 14, primary ? Gold : SiegeMuted, TextAnchor.MiddleLeft);
-            SiegeLabel(new Rect(cell.x + 4f, cell.y + 19f, cell.width - 38f, 30f), hero.PointsOf(attribute).ToString(), 24, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(cell.x + 4f, cell.y + 19f, cell.width - 38f, 30f), hero.PointsOf(attribute).ToString(), 24, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
             Rect plus = AttributePlus(cell);
             if (Event.current.type == EventType.Repaint && hero.CanLearn(SiegeAttributes.SlotOf(attribute)) && hero.TryGetComponent(out PlayerHud hud))
                 hud.DrawPlus(plus, plus.Contains(Event.current.mousePosition));
@@ -148,7 +148,9 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"{SiegeAttributes.Names[i]} {hero.PointsOf(i)}", 23, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
                 if (hero.RankOf(slot) > 0) SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"RANK {hero.RankOf(slot)}", 15, SiegeMuted, TextAnchor.MiddleRight);
                 SiegeLabel(new Rect(x, tip.y + 38f, across, 24f), AttributeWorth(hero, i), 17, SiegeText, TextAnchor.MiddleLeft, false);
-                SiegeLabel(new Rect(x, tip.y + 62f, across, 22f), $"{(primary ? "Primary attribute: " : "")}+{SiegeAttributes.PerLevel(i, hero.Primary)} per level", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+                string sources = $"{(primary ? "Primary attribute: " : "")}+{SiegeAttributes.PerLevel(i, hero.Primary)} per level";
+                if (hero.ItemPoints(i) > 0) sources += $", +{hero.ItemPoints(i)} from equipment";
+                SiegeLabel(new Rect(x, tip.y + 62f, across, 22f), sources, 15, SiegeMuted, TextAnchor.MiddleLeft, false);
                 SiegeParagraph(new Rect(x, tip.y + 88f, across, 40f), hero.DescribeNext(slot), 16, 12, Gold);
                 if (hero.CanLearn(slot)) SiegeLabel(new Rect(x, tip.yMax - 30f, across, 22f), $"Alt or Ctrl + {i + 1} spends an ability point on it.", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
                 return;

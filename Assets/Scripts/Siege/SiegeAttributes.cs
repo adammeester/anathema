@@ -7,8 +7,8 @@ namespace Anathema.Siege
 
     // Strength, Agility and Intelligence during a run. Each does one thing, for every champion: maximum health, attack speed,
     // or ability damage and healing. All three grow with every level, the primary one twice as fast, and once every ability
-    // is at its highest rank, ability points buy more of any of them. They count from 0 at level 1, where a hero is exactly
-    // the arena's champion.
+    // is at its highest rank, ability points buy more of any of them. Equipment adds points at any time. They count from 0 at
+    // level 1, where a hero without equipment is exactly the arena's champion.
     public static class SiegeAttributes
     {
         public const int Count = 3;
@@ -30,7 +30,20 @@ namespace Anathema.Siege
         // A bare test player has no primary attribute and gets the smaller share of all three.
         public static int PerLevel(int attribute, SiegeAttribute primary) => attribute == (int)primary ? PrimaryPerLevel : OtherPerLevel;
 
-        public static SiegeStats Worth(int attribute, int points) => perPoint[attribute] * points;
+        public static SiegeStats Worth(int attribute, float points) => perPoint[attribute] * points;
+
+        // The points of one attribute among these numbers.
+        public static float PointsIn(SiegeStats stats, int attribute) =>
+            attribute == (int)SiegeAttribute.Strength ? stats.Strength : attribute == (int)SiegeAttribute.Agility ? stats.Agility : stats.Intelligence;
+
+        // What these numbers come to: the same with every attribute point turned into what it gives.
+        public static SiegeStats Effects(SiegeStats stats)
+        {
+            SiegeStats all = stats;
+            for (int i = 0; i < Count; i++) all += Worth(i, PointsIn(stats, i));
+            all.Strength = all.Agility = all.Intelligence = 0f;
+            return all;
+        }
 
         // --- Ranks: bought with ability points, on the slots after the abilities' (SiegeRanks). They need no hero level, only
         // every ability at its highest rank (SiegeHero.AbilitiesMaxed).

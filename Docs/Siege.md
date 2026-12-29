@@ -127,12 +127,13 @@ left corner. There is no highest level that a run can reach.
 | Agility | 1.5% attack speed | Mandrake, Skitarii Ranger, Sanguinary Guard | 2 points |
 | Intelligence | 1.5% ability damage and healing | Grey Knight, Hospitaller, Plague Surgeon, Psyker, Sorcerer | 4 points |
 
-A level gives 2 points* of the champion's primary attribute and 1* of each other. An attribute does the same for every
-champion: the primary one only grows faster, and raises no damage by itself. All three count from 0 at level 1, where a hero is
-exactly the arena's champion. An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
+A level gives 2 points* of the champion's primary attribute and 1* of each other, and equipment adds more from the first wave on
+(Attributes on items). An attribute does the same for every champion, wherever its points come from: the primary one only grows
+faster, and raises no damage by itself. All three count from 0 at level 1, where a hero without equipment is exactly the arena's
+champion. An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
 
 Once every ability is at its highest rank, ability points buy ranks of any attribute instead, in any order and without a last
-one, so there is always something left to spend points on. Until then attributes only grow with levels. The abilities take 27
+one, so there is always something left to spend points on. Until then attributes only grow with levels and equipment. The abilities take 27
 points, the Bullgryn's 22, so the first attribute rank comes at hero level 28 (his at 23): around wave 31* (his 25), in endless
 waves. Click the plus beside it, or press Alt (or Ctrl) and 1, 2 or 3. A bought rank of Strength raises maximum health without
 healing, unlike a new level, so saved points are no heal in a fight.
@@ -189,6 +190,24 @@ necklace, and two each for rings and trinkets.
 Items come in three tiers. A better tier of an item that is already worn costs the difference, and an item that is sold or
 replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
 effect instead.
+
+### Attributes on items
+
+Most items carry points of an attribute beside their other numbers: Strength on helmets, armour and stone rings, Agility on
+gloves, Intelligence on staves and amulets, Agility and Intelligence on wraps, and whatever is forged from them.
+
+| Attribute | Shop items, tier 1 to 3* | Forged items* |
+| --- | --- | --- |
+| Strength | 3 to 21 | 4 to 52 |
+| Agility | 2 to 10 | 2 to 14 |
+| Intelligence | 2 to 19 | 3 to 30 |
+
+- A point is worth the same as one from a level, so 10 Agility on a pair of gloves is 15% attack speed. That is why Agility
+  comes in smaller numbers: a point of it does about as much for a hero as two of the others.
+- They cost no ability points, open no ranks and go when the item does. The panel's tip and the inventory say how many there are.
+- They stand in for most of the plain health, attack speed and ability damage items used to have. Helmets keep plain attack
+  speed, and the Quartz Ring's line plain ability damage, and so does what is forged from them.
+- `SiegeAttributes.Effects` turns an item's points into bonuses. Compare items by what comes out of it, not by their fields.
 
 ### Critical hits
 
