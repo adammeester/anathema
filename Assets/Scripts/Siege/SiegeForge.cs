@@ -94,10 +94,10 @@ namespace Anathema.Siege
     {
         public static readonly StormEffect[] Storms =
         {
-            new StormEffect(C.Worldsplitter, 5, 5, 40f),
-            new StormEffect(C.TempestBlade, 5, 4, 34f),
-            new StormEffect(C.ThunderstepAnklet, 6, 4, 24f),
-            new StormEffect(C.ThunderFalchion, 6, 3, 28f),
+            new StormEffect(C.Worldsplitter, 5, 9, 40f),
+            new StormEffect(C.TempestBlade, 5, 7, 34f),
+            new StormEffect(C.ThunderstepAnklet, 6, 7, 24f),
+            new StormEffect(C.ThunderFalchion, 6, 6, 28f),
             new StormEffect(C.StormChime, T.ChimeEvery, T.ChimeTargets, T.ChimeDamage),
         };
 
@@ -121,9 +121,9 @@ namespace Anathema.Siege
 
         public static readonly BonesEffect[] Bones =
         {
-            new BonesEffect(C.BoneKingsCrown, 14f, 8f, 4f),
-            new BonesEffect(C.CrownOfBone, 10f, 8f, 3f),
-            new BonesEffect(C.BonesetHelm, 8f, 7f, 0f),
+            new BonesEffect(C.BoneKingsCrown, 5f, 8f, 1.5f),
+            new BonesEffect(C.CrownOfBone, 3.5f, 8f, 1f),
+            new BonesEffect(C.BonesetHelm, 3f, 7f, 0f),
             new BonesEffect(C.BoneCharm, T.CharmBarrier, T.CharmSeconds, 0f),
         };
 
@@ -181,7 +181,7 @@ namespace Anathema.Siege
         public const int SignetGold = 100;
 
         // Bone King's Crown: every so many kills, a wave of bone around the hero.
-        public const int BoneKills = 10;
+        public const int BoneKills = 25;
         public const float BoneDamage = 80f, BoneRadius = 6f;
 
         // Sunheart: what allies near the fire get back, as a share of their own health.

@@ -14,7 +14,7 @@ namespace Anathema.Siege
     // The numbers behind every trinket; the shop's texts are written from them. Their damage counts as ability damage.
     public static class SiegeTrinketTuning
     {
-        public const int ChimeEvery = 6, ChimeTargets = 3;
+        public const int ChimeEvery = 6, ChimeTargets = 5;
         public const float ChimeDamage = 24f, ChimeRadius = 7f;
 
         public const float TokenDamage = 35f, TokenSeconds = 5f, TokenGap = 2f;
@@ -24,7 +24,7 @@ namespace Anathema.Siege
         public const float GlassSeconds = 1.5f, GlassUseGap = 0.5f;
 
         // The cap is the upgrades' own: barriers share one pool, and a grant with a lower cap would cut down a bigger one.
-        public const float CharmBarrier = 6f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
+        public const float CharmBarrier = 2f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
 
         public const float FeatherBelow = 0.3f, FeatherHeal = 0.35f, FeatherGap = 60f;
 
