@@ -76,7 +76,7 @@ namespace Anathema.Siege
                 case C.AnsweringShield:
                     return $"Every {N(AnswerGap)} s, the next hit on you deals no damage, and whoever dealt it takes {N(AnswerTimes)} times the damage you would have taken.";
                 case C.HornOfEchoes:
-                    return $"{N(EchoSeconds)} s after abilities other than LMB deal damage, the enemy that took the most takes {P(EchoShare)} of it again, and so does every enemy within {N(EchoRadius)} m of it. "
+                    return $"{N(EchoSeconds)} s after abilities other than LMB deal damage, whoever took the most takes {P(EchoShare)} of it again, as does every enemy within {N(EchoRadius)} m. "
                         + $"Healing you give is repeated in the same way, around whoever received the most.";
                 case C.UndyingMask:
                     return $"Once per wave, a hit that would kill you leaves you with {P(MaskHealth)} of your maximum health instead and immune to damage for {N(Health.LastStandSeconds)} s. "

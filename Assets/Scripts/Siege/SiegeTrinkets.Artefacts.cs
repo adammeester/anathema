@@ -52,7 +52,7 @@ namespace Anathema.Siege
         {
             if (item == C.Skybreaker) return Wait(skyReadyAt);
             if (item == C.AnsweringShield) return Wait(answerReadyAt);
-            if (item == C.UndyingMask) return maskSpent ? "SPENT" : "";
+            if (item == C.UndyingMask) return maskSpent ? "USED" : "";
             return "";
 
             static string Wait(float until) => Time.time < until ? Mathf.CeilToInt(until - Time.time) + " s" : "";

@@ -395,7 +395,7 @@ namespace Anathema.Tests
             Assert.AreEqual(A.MaskHealth, Me.Health.Normalized, 0.01f);
             Assert.AreEqual(A.MaskDamage, Lost(near), 0.02f);
             Assert.AreEqual(0f, Lost(away));
-            Assert.AreEqual("SPENT", Effects.Readout(C.UndyingMask));
+            Assert.AreEqual("USED", Effects.Readout(C.UndyingMask));
             Me.Health.TakeDamage(5000f, near.gameObject, true);
             Assert.AreEqual(A.MaskHealth, Me.Health.Normalized, 0.01f, "it isn't immune after it");
             yield return Wait(0.6f);
