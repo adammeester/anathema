@@ -70,6 +70,11 @@ A swarmer has 11 health on wave 1 and about 31 on wave 14, does 4 damage a hit b
 much as it would if a point bought only one. More swarmers for a point, each with less of everything, makes a larger crowd
 without making the wave harder.
 
+Enemies stand round whoever they are after. A blow reaches only so far, so about fifteen swarmers find a place round the shrine and
+ten round a hero; the others go round to a free side or wait behind them. Swarmers let a brute through. Enemies never block a
+hero, who can walk out of a closed ring. A swarmer's small blows are marked fainter than everybody else's and lie under them, and
+an unhurt swarmer shows no health bar.
+
 ## Risks
 
 | Risk | What it adds | What it pays |
@@ -378,6 +383,9 @@ needs one first.
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
+| `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
+| `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
+| `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
@@ -421,6 +429,11 @@ needs one first.
 - **Snapshots are split.** An unreliable message can't be larger than about 1,260 bytes, and a crowd is. `SiegeSnapshot` takes 9
   bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
   lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
+- **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
+  through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
+  `SiegeCrowd`, which holds their positions as plain numbers for the frame.
+- **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
+  new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
   bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
