@@ -14,21 +14,20 @@ namespace Anathema.Siege
         public const string CommonPrefab = "Siege/ArenaCommon", DuelPrefab = "Siege/ArenaDuel";
 
         // Within what an enemy's position travels as: 327 m from the shrine along either axis.
-        const float Off = 200f, Apart = 90f, Outside = 110f;
+        const float Off = 200f, Apart = 90f, Around = Apart * 0.5f;
 
         public static float Radius(int arena) => arena == Common ? CommonRadius : DuelRadius;
 
         public static Vector3 Centre(int arena) => arena == Common ? new Vector3(0f, 0f, -Off) : new Vector3((arena - FirstDuel - 1) * Apart, 0f, Off);
 
-        // The arena a point belongs to: the nearest one, or -1 for anywhere round the map.
+        // The arena a point belongs to, off its floor as well, or -1 for the map and everything round it.
         public static int At(Vector3 p)
         {
             p.y = 0f;
-            if (p.sqrMagnitude < Outside * Outside) return -1;
-            int best = 0;
-            for (int i = 1; i < Count; i++)
-                if ((p - Centre(i)).sqrMagnitude < (p - Centre(best)).sqrMagnitude) best = i;
-            return best;
+            if (p.sqrMagnitude < (Off - Around) * (Off - Around)) return -1; // nearly always
+            for (int i = 0; i < Count; i++)
+                if ((p - Centre(i)).sqrMagnitude < Around * Around) return i;
+            return -1;
         }
 
         // How far a point is from the edge of an arena's floor: negative outside.
