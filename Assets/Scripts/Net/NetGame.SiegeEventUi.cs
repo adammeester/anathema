@@ -17,7 +17,7 @@ namespace Anathema.Net
         // when pointed at. The first is there from the start, so nothing about an event comes as a surprise.
         void DrawEventRows(SiegeGame game, float x, ref float y, float width, float row, bool canHover, ref string tipTitle, ref string tipText, ref Color tipTint, ref float tipY)
         {
-            if (game.Stage == SiegeStage.Event || game.Endless || game.Stage == SiegeStage.GoOn) return;
+            if (game.Stage == SiegeStage.Event || game.EventsOver || game.Stage == SiegeStage.GoOn) return;
             // Until the upgrades are chosen the number is still the cleared wave's; from the vote on it is the coming one's.
             int from = game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave;
             int next = SiegeEventTuning.NextFixed(from);

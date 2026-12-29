@@ -93,17 +93,19 @@ namespace Anathema.Siege
         {
             bool open = DuelOpen;
             Kills++;
-            if (!open && DuelOpen && Wave < SiegeTuning.WaveCount)
+            if (!open && DuelOpen && !EventsOver && Wave < SiegeTuning.WaveCount)
                 Announce(SiegeEventTuning.Name(SiegeEventTuning.DuelKind(DuelsHeld)) + " UNLOCKED", $"It begins once wave {DuelWave} is cleared");
         }
 
         // The wave an open duel follows: this one, or the next when another event follows this one.
         public int DuelWave => SiegeEventTuning.After(Wave) != SiegeEventKind.None ? Wave + 1 : Wave;
 
+        // No event is held any more: past the last wave there are only waves, and also once the run is won, however early that was.
+        public bool EventsOver => Victory || Wave > SiegeTuning.WaveCount;
+
         SiegeEventKind DueEvent()
         {
-            // Past the last wave there are only waves.
-            if (Wave > SiegeTuning.WaveCount || NetPlayer.All.Count == 0) return SiegeEventKind.None;
+            if (EventsOver || NetPlayer.All.Count == 0) return SiegeEventKind.None;
             SiegeEventKind due = SiegeEventTuning.After(Wave - 1);
             // Never two in one break: a duel opened at the same time follows the next wave.
             return due != SiegeEventKind.None ? due : DuelOpen ? SiegeEventTuning.DuelKind(DuelsHeld) : SiegeEventKind.None;

@@ -221,6 +221,19 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeTuning.WaveCount + 2, Run.Wave);
         }
 
+        // The waves after an early victory have the numbers of a run's, but they are endless ones.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator OnceTheRunIsWon_ThereAreNoEvents()
+        {
+            yield return StartRun();
+            SetSiege("Kills", 100000);
+            EndOfWave(SiegeEventTuning.SurvivalAfter);
+            SetSiege("Victory", true);
+            yield return WaitFor(() => Run.Stage != SiegeStage.Wave);
+            Assert.AreNotEqual(SiegeStage.Event, Run.Stage);
+            Assert.AreEqual(SiegeEventTuning.SurvivalAfter + 1, Run.Wave);
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator FallingInAnEvent_IsNoDeathOfTheRun_AndCostsNoEnergy()
         {
