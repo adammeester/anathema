@@ -41,8 +41,9 @@ boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two 
 
 1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
 2. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
-3. **Break** of 20 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
-   starts at once when every living player has. Alone, that is one press.
+3. **Break** of 12 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
+   starts at once when every living player has. Alone, that is one press. The walk to the merchant and back takes 10 s, and the
+   enemy needs as long to reach the plaza. The shop is open during waves too.
 
 Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
 a share of maximum health (`OrbHeal`).
@@ -50,6 +51,24 @@ a share of maximum health (`OrbHeal`).
 **The run is lost only when the shrine's health reaches 0** before the last boss has fallen. A fallen player returns beside the
 shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
 their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+
+### The crowd
+
+A wave is mostly swarmers: weak melee enemies that fall to one or two hits, three for each point of the wave's budget
+(`SwarmersPerPoint`). Marksmen and brutes stay few, so that their marks can still be read. Enemies come in packs of six
+(`PackSize`), side by side through one gate at a time, spread evenly over the time the wave takes to arrive. At most 60* are
+alive at once (`MaxAlive`); the rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd follows
+over a minute (`EscortSeconds`).
+
+| Ordinary enemies* | Wave 1 | Wave 14 | With the bosses | Whole run | For each player |
+| --- | --- | --- | --- | --- | --- |
+| Alone | 42 | 81 | 24, 34, 58 | 824 | 824 |
+| Two players | 67 | 133 | 34, 56, 83 | 1,311 | 656 |
+| Three players | 92 | 190 | 58, 83, 118 | 1,837 | 612 |
+
+A swarmer has 11 health on wave 1 and about 31 on wave 14, does 4 damage a hit before growth, and hurts the shrine a third as
+much as it would if a point bought only one. More swarmers for a point, each with less of everything, makes a larger crowd
+without making the wave harder.
 
 ## Risks
 
@@ -69,7 +88,7 @@ Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and
 | --- | --- | --- |
 | 1 | From wave 3, one brute of every wave without a boss is an elite. It replaces an ordinary one, and an Elite Hunt's bounty is never on it | x1.25 |
 | 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
-| 3 | Breaks of 12 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
+| 3 | Breaks of 8 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
 | 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
 | 5 | From wave 10, the boss before it returns beside every boss, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
 
@@ -79,7 +98,7 @@ the tier exists and that the sender leads. If the leader changes in the lobby, t
 
 ## Endless
 
-When the boss of the last wave falls, the run is won and recorded. Then everybody votes for 30 s (`GoOnSeconds`): going on
+When the boss of the last wave falls, the run is won and recorded. Then everybody votes for 20 s (`GoOnSeconds`): going on
 takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
 won run, and the result screen shows the wave it reached.
 
@@ -239,7 +258,7 @@ forged item gives all its parts' numbers and more, and takes one place where its
 | --- | --- | --- | --- |
 | Worldsplitter | Tempest Blade, Thunderstep Anklet | 2,900 | The strongest lightning, also with Space, which gives speed |
 | Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | F makes RMB, Q, E, R and Space ready at once |
-| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every tenth kill sends out a wave of bone |
+| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every 25th kill sends out a wave of bone |
 | Sanctuary Plate | Shrinewarden's Plate, Champion's Helm | 2,700 | Heals further and more; the shrine takes less damage while the wearer is near |
 | Sunheart | Phoenix Heart, Archmage's Ring | 2,700 | Restores the most, burns the hardest, and heals allies nearby |
 | Cometfall Wraps | Starweaver's Wraps, Heartfire Amulet | 2,700 | Three stars, each on an enemy of its own |
@@ -264,6 +283,10 @@ A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more d
 Some general cards answer an enemy's death. The kill belongs to whoever lands the killing blow. Killing Spree and Momentum
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
 boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+
+A lone hero kills about 40 enemies on the first wave and 80 near the end, so what one kill gives is small. A Volatile Remains
+explosion takes about a quarter of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
+down goes up together.
 
 ## Account
 
@@ -314,7 +337,7 @@ don't.
 | Plague Surgeon | Shared Rot | 120 | LMB hits on an enemy with full Festering add 1 stack to the nearest other enemy within 4 m of it; once every 3 s |
 | Plague Surgeon | Parting Gift | 200 | Space adds 2 stacks of Festering to enemies within 4 m of the take-off |
 | Psyker | Charged Arrival | 120 | Space leaves enemies within 4 m of the arrival Charged for 6 s |
-| Psyker | Living Current | 200 | Each Charged enemy within 8 m reduces damage taken by 4%, up to 16% |
+| Psyker | Living Current | 200 | Each Charged enemy within 8 m reduces damage taken by 2%, up to 16% |
 | Skitarii Ranger | Pinning Fire | 120 | Every 6th LMB hit in a row on the same enemy slows it by 40% for 1.5 s |
 | Skitarii Ranger | Through Shot | 200 | LMB hits at 10 m or more also deal 25% of their damage to the nearest enemy within 4 m behind the target |
 | Hospitaller | Binding Light | 120 | Each enemy held by the LMB tether reduces damage taken by 6%, up to 2 enemies |
@@ -326,7 +349,7 @@ don't.
 | Sorcerer | Cursed Wake | 120 | Space curses enemies within 4 m of the start (10 damage after 3.5 s, as LMB does) |
 | Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one; once every 3 s |
 | Sanguinary Guard | Full Chalice | 120 | Start each wave with a full Blood Chalice |
-| Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 3 or more enemies grants a 15 health barrier for 5 s |
+| Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 5 or more enemies grants a 15 health barrier for 5 s |
 | Ork Nob | Loaded Guard | 120 | 10% less damage taken while LMB is fully charged |
 | Ork Nob | Come Closer | 200 | A charged LMB swing taunts enemies within 5 m for 1.5 s, less for elites and bosses |
 
@@ -350,6 +373,8 @@ needs one first.
 | --- | --- |
 | `Siege/SiegeTuning.cs` | Waves, enemies, risks, the shrine, bosses' health and all timings |
 | `Siege/SiegeGame.cs` | The director: stages, spawning, votes, readiness, returns, win and loss |
+| `Siege/SiegeGame.Hordes.cs` | How a wave arrives: packs, gates and the limit of living enemies |
+| `Siege/SiegeSnapshot.cs`, `Net/NetGame.SiegeSnapshots.cs` | Where the enemies are, packed for the network; sending and receiving it |
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
@@ -393,6 +418,9 @@ needs one first.
   free-for-all lobby. Players let in but not seated yet count towards the party (`Approve`).
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
+- **Snapshots are split.** An unreliable message can't be larger than about 1,260 bytes, and a crowd is. `SiegeSnapshot` takes 9
+  bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
+  lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
   bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
@@ -409,7 +437,8 @@ needs one first.
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
-  `SiegeBoons.Killed`, or in a trinket.
+  `SiegeBoons.Killed`, or in a trinket. Size them for two or three kills a second.
+- **A killed enemy is gone in the same frame.** Whatever counts the enemies an attack has hit must count those it killed too.
 - **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
   from it.
 - **The shrine must survive one respawn.** A lone player who falls leaves it undefended for 20 s, on boss waves too.
