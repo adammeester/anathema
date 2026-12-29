@@ -143,12 +143,12 @@ namespace Anathema.Siege
         }
 
         // What a fall in it costs.
-        public static string Falling(SiegeEventKind kind)
+        public static string Falling(SiegeEventKind kind, bool alone)
         {
             switch (kind)
             {
                 case SiegeEventKind.Survival: return "You lose this bonus and nothing else";
-                case SiegeEventKind.Farming: return "You stop fighting, but are still paid for what the others kill";
+                case SiegeEventKind.Farming: return alone ? "The event ends. You keep what you have earned" : "You stop fighting, but are still paid for what the others kill";
                 default: return "The duel is lost. It costs nothing else";
             }
         }

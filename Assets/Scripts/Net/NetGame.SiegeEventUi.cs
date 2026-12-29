@@ -177,7 +177,7 @@ namespace Anathema.Net
             SiegeLabel(new Rect(box.x + 30f, box.y + 120f, 130f, 30f), "REWARD", 17, SiegeGreen, TextAnchor.MiddleLeft);
             SiegeFit(new Rect(box.x + 165f, box.y + 120f, box.width - 195f, 30f), duel && game.Mine.Prize >= 0 ? PrizeName(game) : game.EventReward, 20, SiegeText, TextAnchor.MiddleLeft);
             SiegeLabel(new Rect(box.x + 30f, box.y + 152f, 130f, 30f), "IF YOU FALL", 17, SiegeRed, TextAnchor.MiddleLeft);
-            SiegeFit(new Rect(box.x + 165f, box.y + 152f, box.width - 195f, 30f), SiegeEventTuning.Falling(game.Event), 20, SiegeText, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(box.x + 165f, box.y + 152f, box.width - 195f, 30f), SiegeEventTuning.Falling(game.Event, NetPlayer.All.Count <= 1), 20, SiegeText, TextAnchor.MiddleLeft);
             int choosing = 0;
             if (duel) foreach (SiegeEntrant e in game.Entrants.Values) if (e.Prize < 0) choosing++;
             string wait = choosing > 0 ? $"Waiting for {Plural(choosing, "player")} to choose   ·   {seconds} s" : $"The shrine can't be attacked meanwhile   ·   begins in {seconds}";

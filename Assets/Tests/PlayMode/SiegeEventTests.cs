@@ -52,13 +52,43 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void TheEvents_TakeUnderFiveMinutesOfARun()
+        public void TheEvents_TakeFiveAndAHalfMinutesOfARunAtMost()
         {
             float seconds = 0f;
             foreach (SiegeEventKind kind in new[] { SiegeEventKind.Survival, SiegeEventKind.Farming, SiegeEventKind.Duel, SiegeEventKind.Mirror })
                 seconds += (SiegeEventTuning.IsDuel(kind) ? SiegeEventTuning.PrizeSeconds : SiegeEventTuning.CallSeconds)
                            + SiegeEventTuning.ReadySeconds + SiegeEventTuning.FightSeconds(kind) + SiegeEventTuning.OverSeconds;
             Assert.LessOrEqual(seconds, 330f, "if every duel runs to its limit");
+        }
+
+        // What is on the screen before and during an event: complete, and in plain words of the mode's own.
+        [Test]
+        public void EveryText_IsThere_AndNamesNothingFromTheChampionsWorld()
+        {
+            var texts = new List<string>();
+            foreach (SiegeEventKind kind in new[] { SiegeEventKind.Survival, SiegeEventKind.Farming, SiegeEventKind.Duel, SiegeEventKind.Mirror })
+            {
+                texts.AddRange(new[]
+                {
+                    SiegeEventTuning.Name(kind), SiegeEventTuning.Title(kind), SiegeEventTuning.Goal(kind), SiegeEventTuning.Reward(kind, 6, 1f),
+                    SiegeEventTuning.Falling(kind, false), SiegeEventTuning.Falling(kind, true),
+                });
+                Assert.AreEqual(SiegeEventTuning.Name(kind), SiegeEventTuning.Title(kind).ToUpperInvariant(), "one name everywhere");
+                foreach (int id in SiegeEventTuning.Prizes(kind)) texts.AddRange(new[] { SiegeItemCatalog.Get(id).Name, SiegeItemCatalog.Get(id).Effect });
+            }
+            foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.Giant, SiegeEnemyKind.Straggler, SiegeEnemyKind.Duelist, SiegeEnemyKind.Mirror })
+            {
+                var root = new GameObject("body");
+                SiegeEventEnemies.Build(kind, root.transform, -1, out _, out string name);
+                Object.DestroyImmediate(root);
+                texts.Add(name);
+            }
+            foreach (string text in texts)
+            {
+                Assert.IsNotEmpty(text);
+                foreach (string word in new[] { "Emperor", "Chaos", "Khorne", "Imperi", "Warp", "Daemon", "Ork", "Xenos", "Astartes", "Tzeentch", "Nurgle" })
+                    StringAssert.DoesNotMatch(@"\b" + word, text);
+            }
         }
 
         [Test]
