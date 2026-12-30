@@ -431,7 +431,9 @@ needs one first.
   lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
 - **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
   through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
-  `SiegeCrowd`, which holds their positions as plain numbers for the frame.
+  `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
+  than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. Measured in a development build without a window, drawing 1920 x 1080
+  with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
