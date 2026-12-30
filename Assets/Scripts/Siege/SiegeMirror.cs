@@ -326,11 +326,15 @@ namespace Anathema.Siege
                 MirrorMove m = kit.Moves[i];
                 if (Time.time < ready[i] || distance < m.From || distance > m.To || best >= 0 && ready[best] <= ready[i]) continue;
                 if (Held && (m.Kind == MirrorKind.Dash || m.Kind == MirrorKind.Leap || m.Kind == MirrorKind.Blink || m.Kind == MirrorKind.Vault)) continue;
+                if (FromItself(m.Kind) && distance > m.Reach + Me.Radius) continue; // it would fall short of them
                 if (m.Kind == MirrorKind.Mend && Me.Health.Recoverable < Me.Health.Max * m.Damage) continue;
                 best = i;
             }
             return best;
         }
+
+        static bool FromItself(MirrorKind kind) =>
+            kind == MirrorKind.Dash || kind == MirrorKind.Line || kind == MirrorKind.Shots || kind == MirrorKind.Cone;
 
         // Begins a blow. False if there is no room for it.
         bool Strike(MirrorMove m, float length, float distance)

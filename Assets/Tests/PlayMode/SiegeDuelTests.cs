@@ -212,9 +212,16 @@ namespace Anathema.Tests
             return () => Time.time < gameEnd && Time.realtimeSinceStartup < realEnd;
         }
 
-        // Watches it fight for so long, with the player now close, now further away, and checks every place it marks. Returns
-        // how many that were.
-        protected IEnumerator Watch(SiegeEnemy foe, float gameSeconds, float realSeconds, Action<int> done, Func<bool> enough = null)
+        // Takes an opponent out of the duel as the game does: what it was about to do goes with it.
+        static void Remove(SiegeEnemy e)
+        {
+            e.CallOff();
+            Object.DestroyImmediate(e.gameObject);
+        }
+
+        // Watches it fight for so long and checks every place it marks. The player stands now close, now further away, or as
+        // far off as `where` says. Returns how many places that were.
+        protected IEnumerator Watch(SiegeEnemy foe, float gameSeconds, float realSeconds, Action<int> done, Func<bool> enough = null, Func<float> where = null)
         {
             int arena = SiegeArenas.At(foe.transform.position);
             var seen = new HashSet<SiegeHazard>();
@@ -229,7 +236,7 @@ namespace Anathema.Tests
                     nextMove = Time.time + 2.2f;
                     Vector3 way = SiegeArenas.Centre(arena) - foe.transform.position;
                     way.y = 0f;
-                    Stand(foe.transform.position + (way.magnitude > 0.5f ? way.normalized : Vector3.forward) * distances[stands++ % distances.Length]);
+                    Stand(foe.transform.position + (way.magnitude > 0.5f ? way.normalized : Vector3.forward) * (where != null ? where() : distances[stands++ % distances.Length]));
                 }
                 foreach (SiegeHazard h in Hazards)
                 {
@@ -278,7 +285,7 @@ namespace Anathema.Tests
             yield return IntoEvent(Kind, Wave);
             SetSiege("StageEnds", Time.time + 10000f);
             SiegeEnemy foe = Foe;
-            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != foe) Object.DestroyImmediate(e.gameObject);
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != foe) Remove(e);
             Assert.IsFalse(friend.Health.IsDead);
 
             float worst = 0f;
@@ -306,8 +313,9 @@ namespace Anathema.Tests
             yield return IntoEvent(Kind, Wave);
             SetSiege("StageEnds", Time.time + 10000f);
             SiegeEnemy mine = Foe, theirs = SiegeEnemy.All.Find(e => e != mine);
-            Object.DestroyImmediate(mine.gameObject);
+            Remove(mine); // it can be mid-blow already: an image that shoots has the player in reach from the start
             friend.transform.position = SiegeMap.Shrine;
+            yield return null;
             Time.timeScale = 6f;
             for (Func<bool> on = Within(12f, 6f); on();)
             {
@@ -435,7 +443,8 @@ namespace Anathema.Tests
             Assert.IsFalse(Leaping());
         }
 
-        // Every image goes through its whole table, half of the roster in one run.
+        // Every image goes through its whole table, half of the roster in one run. The player stands where the next blow it
+        // hasn't used yet is meant for: on a fixed round of distances a blow can miss its turn every time.
         [UnityTest, Timeout(240000)]
         public IEnumerator EveryKit_FightsByTheRules([Values(0, 1)] int half)
         {
@@ -456,6 +465,10 @@ namespace Anathema.Tests
                 {
                     for (int i = 0; i < used.Length; i++) used[i] |= ready[i] != first[i] && ready[i] > Time.time + 2f; // on its cooldown
                     return used.All(u => u);
+                }, () =>
+                {
+                    MirrorMove next = kit.Moves[Math.Max(0, Array.IndexOf(used, false))];
+                    return next.To < 40f ? Mathf.Max(next.From, next.To * 0.7f) : next.From + 2f;
                 });
                 Assert.Greater(marked, 3, kit.Champion);
                 Assert.IsTrue(used.All(u => u), kit.Champion + " never used " + string.Join(", ", kit.Moves.Where((_, i) => !used[i]).Select(m => m.Like)));
