@@ -114,6 +114,17 @@ namespace Anathema.Siege
             extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup));
         }
 
+        // Several at once: the first holds the boss in place, and it stands open for `recovery` once that has struck. False if
+        // there are none.
+        protected bool Together(List<SiegeAttack> attacks, float recovery, float pause = 0f)
+        {
+            if (attacks.Count == 0) return false;
+            attacks[0].Recovery = recovery;
+            Act(attacks[0], pause);
+            for (int i = 1; i < attacks.Count; i++) Extra(attacks[i]);
+            return true;
+        }
+
         protected void After(float seconds, Action action) => timed.Add(new Timed { At = Time.time + Paced(seconds), Do = action });
 
         void RunTimed()
@@ -300,12 +311,13 @@ namespace Anathema.Siege
         // Two bodies' reach apart, so nobody is ever caught by two blasts at once.
         public const float BlastSpacing = BlastRadius * 2f + 0.8f;
 
-        // One blast under every living player and `strays` near them: moving is the answer, but not just anywhere.
-        protected List<SiegeAttack> Blasts(int strays, float damage, float windup)
+        // One blast under every living player and `strays` near them: moving is the answer, but not just anywhere. With `aimedAt`,
+        // only under the players it holds for.
+        protected List<SiegeAttack> Blasts(int strays, float damage, float windup, Func<NetPlayer, bool> aimedAt = null)
         {
             var players = new List<Vector3>();
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && !p.Health.IsDead && !Stealthed.IsStealthed(p.gameObject)) players.Add(p.transform.position);
+                if (p != null && !p.Health.IsDead && !Stealthed.IsStealthed(p.gameObject) && (aimedAt == null || aimedAt(p))) players.Add(p.transform.position);
             var blasts = new List<SiegeAttack>();
             foreach (Vector3 at in BlastPoints(players, strays, random))
                 blasts.Add(new SiegeAttack { Spec = CircleAt(at, BlastRadius, windup), Damage = damage, Interruptible = false });

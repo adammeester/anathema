@@ -207,11 +207,7 @@ namespace Anathema.Siege
         // Two rounds, the second under wherever everyone has moved to.
         void Bombard()
         {
-            List<SiegeAttack> first = Blasts(3, 20f, 1.2f);
-            if (first.Count == 0) return;
-            first[0].Recovery = 1.8f;
-            Act(first[0], Pause);
-            for (int i = 1; i < first.Count; i++) Extra(first[i]);
+            if (!Together(Blasts(3, 20f, 1.2f), 1.8f, Pause)) return;
             After(0.9f, () =>
             {
                 foreach (SiegeAttack blast in Blasts(2, 20f, 1.2f)) Extra(blast);
