@@ -66,8 +66,8 @@ namespace Anathema.Tests
             {
                 float tyrant = SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, players), last = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossGatemaster, players);
                 foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant })
-                    Assert.AreEqual(tyrant * 1.25f, SiegeGateTuning.FinaleHealthOf(kind, players), 0.5f, "tougher than the last wave's, who comes with others");
-                Assert.AreEqual(tyrant * 1.5f, last, 0.5f, "and the last one the toughest");
+                    Assert.AreEqual(tyrant * 2f, SiegeGateTuning.FinaleHealthOf(kind, players), 0.5f, "tougher than the last wave's, who comes with others");
+                Assert.AreEqual(tyrant * 2.5f, last, 0.5f, "and the last one the toughest");
                 for (int wave = 1; wave <= Last + 1; wave++) Assert.AreEqual(last, SiegeTuning.HealthOf(SiegeEnemyKind.BossGatemaster, wave, players), 0.01f);
             }
         }
@@ -444,10 +444,10 @@ namespace Anathema.Tests
                 yield return null;
                 CollectionAssert.AreEqual(new[] { kind }, Kinds);
                 Assert.AreEqual(SiegeGateTuning.FinaleHealthOf(kind, 1), Run.Boss.Health.Max, 0.5f);
-                Assert.AreEqual(SiegeTuning.DamageGrowth(Last), Run.EnemyDamageScale, 0.001f);
+                Assert.AreEqual(SiegeTuning.DamageGrowth(Last) * SiegeGateTuning.FinaleDamage, Run.EnemyDamageScale, 0.001f);
                 float before = Run.Shrine.Current;
                 Run.DamageShrine(10f, true);
-                Assert.AreEqual(10f * SiegeTuning.ShrineDamageScale(Last, true), before - Run.Shrine.Current, 0.01f);
+                Assert.AreEqual(10f * SiegeTuning.ShrineDamageScale(Last, true) * SiegeGateTuning.FinaleDamage, before - Run.Shrine.Current, 0.01f);
                 Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1), Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(8f, 0f, 8f)).Health.Max, 0.01f, "whoever it calls");
             }
             yield return Until(SiegeStage.GoOn);

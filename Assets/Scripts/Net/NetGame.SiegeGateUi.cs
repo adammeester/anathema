@@ -88,8 +88,8 @@ namespace Anathema.Net
         static string FinaleStrengthText(SiegeGame game)
         {
             float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
-            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) / (SiegeTuning.DamageGrowth(game.Wave) * game.GateScale);
-            return $"\n\nThey are always as strong as on wave {SiegeGateTuning.FinaleStrength}: at least {health:N0} health each"
+            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) * SiegeGateTuning.FinaleDamage / (SiegeTuning.DamageGrowth(game.Wave) * game.GateScale);
+            return $"\n\nThey are just as strong on every wave: at least {health:N0} health each"
                 + (Mathf.Abs(harder - 1f) >= 0.05f ? $", and {harder:0.0} times the damage of this wave's enemies." : ".");
         }
 

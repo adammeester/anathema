@@ -34,16 +34,18 @@ namespace Anathema.Siege
 
         // --- The final bosses ---------------------------------------------------------------------------------------------
 
-        // Their health, their damage and what they do to the shrine are always those of this wave, however early they come. A
-        // hero of the first waves dies to two of their blows.
+        // Their health, their damage and what they do to the shrine are always those of this wave, however early they come, and
+        // then so much more: enough that a lone hero who starts on wave 4 loses to the first of them and one who starts on wave 7
+        // to the second or third. Without it a tough hero could wear them all down on wave 4, since only the shrine can lose.
         public const int FinaleStrength = SiegeTuning.WaveCount;
+        public const float FinaleDamage = 1.6f; // to heroes and to the shrine: a hero of the first waves dies to one or two blows
 
         // Every boss the run hasn't met yet, in the usual order, and then the one that is only seen here. So none is skipped by
         // breaking the gates early: the finale is just that much longer.
         public const float FinalePause = 10f;        // between two of them, after the upgrades for the first have been chosen
         public const float FinaleGap = 3f;           // seconds between a boss and the one that returns beside it
         // Times what the boss of that wave has: they come without other enemies.
-        const float FinaleHealth = 1.25f, LastBossHealth = 1.5f;
+        const float FinaleHealth = 2f, LastBossHealth = 2.5f;
 
         // `from`: the finale's first wave. Each of its bosses counts as a wave.
         public static int FinaleLength(int from) => SiegeTuning.BossKinds - Met(from) + 1;

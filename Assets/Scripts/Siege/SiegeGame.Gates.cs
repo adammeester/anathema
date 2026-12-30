@@ -41,6 +41,8 @@ namespace Anathema.Siege
         public int StrengthWave => InFinale ? SiegeGateTuning.FinaleStrength : Wave;
         // What the destroyed gates have made of their health and damage, on top of that.
         public float GateScale => InFinale ? 1f : SiegeGateTuning.EnemyScale(GatesDown);
+        // What everything in the finale does more damage by, to heroes and to the shrine.
+        float FinaleScale => InFinale ? SiegeGateTuning.FinaleDamage : 1f;
 
         // Bosses that have fallen by the end of a wave, those of the finale included. Never less than before for a later wave.
         int BossesBy(int waves)

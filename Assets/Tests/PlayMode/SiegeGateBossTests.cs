@@ -521,13 +521,14 @@ namespace Anathema.Tests
             : s.Shape == HazardShape.Line ? s.Tint == HazardSpec.Heavy ? "hook" : Mathf.Approximately(s.Width, GatemasterBrain.SideWidth) ? "side" : "lane"
             : s.Tint == HazardSpec.Heavy ? "slam" : "blast";
 
-        // Nobody there at all: it outlasts a respawn by far, and still falls in two to three minutes.
+        // Nobody there at all, in the finale, where it hits hardest: the shrine outlasts a respawn, and still falls in one to two minutes.
         [UnityTest, Timeout(180000)]
-        public IEnumerator Gatemaster_LeftAlone_EndsTheRunInTwoToThreeMinutes([Values(15, 18)] int wave)
+        public IEnumerator Gatemaster_LeftAlone_EndsTheRunInOneToTwoMinutes([Values(15, 18)] int wave)
         {
             yield return StartRun();
             yield return Fall();
             StayDown();
+            SetSiege("FinaleFrom", wave);
             Face(SiegeEnemyKind.BossGatemaster, wave, SiegeMap.Path(2)[1].normalized * 14f);
             for (Func<bool> on = Within(40f, 20f); run.Shrine.Normalized >= 1f && on();) yield return null;
             float began = Time.time, afterRespawn = -1f;
@@ -539,8 +540,8 @@ namespace Anathema.Tests
             float took = Time.time - began;
             Debug.Log($"[report] Gatemaster alone at the shrine on wave {wave}: {took:0} s, {afterRespawn:P0} left after {SiegeTuning.RespawnSeconds} s");
             Assert.IsTrue(run.Finished);
-            Assert.That(took, Is.InRange(115f, 185f));
-            Assert.That(afterRespawn, Is.InRange(0.5f, 0.95f));
+            Assert.That(took, Is.InRange(70f, 120f));
+            Assert.That(afterRespawn, Is.InRange(0.35f, 0.95f));
         }
 
         // Waits until it has marked this much at once, with the player 9 m away from it.

@@ -113,7 +113,7 @@ namespace Anathema.Siege
         float nextSpawn, spawnGap, nextState, nextSnapshot;
         int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
 
-        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * Modifiers.EnemyDamage;
+        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * FinaleScale * Modifiers.EnemyDamage;
 
         // --- Start and end ------------------------------------------------------------------------------------------------
 
@@ -459,7 +459,7 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(StrengthWave, fromBoss) * Modifiers.ShrineDamage
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(StrengthWave, fromBoss) * FinaleScale * Modifiers.ShrineDamage
                 * SiegePassives.ShrineScale(Shrine.transform.position) * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
             if (Shrine.Current <= 0f) Finish(Victory);
         }
