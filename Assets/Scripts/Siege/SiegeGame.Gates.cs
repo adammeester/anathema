@@ -70,6 +70,7 @@ namespace Anathema.Siege
                 gate.Hurt += GateHurt;
                 breakable.Add(gate);
             }
+            ShowGates(); // in the frame they are built, or they would stand there sealed for one
         }
 
         void ShowGates()

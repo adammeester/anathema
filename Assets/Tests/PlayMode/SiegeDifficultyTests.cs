@@ -155,7 +155,7 @@ namespace Anathema.Tests
             StringAssert.Contains($"{SiegeDifficulty.ShortBreakSeconds:0} seconds instead of {SiegeTuning.BreakSeconds:0}", SiegeDifficulty.Rule(3));
             StringAssert.Contains($"{Mathf.RoundToInt((1f - SiegeDifficulty.DenseArrival) * 100f)}% less time", SiegeDifficulty.Rule(3));
             StringAssert.Contains($"{Mathf.RoundToInt((1f - SiegeDifficulty.FastBossTime) * 100f)}% less time", SiegeDifficulty.Rule(4));
-            StringAssert.Contains($"From wave {Every * 2}, the boss before it returns beside every boss, with {Mathf.RoundToInt(SiegeDifficulty.SecondBossHealth * 100f)}% of its health", SiegeDifficulty.Rule(5));
+            StringAssert.Contains($"From wave {Every * 2}, the boss before it returns beside every boss, and beside every final boss, with {Mathf.RoundToInt(SiegeDifficulty.SecondBossHealth * 100f)}% of its health", SiegeDifficulty.Rule(5));
         }
 
         [Test]
