@@ -101,10 +101,10 @@ namespace Anathema.Siege
             },
             new Cast
             {
-                Swarmers = new Look[] { ("Briarling", 1f), ("Coalreaver", 1f) },
-                Marksmen = new Look[] { ("Riftbloom", 1f) },
-                Brutes = new Look[] { ("Undertow", 1f) },
-                Elite = new Look[] { ("Tidecrusher", 1f), ("FurnaceKing", 1f), ("BloomRegent", 1f) },
+                Swarmers = new Look[] { ("Briarling", 2f), ("Coalreaver", 1.3f) },
+                Marksmen = new Look[] { ("Riftbloom", 1.4f) },
+                Brutes = new Look[] { ("Undertow", 1.7f) },
+                Elite = new Look[] { ("Tidecrusher", 0.85f), ("FurnaceKing", 0.92f), ("BloomRegent", 0.95f) },
             },
             new Cast
             {
