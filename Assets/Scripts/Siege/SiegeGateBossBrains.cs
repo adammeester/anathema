@@ -20,14 +20,15 @@ namespace Anathema.Siege
         const float Wakes = 1.2f;            // seconds before its first blow: whoever broke the gate is right in front of it
         public const float Stride = 2.6f;    // seconds it walks on for after each attack on a player
         const float SpecialCooldown = 8f;
-        const float LastCharge = 9f;         // metres from the shrine: any closer, somebody past it could draw the charge beyond it
+        const float LastCharge = 9f;         // metres from the shrine: any closer, somebody past it could draw the charge on its way beyond it
 
         // For the shrine: about 70 seconds to bring it down alone on wave 6, and 60 on wave 14.
         const float ShrineBlow = 54f;
 
         Special special;
         float wakesAt, walksUntil, specialAt;
-        bool fought, turnedAway;
+        bool fought;
+        int shrineBlows; // since it last turned on a player there
 
         public static Special SpecialOf(int lane) => (Special)(lane % 3);
 
@@ -68,7 +69,7 @@ namespace Anathema.Siege
             if (move == Move.Blow) Blow(player.transform.position);
             else if (move == Move.Special)
             {
-                fought = UseSpecial(player.transform.position);
+                fought = UseSpecial(player.transform.position, p => Ahead(Flat(p.transform.position, At), OffItsWay(p)));
                 specialAt = Time.time + (fought ? SpecialCooldown : 1.5f); // no room for it: walk on and look again shortly
             }
         }
@@ -84,7 +85,8 @@ namespace Anathema.Siege
                 if (p == null || p.Health.IsDead || Stealthed.IsStealthed(p.gameObject)) continue;
                 float distance = Flat(p.transform.position, At);
                 if (distance >= nearest) continue;
-                Move answer = Choose(distance, OffItsWay(p), Time.time >= specialAt && SiegeMap.Open(At, p.transform.position));
+                bool ready = Time.time >= specialAt && (special != Special.Charge || Flat(At, ShrineAt) > LastCharge);
+                Move answer = Choose(distance, OffItsWay(p), ready && SiegeMap.Open(At, p.transform.position));
                 if (answer == Move.Walk) continue;
                 found = p;
                 nearest = distance;
@@ -95,16 +97,17 @@ namespace Anathema.Siege
 
         float OffItsWay(NetPlayer player) => Vector3.Angle(SiegeMap.Next(At, ShrineAt) - At, Toward(player.transform.position));
 
-        bool UseSpecial(Vector3 target)
+        // `aimedAt`: whom the blasts are for.
+        bool UseSpecial(Vector3 target, System.Func<NetPlayer, bool> aimedAt)
         {
             switch (special)
             {
-                case Special.Charge: return Flat(At, ShrineAt) > LastCharge && TryCharge(target, 12f, 2.6f, 15f, 26f, 1.1f, 1.4f);
+                case Special.Charge: return TryCharge(target, 12f, 2.6f, 15f, 26f, 1.1f, 1.4f);
                 case Special.Volley:
                     Volley(target, 5, 10f, 1f, 1.4f, 0f, false);
                     return true;
                 default:
-                    return Together(Blasts(3, 18f, 1.3f, p => Ahead(Flat(p.transform.position, At), OffItsWay(p))), 1.4f);
+                    return Together(Blasts(3, 18f, 1.3f, aimedAt), 1.4f);
             }
         }
 
@@ -121,16 +124,16 @@ namespace Anathema.Siege
             });
         }
 
-        // The shrine and whoever stands next to it are struck in turn: fighting it here is what buys the shrine time.
+        // The shrine and whoever is about are struck in turn: being there is what buys the shrine time, up close and from a distance.
         void AtTheShrine()
         {
-            NetPlayer near = turnedAway ? null : Nearest(Front);
-            turnedAway = near != null;
-            if (near != null)
+            NetPlayer player = shrineBlows > 0 ? Nearest(Far) : null;
+            if (player != null && TurnOn(player))
             {
-                Blow(near.transform.position);
+                shrineBlows = 0;
                 return;
             }
+            shrineBlows++;
             Act(new SiegeAttack
             {
                 Spec = CircleAt(At + Toward(ShrineAt) * 2.2f, 3.2f, 1.5f).Tinted(HazardSpec.Heavy),
@@ -141,6 +144,21 @@ namespace Anathema.Siege
                 Recovery = 2f,
                 Riders = KnockFrom(At, 3f),
             });
+        }
+
+        bool TurnOn(NetPlayer player)
+        {
+            Vector3 at = player.transform.position;
+            if (Flat(at, At) <= Front)
+            {
+                Blow(at);
+                return true;
+            }
+            // A charge takes it off the shrine for a while, so that comes after every second blow only.
+            if (special == Special.Charge && shrineBlows < 2 || !UseSpecial(at, p => Flat(p.transform.position, At) <= Far)) return false;
+            fought = true;
+            specialAt = Time.time + SpecialCooldown;
+            return true;
         }
     }
 
