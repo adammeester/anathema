@@ -604,6 +604,7 @@ needs one first.
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
+| `Siege/SiegeModels.cs`, `SiegeModel.cs` | The animated enemy models: `Show` puts one on a body, its handle walks and strikes with it. Baked into `Resources/Siege/Enemies` from `Assets/Art/SiegeEnemies` by **Anathema > Bake Siege Enemy Models** |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
@@ -654,7 +655,8 @@ needs one first.
   bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
   lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
 - **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
-  through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
+  through `SiegeFigure` or `SiegeModels`, a mark, effect or bar through `SiegeSheet`. The models have no skeleton: the baker writes
+  every bone's place in every frame into a texture that their shader reads, so all enemies of a model are drawn in one go. Server code that asks about every other enemy goes through
   `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
   than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. Measured in a development build without a window, drawing 1920 x 1080
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.

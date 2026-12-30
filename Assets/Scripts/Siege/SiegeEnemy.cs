@@ -474,9 +474,43 @@ namespace Anathema.Siege
             windupSeconds = seconds;
         }
 
+        // The model it wears, if it has one (SiegeModels.Show); set by whoever builds the body.
+        public SiegeModelHandle Figure;
+        Vector3 stoodAt;
+        float pace, shownWindup;
+
+        void PoseFigure()
+        {
+            Vector3 gone = transform.position - stoodAt;
+            stoodAt = transform.position;
+            if (Time.deltaTime <= 0f) return;
+            gone.y = 0f;
+            // What it really covers, evened out: shoulder to shoulder in a crowd it gets on by fits and starts. A leap to where
+            // it belongs (a snapshot after a gap, or freed from a corner) isn't walking.
+            float now = gone.magnitude / Time.deltaTime;
+            pace = now > 20f ? 0f : Mathf.Lerp(pace, now, 1f - Mathf.Exp(-12f * Time.deltaTime));
+
+            bool dazed = !Untouched && (Stunned.HasStun(gameObject) || Petrified.IsActive(gameObject));
+            if (windupStart != shownWindup)
+            {
+                shownWindup = windupStart;
+                Figure.Attack(windupSeconds);
+            }
+            bool calledOff = simulated && !Attacking && strikePose < windupStart && Time.time < windupStart + windupSeconds;
+            if (dazed || calledOff) Figure.Cancel();
+            if (pace > 0.35f) Figure.Move(pace);
+            else if (pace < 0.2f) Figure.Idle();
+            Figure.Advance(Time.deltaTime * (dazed ? 0.15f : 1f));
+        }
+
         // Placeholder animation: rear back through the wind-up, pitch forward on the strike, slump while staggered.
         void Pose()
         {
+            if (Figure != null)
+            {
+                PoseFigure();
+                return;
+            }
             float pitch = 0f;
             float since = Time.time - strikePose;
             if (Staggered) pitch = 22f + Mathf.Sin(Time.time * 9f) * 5f;
