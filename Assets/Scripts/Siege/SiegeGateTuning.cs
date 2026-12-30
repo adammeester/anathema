@@ -27,7 +27,7 @@ namespace Anathema.Siege
 
         // --- The gate warden -----------------------------------------------------------------------------------------------
 
-        const float WardenHealth = 900f;             // for one player on wave 1; grows as ordinary enemies' does: half to two thirds of a boss
+        const float WardenHealth = 800f;             // for one player on wave 1; grows as ordinary enemies' does: about half of a boss
         public const float WardenSpeed = 2.6f;       // slower than anything else, so whoever broke the gate can be back at the shrine first
         public const float WardenReward = 0.5f;      // share of a boss's gold and experience
         public const int WardenPicks = 1;            // upgrades each player chooses for it once the wave is over

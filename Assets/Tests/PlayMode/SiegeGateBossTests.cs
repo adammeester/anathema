@@ -386,6 +386,37 @@ namespace Anathema.Tests
             Assert.That(took, wave == 14 ? Is.InRange(45f, 75f) : Is.InRange(60f, 85f));
         }
 
+        // Fighting it at the shrine is worth something from any distance, and never keeps it off the shrine.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Warden_AtTheShrine_IsKeptBusyByWhoeverIsThere([Values(0, 1, 2)] int lane, [Values(2.5f, 9f)] float distance)
+        {
+            yield return StartRun();
+            me.SetRunMaxHealth(100000f);
+            Vector3 way = SiegeMap.Path(lane)[1].normalized;
+            SiegeEnemy warden = Face(SiegeEnemyKind.GateWarden, 6, SiegeMap.Gate(lane));
+            yield return null; // it has seen which gate it came out of
+            warden.transform.position = way * 4f;
+            for (Func<bool> on = Within(20f, 20f); run.Shrine.Normalized >= 1f && on();)
+            {
+                Stand(-way * 15f);
+                yield return null;
+            }
+            float before = run.Shrine.Normalized, longest = 0f, struck = Time.time, last = before;
+            for (Func<bool> on = Within(40f, 40f); on();)
+            {
+                me.ResetHealth();
+                if (Hazards.Length == 0) Stand(warden.transform.position + Quaternion.Euler(0f, 30f, 0f) * way * distance);
+                if (run.Shrine.Normalized < last) struck = Time.time;
+                last = run.Shrine.Normalized;
+                longest = Mathf.Max(longest, Time.time - struck);
+                yield return null;
+            }
+            float lost = (before - run.Shrine.Normalized) / 40f, alone = 1f / 71.5f; // what it takes from the shrine a second on this wave
+            Debug.Log($"[report] warden of lane {lane} at the shrine with somebody {distance} m away: {lost / alone:P0} of what it does alone, at most {longest:0.0} s between two blows");
+            Assert.That(lost / alone, Is.InRange(0.35f, 0.75f));
+            Assert.Less(longest, 16f, "it was kept off the shrine");
+        }
+
         // A real wave at its fullest with a warden just arrived at the shrine: the worst moment for a lone player to fall.
         [UnityTest, Timeout(180000)]
         public IEnumerator Warden_WithTheRestOfAWave_LeavesTimeForARespawn([Values(1, 6, 14)] int wave)
