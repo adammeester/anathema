@@ -110,7 +110,7 @@ namespace Anathema.Siege
         // Once per run: at the victory, or when the shrine falls before it.
         void RecordRun()
         {
-            if (NetGame.IsDedicated || recorded) return;
+            if (NetGame.IsDedicated || recorded || TestRun) return;
             recorded = true;
             int open = SiegeProfile.OpenTier;
             List<string> unlocked = SiegeProfile.RecordRun(Result);
@@ -121,7 +121,7 @@ namespace Anathema.Siege
         // As each wave starts rather than when the run ends: leaving for the menu is the usual way out of a run without an end.
         void NoteEndlessWave()
         {
-            if (Endless && !NetGame.IsDedicated) SiegeProfile.RecordWave(Tier, Wave);
+            if (Endless && !NetGame.IsDedicated && !TestRun) SiegeProfile.RecordWave(Tier, Wave);
         }
     }
 }
