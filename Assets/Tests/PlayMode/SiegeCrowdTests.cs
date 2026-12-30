@@ -228,7 +228,7 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             Put(me, OpenFloor);
-            Vector3 home = (run.Shrine.transform.position - OpenFloor).normalized;
+            Vector3 home = Quaternion.Euler(0f, 30f, 0f) * (run.Shrine.transform.position - OpenFloor).normalized; // well short of the shrine
             Bring(SiegeEnemyKind.Swarmer, OpenFloor + home * 4.9f);
             SetSiege("Stage", SiegeStage.Wave);
             yield return null;
@@ -244,6 +244,48 @@ namespace Anathema.Tests
                 yield return null;
                 if (i > 0) Assert.Greater(Vector3.Dot(crowd[0].transform.position - from, home), 0f, "it never lets go");
             }
+        }
+
+        // Two rings side by side, round a hero and round the shrine: who waits for one doesn't keep the other from filling up.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator APlace_IsLeftOnlyToWhoeverWaitsForThatRing()
+        {
+            yield return StartRun();
+            Vector3 goal = run.Shrine.transform.position;
+            Bring(SiegeEnemyKind.Swarmer, goal + Vector3.back * 7f);
+            Bring(SiegeEnemyKind.Swarmer, goal + Vector3.back * 4.5f);
+            foreach (SiegeEnemy e in crowd) e.enabled = false;
+            void Waits(Vector3 forWhom)
+            {
+                typeof(SiegeEnemy).GetProperty("Waiting").SetValue(crowd[1], true);
+                typeof(SiegeEnemy).GetField("walkingTo", Any).SetValue(crowd[1], forWhom);
+                SiegeCrowd.Moved(crowd[1]);
+            }
+            Waits(goal);
+            Assert.IsTrue(SiegeCrowd.FindPlace(crowd[0], goal, 3f, _ => true, out float turn));
+            Assert.Greater(Mathf.Abs(turn), 20f, "the other one is nearer");
+            Waits(goal + Vector3.back * 9f);
+            Assert.IsTrue(SiegeCrowd.FindPlace(crowd[0], goal, 3f, _ => true, out turn));
+            Assert.Less(Mathf.Abs(turn), 20f, "kept free for somebody who is after a hero");
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AMarksmanWhoShoots_HoldsNoPlace()
+        {
+            yield return StartRun();
+            Put(me, OpenFloor);
+            Bring(SiegeEnemyKind.Marksman, OpenFloor + Vector3.forward * 12.5f + Vector3.right * 4f);
+            SetSiege("Stage", SiegeStage.Wave);
+            bool came = false;
+            for (float end = Time.time + 6f; Time.time < end && !crowd[0].Attacking;)
+            {
+                yield return Next();
+                came |= crowd[0].HasPlace;
+            }
+            Assert.IsTrue(crowd[0].Attacking, "never got a shot");
+            yield return Next();
+            Assert.IsFalse(crowd[0].HasPlace || crowd[0].Waiting, "it isn't going anywhere");
+            Debug.Log("[report] marksman had a place on the way: " + came);
         }
 
         // --- Getting out ------------------------------------------------------------------------------------------------------

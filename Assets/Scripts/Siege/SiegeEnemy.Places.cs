@@ -19,6 +19,7 @@ namespace Anathema.Siege
         public bool HasPlace { get; private set; }
         public bool Waiting { get; private set; }
         public Vector3 Place { get; private set; }
+        public Vector3 Goal => walkingTo; // whoever it is after
 
         Vector3 placeSide; // from whoever it wants to stand round to its place there
         float nextPlace, placeSince, yieldedUntil, backUntil;

@@ -15,6 +15,7 @@ namespace Anathema.Siege
             public bool Claims; // on its way to a place in a ring round somebody ...
             public bool Waits;  // ... or behind that ring for want of one
             public float ClaimX, ClaimZ;
+            public float GoalX, GoalZ; // whoever it is after
         }
 
         // How far apart two enemies keep, on top of touching: on the move, and side by side in a ring.
@@ -59,6 +60,8 @@ namespace Anathema.Siege
             me.Waits = e.Waiting;
             me.ClaimX = e.Place.x;
             me.ClaimZ = e.Place.z;
+            me.GoalX = e.Goal.x;
+            me.GoalZ = e.Goal.z;
         }
 
         // Its own entry. Whoever joined since the frame began is added.
@@ -136,8 +139,8 @@ namespace Anathema.Siege
         // --- Places in a ring -------------------------------------------------------------------------------------------------
 
         // The nearest place `far` from `goal` with room for this one, as an angle to go round the goal from where it is now.
-        // Taken is any place where somebody stands or is on the way to. One that somebody else without a place is clearly
-        // nearer to is left to them, so a gap is filled from behind and not by a race from all sides. `Usable`: the floor there.
+        // Taken is any place where somebody stands or is on the way to. One that somebody else who waits for a place in the
+        // same ring is clearly nearer to is left to them, so a gap is filled from behind and not by a race from all sides. `Usable`: the floor there.
         public static bool FindPlace(SiegeEnemy e, Vector3 goal, float far, System.Func<Vector3, bool> usable, out float turn)
         {
             const float Step = 5f; // degrees: 0.2 m round the shrine, so little room is wasted between two
@@ -161,7 +164,7 @@ namespace Anathema.Siege
             {
                 turn = (i + 1) / 2 * (i % 2 == 0 ? -Step : Step);
                 Vector3 place = goal + Quaternion.Euler(0f, turn, 0f) * side * far;
-                if (!Taken(place, me, close) && !NearerToAnother(place, index) && usable(place)) return true;
+                if (!Taken(place, me, close) && !NearerToAnother(place, index, goal) && usable(place)) return true;
             }
             turn = 0f;
             return false;
@@ -193,14 +196,14 @@ namespace Anathema.Siege
             return false;
         }
 
-        static bool NearerToAnother(Vector3 place, int index)
+        static bool NearerToAnother(Vector3 place, int index, Vector3 goal)
         {
             float mine = Mathf.Sqrt(Square(place.x - bodies[index].X, place.z - bodies[index].Z)) - 1f;
             if (mine <= 0f) return false;
             for (int i = 0; i < count; i++)
             {
                 ref Body other = ref bodies[i];
-                if (i != index && other.Waits && other.Weight == bodies[index].Weight && Square(place.x - other.X, place.z - other.Z) < mine * mine && !Gone(other)) return true;
+                if (i != index && other.Waits && other.Weight == bodies[index].Weight && Square(goal.x - other.GoalX, goal.z - other.GoalZ) < 1f && Square(place.x - other.X, place.z - other.Z) < mine * mine && !Gone(other)) return true;
             }
             return false;
         }

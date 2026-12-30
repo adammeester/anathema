@@ -103,8 +103,8 @@ namespace Anathema.Siege
         public const int SwarmersPerPoint = 3;
         const int MarksmanCost = 2, BruteCost = 5;
         // The share of the budget each kind takes once it is common, the first wave it is seen on, and how many waves it
-        // takes to get from one to the other. Swarmers fill the rest. These two stay few, a handful alone and a dozen for three
-        // players, or nobody could read their marks among so many others.
+        // takes to get from one to the other. Swarmers fill the rest. These two stay few, ten in a late wave alone and twenty
+        // for three players, or nobody could read their marks among so many others.
         const float MarksmanShare = 0.22f, BruteShare = 0.32f;
         const int MarksmanFrom = 2, MixWaves = 3;
         public const int BruteFrom = 3;

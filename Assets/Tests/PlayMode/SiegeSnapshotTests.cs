@@ -56,7 +56,7 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void AFullField_FitsInOneMessage_AndCostsNoMoreThanItDid()
+        public void AFullField_FitsInOneMessage_AndCostsLessThanTwiceWhatItDid()
         {
             var crowd = Crowd(SiegeTuning.MaxAlive, 0.4f);
             AssertSame(crowd, Send(crowd, out List<int> hurt));
@@ -65,6 +65,7 @@ namespace Anathema.Tests
             Debug.Log($"[report] {SiegeTuning.MaxAlive} enemies: {unhurt[0]} bytes unhurt, {hurt[0]} all hurt");
             // 26 enemies of 15 bytes, 15 times a second, was what a player's connection carried before the crowds.
             Assert.Less(unhurt[0], 26 * 15 * 1.5f);
+            Assert.Less(hurt[0], 26 * 15 * 1.8f);
         }
 
         [Test]

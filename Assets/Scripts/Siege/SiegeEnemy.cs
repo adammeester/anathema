@@ -233,7 +233,7 @@ namespace Anathema.Siege
                 Brain.Interrupted();
             }
 
-            moved = false;
+            moved = headed = false;
             bool clean = Untouched;
             // Panic and taunts take over the feet, exactly as they do for a champion.
             if (!clean && Panicked.TryGetFleeDirection(gameObject, out Vector3 flee))
@@ -242,6 +242,7 @@ namespace Anathema.Siege
             }
             else if (!Attacking && !Staggered && (clean || !Stunned.IsStunned(gameObject) && !Petrified.IsActive(gameObject))) Brain.Tick();
             else if (Attacking) Brain.TickDuringAttack();
+            if (!headed) ForgetPlace(); // a marksman in range, or anybody stunned, isn't on its way there any more
             MakeRoom();
 
             // Whatever shoved it, it never leaves the floor.
@@ -259,7 +260,7 @@ namespace Anathema.Siege
         const float StuckSeconds = 10f, StuckDistance = 1f;
         Vector3 stuckAt, walkingTo;
         float stuckFor;
-        bool walking, moved;
+        bool walking, moved, headed;
 
         void FreeIfStuck()
         {
@@ -334,6 +335,7 @@ namespace Anathema.Siege
         // Near its goal it looks for a place to stand in the ring round it (SiegeEnemy.Places). Returns true once within `stop`.
         public bool WalkTo(Vector3 point, float stop, float speedScale = 1f)
         {
+            headed = true;
             Vector3 to = point - transform.position;
             to.y = 0f;
             float distance = to.magnitude;
@@ -490,6 +492,7 @@ namespace Anathema.Siege
             Health.SyncFromNetwork(Mathf.Max(1f, health), 0f, 0f, 0f);
             int changed = flags ^ shownFlags;
             shownFlags = flags;
+            if (changed == 0) return; // as nearly always, and each line below makes a delegate: thousands a second in a crowd
             Toggle<Stunned>(changed, flags, FlagStun, Stunned.ShowReplica);
             Toggle<Rooted>(changed, flags, FlagRoot, Rooted.ShowReplica);
             Toggle<Panicked>(changed, flags, FlagPanic, Panicked.ShowReplica);
