@@ -18,6 +18,8 @@ namespace Anathema.Siege
         public int Id { get; private set; }
         public SiegeEnemyKind Kind { get; private set; }
         public bool Elite { get; private set; }
+        public SiegeTheme Theme { get; private set; } // the one it came with, for good
+        public string Model { get; private set; }     // null for bosses, gate wardens and the enemies of events
         public bool IsBoss => SiegeTuning.IsBoss(Kind);
         public bool LeadsWave => SiegeTuning.LeadsWave(Kind);
         public Health Health { get; private set; }
@@ -58,7 +60,7 @@ namespace Anathema.Siege
             return null;
         }
 
-        public static SiegeEnemy Create(int id, SiegeEnemyKind kind, bool elite, Vector3 position, float maxHealth, bool simulated)
+        public static SiegeEnemy Create(int id, SiegeEnemyKind kind, bool elite, Vector3 position, float maxHealth, bool simulated, SiegeTheme theme = SiegeTheme.Choir)
         {
             position.y = 0f;
             var go = new GameObject("Siege " + kind) { layer = Layer };
@@ -68,15 +70,18 @@ namespace Anathema.Siege
             enemy.Id = id;
             enemy.Kind = kind;
             enemy.Elite = elite;
+            enemy.Theme = theme;
             enemy.simulated = simulated;
             enemy.targetPosition = position;
             enemy.targetYaw = go.transform.eulerAngles.y;
 
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
+            string model = null;
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
                 : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Build(kind, enemy.Body, SiegeArenas.At(position), out radius, out bossName)
-                : SiegeFigure.Build(kind, enemy.Body, out radius, out bossName);
+                : SiegeFigure.Build(theme, kind, elite, id, enemy.Body, out radius, out model, out bossName);
+            enemy.Model = model;
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
