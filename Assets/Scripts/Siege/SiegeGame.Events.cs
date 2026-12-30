@@ -69,6 +69,17 @@ namespace Anathema.Siege
             return p == first ? second : p == second ? first : null;
         }
 
+        // Whether this machine shows a fighter as a friend. In a duel between players one of the two changes teams, which would show
+        // that player everybody who watches as an enemy, and those who watch one of the two in red: only the opponent is an enemy.
+        public static bool FriendHere(Health h)
+        {
+            NetPlayer me = NetPlayer.Local;
+            if (me == null || h == null) return false;
+            if (h.Team == me.Health.Team) return true;
+            if (Current == null || !Current.Versus || !h.TryGetComponent(out NetPlayer p)) return false;
+            return p != Current.RivalOf(me);
+        }
+
         // The wave an event was earned with, which is what it pays by.
         public int EventWave => Wave - 1;
         // What the event has paid each player who still stands in it, or would if it ended now, before what they wear adds to it.

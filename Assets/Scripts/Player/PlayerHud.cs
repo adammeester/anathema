@@ -321,7 +321,7 @@ namespace Anathema.Player
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {
                 if (p == null || p.Health == null || p.Health == health) continue;
-                bool ally = p.Health.Team == health.Team;
+                bool ally = p.Health.Team == health.Team || Siege.SiegeGame.FriendHere(p.Health);
 
                 UpgradeState up = p.GetComponent<UpgradeState>();
                 var owned = new List<UpgradeDef>();

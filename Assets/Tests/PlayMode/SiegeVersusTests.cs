@@ -140,6 +140,15 @@ namespace Anathema.Tests
             yield return IntoFight(SiegeEventState.In, 1);
             NetPlayer rival = Run.RivalOf(Me);
             int gold = Hero.Gold, theirs = heroes.Sum(h => h.Gold);
+            // Whichever of the two has changed teams, only the opponent is shown as an enemy.
+            NetPlayer onlooker = rival == friend ? third : friend;
+            Assert.IsFalse(SiegeGame.FriendHere(rival.Health));
+            Assert.IsTrue(SiegeGame.FriendHere(onlooker.Health));
+            Me.Health.SetTeam(SiegeTuning.EnemyTeam);
+            rival.Health.SetTeam(SiegeTuning.PlayerTeam);
+            Assert.IsFalse(SiegeGame.FriendHere(rival.Health));
+            Assert.IsTrue(SiegeGame.FriendHere(onlooker.Health));
+
             Die(rival);
             Assert.AreEqual(SiegeEventState.Won, Run.Mine.State);
             Assert.AreEqual(SiegeEventState.Lost, Run.EntrantOf(rival.OwnerClientId).State);
@@ -236,6 +245,7 @@ namespace Anathema.Tests
             yield return null;
             Assert.IsTrue(Run.Watching);
             Assert.IsTrue(NetGame.BlocksInput);
+            Assert.IsTrue(SiegeGame.FriendHere(friend.Health) && SiegeGame.FriendHere(third.Health), "neither of the two is shown as an enemy");
             Assert.AreEqual(-1, SiegeArenas.At(Me.transform.position));
             var seen = (NetPlayer)Field("spectateTarget");
             Assert.IsTrue(seen == friend || seen == third);

@@ -2320,7 +2320,7 @@ namespace Anathema.Net
                     if (screen.z <= 0f) continue;
 
                     bool mine = player.IsOwner;
-                    bool ally = !mine && NetPlayer.Local != null && player.Health.Team == NetPlayer.Local.Health.Team;
+                    bool ally = !mine && Siege.SiegeGame.FriendHere(player.Health);
                     var style = new GUIStyle(labelCentered) { fontSize = 22, fontStyle = FontStyle.Bold };
                     style.normal.textColor = mine ? new Color(0.4f, 1f, 0.5f) : ally ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.4f, 0.35f);
                     float x = screen.x / uiScale;
