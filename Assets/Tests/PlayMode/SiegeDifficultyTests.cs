@@ -78,7 +78,8 @@ namespace Anathema.Tests
             }
         }
 
-        static readonly SiegeEnemyKind[] Kinds = (SiegeEnemyKind[])System.Enum.GetValues(typeof(SiegeEnemyKind));
+        // What waves bring. The enemies of special events follow numbers of their own (SiegeEventEnemies).
+        static readonly SiegeEnemyKind[] Kinds = ((SiegeEnemyKind[])System.Enum.GetValues(typeof(SiegeEnemyKind))).Where(k => !SiegeEventEnemies.Is(k)).ToArray();
 
         [Test]
         public void TierZero_IsTheRunAsItWas_NumberForNumber()
