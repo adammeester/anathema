@@ -103,7 +103,7 @@ of them.
 
 **The duels' opponents** fight one player as another player would (`DuelBrain`): they circle at the edge of their reach, aim ahead of
 somebody who runs in a straight line and punish somebody who stands still for 1.5 s. Every blow is marked for at least 0.65 s, and
-after a heavy one they stand open. Their health is what a hero deals to one target in 36 s (the champion) or 40 s (the image) on
+after a heavy one they stand open. Their health is what a hero deals to one target in 40 s (the champion) or 42 s (the image) on
 that wave (`HeroDamage`: 40 a second on wave 7, 70 on wave 13), so a duel takes about as long whenever it is held.
 
 | The champion | Used when | Way out |
