@@ -56,7 +56,9 @@ namespace Anathema.Siege
         public static Look LookOf(SiegeTheme theme, SiegeEnemyKind kind, bool elite, int id)
         {
             Look[] looks = LooksOf(theme, kind, elite);
-            return looks[(int)((uint)id % looks.Length)];
+            // Stirred first: a kind that comes every so many enemies would otherwise be the same model each time.
+            uint mixed = unchecked((uint)id * 2654435761u) >> 16;
+            return looks[(int)(mixed % (uint)looks.Length)];
         }
 
         // A model, and what its size is multiplied by. All of a kind are hit alike (SiegeFigure), so its body should fill about

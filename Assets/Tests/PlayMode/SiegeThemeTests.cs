@@ -43,8 +43,14 @@ namespace Anathema.Tests
                     SiegeEnemyKind kind = Common[Mathf.Min(row, 2)];
                     string[] models = expected[theme][row].Split(' ');
                     CollectionAssert.AreEqual(models, SiegeThemes.ModelsOf(theme, kind, row == 3));
-                    // Ids count up through a run, so every model turns up.
-                    CollectionAssert.AreEquivalent(models, Enumerable.Range(1, 12).Select(id => SiegeThemes.ModelOf(theme, kind, row == 3, id)).Distinct());
+                    // Every model gets its share, also when a kind only comes once in so many enemies.
+                    foreach (int every in Enumerable.Range(1, 12))
+                    {
+                        var came = Enumerable.Range(1, 600).Select(n => SiegeThemes.ModelOf(theme, kind, row == 3, n * every)).ToList();
+                        CollectionAssert.AreEquivalent(models, came.Distinct());
+                        foreach (string model in models)
+                            Assert.Greater(came.Count(m => m == model), 600 / models.Length / 2, $"{model}, one in {every}");
+                    }
                     foreach (string model in models)
                     {
                         string name = SiegeThemes.NameOf(model);
