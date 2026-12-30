@@ -1,4 +1,3 @@
-using System.Globalization;
 using UnityEngine;
 
 namespace Anathema.Siege
@@ -6,7 +5,7 @@ namespace Anathema.Siege
     // How experience turns into levels, and what a level gives.
     public static class SiegeLevels
     {
-        public const int MaxLevel = 20;
+        public const int MaxLevel = 99; // out of reach: a run is meant to end before growth does
 
         // Experience needed to go from `level` to the next.
         public static int Cost(int level) => 100 + 40 * (level - 1);
@@ -38,18 +37,41 @@ namespace Anathema.Siege
             while (level < MaxLevel && xp >= Cost(level)) xp -= Cost(level++);
         }
 
-        // Abilities grow mostly by their ranks (SiegeRanks), so a level alone adds little to them.
-        static readonly SiegeStats PerLevel = new SiegeStats { Health = 10f, AttackDamage = 0.05f, AbilityDamage = 0.02f, AttackSpeed = 0.02f };
+        // What a level adds besides attributes. Abilities grow mostly by their ranks (SiegeRanks), so a level alone adds little
+        // to them.
+        static readonly SiegeStats PerLevel = new SiegeStats { Health = 5f, AttackDamage = 0.05f };
 
-        public static SiegeStats Stats(int level) => PerLevel * (level - 1);
+        // LMB damage and attack speed multiply, so a hero whose attack speed grows fastest gains a little less of the other.
+        const float AgilityHeroAttackDamage = 0.9f;
 
-        // What so many levels give together: "+10 maximum health, +2% attack speed, ...". `middle` parts the two halves.
-        public static string Describe(int levels, string middle = ", ")
+        static SiegeStats Flat(int levels, SiegeAttribute primary)
         {
             SiegeStats s = PerLevel * levels;
-            return $"+{Mathf.RoundToInt(s.Health)} maximum health, +{P(s.AttackSpeed)} attack speed{middle}+{P(s.AttackDamage)} LMB damage, +{P(s.AbilityDamage)} ability damage and healing";
+            if (primary == SiegeAttribute.Agility) s.AttackDamage *= AgilityHeroAttackDamage;
+            // Part of it comes with the primary attribute's points; this is the rest. A hero without equipment gains the same
+            // from a level, whatever a point is worth.
+            s.AttackDamage -= SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel * levels;
+            return s;
+        }
 
-            static string P(float share) => (share * 100f).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        // All that levels give a hero with this primary attribute, the attributes' worth included.
+        public static SiegeStats Stats(int level, SiegeAttribute primary)
+        {
+            SiegeStats s = Flat(level - 1, primary);
+            for (int i = 0; i < SiegeAttributes.Count; i++) s += SiegeAttributes.Worth(i, SiegeAttributes.PerLevel(i, primary) * (level - 1), primary);
+            return s;
+        }
+
+        // What so many levels give together: "+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +n% LMB damage
+        // (+5% with Strength)". `middle` parts the attributes from the rest, which leaves out what the attributes come to. The
+        // LMB damage is given both ways: by itself it would look like less than a level is worth.
+        public static string Describe(int levels, SiegeAttribute primary, string middle = ", ")
+        {
+            SiegeStats flat = Flat(levels, primary);
+            string text = SiegeAttributes.DescribeLevels(levels, primary) + middle + SiegeStatKind.Describe(flat);
+            if (primary == SiegeAttribute.None) return text;
+            float all = flat.AttackDamage + SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel * levels;
+            return $"{text} (+{SiegeStatKind.Percentage(all)} with {SiegeAttributes.Names[(int)primary]})";
         }
     }
 }

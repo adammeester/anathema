@@ -22,6 +22,8 @@ namespace Anathema.Siege
         public Health Health { get; private set; }
         public SiegeBrain Brain { get; private set; }
         public float Radius { get; private set; } = 0.5f;
+        public Vector3 Middle => transform.position + Vector3.up * middle; // of its body, for effects on it
+        float middle = 1f;
         public string DisplayName { get; private set; }
 
         public bool Attacking => attackId != 0;
@@ -70,6 +72,7 @@ namespace Anathema.Siege
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
             height *= scale;
+            enemy.middle = height * 0.6f;
             enemy.DisplayName = elite ? "Hunted " + bossName : bossName;
 
             var body = go.AddComponent<CapsuleCollider>();
@@ -144,7 +147,7 @@ namespace Anathema.Siege
 
         // --- Being hurt -------------------------------------------------------------------------------------------------
 
-        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+        float IncomingScale(GameObject source) => SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * SiegeHero.CriticalScale(source, this) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
 
         void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
 
@@ -354,7 +357,9 @@ namespace Anathema.Siege
                             && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
             Vector3 way = SiegeMap.Next(transform.position, point) - transform.position;
             way.y = 0f;
-            walking = Walk(way.normalized, speedScale);
+            // Hardly further than it takes: in one long frame a whole step could end inside the shrine. A usual frame's step is
+            // shorter than this ever allows.
+            walking = Walk(way.normalized, speedScale, Mathf.Max(to.magnitude - stop, 0.1f));
             walkingTo = point;
             probe = Probe;
             throughShrine = false;
@@ -362,13 +367,13 @@ namespace Anathema.Siege
         }
 
         // Returns whether it was free to move, not whether it got anywhere.
-        public bool Walk(Vector3 direction, float speedScale = 1f)
+        public bool Walk(Vector3 direction, float speedScale = 1f, float furthest = float.MaxValue)
         {
             if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
                           * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
-            float step = speed * Time.deltaTime;
+            float step = Mathf.Min(speed * Time.deltaTime, furthest);
             if (step <= 0f) return false;
 
             Vector3 heading = Steer(direction);

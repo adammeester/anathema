@@ -1,4 +1,5 @@
 {
+  "primary": "intelligence",
   "abilities": {
     "Smite": { "damage": 0.15, "cooldown": -0.05 },
     "HalberdSweep": { "damage": 0.15, "range": 0.05 },

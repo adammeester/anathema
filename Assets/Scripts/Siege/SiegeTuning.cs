@@ -119,10 +119,10 @@ namespace Anathema.Siege
         // --- Past the last wave -----------------------------------------------------------------------------------------
 
         // A run that was won may go on until the shrine falls. Every wave past the last multiplies what has grown by then:
-        // enemies' health, their damage, and what they do to the shrine. Heroes stop growing at about wave 20, at the highest
-        // level and with nothing better left to buy, and gain only upgrades from there, so growth that compounds overtakes
-        // any build in the end: it doubles every nine waves. The number of enemies and the time they arrive over stay as they
-        // are on the last wave, or late waves would take minutes each and a run would drag on rather than end.
+        // enemies' health, their damage, and what they do to the shrine. Heroes go on gaining levels, but each adds the same
+        // amount, so growth that compounds overtakes any build in the end: it doubles every nine waves. The number of enemies
+        // and the time they arrive over stay as they are on the last wave, or late waves would take minutes each and a run
+        // would drag on rather than end.
         public const float EndlessPerWave = 0.08f;
 
         // Turning a boss's heavy blow aside (a counter, i-frames) or interrupting its channel leaves it open this long.

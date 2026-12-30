@@ -26,7 +26,7 @@ namespace Anathema.Siege
         public static string KeyName(int slot) => Slots[slot] == "RMB" ? "right click" : Slots[slot] == "SPACE" ? "Space" : Slots[slot];
 
         // The counter or escape is known from the start at no cost: a boss's heavy blows are meant to be avoided with it.
-        public static int FreeRank(int slot) => Slots[slot] == "SPACE" ? 1 : 0;
+        public static int FreeRank(int slot) => slot < Count && Slots[slot] == "SPACE" ? 1 : 0;
 
         public static int MaxRankOf(bool ultimate) => ultimate ? MaxUltimateRank : MaxRank;
 
@@ -95,7 +95,8 @@ namespace Anathema.Siege
     //
     // Every rank after the first adds the share once more: damage 0.15 is 100% at rank 1 and 160% at rank 5. "ex" holds
     // fields only the Shift version uses; it makes no difference to the values, only to how the text names them.
-    // "ultimate" names the key that follows the ultimate's rules, for a champion whose ultimate isn't on F.
+    // "ultimate" names the key that follows the ultimate's rules, for a champion whose ultimate isn't on F. "primary" is the
+    // attribute that grows fastest and raises LMB damage (SiegeAttributes).
     public sealed class SiegeRankTable
     {
         public const string ResourcePath = "SiegeRanks/";
@@ -115,15 +116,17 @@ namespace Anathema.Siege
         public static bool IsCooldown(string field) => field == "cooldown" || field == "rechargeTime" || field == "rationCooldown";
 
         public string Ultimate { get; private set; } = "F";
+        public SiegeAttribute Primary { get; private set; } = SiegeAttribute.None;
         public readonly Dictionary<string, List<Gain>> Abilities = new Dictionary<string, List<Gain>>();
 
         static readonly SiegeRankTable none = new SiegeRankTable();
         static readonly Dictionary<string, SiegeRankTable> loaded = new Dictionary<string, SiegeRankTable>();
 
         // Never null: a player without data (a bare test player) has ranks that change nothing.
-        public static SiegeRankTable For(GameObject player)
+        public static SiegeRankTable For(GameObject player) => For(CharacterStats.Identify(player));
+
+        public static SiegeRankTable For(string key)
         {
-            string key = CharacterStats.Identify(player);
             if (key == null) return none;
             if (loaded.TryGetValue(key, out SiegeRankTable table)) return table;
             var asset = Resources.Load<TextAsset>(ResourcePath + key);
@@ -139,6 +142,7 @@ namespace Anathema.Siege
         {
             var table = new SiegeRankTable();
             if (root.TryGetValue("ultimate", out object key)) table.Ultimate = (string)key;
+            if (root.TryGetValue("primary", out object primary)) table.Primary = SiegeAttributes.Parse((string)primary);
             foreach (var ability in (Dictionary<string, object>)root["abilities"])
             {
                 var gains = new List<Gain>();

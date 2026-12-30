@@ -32,6 +32,11 @@ namespace Anathema.Tests
         Health me;
         int nextEnemy = 9000;
 
+        // What a basic hit's roll for a critical one comes to. Never one, unless a test asks for it.
+        static readonly FieldInfo LuckField = typeof(SiegeHero).GetField("luck", Any);
+        static readonly object RealLuck = LuckField.GetValue(null);
+        static void Luck(Func<float> roll) => LuckField.SetValue(null, roll);
+
         object Field(string name) => typeof(NetGame).GetField(name, Any).GetValue(game);
         void SetField(string name, object value) => typeof(NetGame).GetField(name, Any).SetValue(game, value);
         void Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
@@ -41,14 +46,16 @@ namespace Anathema.Tests
         [SetUp]
         public void SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
+            Luck(() => 1f);
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            LuckField.SetValue(null, RealLuck);
             SiegeProfile.Clear();
             SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             if (game == null) yield break;
@@ -107,8 +114,12 @@ namespace Anathema.Tests
 
         static SiegeItem Item(string line, int tier = 1) => SiegeItemCatalog.All.Single(i => i.Line == line && i.Tier == tier);
         static SiegeItem Item(int id) => SiegeItemCatalog.Get(id);
+        // What its numbers come to, without the LMB damage a hero with its attribute as the primary one gets besides.
+        static SiegeStats Given(SiegeItem item) => SiegeAttributes.Effects(item.Stats, SiegeAttribute.None);
         void Buy(SiegeItem item) => game.SiegeSendBuy(item.Id);
         string Worn => string.Join(",", hero.Items.ToArray());
+
+        void SetLevel(int level) => hero.Award(0, Enumerable.Range(1, level - 1).Sum(SiegeLevels.Cost) - hero.Xp);
 
         // Straight onto the hero, for tests that aren't about paying.
         void Wear(params int[] items)
@@ -246,16 +257,21 @@ namespace Anathema.Tests
         [Test]
         public void TheBestSets_StayWithinTheirMeans()
         {
-            float Most(Func<SiegeStats, float> stat) => SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot).Max(i => stat(i.Stats)));
+            float Most(Func<SiegeStats, float> stat) => SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot).Max(i => stat(Given(i))));
             Assert.LessOrEqual(Most(s => s.Armour), SiegeHero.MaxArmour + 0.0001f);
             Assert.LessOrEqual(Most(s => s.CooldownReduction), SiegeHero.MaxCooldownReduction + 0.0001f);
+            Assert.Less(Most(s => s.CriticalChance), 0.75f, "a critical hit should stay a matter of luck");
+            // The fastest set one hero can wear, on the hero whose own Agility is highest when the last wave comes.
+            float Fastest(SiegeItemSlot slot) => SiegeItemCatalog.All.Where(i => i.Slot == slot && !i.Unique).Max(i => Given(i).AttackSpeed);
+            float fastest = SiegeInventory.Places.Sum(Fastest) + SiegeItemCatalog.All.Where(i => i.Unique).Max(i => Given(i).AttackSpeed - Fastest(i.Slot));
+            Assert.LessOrEqual(fastest + SiegeLevels.Stats(15, SiegeAttribute.Agility).AttackSpeed, SiegeHero.MaxAttackSpeed, "Agility would be wasted within the fifteen waves");
             int cheapestFull = SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot && (i.Tier >= 3 || slot == SiegeItemSlot.Trinket)).Min(i => i.Price));
             Assert.Greater(cheapestFull, 5500);
             // Each tier of recipes asks for more than the one before, and there is time to make each.
             int Cheapest(int tier) => SiegeItemCatalog.All.Where(i => i.Forged && i.Tier == tier).Min(i => i.Price);
             int Dearest(int tier) => SiegeItemCatalog.All.Where(i => i.Forged && i.Tier == tier).Max(i => i.Price);
             for (int tier = 2; tier <= SiegeItemCatalog.UniqueTier; tier++) Assert.Greater(Cheapest(tier), Dearest(tier - 1), "tier " + tier);
-            Debug.Log($"[report] recipes {string.Join(", ", Enumerable.Range(1, 4).Select(tier => $"{Cheapest(tier)}-{Dearest(tier)}"))}; full tier 3 set from {cheapestFull} gold; most armour {Most(s => s.Armour):P0}, cooldown {Most(s => s.CooldownReduction):P0}, LMB {Most(s => s.AttackDamage):P0}, ability {Most(s => s.AbilityDamage):P0}, attack speed {Most(s => s.AttackSpeed):P0}, health {Most(s => s.Health)}");
+            Debug.Log($"[report] recipes {string.Join(", ", Enumerable.Range(1, 4).Select(tier => $"{Cheapest(tier)}-{Dearest(tier)}"))}; full tier 3 set from {cheapestFull} gold; most armour {Most(s => s.Armour):P0}, cooldown {Most(s => s.CooldownReduction):P0}, LMB {Most(s => s.AttackDamage):P0}, ability {Most(s => s.AbilityDamage):P0}, attack speed {Most(s => s.AttackSpeed):P0}, critical {Most(s => s.CriticalChance):P0}, health {Most(s => s.Health)}");
         }
 
         // --- Where an item goes and what it costs ---------------------------------------------------------------------------
@@ -418,12 +434,12 @@ namespace Anathema.Tests
             Buy(plate);
             Assert.AreEqual(2000 - plate.Price, hero.Gold);
             Assert.AreSame(plate, hero.Items.At(2));
-            Assert.AreEqual(health + plate.Stats.Health, me.Max, 0.01f);
+            Assert.AreEqual(health + Given(plate).Health, me.Max, 0.01f);
             Assert.AreEqual(plate.Stats.Armour, hero.Stats.Armour, 0.0001f);
 
             Buy(plate3); // skipping a tier: still only the difference
             Assert.AreEqual(2000 - plate3.Price, hero.Gold);
-            Assert.AreEqual(health + plate3.Stats.Health, me.Max, 0.01f);
+            Assert.AreEqual(health + Given(plate3).Health, me.Max, 0.01f);
 
             Buy(plate); // never back down its own line
             Assert.AreSame(plate3, hero.Items.At(2));
@@ -462,7 +478,7 @@ namespace Anathema.Tests
             Assert.AreSame(unique, hero.Items.At(3));
             Assert.IsNull(hero.Items.At(4));
             Assert.AreEqual(4000 - unique.Price, hero.Gold);
-            Assert.AreEqual(unique.Stats.AbilityDamage, hero.Stats.AbilityDamage, 0.0001f);
+            Assert.AreEqual(Given(unique).AbilityDamage, hero.Stats.AbilityDamage, 0.0001f);
 
             hero.Award(5000, 0);
             Buy(Item("pendant", 2)); // the place it left is free for a necklace, this one included
@@ -759,6 +775,143 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(run.Shrine.Current, shrine + T.CandleMend - 0.01f);
         }
 
+        // --- Attributes -------------------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void EveryAttribute_IsOnItemsFromTheFirstTierToTheLast_AndSaysWhatItGives()
+        {
+            foreach (SiegeStatKind kind in SiegeStatKind.All.Where(k => k.Attribute >= 0))
+            {
+                Assert.IsTrue(SiegeItemCatalog.All.Any(i => i.Tier == 1 && !i.Forged && kind.Of(i.Stats) > 0f), kind.Name);
+                Assert.IsTrue(SiegeItemCatalog.All.Any(i => i.Unique && kind.Of(i.Stats) > 0f), kind.Name);
+                foreach (SiegeItem item in SiegeItemCatalog.All)
+                {
+                    Assert.AreEqual(Mathf.Round(kind.Of(item.Stats)), kind.Of(item.Stats), item.Name + ": points are whole");
+                    Assert.AreEqual(0f, kind.Of(Given(item)), item.Name + ": points left over would count twice");
+                }
+            }
+            Assert.AreEqual(SiegeAttributes.Count, SiegeStatKind.All.Count - SiegeStatKind.Bonuses.Count);
+            Assert.AreEqual("+7 Agility (+10.5% attack speed), +4% LMB critical chance (x1.5 damage).", Item("gloves", 2).Description);
+            Assert.AreEqual("+16 Strength (+64 maximum health), +6% attack speed.", Item("helm", 3).Description);
+            Assert.AreEqual("+16 strength, +6% attack speed", SiegeStatKind.Describe(Item("helm", 3).Stats, true));
+        }
+
+        // Points from equipment count from the first wave on, cost no ability points, and go with the item.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AttributesOfItems_AddToTheHerosOwn()
+        {
+            yield return StartRun();
+            const int strength = (int)SiegeAttribute.Strength, agility = (int)SiegeAttribute.Agility, intelligence = (int)SiegeAttribute.Intelligence;
+            float health = me.Max;
+            int points = hero.Points;
+            for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(0, hero.PointsOf(i));
+
+            Wear(Item("helm", 3).Id, Item("gloves", 2).Id, Item("staff", 2).Id);
+            Assert.AreEqual((16, 7, 11), (hero.PointsOf(strength), hero.PointsOf(agility), hero.PointsOf(intelligence)));
+            Assert.AreEqual(health + 64f, me.Max, 0.01f);
+            Assert.AreEqual(1f + 0.06f + 0.105f, hero.AttackSpeedMultiplier, 0.0001f, "Agility beside the helmet's own attack speed");
+            Assert.AreEqual(1.165f, SiegeHero.HealingScale(me.gameObject), 0.0001f);
+            Assert.AreEqual(0.04f, hero.Stats.CriticalChance, 0.0001f);
+            Assert.AreEqual(points, hero.Points);
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                Assert.AreEqual(0, hero.RankOf(SiegeAttributes.SlotOf(i)));
+                Assert.IsFalse(hero.CanLearn(SiegeAttributes.SlotOf(i)), "ranks still wait for the abilities");
+            }
+
+            SetLevel(5);
+            Assert.AreEqual((8 + 16, 4 + 7, 4 + 11), (hero.PointsOf(strength), hero.PointsOf(agility), hero.PointsOf(intelligence)));
+            Assert.AreEqual((16, 7, 11), (hero.ItemPoints(strength), hero.ItemPoints(agility), hero.ItemPoints(intelligence)));
+
+            float levels = SiegeLevels.Stats(5, hero.Primary).Health;
+            Wear();
+            Assert.AreEqual((8, 4, 4), (hero.PointsOf(strength), hero.PointsOf(agility), hero.PointsOf(intelligence)));
+            Assert.AreEqual(health + levels, me.Max, 0.01f);
+        }
+
+        // --- Critical hits ------------------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void CriticalChance_ComesFromEquipmentAlone()
+        {
+            foreach (SiegeAttribute primary in new[] { SiegeAttribute.Strength, SiegeAttribute.Agility, SiegeAttribute.Intelligence })
+            {
+                Assert.AreEqual(0f, SiegeLevels.Stats(SiegeLevels.MaxLevel, primary).CriticalChance, primary.ToString());
+                for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(0f, SiegeAttributes.Worth(i, 100, primary).CriticalChance);
+            }
+            foreach (SiegeItemSlot slot in new[] { SiegeItemSlot.Ring, SiegeItemSlot.Gloves })
+                Assert.IsTrue(SiegeItemCatalog.All.Any(i => i.Slot == slot && i.Tier == 1 && !i.Forged && i.Stats.CriticalChance > 0f), "none to begin with among the " + slot);
+            StringAssert.Contains("+3% LMB critical chance (x1.5 damage)", Item("ring_blade").Description);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator CriticalHits_AreForLmbAlone_AndRolledForEachEnemy()
+        {
+            yield return StartRun();
+            MoveTo(new Vector3(0f, 0f, -9f));
+            SiegeEnemy a = Enemy(Vector3.left * 3f), b = Enemy(Vector3.right * 6f);
+            int rolls = 0;
+            float roll = 0f;
+            Luck(() => { rolls++; return roll; });
+            float Dealt(SiegeEnemy e, Hit hit)
+            {
+                e.Health.ResetHealth();
+                e.Health.Strike(hit, me.gameObject);
+                return Lost(e);
+            }
+            int Stars() => Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "Siege Fx Critical");
+
+            // Without such equipment nothing is rolled, however lucky.
+            Assert.AreEqual(0f, hero.Stats.CriticalChance);
+            Assert.AreEqual(10f, Dealt(a, Hit.Direct(10f).AsBasic()), 0.001f);
+            Assert.AreEqual((0, 0), (rolls, Stars()));
+
+            // It adds up over everything worn, and multiplies with the rest.
+            Wear(Item("ring_blade", 3).Id, Item("ring_blade").Id, Item("gloves", 2).Id);
+            SiegeStats stats = hero.Stats;
+            Assert.AreEqual(Item("ring_blade", 3).Stats.CriticalChance + Item("ring_blade").Stats.CriticalChance + Item("gloves", 2).Stats.CriticalChance, stats.CriticalChance, 0.0001f);
+            float plain = 10f * (1f + stats.AttackDamage);
+            roll = stats.CriticalChance + 0.001f;
+            Assert.AreEqual(plain, Dealt(a, Hit.Direct(10f).AsBasic()), 0.001f, "just missed");
+            Assert.AreEqual((1, 0), (rolls, Stars()));
+            roll = stats.CriticalChance - 0.001f;
+            Assert.AreEqual(plain * SiegeHero.CriticalDamage, Dealt(a, Hit.Direct(10f).AsBasic()), 0.001f);
+            Assert.AreEqual((2, 1), (rolls, Stars()));
+            Dealt(b, Hit.Direct(10f).AsBasic().AsAoe());
+            Assert.AreEqual((3, 2), (rolls, Stars()), "every enemy a swing strikes has a roll of its own");
+
+            // Abilities, damage over time and what others deal are never critical.
+            Assert.AreEqual(10f * (1f + stats.AbilityDamage), Dealt(a, Hit.Direct(10f)), 0.001f);
+            Dealt(a, Hit.Direct(10f).AsBasic().AsDot());
+            a.Health.TakeDamage(10f, me.gameObject, dot: true);
+            a.Health.TakeDamage(10f, null);
+            Assert.AreEqual((3, 2), (rolls, Stars()));
+
+            // Nor is what a trinket adds to a critical hit.
+            Wear(SiegeItemCatalog.RiposteGauntlets);
+            stats = hero.Stats;
+            roll = 0f;
+            a.Health.ResetHealth();
+            Use("Q");
+            a.Health.Strike(Hit.Direct(10f).AsBasic(), me.gameObject);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(10f * (1f + stats.AttackDamage) * SiegeHero.CriticalDamage + M.Of(M.Ripostes, SiegeItemCatalog.RiposteGauntlets).Damage * (1f + stats.AbilityDamage), Lost(a), 0.01f);
+            Assert.AreEqual(4, rolls);
+
+            yield return Wait(0.5f);
+            Assert.AreEqual(0, Stars(), "the effect should be gone");
+
+            // The real thing comes up as often as it says.
+            LuckField.SetValue(null, RealLuck);
+            Wear(SiegeItemCatalog.Worldsplitter, Item("ring_blade", 3).Id);
+            plain = 10f * (1f + hero.Stats.AttackDamage);
+            const int hits = 2000;
+            int critical = Enumerable.Range(0, hits).Count(_ => Dealt(a, Hit.Direct(10f).AsBasic()) > plain * 1.1f);
+            Debug.Log($"[report] {critical} of {hits} critical, at a chance of {hero.Stats.CriticalChance:P0}");
+            Assert.AreEqual(hero.Stats.CriticalChance, critical / (float)hits, 0.05f);
+        }
+
         // --- Forged items ------------------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(120000)]
@@ -811,7 +964,7 @@ namespace Anathema.Tests
             yield return null;
             yield return null;
             // The gauntlets raise both: the hit is an LMB hit, what they add is ability damage.
-            SiegeStats raised = Item(SiegeItemCatalog.RiposteGauntlets).Stats;
+            SiegeStats raised = Given(Item(SiegeItemCatalog.RiposteGauntlets));
             Assert.AreEqual(10f * (1f + raised.AttackDamage) + riposte.Damage * (1f + raised.AbilityDamage), Lost(target), 0.01f);
             Assert.AreEqual(riposte.Splash * (1f + raised.AbilityDamage), Lost(beside), 0.01f);
             Assert.AreEqual(0f, Lost(away));
@@ -825,7 +978,7 @@ namespace Anathema.Tests
             Slash();
             yield return null;
             yield return null;
-            Assert.AreEqual(10f + duel.Damage * (1f + Item(SiegeItemCatalog.DuellingGauntlets).Stats.AbilityDamage), Lost(target), 0.01f);
+            Assert.AreEqual(10f + duel.Damage * (1f + Given(Item(SiegeItemCatalog.DuellingGauntlets)).AbilityDamage), Lost(target), 0.01f);
             Assert.AreEqual(0f, Lost(beside));
 
             // Abilities raise LMB, and only for a while.
@@ -883,7 +1036,7 @@ namespace Anathema.Tests
 
             // The star waits for somebody to fall on, then rests.
             Wear(SiegeItemCatalog.StarweaversWraps);
-            float star = M.Of(M.Stars, SiegeItemCatalog.StarweaversWraps).Damage * (1f + Item(SiegeItemCatalog.StarweaversWraps).Stats.AbilityDamage);
+            float star = M.Of(M.Stars, SiegeItemCatalog.StarweaversWraps).Damage * (1f + Given(Item(SiegeItemCatalog.StarweaversWraps)).AbilityDamage);
             Use("Q");
             SiegeEnemy near = Enemy(Vector3.forward * 4f), beside = Enemy(Vector3.forward * 6f), away = Enemy(Vector3.forward * 12f);
             Use("E");
@@ -904,7 +1057,7 @@ namespace Anathema.Tests
             foreach (SiegeEnemy e in new[] { near, beside, away }) e.Health.ResetHealth();
             SiegeEnemy third = Enemy(Vector3.forward * 4f + Vector3.right * 5f), fourth = Enemy(Vector3.forward * 4f + Vector3.left * 6.5f);
             Use("Q");
-            star = M.Of(M.Stars, SiegeItemCatalog.CometfallWraps).Damage * (1f + Item(SiegeItemCatalog.CometfallWraps).Stats.AbilityDamage);
+            star = M.Of(M.Stars, SiegeItemCatalog.CometfallWraps).Damage * (1f + Given(Item(SiegeItemCatalog.CometfallWraps)).AbilityDamage);
             foreach (SiegeEnemy e in new[] { near, beside, third }) Assert.AreEqual(star, Lost(e), 0.01f);
             Assert.AreEqual(0f, Lost(fourth), "a fourth star");
             Assert.AreEqual(0f, Lost(away));
@@ -987,7 +1140,7 @@ namespace Anathema.Tests
             yield return null;
             RebirthEffect heart = M.Of(M.Rebirths, SiegeItemCatalog.PhoenixHeart), sun = M.Of(M.Rebirths, SiegeItemCatalog.Sunheart);
             Assert.AreEqual(0.28f + heart.Heal, me.Normalized, 0.01f);
-            Assert.AreEqual(heart.Damage * (1f + Item(SiegeItemCatalog.PhoenixHeart).Stats.AbilityDamage), Lost(near), 0.01f);
+            Assert.AreEqual(heart.Damage * (1f + Given(Item(SiegeItemCatalog.PhoenixHeart)).AbilityDamage), Lost(near), 0.01f);
             Assert.AreEqual(0f, Lost(away));
 
             FieldInfo rest = typeof(SiegeTrinkets).GetField("featherReadyAt", Any);
@@ -999,13 +1152,13 @@ namespace Anathema.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(0.2f + sun.Heal, me.Normalized, 0.01f);
-            Assert.AreEqual(sun.Damage * (1f + Item(SiegeItemCatalog.Sunheart).Stats.AbilityDamage), Lost(near), 0.01f);
+            Assert.AreEqual(sun.Damage * (1f + Given(Item(SiegeItemCatalog.Sunheart)).AbilityDamage), Lost(near), 0.01f);
             Assert.AreEqual(sun.Gap, (float)rest.GetValue(me.GetComponent<SiegeTrinkets>()) - Time.time, 0.5f);
 
             Wear(SiegeItemCatalog.VigilHood);
             me.ResetHealth();
             me.TakeDamage(40f, null, true);
-            float hurt = me.Current, healed = hurt + M.HoodHeal * (1f + Item(SiegeItemCatalog.VigilHood).Stats.AbilityDamage);
+            float hurt = me.Current, healed = hurt + M.HoodHeal * (1f + Given(Item(SiegeItemCatalog.VigilHood)).AbilityDamage);
             Use("Q");
             Assert.AreEqual(healed, me.Current, 0.05f);
             Use("E");

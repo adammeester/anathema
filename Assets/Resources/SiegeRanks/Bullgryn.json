@@ -1,4 +1,5 @@
 {
+  "primary": "strength",
   "ultimate": "R",
   "abilities": {
     "ShieldBash": { "damage": 0.2, "slowDuration": 0.08, "cooldown": -0.04 },

@@ -1,4 +1,5 @@
 {
+  "primary": "intelligence",
   "abilities": {
     "MendingSands": { "heal": 0.15, "radius": 0.05, "rechargeTime": -0.04 },
     "KineShield": { "shieldDuration": 0.06, "cooldown": -0.05, "ex": { "riftDuration": 0.08 } },
