@@ -232,7 +232,6 @@ namespace Anathema.Siege
 
         public void Show(SiegeGateState next)
         {
-            SiegeGateState before = state;
             state = next;
             if (next == SiegeGateState.Fallen) Fall();
             else if (next == SiegeGateState.Open)
@@ -240,9 +239,9 @@ namespace Anathema.Siege
                 SiegeFx.Play(SiegeFxKind.Ring, Hot, rig.position, 4f, 0.5f, default);
                 Sfx.PlayAt(Sfx.Fissure, rig.position, 0.35f, 0.8f, 0.9f, 1.2f);
             }
-            else if (before == SiegeGateState.Sealed || next == SiegeGateState.Sealed)
+            else if (next == SiegeGateState.Sealed)
             {
-                // The seal breaks, or is put back.
+                // The plate is put on. Taking it off isn't marked: that is the start of a run.
                 SiegeFx.Play(SiegeFxKind.Burst, Cold, rig.position, 2.5f, 0.5f, default);
                 Sfx.PlayAt(Sfx.Impact, rig.position, 0.35f, 0.7f, 0.8f);
             }
