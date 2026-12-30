@@ -120,15 +120,19 @@ namespace Anathema.Tests
             return fresh;
         }
 
-        // A place this player can walk straight to and be outside everything as it strikes, setting off after `notice`.
+        // A place this player can walk straight to and be outside everything as it strikes, setting off after `notice`. Every place
+        // the giant itself looks at is among these (GiantBrain.WayOut: steps of 0.6 m and 15 degrees), and as far as they can get:
+        // from the arena's edge into a ring there may be a quarter of a metre to spare.
         bool Refuge(Vector3 from, float speed, float notice, out Vector3 refuge)
         {
             float last = Time.time;
             foreach (Danger d in dangers) last = Mathf.Max(last, d.To);
             float Gone(float at) => speed * Mathf.Max(0f, at - Time.time - notice);
-            for (float far = 0f; far <= Gone(last) + 0.01f; far += 0.4f)
-                for (int turn = 0; turn < (far > 0f ? 360 : 1); turn += 10)
+            float furthest = Gone(last);
+            for (int step = 0; step * 0.2f < furthest + 0.2f; step++)
+                for (int turn = 0; turn < (step > 0 ? 360 : 1); turn += 5)
                 {
+                    float far = Mathf.Min(step * 0.2f, furthest);
                     refuge = from + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * far;
                     if (far > 0f && !SiegeMap.Inside(refuge, 0.45f)) continue;
                     bool safe = true;
