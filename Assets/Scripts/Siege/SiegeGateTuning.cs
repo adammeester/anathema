@@ -47,6 +47,10 @@ namespace Anathema.Siege
         public const int FinaleLevel = 15;           // about what a hero has reached by then; only said to players, never asked for
         public const float FinaleShrine = 2f;        // times what the same blow of a boss does to the shrine in other waves
         public const float LastBossDamage = 1.25f;   // times what the others do to heroes
+        // What curses add to that ends where a single blow would kill the frailest champion (175 health) at once.
+        public const float HeaviestBlow = 34f; // of any of them, before the wave's growth
+        const float MostDamage = 165f;
+        public const float FinaleMostScale = MostDamage / HeaviestBlow;
 
         // Every boss the run hasn't met yet, in the usual order, and then the one that is only seen here. So none is skipped by
         // breaking the gates early: the finale is just that much longer.

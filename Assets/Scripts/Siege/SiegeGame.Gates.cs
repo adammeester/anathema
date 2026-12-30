@@ -46,7 +46,8 @@ namespace Anathema.Siege
         {
             if (enemy == null) return EnemyDamageScale;
             if (enemy.Kind == SiegeEnemyKind.GateWarden) return SiegeTuning.DamageGrowth(Mathf.Max(Wave, enemy.StrengthWave)) * GateScale * Modifiers.EnemyDamage;
-            return EnemyDamageScale * (enemy.Kind == SiegeEnemyKind.BossGatemaster ? SiegeGateTuning.LastBossDamage : 1f);
+            float scale = EnemyDamageScale * (enemy.Kind == SiegeEnemyKind.BossGatemaster ? SiegeGateTuning.LastBossDamage : 1f);
+            return InFinale && enemy.LeadsWave ? Mathf.Min(scale, SiegeGateTuning.FinaleMostScale) : scale;
         }
 
         // Bosses that have fallen by the end of a wave, those of the finale included. Never less than before for a later wave.

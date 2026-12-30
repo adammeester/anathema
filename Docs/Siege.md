@@ -232,11 +232,13 @@ only seen here. Breaking the gates early therefore skips no boss.
 - **Their strength never depends on the wave** (`FinaleStrength`): health and damage are those of wave 15. Each has 1.5* times the
   health of that wave's boss (`FinaleHealth`), 8,100 for one player. The Gatemaster has 2.5* times as much (`LastBossHealth`), 13,500, and
   deals 25%* more damage than the others (`LastBossDamage`). Against the enemies of wave 3 they hit 2.7 times as hard, against those of wave 10 1.4 times.
-- **No single blow kills from full health.** The heaviest takes 161, and the frailest champion starts with 175. Every blow is marked and can
-  be walked out of. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), so nobody needs a stun, and
-  the shrine isn't hurt by it.
+- **No single blow kills from full health.** The heaviest takes 157, and the frailest champion starts with 175. Curses that raise damage
+  stop at 165 for these bosses (`FinaleMostScale`). Every blow is marked and can be walked out of: the red ring gives at least 1.8 s on
+  every tier. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), and so is everything too far off
+  to walk back from, so nobody needs a stun. Two bosses never channel at once.
 - **They turn on the shrine for hitting a hero**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
-  twice* the usual damage to it (`FinaleShrine`). Whoever isn't hit can take as long as they need.
+  twice* the usual damage to it (`FinaleShrine`). A blow meant for a hero doesn't hurt the shrine beside them, nor does the channel.
+  So whoever isn't hit can take as long as they need, as long as they keep what the bosses call away from the shrine.
 - On tier 5 the boss before it returns beside each of them, except beside the Breaker.
 - Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost.
 

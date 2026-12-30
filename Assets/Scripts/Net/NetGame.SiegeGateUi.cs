@@ -27,7 +27,7 @@ namespace Anathema.Net
             bool open = false;
             foreach (SiegeGate gate in game.Gates) open |= game.GateState(gate.Lane) == SiegeGateState.Open;
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), "GATES", 17, open ? Ember : Gold, TextAnchor.MiddleLeft);
-            string when = open ? "OPEN: CAN BE DAMAGED" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL THE NEXT WAVE" : "OPEN WHILE A WAVE ARRIVES";
+            string when = open ? "OPEN: CAN BE DAMAGED" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL THE NEXT WAVE" : "OPEN DURING A WAVE";
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), when, 14, open ? Ember : SiegeMuted, TextAnchor.MiddleRight);
 
             float y = r.y + 28f;
@@ -48,7 +48,7 @@ namespace Anathema.Net
 
             if (game.GatesDown > 0)
             {
-                SiegeHeading(new Rect(r.x, y - 2f, r.width, 24f), $"ENEMIES: +{Percent(game.GateScale - 1f)}% HEALTH AND DAMAGE", 14, Ember, TextAnchor.MiddleLeft);
+                SiegeHeading(new Rect(r.x, y - 2f, r.width, 24f), $"ENEMIES: +{Percent(game.GateScale - 1f)}% HEALTH, DAMAGE", 14, Ember, TextAnchor.MiddleLeft);
                 y += 24f;
             }
 

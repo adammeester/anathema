@@ -551,6 +551,7 @@ namespace Anathema.Tests
             Debug.Log("[report] " + report);
             Assert.Greater(worst, frailest * 0.5f, report);
             Assert.Less(worst, frailest * 0.95f, report);
+            Assert.LessOrEqual(worst, SiegeGateTuning.HeaviestBlow * run.DamageScaleOf(boss) + 0.5f, report); // what the limit under curses counts on
             Assert.Less(clean, 0.05f, report);
             Assert.Greater(1f - run.Shrine.Normalized, 0.1f, report);
 
@@ -561,6 +562,56 @@ namespace Anathema.Tests
                 out_.y = 0f;
                 if (Hazards.Length == 0) Stand(out_ + (out_.sqrMagnitude > 1f ? out_.normalized : Vector3.forward) * 3f);
             }
+        }
+
+        // Nor under the two curses that raise damage the most, and an ordinary enemy still gets all of what they add.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FinalBosses_KillNobodyAtOnce_UnderCursesEither([ValueSource(nameof(FinalBosses))] SiegeEnemyKind kind)
+        {
+            yield return StartRun();
+            SetSiege("FinaleFrom", 2);
+            SiegeEnemy boss = Face(kind, 2, SiegeMap.Path(0)[1].normalized * 9f);
+            SiegeModifiers cursed = SiegeModifiers.None;
+            cursed.EnemyDamage = 1.35f * 1.4f;
+            SetSiege("Modifiers", cursed);
+            Assert.Less(SiegeGateTuning.HeaviestBlow * run.DamageScaleOf(boss), 175f * 0.95f);
+            SiegeEnemy brute = run.SpawnEnemy(SiegeEnemyKind.Brute, false, SiegeMap.Path(1)[1].normalized * 9f);
+            Assert.AreEqual(run.EnemyDamageScale, run.DamageScaleOf(brute), 0.001f);
+        }
+
+        // Two of them on the hardest tier. Their free circles could lie too far apart, so they never channel at once; a player far
+        // away isn't hit by one; and the red ring leaves time to come in from its edge.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TwoFinalBosses_LeaveAWayOutOfEveryChannelAndRing_OnTheHardestTier()
+        {
+            yield return StartRun();
+            SetSiege("Tier", 5);
+            me.SetRunMaxHealth(100000f);
+            me.Invulnerable = true;
+            SetSiege("FinaleFrom", 2);
+            Vector3 way = SiegeMap.Path(0)[1].normalized;
+            SiegeEnemy last = Face(SiegeEnemyKind.BossGatemaster, 2, way * 12f), other = run.SpawnEnemy(SiegeEnemyKind.BossTyrant, false, -way * 12f);
+            foreach (SiegeEnemy boss in new[] { last, other }) boss.Health.Strike(Hit.Direct(boss.Health.Max * 0.55f), me.gameObject, null, true); // second phase: everything they have
+            var seen = new HashSet<SiegeHazard>();
+            int channels = 0, rings = 0;
+            for (Func<bool> on = Within(110f, 100f); on();)
+            {
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.IsBoss && !e.Health.IsDead) e.Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
+                SiegeHazard[] now = Hazards;
+                Assert.LessOrEqual(now.Count(h => h.Spec.Tint == HazardSpec.Channel), 1, "both channel");
+                foreach (SiegeHazard h in now)
+                {
+                    if (h.Spec.Shape != HazardShape.Ring || !seen.Add(h)) continue;
+                    float steps = (h.Spec.Length - h.Spec.Width) / 4.8f; // the slowest champion, from its edge to the free ground
+                    Assert.Greater(h.Spec.Windup, steps + 0.3f, h.Spec.Tint == HazardSpec.Channel ? "channel" : "ring");
+                    if (h.Spec.Tint == HazardSpec.Channel) channels++; else rings++;
+                }
+                if (now.Length == 0) Stand((last.transform.position + other.transform.position) * 0.5f + Vector3.forward * 3f);
+                yield return null;
+            }
+            Debug.Log($"[report] two final bosses: {channels} channels, {rings} rings");
+            Assert.Greater(channels, 1);
+            Assert.Greater(rings, 1);
         }
 
         // Nobody needs a stun for a final boss's channel: the ground around it is free.

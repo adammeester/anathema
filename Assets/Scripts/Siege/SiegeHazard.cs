@@ -143,6 +143,7 @@ namespace Anathema.Siege
                 {
                     float t = Mathf.Max(0.01f, h.filled);
                     if (h.Faint) h.Shape(crowdFill, 0.01f, t, FaintFill);
+                    else if (h.Spec.Shape == HazardShape.Ring && h.Everywhere) h.Shape(marks, 0.01f, 1f, SiegeSheet.BothSides(0.12f * h.filled));
                     else if (h.Spec.Shape == HazardShape.Ring) h.Shape(marks, 0.01f, 1f, SiegeSheet.BothSides(0.55f * h.filled));
                     else h.Shape(marks, 0.01f, t, h.Everywhere ? SiegeSheet.BothSides(0.1f) : Fill);
                 }
@@ -152,11 +153,19 @@ namespace Anathema.Siege
 
         // A blow the whole map is under has no edge to step over, so its mark is only a haze: the floor and everything on it
         // must stay readable. A bright front sweeping outward shows the time left instead.
-        bool Everywhere => Spec.Shape == HazardShape.Circle && Spec.Length > SiegeMap.PlazaRadius;
+        // The channel of a final boss is one too, but for the free circle in its middle, whose edge is drawn.
+        bool Everywhere => Spec.Shape == HazardShape.Circle && Spec.Length > SiegeMap.PlazaRadius || Spec.Shape == HazardShape.Ring && Spec.Tint == HazardSpec.Channel;
 
         void Front(SiegeSheet sheet)
         {
             float at = Spec.Length * Mathf.Max(0.01f, filled);
+            if (Spec.Shape == HazardShape.Ring)
+            {
+                at = Mathf.Lerp(Spec.Width, Spec.Length, filled);
+                Color edge = Tint(SiegeSheet.BothSides(0.8f));
+                sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, Spec.Width, Spec.Width + 0.25f, edge);
+                sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, Spec.Length - 0.25f, Spec.Length, edge);
+            }
             sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, at * 0.97f, at, Tint(SiegeSheet.BothSides(0.7f)));
         }
 

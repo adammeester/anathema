@@ -87,7 +87,7 @@ namespace Anathema.Siege
             if (!channelling || Time.time < nextBeam) return;
             // The whole floor is filling up: the beam shows who is doing it.
             nextBeam = Time.time + 0.4f;
-            Game.Fx(SiegeFxKind.Beam, HazardSpec.Channel, At + Vector3.up * 3f, 0.45f, 0.5f, ShrineAt + Vector3.up * 2.9f);
+            Game.Fx(SiegeFxKind.Beam, HazardSpec.Channel, At + Vector3.up * 3f, 0.45f, 0.5f, Game.InFinale ? At + Vector3.up * 14f : ShrineAt + Vector3.up * 2.9f);
         }
 
         // Staggered, or its attack was stopped: everything else it had going stops as well, so the opening is a real one.
@@ -114,6 +114,9 @@ namespace Anathema.Siege
         // Begins an attack. `pause`: how long it only walks about once it has recovered.
         protected void Act(SiegeAttack attack, float pause = 0f)
         {
+            atShrine = nextAtShrine;
+            nextAtShrine = false;
+            SpareShrine(attack);
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             attack.Recovery = Paced(attack.Recovery);
             Me.Begin(attack);
@@ -123,6 +126,7 @@ namespace Anathema.Siege
         // More marked ground laid down beside the attack in progress. It doesn't hold the boss in place.
         protected void Extra(SiegeAttack attack)
         {
+            SpareShrine(attack);
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             extras.RemoveAll(e => e.Value < Time.time - 0.1f);
             extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup));
@@ -183,7 +187,17 @@ namespace Anathema.Siege
         {
             shrineAt = Time.time + ShrineEvery;
             landed = false;
+            nextAtShrine = true;
         }
+
+        // In the finale only a blow meant for the shrine hurts it. One that a player beside it has stepped out of doesn't: whoever
+        // makes no mistake loses nothing.
+        bool nextAtShrine, atShrine;
+        void SpareShrine(SiegeAttack attack) { if (Game.InFinale && !atShrine) attack.ShrineDamage = 0f; }
+
+        // Rings are left inwards, which takes the slowest champion 1.5 s from the edge of one with a wall behind them. In the finale
+        // neither the second phase nor a harder run makes them faster than that and a moment to notice.
+        protected float RingWindup(float windup) => Game.InFinale ? Mathf.Max(windup, 1.8f / Game.BossTime) : windup;
 
         // Close enough to strike the shrine without standing in it.
         protected float ShrineReach => SiegeShrine.Radius + Me.Radius + 0.4f;
@@ -377,13 +391,26 @@ namespace Anathema.Siege
         // Survivable, but not twice in a row.
         //
         // A final boss leaves the ground around itself free, and the shrine alone: that fight has to be possible without a mistake
-        // for every champion, and not all of them can stop a channel.
+        // for every champion, and not all of them can stop a channel. It reaches as far as the slowest of them can come back from in
+        // time, so nobody is hit for having been elsewhere. And two bosses don't channel at once: they could stand so far apart that
+        // no place is free of both.
         public const float ChannelSafe = 5.5f;
+        const float ChannelSeconds = 4f, SlowestHero = 4.8f, NoticeSeconds = 0.6f;
+        protected bool MayChannel
+        {
+            get
+            {
+                if (Game.InFinale)
+                    foreach (SiegeEnemy e in SiegeEnemy.All)
+                        if (e != null && e != Me && !e.Health.IsDead && e.Brain is SiegeBossBrain other && other.channelling) return false;
+                return true;
+            }
+        }
         protected void Channel(float damage, float shrineDamage, float pause)
         {
             bool final = Game.InFinale;
-            if (final) shrineDamage = 0f;
-            HazardSpec all = (final ? HazardSpec.Ring(At, ChannelSafe, SiegeMap.Reach * 2f, 4f) : HazardSpec.Circle(ShrineAt, SiegeMap.Reach, 4f)).Tinted(HazardSpec.Channel);
+            HazardSpec all = (final ? HazardSpec.Ring(At, ChannelSafe, ChannelSafe + (Paced(ChannelSeconds) - NoticeSeconds) * SlowestHero, ChannelSeconds)
+                : HazardSpec.Circle(ShrineAt, SiegeMap.Reach, ChannelSeconds)).Tinted(HazardSpec.Channel);
             all.Direction = Toward(ShrineAt);
             Act(new SiegeAttack
             {

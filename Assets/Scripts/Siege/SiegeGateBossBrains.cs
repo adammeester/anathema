@@ -217,7 +217,7 @@ namespace Anathema.Siege
             if (MayAct)
             {
                 NetPlayer away = Time.time >= hookAt ? Hookable() : null;
-                switch (Choose(Flat(target, At), Time.time >= channelAt, Time.time >= lanesAt, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit,
+                switch (Choose(Flat(target, At), Time.time >= channelAt && MayChannel, Time.time >= lanesAt, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit,
                     Time.time >= ringsAt, away != null, Time.time >= blastsAt && AnyoneFurtherThan(HookFrom)))
                 {
                     case Move.Channel:
@@ -308,7 +308,7 @@ namespace Anathema.Siege
         // The Tyrant's: in close while the red ring goes off, then out before the orange circle does.
         void Rings()
         {
-            TyrantBrain.RingPair(At, Quick(1.6f), out HazardSpec ring, out HazardSpec circle);
+            TyrantBrain.RingPair(At, RingWindup(Quick(1.6f)), out HazardSpec ring, out HazardSpec circle);
             circle.Direction = Me.transform.forward;
             Act(new SiegeAttack
             {
