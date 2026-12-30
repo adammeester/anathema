@@ -31,9 +31,9 @@ namespace Anathema.Tests
         {
             var expected = new Dictionary<SiegeTheme, string[]> // swarmers, marksmen, brutes, elite
             {
-                { SiegeTheme.Choir, new[] { "CinderKnives Tollguard", "Rotshot FrostWick", "IronAbbot", "VeilMother" } },
-                { SiegeTheme.Brood, new[] { "Briarling Coalreaver", "Riftbloom", "Undertow", "Undertow" } },
-                { SiegeTheme.Hunt, new[] { "Cindermaw Pitweaver", "Spinebile Veilskate", "Goreplough", "Rimehart" } },
+                { SiegeTheme.Choir, new[] { "CinderKnives Tollguard", "Rotshot FrostWick", "IronAbbot", "VeilMother KnifeSaint TollBastion" } },
+                { SiegeTheme.Brood, new[] { "Briarling Coalreaver", "Riftbloom", "Undertow", "Tidecrusher FurnaceKing BloomRegent" } },
+                { SiegeTheme.Hunt, new[] { "Cindermaw Pitweaver", "Spinebile Veilskate", "Goreplough", "Rimehart Ashfang Broodspire" } },
                 { SiegeTheme.Court, new[] { "KnifeSaint Ashfang TollBastion", "Rotwarden WinterOracle NightSail BileCrown", "FurnaceKing Tidecrusher Broodspire", "BloomRegent" } },
             };
             Assert.AreEqual(4, SiegeThemes.All.Select(SiegeThemes.Name).Distinct().Count());

@@ -78,10 +78,13 @@ namespace Anathema.Siege
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
             string model = null;
+            SiegeModelHandle figure = null;
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
                 : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Build(kind, enemy.Body, SiegeArenas.At(position), out radius, out bossName)
-                : SiegeFigure.Build(theme, kind, elite, id, enemy.Body, out radius, out model, out bossName);
+                : SiegeFigure.Build(theme, kind, elite, id, enemy.Body, out radius, out model, out bossName, out figure);
             enemy.Model = model;
+            enemy.Figure = figure;
+            enemy.stoodAt = position; // or it would seem to have run here from the middle of the map
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;

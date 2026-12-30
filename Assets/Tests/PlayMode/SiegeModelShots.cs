@@ -127,7 +127,78 @@ namespace Anathema.Tests
             }
         }
 
-        // Frame time with sixty enemies in view, in the bodies they had before and in these models.
+        // A theme as a run shows it (-siegeThemes Choir,Brood or SIEGE_THEMES, by default all): everyone in it once, beside the hero
+        // for size, with what an attack takes them for drawn as lines; then a pack coming in, and the fight.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Themes()
+        {
+            yield return Ready();
+            foreach (string name in Setting("-siegeThemes", "SIEGE_THEMES", string.Join(",", SiegeThemes.All)).Split(','))
+            {
+                var theme = (SiegeTheme)Enum.Parse(typeof(SiegeTheme), name.Trim());
+                SetSiege("GatesDown", (int)theme);
+                Clear();
+                var cast = new List<(SiegeEnemyKind kind, bool elite, string model)>();
+                foreach ((SiegeEnemyKind kind, bool elite) in new[] { (SiegeEnemyKind.Swarmer, false), (SiegeEnemyKind.Marksman, false), (SiegeEnemyKind.Brute, false), (SiegeEnemyKind.Brute, true) })
+                    foreach (string model in SiegeThemes.ModelsOf(theme, kind, elite)) cast.Add((kind, elite, model));
+                const float gap = 3f;
+                const int row = 6;
+                var lines = new List<GameObject>();
+                for (int i = 0; i < cast.Count; i++)
+                {
+                    int inRow = Mathf.Min(row, cast.Count - i / row * row);
+                    Vector3 at = Me.transform.position + new Vector3((i % row - (inRow - 1) * 0.5f) * gap, 0f, -3f + i / row * 6f);
+                    SiegeEnemy enemy;
+                    do // the next number whose turn it is
+                    {
+                        enemy = Run.SpawnEnemy(cast[i].kind, cast[i].elite, at, 1f);
+                        if (enemy.Model != cast[i].model) UnityEngine.Object.DestroyImmediate(enemy.gameObject);
+                    }
+                    while (enemy == null);
+                    enemy.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 180f, 0f)); // toward the camera
+                    enemy.enabled = false;
+                    lines.Add(Outline(enemy));
+                    Debug.Log($"[shot] {theme}, row {i / row + 1} place {i % row + 1}: {enemy.DisplayName}, a {cast[i].kind}");
+                }
+                yield return null;
+                Shoot(theme + "-cast");
+                Shoot(theme + "-cast-close", 1.5f);
+                foreach (GameObject line in lines) UnityEngine.Object.Destroy(line);
+                Clear();
+
+                for (int i = 0; i < 18; i++)
+                {
+                    SiegeEnemyKind kind = i % 6 == 0 ? SiegeEnemyKind.Brute : i % 6 == 3 ? SiegeEnemyKind.Marksman : SiegeEnemyKind.Swarmer;
+                    Run.SpawnEnemy(kind, i == 0, Me.transform.position + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (6f + i * 0.2f), 100f);
+                }
+                yield return new WaitForSeconds(0.5f);
+                Shoot(theme + "-attack");
+                yield return new WaitForSeconds(1.2f);
+                Shoot(theme + "-fight");
+                yield return new WaitForSeconds(1f);
+                Shoot(theme + "-fight-close", 1.8f);
+            }
+        }
+
+        // Its collider, as a ring on the floor and one at its top.
+        static GameObject Outline(SiegeEnemy enemy)
+        {
+            var body = enemy.GetComponent<CapsuleCollider>();
+            var go = new GameObject("Outline");
+            foreach (float height in new[] { 0.05f, body.height })
+            {
+                var ring = new GameObject("Ring").AddComponent<LineRenderer>();
+                ring.transform.SetParent(go.transform, false);
+                ring.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+                ring.widthMultiplier = 0.04f;
+                ring.loop = true;
+                ring.positionCount = 32;
+                for (int i = 0; i < 32; i++) ring.SetPosition(i, enemy.transform.position + Quaternion.Euler(0f, i * 11.25f, 0f) * Vector3.forward * body.radius + Vector3.up * height);
+            }
+            return go;
+        }
+
+        // Frame time with sixty enemies in view.
         [UnityTest, Timeout(300000)]
         public IEnumerator Cost()
         {
@@ -137,7 +208,7 @@ namespace Anathema.Tests
             var results = new Dictionary<string, List<float>>();
             string[] mixed = Models;
             for (int round = 0; round < 3; round++)
-                foreach (string dress in new[] { "nobody", "placeholders", "models" })
+                foreach (string dress in new[] { "nobody", "models" })
                 {
                     Clear();
                     for (int i = 0; dress != "nobody" && i < 60; i++)

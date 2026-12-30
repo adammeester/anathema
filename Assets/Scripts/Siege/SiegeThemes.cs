@@ -36,6 +36,11 @@ namespace Anathema.Siege
         public static IReadOnlyList<string> ModelsOf(SiegeTheme theme, SiegeEnemyKind kind, bool elite)
         {
             if (kind > SiegeEnemyKind.Brute) return none;
+            return System.Array.ConvertAll(LooksOf(theme, kind, elite), look => look.Model);
+        }
+
+        static Look[] LooksOf(SiegeTheme theme, SiegeEnemyKind kind, bool elite)
+        {
             Cast cast = casts[(int)theme];
             return elite ? cast.Elite : kind == SiegeEnemyKind.Marksman ? cast.Marksmen : kind == SiegeEnemyKind.Brute ? cast.Brutes : cast.Swarmers;
         }
@@ -44,8 +49,31 @@ namespace Anathema.Siege
         // so all of them show the same.
         public static string ModelOf(SiegeTheme theme, SiegeEnemyKind kind, bool elite, int id)
         {
-            IReadOnlyList<string> models = ModelsOf(theme, kind, elite);
-            return models.Count == 0 ? null : models[(int)((uint)id % models.Count)];
+            return kind > SiegeEnemyKind.Brute ? null : LookOf(theme, kind, elite, id).Model;
+        }
+
+        // The same with the size it is shown at. For the common kinds only.
+        public static Look LookOf(SiegeTheme theme, SiegeEnemyKind kind, bool elite, int id)
+        {
+            Look[] looks = LooksOf(theme, kind, elite);
+            return looks[(int)((uint)id % looks.Length)];
+        }
+
+        // A model, and what its size is multiplied by. All of a kind are hit alike (SiegeFigure), so its body should fill about
+        // the space that kind takes up: 0.8 m wide and 1.6 m tall for a swarmer, 0.84 and 2.1 for a marksman, 1.6 and 2.6 for a
+        // brute. Horns, wings, tails and weapons may stick out. An elite is a brute shown another 1.35 times as large (SiegeEnemy).
+        public readonly struct Look
+        {
+            public readonly string Model;
+            public readonly float Size;
+
+            public Look(string model, float size)
+            {
+                Model = model;
+                Size = size;
+            }
+
+            public static implicit operator Look((string model, float size) look) => new Look(look.model, look.size);
         }
 
         // What players read. The model's own name if it has no other.
@@ -53,40 +81,42 @@ namespace Anathema.Siege
 
         sealed class Cast
         {
-            public string[] Swarmers, Marksmen, Brutes, Elite;
+            public Look[] Swarmers, Marksmen, Brutes, Elite;
         }
 
         static readonly string[] none = { };
 
+        // Few enemies come once the last gate is down, so the Fell Court would hardly be seen. Its creatures are the elites of the
+        // other three families, and so they come as those too.
         static readonly Cast[] casts = // by theme
         {
             new Cast
             {
-                Swarmers = new[] { "CinderKnives", "Tollguard" },
-                Marksmen = new[] { "Rotshot", "FrostWick" },
-                Brutes = new[] { "IronAbbot" },
-                Elite = new[] { "VeilMother" },
+                Swarmers = new Look[] { ("CinderKnives", 1f), ("Tollguard", 1f) },
+                Marksmen = new Look[] { ("Rotshot", 1f), ("FrostWick", 1f) },
+                Brutes = new Look[] { ("IronAbbot", 1f) },
+                Elite = new Look[] { ("VeilMother", 1f), ("KnifeSaint", 1f), ("TollBastion", 1f) },
             },
             new Cast
             {
-                Swarmers = new[] { "Briarling", "Coalreaver" },
-                Marksmen = new[] { "Riftbloom" },
-                Brutes = new[] { "Undertow" },
-                Elite = new[] { "Undertow" },
+                Swarmers = new Look[] { ("Briarling", 1f), ("Coalreaver", 1f) },
+                Marksmen = new Look[] { ("Riftbloom", 1f) },
+                Brutes = new Look[] { ("Undertow", 1f) },
+                Elite = new Look[] { ("Tidecrusher", 1f), ("FurnaceKing", 1f), ("BloomRegent", 1f) },
             },
             new Cast
             {
-                Swarmers = new[] { "Cindermaw", "Pitweaver" },
-                Marksmen = new[] { "Spinebile", "Veilskate" },
-                Brutes = new[] { "Goreplough" },
-                Elite = new[] { "Rimehart" },
+                Swarmers = new Look[] { ("Cindermaw", 1f), ("Pitweaver", 1f) },
+                Marksmen = new Look[] { ("Spinebile", 1f), ("Veilskate", 1f) },
+                Brutes = new Look[] { ("Goreplough", 1f) },
+                Elite = new Look[] { ("Rimehart", 1f), ("Ashfang", 1f), ("Broodspire", 1f) },
             },
             new Cast
             {
-                Swarmers = new[] { "KnifeSaint", "Ashfang", "TollBastion" },
-                Marksmen = new[] { "Rotwarden", "WinterOracle", "NightSail", "BileCrown" },
-                Brutes = new[] { "FurnaceKing", "Tidecrusher", "Broodspire" },
-                Elite = new[] { "BloomRegent" },
+                Swarmers = new Look[] { ("KnifeSaint", 1f), ("Ashfang", 1f), ("TollBastion", 1f) },
+                Marksmen = new Look[] { ("Rotwarden", 1f), ("WinterOracle", 1f), ("NightSail", 1f), ("BileCrown", 1f) },
+                Brutes = new Look[] { ("FurnaceKing", 1f), ("Tidecrusher", 1f), ("Broodspire", 1f) },
+                Elite = new Look[] { ("BloomRegent", 1f) },
             },
         };
 

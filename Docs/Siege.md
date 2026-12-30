@@ -236,15 +236,15 @@ about level 15 (`FinaleLevel`).
 
 | Gates destroyed | Theme | Swarmers | Marksmen | Brutes | Elites |
 | --- | --- | --- | --- | --- | --- |
-| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Iron Abbot | Veil Mother |
-| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Undertow |
-| 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart |
+| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Iron Abbot | Veil Mother, Knife Saint, Toll Bastion |
+| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Tidecrusher, Furnace King, Bloom Regent |
+| 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart, Ashfang, Broodspire |
 | 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
 
 - A theme changes looks and names only. Health, speed, blows, width, the height attacks hit and what a kill pays go by the kind.
 - An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
 - After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
-  reinforcements and the endless waves after a victory.
+  reinforcements and the endless waves after a victory. Its creatures also come as the elites of the other three themes.
 - Bosses, gate wardens and the enemies of events belong to no theme.
 - Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
   message: a joined machine may not know yet that a gate has fallen.
@@ -622,7 +622,7 @@ needs one first.
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
 | `Siege/SiegeThemes.cs` | The themes of the common enemies: which one attacks, and the model and name each enemy has |
-| `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
+| `Siege/SiegeFigure.cs` | The bodies of the common enemies: which model each wears, and the width and height attacks hit |
 | `Siege/SiegeModels.cs`, `SiegeModel.cs` | The animated enemy models: `Show` puts one on a body, its handle walks and strikes with it. Baked into `Resources/Siege/Enemies` from `Assets/Art/SiegeEnemies` by **Anathema > Bake Siege Enemy Models** |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
