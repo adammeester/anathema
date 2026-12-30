@@ -17,6 +17,8 @@ namespace Anathema.Siege
     //     timings are replayed) and movement speed (predicted).
     public partial class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
     {
+        // The attack speed is for levels, ranks and equipment together: see also SiegeAttributes.MaxGrownAttackSpeed. What a
+        // champion's own abilities add for a while comes on top.
         public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f, MaxAttackSpeed = 1.25f;
 
         // What a critical hit deals of the same hit's damage.
@@ -171,8 +173,12 @@ namespace Anathema.Siege
         {
             SiegeStats bought = default;
             for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i));
-            Grown = SiegeLevels.Stats(Level, Primary) + bought;
-            Stats = Grown + SiegeAttributes.Effects(Items.Total);
+            SiegeStats grown = SiegeLevels.Stats(Level, Primary) + bought;
+            grown.AttackSpeed = Mathf.Min(grown.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(Primary));
+            Grown = grown;
+            SiegeStats all = grown + SiegeAttributes.Effects(Items.Total);
+            all.AttackSpeed = Mathf.Min(all.AttackSpeed, MaxAttackSpeed);
+            Stats = all;
             // A new level grants the health it adds. A bought rank doesn't, or saved points would be a heal in mid-fight.
             health.SetRunMaxHealth(Stats.Health, bought.Health - boughtHealth);
             boughtHealth = bought.Health;
@@ -188,7 +194,8 @@ namespace Anathema.Siege
             }
         }
 
-        public float AttackSpeedMultiplier => 1f + Mathf.Min(MaxAttackSpeed, Stats.AttackSpeed);
+        public float AttackSpeedMultiplier => 1f + Stats.AttackSpeed;
+        public bool AtMaxAttackSpeed => Stats.AttackSpeed > MaxAttackSpeed - 0.0005f;
         public float MoveSpeedMultiplier => 1f + Stats.MoveSpeed;
 
         // Server: how much of a hit on this player goes through (Health.DamageScale). Upgrades included.

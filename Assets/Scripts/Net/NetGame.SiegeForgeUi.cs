@@ -131,7 +131,7 @@ namespace Anathema.Net
         {
             SiegeRefusal refusal = game.Shop.Check(hero, item.Id, out SiegeDeal deal);
             bool can = deal.Refusal == SiegeRefusal.None;
-            if (PanelLive && r.Contains(Event.current.mousePosition)) HintNumbers(item);
+            if (PanelLive && r.Contains(Event.current.mousePosition)) HintNumbers(item, hero);
             Color tint = TierColor(item);
             Frame(r, new Color(0.075f, 0.085f, 0.11f, 1f), new Color(tint.r * 0.6f, tint.g * 0.6f, tint.b * 0.6f), 2f);
             float pad = narrow ? 10f : 14f, icon = narrow ? 56f : 72f;

@@ -32,6 +32,11 @@ namespace Anathema.Siege
 
         public static SiegeStats Worth(int attribute, float points) => perPoint[attribute] * points;
 
+        // The most attack speed that levels and ranks of Agility come to by themselves. Below the limit of all of it together
+        // (SiegeHero.MaxAttackSpeed): only a hero with equipment for it gets there, and one of Strength or Intelligence only
+        // with almost everything it wears.
+        public static float MaxGrownAttackSpeed(SiegeAttribute primary) => primary == SiegeAttribute.Agility ? 1f : 0.6f;
+
         // The points of one attribute among these numbers.
         public static float PointsIn(SiegeStats stats, int attribute) =>
             attribute == (int)SiegeAttribute.Strength ? stats.Strength : attribute == (int)SiegeAttribute.Agility ? stats.Agility : stats.Intelligence;

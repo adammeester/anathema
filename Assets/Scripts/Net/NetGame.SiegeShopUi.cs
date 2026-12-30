@@ -470,7 +470,7 @@ namespace Anathema.Net
             SiegeRefusal refusal = game.Shop.Check(hero, item.Id, out SiegeDeal deal);
             bool worn = hero.Items.Wears(item.Id), sold = deal.Refusal == SiegeRefusal.None;
             bool asking = confirmBuy == item.Id, over = PanelLive && r.Contains(Event.current.mousePosition);
-            if (over) HintNumbers(item);
+            if (over) HintNumbers(item, hero);
             Color tint = TierColor(item);
             Color edge = asking ? Color.Lerp(Gold, Color.white, SiegePulse(8f)) : worn ? SiegeGreen : over && sold ? tint : new Color(tint.r * 0.42f, tint.g * 0.42f, tint.b * 0.42f);
             Frame(r, over && sold ? new Color(0.13f, 0.14f, 0.19f, 1f) : new Color(0.085f, 0.09f, 0.125f, 1f), edge, asking || worn ? 3f : 2f);
@@ -589,8 +589,9 @@ namespace Anathema.Net
                 $"Q / E  change slot      1 - {shelf.Count}  buy      Selling returns {Percent(SiegeItemCatalog.SellShare)}%, upgrading costs the difference");
         }
 
-        // The cards only have room for the numbers: what attribute points come to, and what a critical hit is.
-        void HintNumbers(SiegeItem item)
+        // The cards only have room for the numbers: what attribute points come to, what a critical hit is, and when more attack speed
+        // would be wasted.
+        void HintNumbers(SiegeItem item, SiegeHero hero)
         {
             string hint = "";
             foreach (SiegeStatKind kind in SiegeStatKind.All)
@@ -598,7 +599,9 @@ namespace Anathema.Net
                 float points = kind.Attribute < 0 ? 0f : kind.Of(item.Stats);
                 if (points > 0f) hint += $"{(hint == "" ? "" : ", ")}{kind.Amount(points)} {kind.Name}{(hint == "" ? " gives" : "")} {SiegeStatKind.Describe(SiegeAttributes.Worth(kind.Attribute, points))}";
             }
-            if (item.Stats.CriticalChance > 0f) hint += $"{(hint == "" ? "" : ". ")}A critical LMB hit deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
+            if (hero.AtMaxAttackSpeed && SiegeAttributes.Effects(item.Stats).AttackSpeed > 0f)
+                hint += $"{(hint == "" ? "" : ". ")}Your attack speed is at its limit of +{Percent(SiegeHero.MaxAttackSpeed)}%";
+            else if (item.Stats.CriticalChance > 0f) hint += $"{(hint == "" ? "" : ". ")}A critical LMB hit deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
             if (hint != "") shopHint = hint;
         }
 
@@ -724,7 +727,9 @@ namespace Anathema.Net
                 SiegeStatKind kind = SiegeStatKind.Bonuses[i];
                 if (i % 2 == 0) Rect(new Rect(r.x, y, r.width, row), new Color(1f, 1f, 1f, 0.03f));
                 float level = kind.Of(levels), item = kind.Of(items), all = kind.Of(hero.Stats);
-                Cells(y, char.ToUpperInvariant(kind.Name[0]) + kind.Name.Substring(1), Bonus(level), Bonus(item), Bonus(all), size,
+                string name = char.ToUpperInvariant(kind.Name[0]) + kind.Name.Substring(1);
+                if (hero.AtMaxAttackSpeed && kind.Of(new SiegeStats { AttackSpeed = 1f }) > 0f) name += " (max)";
+                Cells(y, name, Bonus(level), Bonus(item), Bonus(all), size,
                     SiegeText, SiegeStatKind.Nothing(item) ? SiegeMuted : SiegeGreen, SiegeStatKind.Nothing(all) ? SiegeMuted : Gold);
 
                 string Bonus(float value) => SiegeStatKind.Nothing(value) ? "-" : kind.Signed(value);

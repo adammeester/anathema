@@ -78,7 +78,7 @@ namespace Anathema.Net
             float y = r.y + 101f;
             Bonus("LMB damage", s.AttackDamage, "+");
             Bonus("Ability damage", s.AbilityDamage, "+");
-            Bonus("Attack speed", Mathf.Min(SiegeHero.MaxAttackSpeed, s.AttackSpeed), "+");
+            Bonus("Attack speed", s.AttackSpeed, hero.AtMaxAttackSpeed ? "MAX  +" : "+");
             Bonus("Critical chance", s.CriticalChance, "+");
             Bonus("Damage taken", Mathf.Min(SiegeHero.MaxArmour, s.Armour), "-");
             Bonus("Cooldowns", Mathf.Min(SiegeHero.MaxCooldownReduction, s.CooldownReduction), "-");
@@ -159,7 +159,11 @@ namespace Anathema.Net
 
         static string AttributeWorth(SiegeHero hero, int attribute)
         {
-            string worth = SiegeStatKind.Describe(SiegeAttributes.Worth(attribute, hero.PointsOf(attribute)));
+            SiegeStats gives = SiegeAttributes.Worth(attribute, hero.PointsOf(attribute) - hero.ItemPoints(attribute));
+            gives.AttackSpeed = Mathf.Min(gives.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(hero.Primary));
+            gives += SiegeAttributes.Worth(attribute, hero.ItemPoints(attribute));
+            gives.AttackSpeed = Mathf.Min(gives.AttackSpeed, SiegeHero.MaxAttackSpeed);
+            string worth = SiegeStatKind.Describe(gives);
             return worth.Length > 0 ? worth : $"Raises {SiegeAttributes.Raises[attribute]}";
         }
 

@@ -138,8 +138,22 @@ points, the Bullgryn's 22, so the first attribute rank comes at hero level 28 (h
 waves. Click the plus beside it, or press Alt (or Ctrl) and 1, 2 or 3. A bought rank of Strength raises maximum health without
 healing, unlike a new level, so saved points are no heal in a fight.
 
-Attack speed from everything together stops at +125% (`MaxAttackSpeed`), and no more Agility is sold there. The numbers are in
-`SiegeAttributes`; a champion's primary attribute is `"primary"` in `Resources/SiegeRanks/<Character>.json`.
+Attack speed has two limits:
+
+| What counts | Agility heroes | Everyone else |
+| --- | --- | --- |
+| Levels and bought ranks (`MaxGrownAttackSpeed`) | +100%* | +60%* |
+| Those and equipment together (`MaxAttackSpeed`) | +125%* | +125%* |
+
+- Levels and ranks alone never reach +125%. An Agility hero needs another 25% from items, everyone else 65%, which takes the
+  fastest weapon, helmet, armour and gloves there are, all four.
+- Levels bring a hero to the first limit around level 35 to 41, sooner with ranks. In the fifteen waves nobody meets either: at
+  level 15 an Agility hero has 42% from levels and everyone else 21%, and the fastest set adds 66%.
+- More Agility still counts up beyond a limit but does nothing, and no rank of it is sold. The panel shows MAX, and the tip and
+  the shop say which limit it is.
+- What a champion's own abilities add for a while comes on top: the Ork Nob's F, Red Thirst, and the Khorne Berserker's rage.
+
+The numbers are in `SiegeAttributes` and `SiegeHero`; a champion's primary attribute is `"primary"` in `Resources/SiegeRanks/<Character>.json`.
 
 A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.

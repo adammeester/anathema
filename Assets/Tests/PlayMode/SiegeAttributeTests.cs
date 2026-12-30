@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Siege;
@@ -110,7 +111,7 @@ namespace Anathema.Tests
         public void Attributes_OpenOnlyOnceEveryAbilityIsAtItsHighestRank([ValueSource(nameof(Champions))] string champion)
         {
             SiegeHero hero = Hero(champion);
-            SetLevel(hero, 40); // far more points than the abilities can take
+            SetLevel(hero, 33); // more points than the abilities can take, and still below the limit of an Agility hero's own attack speed
             int spent = 0;
             for (int slot = 0; slot < SiegeRanks.Count; slot++)
                 while (hero.HasSlot(slot) && hero.RankOf(slot) < hero.MaxRankOf(slot))
@@ -176,23 +177,58 @@ namespace Anathema.Tests
             Assert.IsFalse(Learn(hero, Strength, 1), "bought without a point");
         }
 
-        [Test]
-        public void AttackSpeed_StopsAtItsLimit_AndNoMoreAgilityIsSold()
+        static void Wear(SiegeHero hero, params int[] items)
         {
-            SiegeHero hero = Maxed("Mandrake", 38);
-            for (int level = 38; hero.Stats.AttackSpeed < SiegeHero.MaxAttackSpeed; level++)
+            hero.Items.Set(null);
+            foreach (int id in items) hero.Items.Put(hero.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
+            hero.Refresh();
+        }
+
+        // The most attack speed there is to wear: the fastest item in every place, one unique among them.
+        static readonly int[] Fastest = { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets };
+
+        // Every level there is and every point put into Agility stop short of the limit; it takes equipment on top.
+        [Test]
+        public void AttackSpeedLimit_IsOutOfReach_WithoutEquipment([ValueSource(nameof(Champions))] string champion)
+        {
+            SiegeHero hero = Maxed(champion, 29);
+            bool agile = hero.Primary == SiegeAttribute.Agility;
+            float own = SiegeAttributes.MaxGrownAttackSpeed(hero.Primary);
+            Assert.IsTrue(hero.CanLearn(Slot(Agility)), "there is still something to buy when ranks open");
+            for (int level = 29; level <= SiegeLevels.MaxLevel; level++)
             {
                 SetLevel(hero, level);
-                if (hero.Stats.AttackSpeed >= SiegeHero.MaxAttackSpeed) break;
-                Assert.IsTrue(hero.CanLearn(Slot(Agility)), $"below the limit, at {hero.Stats.AttackSpeed:P1}");
-                Assert.IsTrue(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
+                while (hero.CanLearn(Slot(Agility))) Assert.IsTrue(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
             }
-            Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, hero.AttackSpeedMultiplier, 0.0001f);
+            Assert.AreEqual(own, hero.Stats.AttackSpeed, 0.0001f);
+            Assert.Less(own, SiegeHero.MaxAttackSpeed - 0.2f);
+            if (!agile) Assert.Less(own, SiegeHero.MaxAttackSpeed * 0.5f, "not even close by itself");
             Assert.Greater(hero.Points, 0);
-            Assert.IsFalse(hero.CanLearn(Slot(Agility)));
-            Assert.IsFalse(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
+            Assert.IsFalse(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1), "sold a rank that would do nothing");
             Assert.IsTrue(hero.CanLearn(Slot(Strength)));
-            StringAssert.Contains("+125%", hero.DescribeNext(Slot(Agility)));
+            StringAssert.Contains(agile ? "at most +100%" : "at most +60%", hero.DescribeNext(Slot(Agility)));
+
+            // What a hero wears without looking for attack speed still leaves one of Strength or Intelligence well short of it.
+            int Tier3(string line) => SiegeItemCatalog.All.Single(i => i.Line == line && i.Tier == 3).Id;
+            if (!agile)
+            {
+                Wear(hero, Tier3("sword"), Tier3("helm"), Tier3("plate"), Tier3("gloves"), Tier3("ring_blade"), Tier3("ring_blade"));
+                Assert.Less(hero.Stats.AttackSpeed, SiegeHero.MaxAttackSpeed * 0.7f);
+                foreach (int without in Fastest)
+                {
+                    Wear(hero, Fastest.Where(i => i != without).ToArray());
+                    Assert.IsFalse(hero.AtMaxAttackSpeed, "without " + SiegeItemCatalog.Get(without).Name);
+                }
+            }
+            Wear(hero, Fastest);
+            Assert.IsTrue(hero.AtMaxAttackSpeed);
+            Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, hero.AttackSpeedMultiplier, 0.0001f, "and never past it");
+            StringAssert.Contains("limit of +125%", hero.DescribeNext(Slot(Agility)));
+
+            // Taking them off opens nothing that levels had closed.
+            Wear(hero);
+            Assert.AreEqual(own, hero.Stats.AttackSpeed, 0.0001f);
+            Assert.IsFalse(hero.CanLearn(Slot(Agility)));
         }
 
         [Test]
@@ -217,7 +253,7 @@ namespace Anathema.Tests
         public void AnotherMachinesCopy_EndsUpWithTheSameValues([ValueSource(nameof(Champions))] string champion)
         {
             SiegeHero server = Maxed(champion, 34), copy = Hero(champion);
-            foreach (int attribute in new[] { Strength, Agility, Intelligence, Strength, Strength, Agility })
+            foreach (int attribute in new[] { Strength, Agility, Intelligence, Strength, Strength, Intelligence })
                 Assert.IsTrue(Learn(server, attribute, server.RankOf(Slot(attribute)) + 1));
             foreach (int id in new[] { SiegeItemCatalog.Worldsplitter, SiegeItemCatalog.CrownOfBone, SiegeItemCatalog.StarweaversWraps })
                 server.Items.Put(server.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);

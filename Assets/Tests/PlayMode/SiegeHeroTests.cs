@@ -258,6 +258,13 @@ namespace Anathema.Tests
             foreach (int level in new[] { 20, SiegeLevels.MaxLevel }) // where a long run ends, and the limit
             {
                 SetLevel(level);
+                if (level == SiegeLevels.MaxLevel) // the limit takes equipment as well
+                {
+                    Assert.AreEqual(1f + SiegeAttributes.MaxGrownAttackSpeed(Hero.Primary), Hero.AttackSpeedMultiplier, 0.0001f);
+                    foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets })
+                        Hero.Items.Put(Hero.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
+                    Hero.Changed();
+                }
                 Stand();
                 float fast = 0f;
                 yield return Measure(s => fast = s);

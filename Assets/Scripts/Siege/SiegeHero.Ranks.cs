@@ -74,8 +74,9 @@ namespace Anathema.Siege
         public int ItemPoints(int attribute) => Mathf.RoundToInt(SiegeAttributes.PointsIn(Items.Total, attribute));
         public int PointsOf(int attribute) => SiegeAttributes.PerLevel(attribute, Primary) * (Level - 1) + BoughtPoints(attribute) + ItemPoints(attribute);
 
-        // Attack speed has a limit, and more Agility would do nothing beyond it.
-        bool Wasted(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && Stats.AttackSpeed > MaxAttackSpeed - 0.0005f;
+        // Attack speed has a limit, and what levels and ranks give of it a lower one. More Agility would do nothing beyond either.
+        bool AtMaxGrownAttackSpeed => Grown.AttackSpeed > SiegeAttributes.MaxGrownAttackSpeed(Primary) - 0.0005f;
+        bool Wasted(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && (AtMaxAttackSpeed || AtMaxGrownAttackSpeed);
 
         // Whether a point has been spent yet.
         public bool HasLearned
@@ -299,7 +300,9 @@ namespace Anathema.Siege
             int next = ranks[slot] + 1;
             if (SiegeAttributes.IsSlot(slot))
             {
-                if (AbilitiesMaxed && Wasted(slot)) return $"Attack speed is at its limit of +{Mathf.RoundToInt(MaxAttackSpeed * 100f)}%.";
+                if (Wasted(slot))
+                    return AtMaxAttackSpeed ? $"Attack speed is at its limit of +{Mathf.RoundToInt(MaxAttackSpeed * 100f)}%."
+                        : $"Levels and ranks give at most +{Mathf.RoundToInt(SiegeAttributes.MaxGrownAttackSpeed(Primary) * 100f)}% attack speed. Only equipment raises it further.";
                 int attribute = SiegeAttributes.OfSlot(slot), points = SiegeAttributes.RankPoints(attribute);
                 string gain = $"Rank {next}: +{points} {SiegeAttributes.Names[attribute]} ({SiegeStatKind.Describe(SiegeAttributes.Worth(attribute, points))}).";
                 return AbilitiesMaxed ? gain : $"{gain} Requires every ability at its highest rank.";
