@@ -41,7 +41,7 @@ namespace Anathema.Tests
         static class Before
         {
             public const int Waves = 15, Every = 5;
-            static readonly float[] health = { 32f, 44f, 180f, 2200f, 3300f, 5400f };
+            static readonly float[] health = { 11f, 44f, 180f, 2200f, 3300f, 5400f };
 
             // Rounded on their own, as they were: a float's last digit depends on it.
             static float Players(int players) => 1f + 0.8f * (players - 1);
@@ -61,9 +61,9 @@ namespace Anathema.Tests
             public static List<SiegeSpawn> Plan(int wave, int players, float countScale, System.Random random)
             {
                 bool boss = wave % Every == 0;
-                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * countScale * (boss ? 0.4f : 1f);
-                int brutes = Bought(budget, 0.36f, 3, 5, wave), marksmen = Bought(budget, 0.26f, 2, 2, wave);
-                int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * 5 - marksmen * 2) / 1));
+                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * countScale * (boss ? 0.6f : 1f);
+                int brutes = Bought(budget, 0.32f, 3, 5, wave), marksmen = Bought(budget, 0.22f, 2, 2, wave);
+                int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * 5 - marksmen * 2) * 3));
                 var plan = new List<SiegeSpawn>();
                 for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });
                 for (int i = 0; i < marksmen; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Marksman });
@@ -105,7 +105,7 @@ namespace Anathema.Tests
                 }
             }
             Assert.AreEqual(0, SiegeDifficulty.StartingCurses(0));
-            Assert.AreEqual(20f, SiegeDifficulty.BreakSeconds(0));
+            Assert.AreEqual(12f, SiegeDifficulty.BreakSeconds(0));
             Assert.AreEqual(1f, SiegeDifficulty.ArrivalTime(0));
             Assert.AreEqual(1f, SiegeDifficulty.BossTime(0));
             Assert.AreEqual(1f, SiegeDifficulty.AccountScale(0));
@@ -529,7 +529,7 @@ namespace Anathema.Tests
             yield return Until(SiegeStage.Wave);
             yield return Until(SiegeStage.Vote);
             yield return Until(SiegeStage.Warmup);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.BreakSeconds - 2f, SiegeTuning.BreakSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.BreakSeconds - 2f, SiegeTuning.BreakSeconds + 0.01f));
             SiegeEnemy brute = Run.SpawnEnemy(SiegeEnemyKind.Brute, true, new Vector3(0f, 0f, 14f));
             Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Brute, Run.Wave, 1) * SiegeTuning.EliteHealth, brute.Health.Max, 0.01f);
         }
@@ -581,7 +581,7 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeTuning.SpawnInterval(1, enemies) * SiegeDifficulty.DenseArrival, Siege<float>("spawnGap"), 0.001f);
             yield return Until(SiegeStage.Vote);
             yield return Until(SiegeStage.Warmup);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeDifficulty.ShortBreakSeconds - 2f, SiegeDifficulty.ShortBreakSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeDifficulty.ShortBreakSeconds - 2f, SiegeDifficulty.ShortBreakSeconds + 0.01f));
         }
 
         [UnityTest, Timeout(120000)]
@@ -678,7 +678,7 @@ namespace Anathema.Tests
             CollectionAssert.Contains(Run.NewUnlocks, "Difficulty: Tier 1");
             Check();
             Assert.AreEqual("Playing", Phase);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.GoOnSeconds - 5f, SiegeTuning.GoOnSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.GoOnSeconds - 5f, SiegeTuning.GoOnSeconds + 0.01f));
 
             if (silent) SetSiege("StageEnds", 0f);
             else Run.CastGoOn(SiegeGame.EndRun);

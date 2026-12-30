@@ -349,21 +349,6 @@ namespace Anathema.Siege
             }
         }
 
-        void TickSpawns()
-        {
-            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive) return;
-            nextSpawn = Time.time + spawnGap;
-            SiegeSpawn next = queue[0];
-            queue.RemoveAt(0);
-
-            do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
-            Vector3 at = SiegeMap.Gate(nextBreach);
-            at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
-            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
-            if (next.Vanguard) vanguard = enemy.Id;
-        }
-
         // Server: brings an enemy into play with `share` of its usual health. Bosses use this for their reinforcements too.
         public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {
@@ -399,8 +384,7 @@ namespace Anathema.Siege
 
         void RemoveEnemy(SiegeEnemy enemy)
         {
-            SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
-            Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            SiegeFx.PlayDeath(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }

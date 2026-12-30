@@ -600,8 +600,9 @@ namespace Anathema.Tests
                         ability.ReplayActivate(ex);
                         for (float until = Time.time + 1.5f; Time.time < until;)
                         {
+                            // One that is gone was killed: a swarmer falls to a single heavy swing, and leaves the field at once.
                             foreach (SiegeEnemy e in targets)
-                                if (e != null && e.Health.Current < e.Health.Max) hurt = true;
+                                if (e == null || e.Health.Current < e.Health.Max) hurt = true;
                             yield return null;
                         }
                         ability.ReplayCancel();

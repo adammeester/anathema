@@ -143,7 +143,7 @@ namespace Anathema.Siege
     // Placeholder bodies made of primitives.
     public static class SiegeBody
     {
-        // One material per colour, shared by every body: a wave is hundreds of parts.
+        // One material per colour, shared by every body made of these.
         static readonly System.Collections.Generic.Dictionary<Color, Material> materials = new System.Collections.Generic.Dictionary<Color, Material>();
 
         public static Transform Part(Transform parent, PrimitiveType shape, Color color, Vector3 position, Vector3 scale, Vector3 euler = default)

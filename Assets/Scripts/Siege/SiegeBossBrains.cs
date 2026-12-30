@@ -90,7 +90,7 @@ namespace Anathema.Siege
 
         const float Notice = 15f, Close = 5f, Near = 6.5f, Far = 10.5f, LanceReach = 14f, Pause = 1.2f;
         const float ChannelCooldown = 27f, CallCooldown = 24f, ShockwaveCooldown = 9f, BombardCooldown = 10f;
-        const int CrowdLimit = 8; // no more swarmers are called on top of this many enemies
+        const int CrowdLimit = 24; // no more swarmers are called on top of this many enemies
 
         static readonly Color CallTint = new Color(0.3f, 0.85f, 0.5f);
 
@@ -218,7 +218,7 @@ namespace Anathema.Siege
             });
         }
 
-        // Swarmers climb out of the green marks. Stopping it in time means none come.
+        // Swarmers climb out of the green marks, a few from each. Stopping it in time means none come.
         void Call()
         {
             int count = 2 + NetPlayer.All.Count;
@@ -231,7 +231,11 @@ namespace Anathema.Siege
                 {
                     Spec = CircleAt(at, 0.8f, 1.2f).Tinted(CallTint),
                     Recovery = 1.2f,
-                    Struck = () => Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at),
+                    Struck = () =>
+                    {
+                        for (int n = 0; n < SiegeTuning.SwarmersPerPoint; n++)
+                            Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Keep(at + Quaternion.Euler(0f, 360f * n / SiegeTuning.SwarmersPerPoint, 0f) * spoke * 0.5f, 0.4f));
+                    },
                 };
                 if (i == 0) Act(mark, Pause);
                 else Extra(mark);
