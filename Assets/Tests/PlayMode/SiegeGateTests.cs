@@ -358,6 +358,48 @@ namespace Anathema.Tests
                 Assert.AreNotEqual(lane, LaneOf(SiegeMap.HoldPoint(new System.Random(i), Run.BreachMask)), "ground to hold where nobody comes");
         }
 
+        // Nobody can hold ground where no enemy comes any more, and nobody loses what they have held.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator GroundToHold_MovesOutOfALaneThatIsShut()
+        {
+            yield return StartRun();
+            yield return IntoWave(Full + 1);
+            SetSiege("Risk", SiegeRisk.HoldGround);
+            SetSiege("HoldPoint", SiegeMap.HoldPoint(new System.Random(1), 1 << 1));
+            SetSiege("HoldProgress", 0.4f);
+            Assert.IsTrue(Run.HoldActive);
+            Vector3 marked = Run.HoldPoint;
+            Break(0);
+            Assert.AreEqual(marked, Run.HoldPoint, "another lane's gate");
+            Break(1);
+            Assert.AreEqual(2, LaneOf(Run.HoldPoint));
+            Assert.AreEqual(0.4f, Run.HoldProgress, 0.001f);
+            Break(2); // no lane is left to move it to
+            Assert.AreEqual(2, LaneOf(Run.HoldPoint));
+        }
+
+        // An upgrade that raises all damage does so against a gate; one for slowed or elite enemies has nothing to do there.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator UpgradesThatRaiseAllDamage_CountAgainstAGate()
+        {
+            yield return StartRun();
+            yield return IntoWave(Full + 1);
+            GameObject hero = NetPlayer.Local.gameObject;
+            float plain = Lost();
+            hero.GetComponent<SiegeBoons>().Take(SiegeBoonCatalog.BreakersEye);
+            Assert.AreEqual(plain, Lost(), 0.01f);
+            hero.GetComponent<SiegeBoons>().Take(SiegeBoonCatalog.GlassOath);
+            Assert.AreEqual(plain * (1f + SiegeBoonTuning.OathDealt), Lost(), 0.01f);
+
+            float Lost()
+            {
+                Health gate = Run.Gates[0].Health;
+                float before = gate.Current;
+                gate.Strike(Hit.Direct(50f), hero, null, true);
+                return before - gate.Current;
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator TheWave_GoesOnUntilTheWardenHasFallen_AndItsBossDoesntTakeItAlong()
         {

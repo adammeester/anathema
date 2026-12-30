@@ -112,20 +112,26 @@ namespace Anathema.Siege
         // Server: how much harder `source` hits this enemy, which is being hit right now.
         public static float DealtScale(GameObject source, SiegeEnemy victim)
         {
-            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim) : 1f;
+            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim.Health, victim) : 1f;
+        }
+
+        // The same for a gate: what counts against anything counts against it, but nothing slows, staggers or makes an elite of it.
+        public static float DealtScale(GameObject source, SiegeGate gate)
+        {
+            return source != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(gate.Health, null) : 1f;
         }
 
         // Some of these are for the basic attack and some for abilities, which here means everything else: damage over time
         // and what the upgrades deal themselves as well.
-        float DealtTo(SiegeEnemy victim)
+        float DealtTo(Health struck, SiegeEnemy victim)
         {
             float scale = Time.time < tranceUntil ? 1f + T.TranceDealt : 1f;
-            if (victim.Health.ResolvingBasic)
+            if (struck.ResolvingBasic)
             {
-                if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
+                if (victim != null && Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
                 return scale * (1f + Spree * T.SpreeBonus);
             }
-            if (Has(SiegeBoonCatalog.BreakersEye))
+            if (victim != null && Has(SiegeBoonCatalog.BreakersEye))
             {
                 if (victim.IsBoss && victim.Staggered) scale *= 1f + T.BreakerStaggered;
                 if (victim.Elite) scale *= 1f + T.BreakerElite;

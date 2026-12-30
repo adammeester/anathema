@@ -115,6 +115,8 @@ namespace Anathema.Siege
             GatesDown++;
             BreachMask = GatesFor(Wave);
             Vector3 at = SiegeMap.Gate(gate.Lane);
+            // Ground to hold in this lane moves to one that enemies still use, and what has been held of it counts.
+            if (HoldActive && BreachMask != 0 && Vector3.Angle(HoldPoint, SiegeMap.Path(gate.Lane)[1]) < 1f) HoldPoint = SiegeMap.HoldPoint(random, BreachMask);
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
             if (GatesDown < SiegeMap.Lanes)
                 Announce("GATE DESTROYED", $"A gate warden heads for the shrine. Enemies gain {Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage"

@@ -129,7 +129,7 @@ Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and
 | 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
 | 3 | Breaks of 12 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
 | 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
-| 5 | From wave 10, the boss before it returns beside every boss, and beside every final boss, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
+| 5 | From wave 10, the boss before it returns beside every boss, and beside every final boss but the Breaker, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
 
 A tier opens by winning on the one below it. Winning on a higher one a friend had opened counts for those in between. Unlocks
 are kept on each player's own machine, so the server takes a leader's word for which tiers they have opened, but checks that
