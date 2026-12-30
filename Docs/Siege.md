@@ -117,22 +117,45 @@ won run, and the result screen shows the wave it reached.
 
 ### Balance so far
 
-These runs are from before the forge and the upgrades from bosses, which both make heroes stronger. They have to be measured again.
+Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. "Before" is the game with a third of
+the enemies (5fa4a02), "now" the one with crowds. The same bot played both, with the same champions, seeds, cards and risks: 81 runs
+each. The bot aims better than a beginner and never loses track of a crowd, so compare the two columns, tiers and champions, and
+don't read the wins as a player's chances.
 
-Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
-three seeds on every tier:
+Wins out of three runs each, before → now:
 
-| Tier | Khorne Berserker | Psyker | Hospitaller | All | Wave reached, on average |
+| Tier | Khorne Berserker | Psyker | Hospitaller | All, of 9 | Wave reached, on average |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 3 | 1 | 3 | 7 of 9 | 15.0 |
-| 1 | 3 | 0 | 0 | 3 of 9 | 14.3 |
-| 2 | 3 | 1 | 1 | 5 of 9 | 14.3 |
-| 3 | 3 | 0 | 1 | 4 of 9 | 13.1 |
-| 4 | 3 | 0 | 1 | 4 of 9 | 13.2 |
-| 5 | 2 | 0 | 0 | 2 of 9 | 11.7 |
+| 0 | 3 → 3 | 2 → 0 | 3 → 3 | 8 → 6 | 15.0 → 15.0 |
+| 1 | 3 → 3 | 0 → 0 | 3 → 3 | 6 → 6 | 14.7 → 14.6 |
+| 2 | 3 → 3 | 1 → 0 | 3 → 3 | 7 → 6 | 14.9 → 14.4 |
+| 3 | 3 → 3 | 0 → 0 | 3 → 3 | 6 → 6 | 14.4 → 14.2 |
+| 4 | 3 → 3 | 0 → 0 | 1 → 1 | 4 → 4 | 13.4 → 13.2 |
+| 5 | 2 → 3 | 0 → 0 | 2 → 0 | 4 → 3 | 13.4 → 12.6 |
 
-So the highest tier is clearly harder than tier 0, but nine runs can't tell neighbouring tiers apart, and champions differ more than
-tiers do. Six endless runs on tier 0 ended on waves 17 to 24. Co-op hasn't been measured.
+Tier 0 again with six seeds and two more champions, averages of 30 runs:
+
+| | Before | Now |
+| --- | --- | --- |
+| Won | 26 | 24 |
+| Khorne Berserker, Psyker, Hospitaller, Skitarii Ranger, Plague Surgeon (of 6 each) | 6, 4, 6, 6, 4 | 6, 2, 6, 6, 4 |
+| Kills, and for each minute of a wave | 294, 17 | 831, 48 |
+| Swarmers that fall to one hit, waves 1 and 14 | 4%, 4% | 41%, 63% |
+| Minutes, and those outside waves | 23.1, 5.9 | 22.1, 4.0 |
+| Health lost in a wave, of the maximum | 39% | 40% |
+| The same on waves 5, 10 and 15 | 48%, 89%, 73% | 66%, 114%, 84% |
+| Deaths | 1.1 | 1.3 |
+| Shrine at the end | 52% | 53% |
+| Gold | 6,950 | 6,899 |
+
+- **The run is about as hard as it was.** Over all 81 pairs the share of wins went from 70% to 65%, with an uncertainty of 3 points, and
+  heroes lose the same share of their health. Boss waves take more than before, most late ordinary waves less.
+- **Champions differ more than tiers do.** The Khorne Berserker gains from crowds. The Psyker dies more often (3.8 → 5.5 times a run).
+  The Hospitaller, whose basic attack does the least damage, needs 89 s for an ordinary wave instead of 71 s, and falls earlier on tiers 4 and 5.
+- Three runs a champion can't tell neighbouring tiers apart, but tiers 4 and 5 are clearly harder than tier 0.
+- Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
+- Co-op hasn't been measured. These runs are from just before brutes learned to slip out from behind a drum (`SiegeEnemy.Steer`), which concerns
+  0.3% of the floor.
 
 ## Levels, gold and experience
 
