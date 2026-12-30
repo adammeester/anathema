@@ -363,13 +363,19 @@ namespace Anathema.Siege
                     Begin(m, LineTo(m.Heavy ? aim : Toward(Ahead(m.Windup * 0.5f)), length, m.Width, m.Windup), then);
                     return true;
                 case MirrorKind.Cross:
+                    var struck = new HashSet<Health>(); // the player stands where the two meet, and it is one blow
                     foreach (float turn in new[] { 45f, -45f })
                     {
                         Vector3 along = Quaternion.Euler(0f, turn, 0f) * aim;
                         float back = SiegeMap.Run(Target, -along, length * 0.5f), on = SiegeMap.Run(Target, along, length * 0.5f);
                         HazardSpec slash = HazardSpec.Line(Target - along * back, along, back + on, m.Width, m.Windup);
-                        if (turn > 0f) Begin(m, slash, then);
-                        else Extra(Blow(m, slash));
+                        if (turn > 0f) Begin(m, slash, then, once: struck);
+                        else
+                        {
+                            SiegeAttack second = Blow(m, slash);
+                            second.Once = struck;
+                            Extra(second);
+                        }
                     }
                     return true;
                 case MirrorKind.Cone:
@@ -446,9 +452,10 @@ namespace Anathema.Siege
         };
 
         // `longer`: how much longer it stands there afterwards than Open says.
-        void Begin(MirrorMove m, HazardSpec spec, Action then = null, Action struck = null, float longer = 0f)
+        void Begin(MirrorMove m, HazardSpec spec, Action then = null, Action struck = null, float longer = 0f, HashSet<Health> once = null)
         {
             SiegeAttack blow = Blow(m, spec);
+            blow.Once = once;
             if (m.Kind == MirrorKind.Shots) blow.Damage = 0f; // the bolts carry it
             blow.Struck = struck;
             blow.Recovery += longer;

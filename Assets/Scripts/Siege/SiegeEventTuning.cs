@@ -33,7 +33,7 @@ namespace Anathema.Siege
     }
 
     // Every number of the special events, and when they are held. An event comes between two waves, in the place of nothing:
-    // the vote and the break follow it as they always do. All of them last under five minutes together, so a run stays within
+    // the vote and the break follow it as they always do. All of them last five and a half minutes together at the very most, so a run stays within
     // its 20 to 30 minutes.
     //
     // Two are held after a fixed wave. The duels are opened by the enemies the party has killed, counted together, because

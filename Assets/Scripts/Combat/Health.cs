@@ -176,6 +176,7 @@ namespace Anathema.Combat
 
         // Siege has no rounds to give it back, so an item that grants it decides when (SiegeTrinkets).
         public bool LastStandSpent => lastStandUsed;
+        public bool LastStandRunning => Time.time < lastStandUntil; // the moment of immunity after it
         public void RenewLastStand() => lastStandUsed = false;
 
         // Sloughing Flesh (Plague Surgeon): once per round a lethal hit is offered to this handler (given the hit's

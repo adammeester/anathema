@@ -70,6 +70,7 @@ namespace Anathema.Siege
         public float Recovery = 0.5f;    // the attacker stands open for this long afterwards
         public Func<Health, Hit, Hit> Riders; // adds effects to the hit on this victim
         public Action Struck;            // runs as it strikes, before damage (fire a volley, call adds)
+        public HashSet<Health> Once;     // shared by the marks of one blow: where they cross, only the first one strikes
     }
 
     public class SiegeHazard : MonoBehaviour
@@ -215,15 +216,17 @@ namespace Anathema.Siege
                 foreach (NetPlayer p in NetPlayer.All.ToArray())
                 {
                     if (p == null || p.Health.IsDead || !Spec.Contains(p.transform.position)) continue;
+                    if (attack.Once != null && !attack.Once.Add(p.Health)) continue;
                     Hit hit = Hit.Direct(damage);
                     if (attack.Aoe) hit = hit.AsAoe();
                     if (attack.Riders != null) hit = attack.Riders(p.Health, hit);
                     bool heavy = attack.Heavy;
                     SiegeEnemy attacker = owner;
+                    bool saved = p.Health.LastStandRunning;
                     p.Health.Strike(hit, source, landed =>
                     {
-                        // Countered, or passed through on i-frames: the timing is rewarded.
-                        if (!landed && heavy && attacker != null) attacker.Stagger();
+                        // Countered, or passed through on i-frames: the timing is rewarded. Being saved by an item takes none.
+                        if (!landed && heavy && !saved && attacker != null) attacker.Stagger();
                     }, true);
                 }
             }

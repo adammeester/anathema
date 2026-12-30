@@ -493,6 +493,12 @@ namespace Anathema.Abilities
             for (int i = 0; i < ChargeTimers.Length; i++) ChargeTimers[i] -= seconds;
         }
 
+        // Every spent charge is there again at once. Owner only.
+        public virtual void RefillCharges()
+        {
+            for (int i = 0; ChargeTimers != null && i < ChargeTimers.Length; i++) ChargeTimers[i] = 0f;
+        }
+
         protected void StartCooldown()
         {
             nextUseTime = Time.time + EffectiveCooldown / AttackSpeed;

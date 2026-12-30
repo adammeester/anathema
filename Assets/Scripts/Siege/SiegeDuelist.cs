@@ -72,6 +72,12 @@ namespace Anathema.Siege
         protected bool Lingering => found && Time.time - stoodSince >= StandsStill;
         protected bool Held => Rooted.IsRooted(Me.gameObject);
 
+        protected override void Started()
+        {
+            base.Started();
+            Me.gameObject.AddComponent<SiegeGiant.Unmoved>();
+        }
+
         protected sealed override void Think()
         {
             if (!Game.EventFighting || Gliding()) return;

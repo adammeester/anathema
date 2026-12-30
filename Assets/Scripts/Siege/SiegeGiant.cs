@@ -40,10 +40,11 @@ namespace Anathema.Siege
             return 6.5f;
         }
 
-        // Without this a stun of no length would still hold it for the frame it is there.
+        // Without this a stun of no length would still hold it for the frame it is there. On a duel's opponent it keeps
+        // whatever is thrown at it before the fight from holding it once the fight begins.
         internal sealed class Unmoved : MonoBehaviour, IUnstoppable
         {
-            public bool Unstoppable => true;
+            public bool Unstoppable => !TryGetComponent(out SiegeEnemy me) || SiegeEventEnemies.Untouchable(me.Kind);
         }
     }
 
@@ -64,7 +65,7 @@ namespace Anathema.Siege
         public enum Move { Slam, Charge, Rocks, Rings, Cracks }
 
         // Before growth over the waves, like every boss's: on wave 4 a hero has about 270 health and this is multiplied by 1.6,
-        // so a blow takes 20 to 28% of it and the fourth or fifth mistake is the last.
+        // so a blow takes 20 to 27% of it and the fourth or fifth mistake is the last.
         public const float SlamDamage = 46f, ChargeDamage = 42f, RockDamage = 34f, RingDamage = 38f, CrackDamage = 36f;
 
         // Every wind-up is long enough to walk out of the mark from its very middle, at the slowest champion's pace, with time

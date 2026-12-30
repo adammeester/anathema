@@ -161,7 +161,8 @@ namespace Anathema.Siege
 
         void RelayStrike(Hit hit, GameObject source, System.Action<bool> onResult)
         {
-            bool legal = !NetGame.Frozen && NetGame.Instance != null && !Health.IsDead;
+            // Nothing lands on what can't be hurt, on the server as little as here: no energy for hitting the giant.
+            bool legal = !NetGame.Frozen && NetGame.Instance != null && !Health.IsDead && !SiegeEventEnemies.Untouchable(Kind);
             if (legal) NetGame.Instance.SiegeSendHit(Id, hit);
             onResult?.Invoke(legal);
         }

@@ -364,13 +364,15 @@ namespace Anathema.Siege
 
         // --- In and out of the arenas -----------------------------------------------------------------------------------------
 
-        // Server: full health, nothing left of any status effect, standing at the shrine. On the way in the caller then puts
-        // them in their arena.
+        // Server: full health, nothing left that goes on hurting, standing at the shrine. On the way in the caller then puts
+        // them in their arena. A stun or a slow is over long before the next fight begins.
         void Restore(NetPlayer p, bool entering)
         {
             returnsAt.Remove(p.OwnerClientId);
             p.ServerDead = false;
             p.ServerResetForRound();
+            if (p.TryGetComponent(out Abilities.OrkNob.ArdAsNails nails)) nails.Clear();
+            Timeslipped.Clear(p.gameObject);
             if (p.IsOwner) Refit(entering);
             else NetGame.Instance.SiegeSendRefit(p.OwnerClientId, entering);
         }
@@ -383,9 +385,16 @@ namespace Anathema.Siege
         {
             NetPlayer me = NetPlayer.Local;
             if (me == null || !me.TryGetComponent(out Energy energy)) return;
+            // First of all, so that whoever is in the middle of going somewhere stays where the server has put them.
+            if (me.TryGetComponent(out Abilities.Sorcerer.DustForm dust)) dust.EndHere();
+            Timeslipped.Clear(me.gameObject);
+            // The other machines hear of this one, so no copy goes on holding up a shield. What a wind-up had cost comes back
+            // with it, before the energy is counted.
+            Abilities.Ability.InterruptAll(me.gameObject);
             if (entering) energyKept = energy.Current;
             float has = Mathf.Max(energyKept, energy.Current);
             me.ResetForRematch();
+            foreach (Abilities.Ability a in me.GetComponents<Abilities.Ability>()) a.RefillCharges();
             energy.Restore(has);
         }
 

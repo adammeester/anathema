@@ -1,5 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using Anathema.Abilities;
+using Anathema.Abilities.Bullgryn;
+using Anathema.Abilities.Hospitaller;
+using Anathema.Abilities.OrkNob;
+using Anathema.Abilities.SanguinaryGuard;
+using Anathema.Abilities.Sorcerer;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Siege;
@@ -418,6 +425,160 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(during, before);
             yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
             Assert.AreEqual(during, Run.Account.Sigils, "the wave it follows was paid for as it began");
+        }
+    }
+
+    // A player is moved into an arena and back again whatever they are doing at that moment.
+    public class SiegeEventMoveTests : SiegeEventRun
+    {
+        // From a fight that has just been won, back to the shrine.
+        IEnumerator UntilLeaving(string champion)
+        {
+            yield return StartRun(champion);
+            yield return IntoEvent(SiegeEventKind.Survival);
+            CallSiege("EndFight");
+            yield return null;
+            Assert.AreEqual(SiegeEventPhase.Over, Run.EventPhase);
+            Assert.AreEqual(SiegeArenas.Common, SiegeArenas.At(Me.transform.position));
+        }
+
+        static void Travel(bool timeslip)
+        {
+            if (timeslip) Timeslipped.Begin(Me.gameObject, Me.gameObject, 0.5f, 13f, new Timeslipped.Arrival());
+            else Me.GetComponent<DustForm>().ReplayActivate();
+        }
+
+        static void AssertWhole()
+        {
+            Assert.IsFalse(Timeslipped.IsActive(Me.gameObject));
+            Assert.IsFalse(Me.GetComponent<DustForm>().CarriesCharacter);
+            Assert.IsFalse(Me.Health.Invulnerable);
+            Assert.IsTrue(Me.GetComponent<CharacterController>().enabled);
+            Assert.IsTrue(Me.GetComponentsInChildren<Renderer>().Any(r => r.enabled && !(r is LineRenderer)), "to be seen again");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator InTheMiddleOfTravelling_AsItEnds_APlayerStaysAtTheShrine([Values(false, true)] bool timeslip)
+        {
+            yield return UntilLeaving("Sorcerer");
+            Travel(timeslip);
+            yield return new WaitForSeconds(0.15f);
+            CallSiege("LeaveEvent");
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(-1, SiegeArenas.At(Me.transform.position), "not back in the arena, where nobody would ever find them");
+            Assert.Less(Vector3.Distance(Me.transform.position, SiegeMap.Shrine), 15f);
+            AssertWhole();
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator InTheMiddleOfTravelling_AsItBegins_APlayerIsInTheArena([Values(false, true)] bool timeslip)
+        {
+            yield return StartRun("Sorcerer");
+            EndOfWave(4);
+            CallSiege("HoldEvent", SiegeEventKind.Farming);
+            Travel(timeslip);
+            yield return new WaitForSeconds(0.15f);
+            CallSiege("EnterArenas");
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(SiegeArenas.Common, SiegeArenas.At(Me.transform.position));
+            AssertWhole();
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AnUltimateCutShort_GivesItsEnergyBack()
+        {
+            yield return StartRun("SanguinaryGuard");
+            EndOfWave(4);
+            CallSiege("HoldEvent", SiegeEventKind.Farming);
+            var energy = Me.GetComponent<Energy>();
+            energy.Restore(energy.Max);
+            typeof(Ability).GetMethod("BeginCast", Any).Invoke(Me.GetComponent<WingsOfTheAngel>(), null);
+            yield return null;
+            Assert.Less(energy.Current, energy.Max, "it is being cast");
+            CallSiege("EnterArenas");
+            Assert.AreEqual(energy.Max, energy.Current, 0.01f);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator SpentCharges_AreThereAgain([Values("Hospitaller", "Bullgryn")] string champion)
+        {
+            yield return StartRun(champion);
+            Ability ability = champion == "Bullgryn" ? (Ability)Me.GetComponent<Brace>() : Me.GetComponent<DoveStrike>();
+            int Ready() => champion == "Bullgryn" ? ability.ExChargesReady : ability.ChargesReady;
+            int all = Ready();
+            Assert.Greater(all, 0);
+            object timers = champion == "Bullgryn"
+                ? typeof(Brace).GetProperty("RationSlots", Any).GetValue(ability)
+                : typeof(DoveStrike).GetField("chargeReady", Any).GetValue(ability);
+            for (int i = 0; i < ((float[])timers).Length; i++) ((float[])timers)[i] = Time.time + 60f;
+            Assert.AreEqual(0, Ready());
+            SiegeGame.Refit(true);
+            Assert.AreEqual(all, Ready());
+        }
+
+        // It goes on ticking past everything that shelters a player, so it must not come along.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator DamageStillOwed_IsForgotten()
+        {
+            yield return StartRun("OrkNob");
+            var pain = Me.GetComponent<ArdAsNails>();
+            Me.Health.TakeDamage(60f, null);
+            Assert.Greater(pain.Pool, 0f);
+            CallSiege("Restore", Me, true);
+            Assert.AreEqual(0f, pain.Pool);
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(Me.Health.Max, Me.Health.Current, 0.01f);
+        }
+
+        // What a client's copy of an enemy answers its own player before the server has.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator NothingLandsOnTheGiant_ForAClientEither()
+        {
+            yield return StartRun();
+            yield return IntoEvent(SiegeEventKind.Survival);
+            bool? landed = null;
+            typeof(SiegeEnemy).GetMethod("RelayStrike", Any).Invoke(SiegeEnemy.All[0], new object[] { Hit.Direct(20f), Me.gameObject, (System.Action<bool>)(ok => landed = ok) });
+            Assert.AreEqual(false, landed);
+        }
+
+        // Its two lines cross under the player.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ACross_StrikesOnlyOnce()
+        {
+            yield return StartRun();
+            yield return IntoEvent(SiegeEventKind.Mirror, 13);
+            SetSiege("StageEnds", Time.time + 1000f);
+            var brain = (MirrorBrain)SiegeEnemy.All[0].Brain;
+            brain.Use(MirrorKits.Of("Mandrake"));
+            typeof(SiegeBossBrain).GetMethod("DropPlans", Any).Invoke(brain, null);
+            SiegeEnemy.All[0].CallOff();
+            Me.Health.SetRunMaxHealth(20000f);
+            Me.Health.HealPermanent(20000f, null);
+            int hits = 0;
+            Me.Health.DamageTaken += (_, __) => hits++;
+            yield return null; // its player is where it looks for them
+            MirrorMove cross = brain.Kit.Moves.First(m => m.Kind == MirrorKind.Cross);
+            Assert.IsTrue((bool)typeof(MirrorBrain).GetMethod("Strike", Any).Invoke(brain, new object[] { cross, cross.Reach, 6f }));
+            Assert.AreEqual(2, Object.FindObjectsByType<SiegeHazard>().Count(h => h.Spec.Contains(Me.transform.position)));
+            yield return new WaitForSeconds(cross.Windup + 0.3f);
+            Assert.AreEqual(1, hits);
+        }
+
+        // Thrown at it while everybody waits for the fight, a stun would otherwise give the first seconds away.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator BeforeTheFight_NothingHoldsAnOpponent()
+        {
+            yield return StartRun();
+            EndOfWave(7);
+            CallSiege("HoldEvent", SiegeEventKind.Duel);
+            Run.ChoosePrize(0);
+            yield return WaitFor(() => Run.EventPhase == SiegeEventPhase.Ready);
+            GameObject foe = SiegeEnemy.All[0].gameObject;
+            Stunned.Apply(foe, 8f);
+            Assert.IsFalse(Stunned.IsStunned(foe));
+            yield return WaitFor(() => Run.EventFighting, 20f, 8f);
+            Stunned.Apply(foe, 1f);
+            Assert.IsTrue(Stunned.IsStunned(foe), "from then on it can be");
         }
     }
 }

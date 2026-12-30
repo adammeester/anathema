@@ -159,6 +159,14 @@ namespace Anathema.Abilities.Sorcerer
             if (travelling && Health.IsDead) Finish();
         }
 
+        // Siege has put him somewhere else in the middle of it: he reforms there, not where he was pouring to.
+        public void EndHere()
+        {
+            if (!travelling) return;
+            to = transform.position;
+            Finish();
+        }
+
         void OnDisable()
         {
             if (travelling) Finish();
