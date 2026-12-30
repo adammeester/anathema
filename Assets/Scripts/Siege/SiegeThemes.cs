@@ -106,10 +106,10 @@ namespace Anathema.Siege
             },
             new Cast
             {
-                Swarmers = new Look[] { ("Cindermaw", 1f), ("Pitweaver", 1f) },
-                Marksmen = new Look[] { ("Spinebile", 1f), ("Veilskate", 1f) },
-                Brutes = new Look[] { ("Goreplough", 1f) },
-                Elite = new Look[] { ("Rimehart", 1f), ("Ashfang", 1f), ("Broodspire", 1f) },
+                Swarmers = new Look[] { ("Cindermaw", 0.95f), ("Pitweaver", 0.75f) },
+                Marksmen = new Look[] { ("Spinebile", 1.05f), ("Veilskate", 0.8f) },
+                Brutes = new Look[] { ("Goreplough", 0.9f) },
+                Elite = new Look[] { ("Rimehart", 0.95f), ("Ashfang", 0.8f), ("Broodspire", 0.75f) },
             },
             new Cast
             {
