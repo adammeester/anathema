@@ -234,6 +234,8 @@ namespace Anathema.Siege
 
         void Update()
         {
+            // The session goes a frame before the scene does, and a blow begun then would have nobody to be told to.
+            if (NetGame.Instance == null) return;
             if (simulated) Simulate();
             else Follow();
             if (!NetGame.IsDedicated) Pose();

@@ -24,6 +24,20 @@ Numbers marked * are being balanced: the constants named beside them are what co
 - When someone leaves, their place stays open: during a run the others play on, and back in champion select the leader either
   waits for a player or lowers the size. RETRY plays with whoever is left.
 
+### Playtests
+
+**Anathema > Build Playtest** makes a development build in `Builds/AnathemaPlaytest`. In it, and in the editor, two keys lead
+straight to the final bosses. They work alone, during the break before wave 1 (`SiegeGame.TestStart.cs`):
+
+| Key | The last gate fell on wave | What the hero has |
+| --- | --- | --- |
+| `F5` | 14: Tyrant, Gatemaster | Level 16, about 6,150 gold and 7 upgrades to choose |
+| `Shift` + `F5` | 4: all four | Level 7, about 1,550 gold and 3 upgrades to choose |
+
+The gold and experience are what those waves, the gate wardens and the events between them pay. Artefacts are missing, since they are
+won in duels, so a hero of a full run is a little stronger. There are five minutes for the upgrades and five for the shop; `G` starts
+the fight. Nothing of such a run is saved: no Sigils, records, unlocks or first win.
+
 ## The map
 
 The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, blue, green and gold, each to the
@@ -616,6 +630,7 @@ needs one first.
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
+| `Siege/SiegeGame.TestStart.cs` | The shortcut to the final bosses for playtests; see Playtests |
 | `Siege/SiegeGate.cs` | One gate: what can be hit, its health and how it looks |
 | `Siege/SiegeGateBosses.cs` | The gate warden and the Gatemaster |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |

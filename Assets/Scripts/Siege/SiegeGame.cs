@@ -176,6 +176,7 @@ namespace Anathema.Siege
             EnterStage(SiegeStage.Warmup, SiegeTuning.FirstBreakSeconds);
             BreachMask = SiegeTuning.OpenGates(Wave);
             NetGame.Instance.SiegeSendUnlocks(SiegeProfile.Unlocks);
+            AddTestKeys();
             if (authority)
             {
                 TakeStartingCurses();
