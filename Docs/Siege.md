@@ -544,7 +544,11 @@ needs one first.
   the nearest player or enemy in an event needs a range below that.
 - **Enemies of events** are the kinds from `Giant` on (`SiegeEventEnemies.Is`). They are no bosses (`IsBoss`): they drop, count and
   earn nothing by the rules of a wave. They can't be hurt, and a brain must not act, outside `Game.EventFighting`.
-- **Only the owner knows a player's energy and cooldowns,** so the server sends `OpRefit` as they enter and as they leave.
+- **Only the owner knows a player's energy and cooldowns,** so the server sends `OpRefit` as they enter and as they leave. They
+  can be in the middle of anything then. An ability that carries its caster somewhere over time, or shields them from the server's copy,
+  must be ended by `SiegeGame.Refit` (and `Restore` for what the server holds), or it drags them back out of the arena or the shrine.
+  `SiegeEventMoveTests` has the cases found so far.
+- **Marks of one blow that cross** share `SiegeAttack.Once`, so whoever stands where they meet is struck once.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.
 - **A new difficulty rule:** a tier constant and an effect in `SiegeDifficulty`, its `RuleName` and `Rule`, and an entry in
