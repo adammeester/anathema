@@ -12,8 +12,8 @@ A Battlerite-style arena brawler set in the Warhammer 40k universe. Unity 6 (600
 
 ## Siege
 
-A co-op wave mode for one to three players: defend a shrine at the meeting of three lanes for 15 waves, with a boss every
-fifth. Kills pay gold and experience, a shop on the map sells equipment, and bosses bring upgrades. Play it alone or host it for two or three from SIEGE on the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
+A co-op wave mode for one to three players: defend a shrine at the meeting of three lanes, with a boss every fifth wave, and
+destroy the gates at the lanes' ends to bring on the final bosses, the only way to win. Kills pay gold and experience, a shop on the map sells equipment, and bosses bring upgrades. Play it alone or host it for two or three from SIEGE on the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
 
 ## Controls
 

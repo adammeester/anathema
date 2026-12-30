@@ -296,7 +296,7 @@ namespace Anathema.Net
             DrawPassivesMenuButton(w);
 
             if (DrawModeCard(ModeCard(w, 0), "ARENA", $"2 - {MaxSeats} PLAYERS", "Teams or free for all, best of 3 or 5 rounds")) GoToPage(MenuPage.Arena);
-            if (DrawModeCard(ModeCard(w, 1), "SIEGE", $"1 - {SiegeTuning.MaxPlayers} PLAYERS", $"Solo or co-op, defend a shrine through {SiegeTuning.WaveCount} waves")) GoToPage(MenuPage.Siege);
+            if (DrawModeCard(ModeCard(w, 1), "SIEGE", $"1 - {SiegeTuning.MaxPlayers} PLAYERS", "Solo or co-op, defend a shrine and destroy the gates")) GoToPage(MenuPage.Siege);
 
             if (MenuButton(MenuBackButton, "QUIT", MenuButtonKind.Quiet)) QuitGame();
             DrawKeyHints(w, "WASD", "Move", "MOUSE", "Aim", "LMB", "Attack", "ESC", "Match menu");

@@ -1,8 +1,9 @@
 # Siege
 
-A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
-from every kill, buy equipment at a shop on the map, and earn upgrades to their abilities by killing bosses. Two special
-events take them out of the lanes, and up to twice they can vote for a duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
+A co-op mode for one to three players: defend a shrine on a map of its own, destroy the three gates enemies come through, and beat
+the final bosses that follow. Nothing else wins a run. Heroes gain levels and gold from every kill, buy equipment at a shop on the map, and
+earn upgrades to their abilities by killing bosses. Two special events take them out of the lanes, and up to twice they can vote for a
+duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
@@ -27,7 +28,8 @@ Numbers marked * are being balanced: the constants named beside them are what co
 
 The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, blue, green and gold, each to the
 gate its enemies come through; an open gate glows red. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all three
-(`SiegeTuning.OpenGates`). During the break, arrows point to the gates of the coming wave.
+(`SiegeTuning.OpenGates`), except those whose gate has been destroyed (Gates). During the break, arrows point to the gates of the
+coming wave.
 
 The merchant has a room off the plaza, between the blue and the green lane. Enemies don't pass through it, but they follow a
 hero in, so it is no shelter. Nobody can leave the floor: walls stop walking, leaps look for clear ground, and `SiegeMap.HoldInside` catches whatever slips through.
@@ -36,8 +38,9 @@ The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It nev
 
 ## A run
 
-A run is 15 waves (`WaveCount`); after the last of them the players may play on (Endless). Every fifth (`BossEvery`) is a
-boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two waves:
+Waves go on until the final bosses have fallen or the shrine has. Every fifth (`BossEvery`) is a boss wave: the Breaker on 5, the
+Herald on 10, the Tyrant on 15, and then the same three again. Enemies grow evenly up to wave 15 (`WaveCount`) and by 8% a wave,
+compounding, from there on (`EndlessPerWave`). Between two waves:
 
 1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
 2. **Event**, after waves 3 and 9. See Events.
@@ -50,7 +53,9 @@ boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two 
 Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
 a share of maximum health (`OrbHeal`).
 
-**The run is lost only when the shrine's health reaches 0** before the last boss has fallen. A fallen player returns beside the
+**The run is won only by beating the final bosses**, who come once every gate is destroyed: see Gates and the final bosses.
+
+**The run is lost only when the shrine's health reaches 0** before the last of them has fallen. A fallen player returns beside the
 shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
 their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
 
@@ -174,6 +179,72 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 - They can't be bought, sold or forged, and the merchant's advice leaves them out.
 - The first duel's are worth about what a forged item of tier 3 does beside its numbers, the second's about a unique item's.
 
+## Gates and the final bosses
+
+The gates at the ends of the lanes can be destroyed (`SiegeGateTuning`, `SiegeGame.Gates.cs`), from the first wave on. Doing so costs
+time away from the shrine, releases a strong enemy and makes the others stronger. Once all three are down the final bosses follow.
+
+**When to do it is the team's decision.** The final bosses are as strong on wave 2 as on wave 16. Going for them early is allowed and
+meant to be extremely hard, but not ruled out: the fight is long and two blows kill, yet players who avoid nearly everything can win it.
+Nothing holds the finale back, no level, item or event; whoever goes early misses the events still to come. Waiting doesn't win either:
+no wave ends the run, and enemies keep growing. So the players have to judge when they are strong enough. During every break the gate
+panel says how much health the final bosses have, how much harder they hit than the coming wave, and that they are meant for heroes of
+about level 19 (`FinaleLevel`).
+
+| State | When | What players see |
+| --- | --- | --- |
+| Open | While a wave comes through this gate | It can be damaged; its health is over it and in the panel |
+| Closed | In a lane the wave doesn't use, once the whole wave is on the field, and between waves | It can't be damaged. Damage already done stays |
+| Sealed | After a victory | It can't be damaged any more |
+| Destroyed | From its fall until the end of the run | Rubble; no enemy comes out of it any more |
+
+- **Health** is 2,000* (`GateHealth`), times 1.8 and 2.6 for two and three players like a boss's, and the same on every wave. When the
+  number of players changes, it is fitted at the start of the next wave and keeps its share. Damage over time counts, crowd
+  control does nothing. A gate gives no gold.
+- **Its lane is shut for the rest of the run.** The enemies still to come use the other lanes, so a wave is as large and pays as
+  much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold
+  is never marked in a shut lane, and moves to another when its gate falls, with its progress.
+- **Enemies are stronger for the rest of the run:** each destroyed gate adds 15%* (`EnemyGrowth`) to their health and damage, about as much
+  as the next one or two waves would. Enemies already on the field keep their health, but deal the higher damage at once. It counts for
+  gate wardens, ordinary bosses and the enemies of events, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
+  respawn. Kills pay the same.
+- **A gate warden comes out.** It heads for the shrine and fights only those in its way. It is a boss with a bar of its own, but leads
+  nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player 75%* of a boss's gold and experience
+  (`WardenReward`) and one upgrade (`WardenPicks`), chosen when the wave is over, and drops an elite's orbs.
+- **Wardens don't get easier by coming early.** The first is as strong as on wave 8, the second as on wave 11 and the third as on wave 14
+  (`WardenStrength`), or as on the wave it comes out on if that is later. From 1,200* health on wave 1 (`WardenHealth`) that makes about
+  2,700, 3,700 and 4,900 for one player, with what the gates add: as much as a boss.
+- **The last gate** ends the attack: ordinary enemies still to come are called off and paid for in full, elites and bosses come out at
+  once. When everything on the field has fallen, the final bosses follow.
+
+**The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet, in that order, and then the Gatemaster, who is
+only seen here. Breaking the gates early therefore skips no boss.
+
+| Last gate destroyed on wave | Final bosses | The run is won on wave |
+| --- | --- | --- |
+| 1 to 4 | Breaker, Herald, Tyrant, Gatemaster | 5 to 8 |
+| 5 to 9 | Herald, Tyrant, Gatemaster | 8 to 12 |
+| 10 to 14 | Tyrant, Gatemaster | 12 to 16 |
+| 15 or later | Gatemaster | The one after |
+
+- Each counts as a wave, for the account and for upgrades. They come without other enemies, one after the other out of different
+  ruins, with an ordinary break before the first and 10 s* (`FinalePause`) before each of the others, after the upgrades have been chosen. There is no vote.
+- **Their strength never depends on the wave** (`FinaleStrength`): health and damage are those of wave 15. Each has 1.5* times the
+  health of that wave's boss (`FinaleHealth`), 8,100 for one player. The Gatemaster has 2.5* times as much (`LastBossHealth`), 13,500, and
+  deals 25%* more damage than the others (`LastBossDamage`). Against the enemies of wave 3 they hit 2.7 times as hard, against those of wave 10 1.4 times.
+- **No single blow kills from full health.** The heaviest takes 157, and the frailest champion starts with 175. Curses that raise damage
+  stop at 165 for these bosses (`FinaleMostScale`). Every blow is marked and can be walked out of: the red ring gives at least 1.8 s on
+  every tier. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), and so is everything too far off
+  to walk back from, so nobody needs a stun. Two bosses never channel at once.
+- **They turn on the shrine for hitting a hero**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
+  twice* the usual damage to it (`FinaleShrine`). A blow meant for a hero doesn't hurt the shrine beside them, nor does the channel.
+  So whoever isn't hit can take as long as they need, as long as they keep what the bosses call away from the shrine.
+- On tier 5 the boss before it returns beside each of them, except beside the Breaker.
+- Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost.
+
+After a victory the gates are rebuilt and sealed for good, and endless waves use all three lanes. What the destroyed gates gave
+enemies stays.
+
 ## Risks
 
 | Risk | What it adds | What it pays |
@@ -195,7 +266,7 @@ Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and
 | 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
 | 3 | Breaks of 8 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
 | 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
-| 5 | From wave 10, the boss before it returns beside every boss, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
+| 5 | From wave 10, the boss before it returns beside every boss, and beside every final boss but the Breaker, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
 
 A tier opens by winning on the one below it. Winning on a higher one a friend had opened counts for those in between. Unlocks
 are kept on each player's own machine, so the server takes a leader's word for which tiers they have opened, but checks that
@@ -203,16 +274,17 @@ the tier exists and that the sender leads. If the leader changes in the lobby, t
 
 ## Endless
 
-When the boss of the last wave falls, the run is won and recorded. Then everybody votes for 20 s (`GoOnSeconds`): going on
+When the last of the final bosses falls, the run is won and recorded. Then everybody votes for 20 s (`GoOnSeconds`): going on
 takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
 won run, and the result screen shows the wave it reached.
 
-- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The three
-  bosses take turns, each as tough as the last wave's. Upgrades keep coming until none are left, then the choice is skipped.
-- Every wave multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they double
-  every nine waves. Heroes reach the highest level at about wave 20. After that only better items and the upgrades from bosses
+- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. Past wave 15 the
+  three bosses take turns, each as tough as that wave's. Upgrades keep coming until none are left, then the choice is skipped.
+- Every wave past 15 multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they
+  double every nine waves, whether or not the run is won yet. Heroes reach the highest level at about wave 20. After that only better items and the upgrades from bosses
   make them stronger, so this overtakes every build.
-- The number of enemies and the time they arrive over stay those of the last wave, or late waves would only take longer.
+- The count beside the wave's number starts at the wave of the victory.
+- The number of enemies and the time they arrive over stay those of wave 15, or late waves would only take longer.
 - The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
 
 ### Balance so far
@@ -221,8 +293,8 @@ Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of 
 the enemies (5fa4a02), "now" the one with crowds. The same bot played both, with the same champions, seeds, cards and risks: 81 runs
 each. The bot aims better than a beginner and never loses track of a crowd, so compare the two columns, tiers and champions, and
 don't read the wins as a player's chances.
-These runs are from before the upgrades from bosses met the events with their gold and artefacts, which make heroes stronger. The
-joined game has to be measured again.
+These runs are from before breakable gates, when clearing wave 15 won the run, and from before the upgrades from bosses met the events
+with their gold and artefacts, which make heroes stronger. They have to be measured again.
 
 Wins out of three runs each, before → now:
 
@@ -256,6 +328,27 @@ Tier 0 again with six seeds and two more champions, averages of 30 runs:
   The Hospitaller, whose basic attack does the least damage, needs 89 s for an ordinary wave instead of 71 s, and falls earlier on tiers 4 and 5.
 - Three runs a champion can't tell neighbouring tiers apart, but tiers 4 and 5 are clearly harder than tier 0.
 - Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
+
+**Gates and final bosses**, measured with hordes, events and gates together: one hero alone, tier 0, one seed each for the Hospitaller, Khorne
+Berserker, Psyker and Skitarii Ranger. The difficulty is intended and still has to be judged in a playtest. In the first table the bot
+is given the fallen gates, without their wardens, to measure the final bosses alone.
+
+| Finale begun after wave | How it plays | Won | Shrine at the end |
+| --- | --- | --- | --- |
+| 13, 14 and 16 (level 19 to 20) | Gets out of seven blows in ten | 12 of 12 | 25 to 77% |
+| 8 (level 13 to 15) | Notices every blow after 0.2 s | 4 of 4 | 15 to 53% |
+| 4 (level 7 to 11) | The same | 2 of 4 (Berserker, Hospitaller) | 36 and 48% |
+| 4 | Notices every blow after 0.2 to 0.4 s | 1 of 4 (Berserker) | 40% |
+| 4 | Gets out of seven blows in ten | 0 of 4 | |
+| 4 | Is never hit (damage switched off) | 4 of 4, in 10 to 22 minutes | 95 to 100% |
+
+The first and the fifth row are from just before final bosses stopped hurting the shrine with blows meant for a hero.
+
+- **An early finale can be won, by playing nearly without mistakes.** Every shrine that fell did so after blows that landed.
+- **Breaking the gates is the harder part for a lone player.** Of eight runs that attacked the gates themselves, four from wave 8 and four from wave
+  12, one broke all three (waves 12, 13 and 22) and won, on wave 23. The others lost the shrine with one gate down. At level 17 to 20 a full
+  gate takes 15 to 27 s of attacks, and the wave it falls on costs 10 to 88% of the shrine, half of it on average, with the warden's share.
+  The bot attacks whenever the shrine has over 40% and doesn't choose its moment, so a player should do better.
 - Co-op hasn't been measured. These runs are from just before brutes learned to slip out from behind a drum (`SiegeEnemy.Steer`), which concerns
   0.3% of the floor.
 
@@ -268,7 +361,7 @@ everything that isn't a basic hit, and healing and shields with it.
 
 Experience is the bar under the abilities, with the level at its left end. Gold and all bonuses are in the lower left corner.
 
-A hero should be about level 15* and well equipped by the last wave. Enemies grow to match: their health by
+A hero should be about level 15* and well equipped by wave 15. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
 
 ## Ability levels
@@ -294,10 +387,10 @@ Upgrade cards for an ability the hero hasn't learned come last, and appear only 
 
 ## Upgrades
 
-Upgrades improve the basic attack or an ability, and only killing a boss earns them. Every boss that falls gives each player
-two (`BoonPicks`), whichever wave it came in and whoever landed the blow; no other wave gives any. They are chosen when the
-wave is over, one after the other, from three cards each. What the boss of the last wave earned is chosen only if the players
-go on (Endless).
+Upgrades improve the basic attack or an ability, and only killing a boss or a gate warden earns them. Every boss that falls gives each player
+two (`BoonPicks`), whichever wave it came in and whoever landed the blow, and every gate warden one; no other wave gives any. They are chosen when the
+wave is over, one after the other, from three cards each. What the last of the final bosses earned is chosen only if the
+players go on (Endless).
 
 - **A champion's own cards** (`SiegeBoonCatalog.Champions.cs`) change numbers of one ability, such as one more jump for the
   Psyker's Chain Lightning. Most can be taken two to four times, and every stack does the same again: an amount is added
@@ -335,7 +428,7 @@ forged item gives all its parts' numbers and more, and takes one place where its
   the same gold. A lower tier of a part counts too, and so does a higher one worn in the new item's place, unless that is
   worth more than what is being made.
 - If something else is worn in its place, that is traded in like any other item.
-- **Unique items open when the second boss falls** (`SiegeItemCatalog.UniqueBosses`), at the end of wave 10. A hero wears one at most.
+- **Unique items open when the second boss falls** (`SiegeItemCatalog.UniqueBosses`), at the end of wave 10 or in an early finale. A hero wears one at most.
 - The same effect from two worn items never adds up: the stronger one counts. That is why a trinket isn't sold to a hero who
   wears something made with it, and why no forged item can be worn twice.
 
@@ -429,14 +522,16 @@ numbers.
 | Each wave cleared (`Wave`) | 4 |
 | Each wave past 15 (`WaveBeyond`) | 6 |
 | Each boss (`Boss`) | 10 |
+| Each gate destroyed (`Gate`) | 6 |
 | Victory (`Victory`) | 10 |
 | Each relic curse taken (`CurseShare`) | +10% of the above |
 | Difficulty | The above times `SiegeDifficulty.AccountScale` |
 | The first win with each champion (`FirstWin`) | 50, on any difficulty |
 | Each account level reached (`SiegeAccountLevels.Sigils`) | 10 |
 
-Every Sigil a run pays comes with 10 experience (`XpPerSigil`); those for a level don't. On tier 0 a won run pays 100, one lost
-on wave 8 pays 38 and one lost on wave 3 pays 8. The pay is the same alone and in co-op.
+Every Sigil a run pays comes with 10 experience (`XpPerSigil`); those for a level don't. On tier 0 a run won after
+breaking the last gate on wave 5 pays 100 and one won after wave 14 pays 134; one lost on wave 8 pays 38 and one lost on wave 3
+pays 8. The pay is the same alone and in co-op.
 
 A run pays at every new stage, so each wave's pay is safe as soon as it is cleared. Leaving, losing the connection or closing
 the game keeps it.
@@ -450,7 +545,7 @@ it. Every champion has six, two of their own and four general ones, and starts e
 are bought and equipped on the CHAMPION PASSIVES screen, from the main menu or from champion select in Siege. An unlock is for
 good and asks for a second click. A new unlock is equipped at once if there is a free place.
 
-A champion's set costs 680 Sigils, about seven won runs on tier 0: two for 60, three for 120 and one for 200. The numbers are in
+A champion's set costs 680 Sigils, five to seven won runs on tier 0: two for 60, three for 120 and one for 200. The numbers are in
 `SiegePassiveTuning`, as they are at level 1: the damage and healing grow with the hero's ability damage, the barriers and shares
 don't.
 
@@ -520,6 +615,9 @@ needs one first.
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
+| `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
+| `Siege/SiegeGate.cs` | One gate: what can be hit, its health and how it looks |
+| `Siege/SiegeGateBosses.cs` | The gate warden and the Gatemaster |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
@@ -529,7 +627,7 @@ needs one first.
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoonCatalog.Champions.cs` | General upgrade cards, their numbers and the draw; each champion's own cards |
 | `Siege/SiegeBoons.cs` | The upgrades a player has taken, and what the general ones do |
-| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks, and records in all and per tier (`BestWave` ends at the last wave of an ordinary run) |
+| `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks, and records in all and per tier (`BestWave` counts waves on the way to a victory, the tiers' own also those after it) |
 | `Siege/PlayerAccount.cs` | The save: experience, Sigils, and each champion's first win, unlocked and chosen passives |
 | `Siege/SiegeAccountRewards.cs` | What a run pays, and paying it exactly once (`SiegeAccountRun`) |
 | `Siege/SiegeAccountLevels.cs` | What an account level costs and pays |
@@ -544,6 +642,7 @@ needs one first.
 | `Net/NetGame.SiegeParty.cs` | The party size: the server's rules, the leader's choice, and what a host sends with the connection |
 | `Net/NetGame.SiegeLobbyUi.cs` | The Siege page of the main menu, and the party in champion select |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
+| `Net/NetGame.SiegeGates.cs`, `NetGame.SiegeGateUi.cs` | A joined player's hits on a gate; the gate panel, bars and pointers, and the wording of the finale |
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
 | `Player/PlayerHud.Ranks.cs` | Rank pips, padlocks and the plus buttons on the ability bar |
@@ -601,14 +700,20 @@ needs one first.
   renamed there too. `SiegeAugmentTests` checks every card. A field that is only read in `Awake` can't be used, and an ability
   must read its fields as it is used rather than keep copies.
 - **What earns upgrades is the boss's death** (`SiegeGame.ServerEnemyDied`), not the wave, so any boss added to a run pays.
-- **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080).
+- **Which wave wins a run** is `SiegeGame.WonAt`, and which boss a wave has can depend on the run: ask `SiegeGame` (`InFinale`,
+  `FinaleBossOf`, `NextUpgradeWave`, `StrengthWave`) rather than `SiegeTuning` when it is about the run on screen. `BreachMask` never holds a shut lane.
+- **A gate is a `Health` that only exists for attacks while it is open.** Many abilities look for every `Health` in the scene, so its
+  object is switched off otherwise. It isn't a `SiegeEnemy`, and nothing that counts or rewards enemies sees it.
+- **A gate warden is a boss that leads nothing.** Code that asks whether a wave's boss is there uses `SiegeTuning.LeadsWave`, not `IsBoss`.
+- **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080). The gate panel is in
+  the upper left corner, the list of upgrades in the upper right.
 - **A recipe** is one `Forge` line in `SiegeItemCatalog`, under its tier and after everything it is made of, and a picture named
   after its line. An effect that several items share is a ladder in `SiegeForgeTuning`, the strongest first: a new item has to
   stand above what goes into it. `SiegeShopTests` checks that no recipe is weaker than its parts or loses their effect. The shop
   has twelve keys for a tab (`WareKeys`), so a tier holds twelve recipes at most.
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - **A run pays the account the difference** between what it is worth by now and what it has paid already (`SiegeAccountRun.Settle`,
-  from `SiegeGame.EnterStage`). Nothing may therefore make a run worth less than before: waves, bosses and curses only go up.
+  from `SiegeGame.EnterStage`). Nothing may therefore make a run worth less than before: waves, bosses, gates and curses only go up.
 - **The account is this machine's.** Each player's own machine pays its own account from the run's state; a dedicated server has
   none. A run pays only the account it began under, so a run left over from a test can't reach the player's own.
 - **The owner reports a loadout, the server settles it once.** `SiegePassives` asks until it is answered; the server accepts

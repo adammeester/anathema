@@ -138,7 +138,7 @@ namespace Anathema.Siege
                 else Me.WalkTo(target, Far);
                 return;
             }
-            switch (Choose(distance, Time.time >= channelAt, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= shockwaveAt, Time.time >= bombardAt))
+            switch (Choose(distance, Time.time >= channelAt && MayChannel, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= shockwaveAt, Time.time >= bombardAt))
             {
                 case Move.Channel:
                     channelAt = Time.time + ChannelCooldown;
@@ -207,11 +207,7 @@ namespace Anathema.Siege
         // Two rounds, the second under wherever everyone has moved to.
         void Bombard()
         {
-            List<SiegeAttack> first = Blasts(3, 20f, 1.2f);
-            if (first.Count == 0) return;
-            first[0].Recovery = 1.8f;
-            Act(first[0], Pause);
-            for (int i = 1; i < first.Count; i++) Extra(first[i]);
+            if (!Together(Blasts(3, 20f, 1.2f), 1.8f, Pause)) return;
             After(0.9f, () =>
             {
                 foreach (SiegeAttack blast in Blasts(2, 20f, 1.2f)) Extra(blast);
@@ -296,7 +292,7 @@ namespace Anathema.Siege
 
             Vector3 target = player.transform.position;
             bool clear = SiegeMap.Open(At, target); // no volley round the corner of a lane
-            Move move = Choose(Flat(target, At), Time.time >= chargeAt, clear && Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt, swings);
+            Move move = Choose(Flat(target, At), Time.time >= chargeAt, clear && Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt && MayChannel, swings);
             if (MayAct)
                 switch (move)
                 {
@@ -372,7 +368,7 @@ namespace Anathema.Siege
         // out before the circle does.
         void Rings()
         {
-            RingPair(At, Quick(1.6f), out HazardSpec ring, out HazardSpec circle);
+            RingPair(At, RingWindup(Quick(1.6f)), out HazardSpec ring, out HazardSpec circle);
             circle.Direction = Me.transform.forward;
             Act(new SiegeAttack
             {

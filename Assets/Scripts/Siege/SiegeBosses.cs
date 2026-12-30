@@ -12,6 +12,8 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return "The Breaker leads the attack";
                 case SiegeEnemyKind.BossHerald: return "The Herald calls the gates open";
+                case SiegeEnemyKind.GateWarden:
+                case SiegeEnemyKind.BossGatemaster: return SiegeGateBosses.Title(kind);
                 default: return "The Tyrant comes for the shrine";
             }
         }
@@ -22,6 +24,8 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return "The Breaker";
                 case SiegeEnemyKind.BossHerald: return "The Herald";
+                case SiegeEnemyKind.GateWarden:
+                case SiegeEnemyKind.BossGatemaster: return SiegeGateBosses.Name(kind);
                 default: return "The Tyrant";
             }
         }
@@ -33,6 +37,8 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return BuildBreaker(root, out radius, out displayName);
                 case SiegeEnemyKind.BossHerald: return BuildHerald(root, out radius, out displayName);
+                case SiegeEnemyKind.GateWarden:
+                case SiegeEnemyKind.BossGatemaster: return SiegeGateBosses.Build(kind, root, out radius, out displayName);
                 default: return BuildTyrant(root, out radius, out displayName);
             }
         }
@@ -43,6 +49,8 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return new BreakerBrain();
                 case SiegeEnemyKind.BossHerald: return new HeraldBrain();
+                case SiegeEnemyKind.GateWarden:
+                case SiegeEnemyKind.BossGatemaster: return SiegeGateBosses.Brain(kind);
                 default: return new TyrantBrain();
             }
         }

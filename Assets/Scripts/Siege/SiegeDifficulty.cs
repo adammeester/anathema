@@ -34,8 +34,9 @@ namespace Anathema.Siege
         public static float BreakSeconds(int tier) => tier >= ShortBreaks ? ShortBreakSeconds : SiegeTuning.BreakSeconds;
         public static float ArrivalTime(int tier) => tier >= ShortBreaks ? DenseArrival : 1f;
         public static float BossTime(int tier) => tier >= FastBosses ? FastBossTime : 1f;
+        public static bool BossesReturn(int tier) => tier >= SecondBoss;
         // The first boss has none before it.
-        public static bool HasSecondBoss(int tier, int wave) => tier >= SecondBoss && SiegeTuning.IsBossWave(wave) && wave > SiegeTuning.BossEvery;
+        public static bool HasSecondBoss(int tier, int wave) => BossesReturn(tier) && SiegeTuning.IsBossWave(wave) && wave > SiegeTuning.BossEvery;
         public static SiegeEnemyKind SecondBossOf(int wave) => SiegeTuning.BossOf(wave - SiegeTuning.BossEvery);
 
         // Changes the enemies of a wave as planned (SiegeTuning.Plan).
@@ -80,9 +81,9 @@ namespace Anathema.Siege
                 case FastBosses:
                     return $"Every attack of a boss takes {Percent(1f - FastBossTime)} less time: a shorter warning, and a shorter opening after it.";
                 case SecondBoss:
-                    return $"From wave {SiegeTuning.BossEvery * 2}, the boss before it returns beside every boss, with {Percent(SecondBossHealth)} of its health. The wave lasts until both have fallen.";
+                    return $"From wave {SiegeTuning.BossEvery * 2}, the boss before it returns beside every boss, and beside every final boss but the Breaker, with {Percent(SecondBossHealth)} of its health. The wave lasts until both have fallen.";
                 default:
-                    return $"Defend the shrine through {SiegeTuning.WaveCount} waves, alone or with up to {SiegeTuning.MaxPlayers - 1} others.";
+                    return $"Defend the shrine, destroy the {SiegeMap.Lanes} gates and beat the final bosses, alone or with up to {SiegeTuning.MaxPlayers - 1} others.";
             }
         }
 

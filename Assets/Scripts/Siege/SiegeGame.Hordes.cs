@@ -8,7 +8,7 @@ namespace Anathema.Siege
         // Server: the next pack, once it is due and there is room for all of it. The gates that are open take turns.
         void TickSpawns()
         {
-            if (queue.Count == 0 || Time.time < nextSpawn) return;
+            if (queue.Count == 0 || BreachMask == 0 || Time.time < nextSpawn) return;
             int pack = PackLength();
             if (AliveEnemies() + pack > SiegeTuning.MaxAlive) return;
             nextSpawn = Time.time + spawnGap * pack;
@@ -18,12 +18,16 @@ namespace Anathema.Siege
             Vector3 gate = SiegeMap.Gate(nextBreach), across = Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach));
             for (int i = 0; i < pack; i++)
             {
-                SiegeSpawn next = queue[i];
                 float side = pack > 1 ? (i - (pack - 1) * 0.5f) * SiegeTuning.PackSpacing : UnityEngine.Random.Range(-1.5f, 1.5f);
-                SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, gate + across * side, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
-                if (next.Vanguard) vanguard = enemy.Id;
+                Bring(queue[i], gate + across * side);
             }
             queue.RemoveRange(0, pack);
+        }
+
+        void Bring(SiegeSpawn next, Vector3 at)
+        {
+            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
+            if (next.Vanguard) vanguard = enemy.Id;
         }
 
         // A boss has the gate to itself.

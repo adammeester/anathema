@@ -80,13 +80,14 @@ namespace Anathema.Net
                         first = item;
                     }
                 bool locked = SiegeShop.Locked(first);
-                SiegeFit(new Rect(r.x + 3f, r.y + 23f, r.width - 6f, 16f), locked ? "after wave " + LockedUntil(first) : "from " + cheapest.ToString("N0", CultureInfo.InvariantCulture),
+                SiegeFit(new Rect(r.x + 3f, r.y + 23f, r.width - 6f, 16f), locked ? $"after {first.Bosses} bosses" : "from " + cheapest.ToString("N0", CultureInfo.InvariantCulture),
                     13, locked ? SiegeRed : SiegeMuted);
                 if (PanelLive && GUI.Button(r, GUIContent.none, GUIStyle.none)) OpenForge(tier);
             }
         }
 
-        static int LockedUntil(SiegeItem item) => item.Bosses * SiegeTuning.BossEvery;
+        // Bosses rather than a wave: final bosses may come sooner (SiegeGateTuning).
+        static string LockedUntil(SiegeItem item) => $"{item.Bosses} bosses have fallen";
 
         // One recipe: its picture and name, what it would cost this hero now, and which of its parts they wear any of.
         void DrawForgeCard(Rect r, int index, SiegeGame game, SiegeHero hero, bool narrow)
@@ -185,7 +186,7 @@ namespace Anathema.Net
                 bool worn = deal.Refusal == SiegeRefusal.AlreadyWorn, included = deal.Refusal == SiegeRefusal.Included;
                 Frame(press, worn || included ? new Color(0.07f, 0.12f, 0.08f, 1f) : new Color(0.11f, 0.10f, 0.10f, 1f), worn || included ? SiegeGreen : DarkGold, 2f);
                 SiegeFit(new Rect(press.x + 8f, press.y, press.width - 16f, press.height),
-                    worn ? "WORN" : included ? "INCLUDED" : can ? $"WHEN THE BOSS OF WAVE {LockedUntil(item)} HAS FALLEN" : "ONE UNIQUE ITEM AT A TIME",
+                    worn ? "WORN" : included ? "INCLUDED" : can ? "WHEN " + LockedUntil(item).ToUpperInvariant() : "ONE UNIQUE ITEM AT A TIME",
                     worn || included ? 20 : 17, worn || included ? SiegeGreen : SiegeMuted);
                 return;
             }
@@ -255,7 +256,7 @@ namespace Anathema.Net
         {
             const float text = 62f;
             SiegeParagraph(new Rect(r.x, r.y + 4f, r.width, text),
-                (forgeTier == SiegeItemCatalog.UniqueTier ? $"Unique items can be forged once the boss of wave {LockedUntil(shelf[0])} has fallen, and only one can be worn. " : "Each tier of recipes goes into the next. ")
+                (forgeTier == SiegeItemCatalog.UniqueTier ? $"Unique items can be forged once {LockedUntil(shelf[0])}, and only one can be worn. " : "Each tier of recipes goes into the next. ")
                 + "Whatever you wear of a recipe is used up and counts at its full price; the merchant adds the rest. "
                 + "If two items you wear have the same effect, only the stronger one counts.", 17, 12, SiegeText, TextAnchor.MiddleCenter);
             var bottom = new Rect(r.x, r.y + text + 5f, r.width, 24f);

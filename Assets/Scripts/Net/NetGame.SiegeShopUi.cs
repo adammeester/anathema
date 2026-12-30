@@ -202,7 +202,7 @@ namespace Anathema.Net
                 case SiegeRefusal.BetterWorn: return $"You wear a higher tier of {item.Name}";
                 case SiegeRefusal.Included: return $"Your {hero.Items.At(deal.Place).Name} already includes {item.Name}";
                 case SiegeRefusal.UniqueWorn: return $"Only one unique item can be worn. Sell your {hero.Items.At(deal.Place).Name} first";
-                case SiegeRefusal.Locked: return $"{item.Name} can be forged once the boss of wave {LockedUntil(item)} has fallen";
+                case SiegeRefusal.Locked: return $"{item.Name} can be forged once {LockedUntil(item)}";
                 case SiegeRefusal.TooFar: return "Out of reach of the merchant";
                 case SiegeRefusal.Dead: return "You are down";
                 default: return "Not for sale";
@@ -277,7 +277,7 @@ namespace Anathema.Net
             bool live = GUI.enabled;
             // Clear of the shrine and the wave at the top (and of a boss's bar), of the ability bar below, and of the frames,
             // the hero's numbers and the equipment at the sides.
-            float top = game.Boss != null ? 172f : 112f, width = Mathf.Min(1180f, w - 640f);
+            float top = siegeBosses.Count > 0 ? 172f : 112f, width = Mathf.Min(1180f, w - 640f);
             var panel = new Rect((w - width) * 0.5f, top, width, 832f - top);
             if (siegePanel == SiegePanel.Shop) DrawShopPanel(panel, game, hero);
             else if (siegePanel == SiegePanel.Inventory) DrawSheet(panel, game, hero);

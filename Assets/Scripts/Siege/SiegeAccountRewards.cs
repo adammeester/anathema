@@ -14,17 +14,18 @@ namespace Anathema.Siege
     // What a run pays the account, from what the player did in it. The number of players doesn't come into it: waves already
     // grow with the party.
     //
-    // On tier 0 a won run pays 100 Sigils, one lost on wave 8 pays 38 and one lost on wave 3 pays 8. Bosses are worth more than
-    // the waves around them, so playing on always pays better than starting over for the short first waves.
+    // On tier 0 a run won after breaking the gates on wave 5 pays 100 Sigils and one won after wave 14 pays 134; one lost on wave 8
+    // pays 38 and one lost on wave 3 pays 8. Bosses are worth more than the waves around them, so playing on always pays better than
+    // starting over for the short first waves.
     public static class SiegeAccountRewards
     {
         public const int Wave = 4, Boss = 10, Victory = 10;
-        public const int WaveBeyond = 6;        // each wave past the last of an ordinary run: longer and harder than those before
+        // For each gate destroyed. With it, losing to the final bosses never pays less than having left the gates standing.
+        public const int Gate = 6;
+        public const int WaveBeyond = 6;        // each wave past 15: longer and harder than those before
         public const float CurseShare = 0.1f;   // added to all of the above by each curse, and curses add up
         public const int FirstWin = 50;         // once for each champion, on any tier, so nobody saves it for a harder one
         public const int XpPerSigil = 10;       // experience comes with every Sigil a run pays
-
-        public static bool Won(SiegeRunResult run) => run.Won || run.WavesCleared >= SiegeTuning.WaveCount;
 
         // Every part of the pay; what a run pays is the sum of them, so what a player is shown always adds up.
         public static List<SiegeAccountLine> Itemise(SiegeRunResult run, bool firstWin)
@@ -34,7 +35,8 @@ namespace Anathema.Siege
             Add(waves == 1 ? "1 wave cleared" : $"{waves} waves cleared", waves * Wave);
             Add(beyond == 1 ? $"1 wave past {SiegeTuning.WaveCount}" : $"{beyond} waves past {SiegeTuning.WaveCount}", beyond * WaveBeyond);
             Add(run.BossesKilled == 1 ? "1 boss defeated" : $"{run.BossesKilled} bosses defeated", run.BossesKilled * Boss);
-            if (Won(run)) Add("Victory", Victory);
+            Add(run.GatesDown == 1 ? "1 gate destroyed" : $"{run.GatesDown} gates destroyed", run.GatesDown * Gate);
+            if (run.Won) Add("Victory", Victory);
 
             float curses = run.Curses * CurseShare;
             Add($"{(run.Curses == 1 ? "1 curse" : run.Curses + " curses")} (+{Mathf.RoundToInt(curses * 100f)}%)", Mathf.RoundToInt(Total(lines) * curses));
@@ -86,7 +88,7 @@ namespace Anathema.Siege
             {
                 // The cards come up before the wave number moves on, but the boss has fallen.
                 result.WavesCleared = run.Wave;
-                result.BossesKilled = SiegeTuning.BossesBy(run.Wave);
+                result.BossesKilled = run.BossesDown;
             }
             Settle(result);
         }
@@ -94,7 +96,7 @@ namespace Anathema.Siege
         public void Settle(SiegeRunResult result)
         {
             if (SiegeProfile.Prefix != account) return;
-            firstWin |= SiegeAccountRewards.Won(result) && PlayerAccount.RecordWin(result.Champion);
+            firstWin |= result.Won && PlayerAccount.RecordWin(result.Champion);
             List<SiegeAccountLine> lines = SiegeAccountRewards.Itemise(result, firstWin);
             int more = SiegeAccountRewards.Total(lines) - Sigils;
             if (more <= 0) return;

@@ -30,7 +30,10 @@ namespace Anathema.Siege
         float followBy, pauseUntil, shrineAt;
 
         protected Vector3 ShrineAt => Game.Shrine.transform.position;
-        protected bool ShrineDue => Time.time >= shrineAt;
+        // In the finale it turns on the shrine for having struck a player, and not by the clock: players who avoid its blows can
+        // take as long as they need, and every mistake costs the shrine something as well.
+        protected bool ShrineDue => Game.InFinale ? landed : Time.time >= shrineAt;
+        bool landed;
         // Free to begin something new: not mid-blow, not open after one, and done walking about.
         protected bool MayAct => Me.Ready && Time.time >= pauseUntil;
 
@@ -38,7 +41,18 @@ namespace Anathema.Siege
         {
             shrineAt = Time.time + ShrineEvery;
             // The framework only calls off the blow the boss itself was winding up.
-            Me.Health.Died += (_, __) => DropPlans();
+            Me.Health.Died += (_, __) =>
+            {
+                DropPlans();
+                Health.DamageResolved -= Landed;
+            };
+            Health.DamageResolved += Landed;
+        }
+
+        void Landed(Health victim, float dealt, GameObject source)
+        {
+            if (Me == null) Health.DamageResolved -= Landed; // the run ended with it still standing
+            else if (dealt > 0f && source == Me.gameObject && victim.TryGetComponent(out NetPlayer _)) landed = true;
         }
 
         public sealed override void Tick()
@@ -73,7 +87,7 @@ namespace Anathema.Siege
             if (!channelling || Time.time < nextBeam) return;
             // The whole floor is filling up: the beam shows who is doing it.
             nextBeam = Time.time + 0.4f;
-            Game.Fx(SiegeFxKind.Beam, HazardSpec.Channel, At + Vector3.up * 3f, 0.45f, 0.5f, ShrineAt + Vector3.up * 2.9f);
+            Game.Fx(SiegeFxKind.Beam, HazardSpec.Channel, At + Vector3.up * 3f, 0.45f, 0.5f, Game.InFinale ? At + Vector3.up * 14f : ShrineAt + Vector3.up * 2.9f);
         }
 
         // Staggered, or its attack was stopped: everything else it had going stops as well, so the opening is a real one.
@@ -100,6 +114,9 @@ namespace Anathema.Siege
         // Begins an attack. `pause`: how long it only walks about once it has recovered.
         protected void Act(SiegeAttack attack, float pause = 0f)
         {
+            atShrine = nextAtShrine;
+            nextAtShrine = false;
+            SpareShrine(attack);
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             attack.Recovery = Paced(attack.Recovery);
             Me.Begin(attack);
@@ -109,9 +126,21 @@ namespace Anathema.Siege
         // More marked ground laid down beside the attack in progress. It doesn't hold the boss in place.
         protected void Extra(SiegeAttack attack)
         {
+            SpareShrine(attack);
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             extras.RemoveAll(e => e.Value < Time.time - 0.1f);
             extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup));
+        }
+
+        // Several at once: the first holds the boss in place, and it stands open for `recovery` once that has struck. False if
+        // there are none.
+        protected bool Together(List<SiegeAttack> attacks, float recovery, float pause = 0f)
+        {
+            if (attacks.Count == 0) return false;
+            attacks[0].Recovery = recovery;
+            Act(attacks[0], pause);
+            for (int i = 1; i < attacks.Count; i++) Extra(attacks[i]);
+            return true;
         }
 
         protected void After(float seconds, Action action) => timed.Add(new Timed { At = Time.time + Paced(seconds), Do = action });
@@ -154,7 +183,21 @@ namespace Anathema.Siege
         protected bool TurnsOnShrine(NetPlayer player) =>
             player == null || ShrineDue && (Flat(At, ShrineAt) < SiegeMap.PlazaRadius || Flat(At, player.transform.position) > InTheWay);
 
-        protected void ShrineStruck() => shrineAt = Time.time + ShrineEvery;
+        protected void ShrineStruck()
+        {
+            shrineAt = Time.time + ShrineEvery;
+            landed = false;
+            nextAtShrine = true;
+        }
+
+        // In the finale only a blow meant for the shrine hurts it. One that a player beside it has stepped out of doesn't: whoever
+        // makes no mistake loses nothing.
+        bool nextAtShrine, atShrine;
+        void SpareShrine(SiegeAttack attack) { if (Game.InFinale && !atShrine) attack.ShrineDamage = 0f; }
+
+        // Rings are left inwards, which takes the slowest champion 1.5 s from the edge of one with a wall behind them. In the finale
+        // neither the second phase nor a harder run makes them faster than that and a moment to notice.
+        protected float RingWindup(float windup) => Game.InFinale ? Mathf.Max(windup, 1.8f / Game.BossTime) : windup;
 
         // Close enough to strike the shrine without standing in it.
         protected float ShrineReach => SiegeShrine.Radius + Me.Radius + 0.4f;
@@ -227,7 +270,7 @@ namespace Anathema.Siege
                 // Thrown out of the lane rather than along it, or the boss would push them ahead of itself.
                 Vector3 side = Vector3.Cross(Vector3.up, lane.Direction);
                 Vector3 away = lane.Direction * 0.5f + (Vector3.Dot(to, side) < 0f ? -side : side);
-                Hit hit = Hit.Direct(laneDamage * Game.EnemyDamageScale).WithKnockback(away, 3f, 0.25f);
+                Hit hit = Hit.Direct(laneDamage * Game.DamageScaleOf(Me)).WithKnockback(away, 3f, 0.25f);
                 p.Health.Strike(hit, me.gameObject, landed =>
                 {
                     if (!landed) me.Stagger(); // the same rule as any heavy blow (see SiegeHazard.Resolve)
@@ -300,12 +343,13 @@ namespace Anathema.Siege
         // Two bodies' reach apart, so nobody is ever caught by two blasts at once.
         public const float BlastSpacing = BlastRadius * 2f + 0.8f;
 
-        // One blast under every living player and `strays` near them: moving is the answer, but not just anywhere.
-        protected List<SiegeAttack> Blasts(int strays, float damage, float windup)
+        // One blast under every living player and `strays` near them: moving is the answer, but not just anywhere. With `aimedAt`,
+        // only under the players it holds for.
+        protected List<SiegeAttack> Blasts(int strays, float damage, float windup, Func<NetPlayer, bool> aimedAt = null)
         {
             var players = new List<Vector3>();
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && !p.Health.IsDead && !Stealthed.IsStealthed(p.gameObject)) players.Add(p.transform.position);
+                if (p != null && !p.Health.IsDead && !Stealthed.IsStealthed(p.gameObject) && (aimedAt == null || aimedAt(p))) players.Add(p.transform.position);
             var blasts = new List<SiegeAttack>();
             foreach (Vector3 at in BlastPoints(players, strays, random))
                 blasts.Add(new SiegeAttack { Spec = CircleAt(at, BlastRadius, windup), Damage = damage, Interruptible = false });
@@ -345,9 +389,28 @@ namespace Anathema.Siege
         // The whole map fills with purple from the shrine outwards, out to the gates: there is no running from it. A stun,
         // silence or panic ends it and staggers the boss; left alone it hurts everyone and the shrine, and no counter helps.
         // Survivable, but not twice in a row.
+        //
+        // A final boss leaves the ground around itself free, and the shrine alone: that fight has to be possible without a mistake
+        // for every champion, and not all of them can stop a channel. It reaches as far as the slowest of them can come back from in
+        // time, so nobody is hit for having been elsewhere. And two bosses don't channel at once: they could stand so far apart that
+        // no place is free of both.
+        public const float ChannelSafe = 5.5f;
+        const float ChannelSeconds = 4f, SlowestHero = 4.8f, NoticeSeconds = 0.6f;
+        protected bool MayChannel
+        {
+            get
+            {
+                if (Game.InFinale)
+                    foreach (SiegeEnemy e in SiegeEnemy.All)
+                        if (e != null && e != Me && !e.Health.IsDead && e.Brain is SiegeBossBrain other && other.channelling) return false;
+                return true;
+            }
+        }
         protected void Channel(float damage, float shrineDamage, float pause)
         {
-            HazardSpec all = HazardSpec.Circle(ShrineAt, SiegeMap.Reach, 4f).Tinted(HazardSpec.Channel);
+            bool final = Game.InFinale;
+            HazardSpec all = (final ? HazardSpec.Ring(At, ChannelSafe, ChannelSafe + (Paced(ChannelSeconds) - NoticeSeconds) * SlowestHero, ChannelSeconds)
+                : HazardSpec.Circle(ShrineAt, SiegeMap.Reach, ChannelSeconds)).Tinted(HazardSpec.Channel);
             all.Direction = Toward(ShrineAt);
             Act(new SiegeAttack
             {
@@ -360,7 +423,8 @@ namespace Anathema.Siege
             }, pause);
             channelling = true;
             nextBeam = 0f;
-            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", "Stun or silence it before the light reaches the gates");
+            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", final ? "Stand in the free circle around it, or stun or silence it"
+                : "Stun or silence it before the light reaches the gates");
         }
     }
 }

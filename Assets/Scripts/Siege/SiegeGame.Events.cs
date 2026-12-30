@@ -118,8 +118,9 @@ namespace Anathema.Siege
         // come back later.
         bool OffersDuel() => !EventsOver && SiegeEventTuning.CanOffer(DuelsHeld, Wave) && random.NextDouble() < duelChance;
 
-        // No event is held any more: past the last wave there are only waves, and also once the run is won, however early that was.
-        public bool EventsOver => Victory || Wave > SiegeTuning.WaveCount;
+        // No event is held any more: past wave 15 there are only waves, once the last gate is down only the final bosses are left,
+        // and after the victory it is waves again, however early that was. Whoever goes for the finale early misses what was to come.
+        public bool EventsOver => Victory || FinaleFrom > 0 || Wave > SiegeTuning.WaveCount;
 
         SiegeEventKind DueEvent() => EventsOver || NetPlayer.All.Count == 0 ? SiegeEventKind.None : SiegeEventTuning.After(Wave - 1);
 

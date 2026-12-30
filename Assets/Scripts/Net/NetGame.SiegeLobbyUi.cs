@@ -65,7 +65,7 @@ namespace Anathema.Net
 
             Rect(new Rect(x, panel.yMax - 72f, inner, 2f), DarkGold);
             string record = SiegeProfile.BestWave > 0 || SiegeProfile.Victories > 0
-                ? $"Best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
+                ? $"Best wave {SiegeProfile.BestWave}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
                 : "No runs recorded yet";
             SiegeLabel(new Rect(x, panel.yMax - 58f, inner - 200f, 44f), record, 21, SiegeMuted, TextAnchor.MiddleLeft, false);
             if (MenuButton(new Rect(x + inner - 180f, panel.yMax - 58f, 180f, 44f), "UNLOCKS", MenuButtonKind.Quiet)) siegeScreen = SiegeScreen.Record;
@@ -90,7 +90,8 @@ namespace Anathema.Net
         {
             string[] facts =
             {
-                $"{SiegeTuning.WaveCount} waves. Every {SiegeTuning.BossEvery}th wave brings a boss.",
+                $"Waves grow stronger until you win or lose. Every {SiegeTuning.BossEvery}th brings a boss.",
+                $"Each gate you destroy makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. With all {SiegeMap.Lanes} down the final bosses come, always at full strength. Only beating them wins the run.",
                 "Kills give experience and gold. The merchant on the map sells equipment.",
                 $"If you fall, you return after {SiegeTuning.RespawnSeconds:0} seconds. The run is lost when the shrine's health reaches 0."
             };

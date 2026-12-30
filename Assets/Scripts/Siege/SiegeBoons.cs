@@ -112,7 +112,8 @@ namespace Anathema.Siege
         // Server: how much harder `source` hits this enemy, which is being hit right now.
         public static float DealtScale(GameObject source, SiegeEnemy victim) => victim != null ? DealtScale(source, victim.Health, victim) : 1f;
 
-        // The same for any victim. `enemy` is null for a player, whom two of them can make each other's in a duel.
+        // The same for any victim. `enemy` is null for a player, whom two of them can make each other's in a duel, and
+        // for a gate: nothing slows, staggers or makes an elite of it, but what counts against anything counts against it.
         public static float DealtScale(GameObject source, Health victim, SiegeEnemy enemy)
         {
             return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim, enemy) : 1f;
@@ -125,7 +126,7 @@ namespace Anathema.Siege
             float scale = Time.time < tranceUntil ? 1f + T.TranceDealt : 1f;
             if (victim.ResolvingBasic)
             {
-                if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
+                if (victim != null && Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
                 return scale * (1f + Spree * T.SpreeBonus);
             }
             if (enemy != null && Has(SiegeBoonCatalog.BreakersEye))
