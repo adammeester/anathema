@@ -589,7 +589,7 @@ namespace Anathema.Net
                 $"Q / E  change slot      1 - {shelf.Count}  buy      Selling returns {Percent(SiegeItemCatalog.SellShare)}%, upgrading costs the difference");
         }
 
-        // The cards only have room for the numbers: what attribute points come to, what a critical hit is, and when more attack speed
+        // The cards only have room for the numbers: what attribute points come to for this hero, what a critical hit is, and when more attack speed
         // would be wasted.
         void HintNumbers(SiegeItem item, SiegeHero hero)
         {
@@ -597,10 +597,10 @@ namespace Anathema.Net
             foreach (SiegeStatKind kind in SiegeStatKind.All)
             {
                 float points = kind.Attribute < 0 ? 0f : kind.Of(item.Stats);
-                if (points > 0f) hint += $"{(hint == "" ? "" : ", ")}{kind.Amount(points)} {kind.Name}{(hint == "" ? " gives" : "")} {SiegeStatKind.Describe(SiegeAttributes.Worth(kind.Attribute, points))}";
+                if (points > 0f) hint += $"{(hint == "" ? "" : ", ")}{kind.Amount(points)} {kind.Name}{(hint == "" ? " gives" : "")} {SiegeStatKind.Describe(SiegeAttributes.Worth(kind.Attribute, points, hero.Primary)).Replace(", ", " and ")}";
             }
-            if (hero.AtMaxAttackSpeed && SiegeAttributes.Effects(item.Stats).AttackSpeed > 0f)
-                hint += $"{(hint == "" ? "" : ". ")}Your attack speed is at its limit of +{Percent(SiegeHero.MaxAttackSpeed)}%";
+            if (hero.AtMaxAttackSpeed && SiegeAttributes.Effects(item.Stats, hero.Primary).AttackSpeed > 0f)
+                hint += $"{(hint == "" ? "" : ". ")}Attack speed is at its limit of +{Percent(SiegeHero.MaxAttackSpeed)}%";
             else if (item.Stats.CriticalChance > 0f) hint += $"{(hint == "" ? "" : ". ")}A critical LMB hit deals {Percent(SiegeHero.CriticalDamage - 1f)}% more damage";
             if (hint != "") shopHint = hint;
         }
@@ -609,7 +609,7 @@ namespace Anathema.Net
         {
             string text = shopHint ?? help;
             int size = r.width < 900f ? 14 : 16;
-            while (size > 11 && SiegeWidth(text, size) > r.width) size--;
+            while (size > 11 && SiegeWidth(text, size, false) > r.width) size--;
             SiegeLabel(r, text, size, shopHint != null ? SiegeText : SiegeMuted, TextAnchor.MiddleCenter, false);
         }
 
@@ -720,7 +720,7 @@ namespace Anathema.Net
             Cells(y, "BONUS", "LEVELS", "ITEMS", "TOTAL", 13, SiegeMuted, SiegeMuted, SiegeMuted);
             y += 24f;
             Rect(new Rect(r.x, y - 2f, r.width, 2f), DarkGold);
-            SiegeStats levels = hero.Grown, items = SiegeAttributes.Effects(hero.Items.Total);
+            SiegeStats levels = hero.Grown, items = SiegeAttributes.Effects(hero.Items.Total, hero.Primary);
             int size = r.width < 420f ? 15 : 16;
             for (int i = 0; i < SiegeStatKind.Bonuses.Count; i++, y += row)
             {
@@ -732,7 +732,12 @@ namespace Anathema.Net
                 Cells(y, name, Bonus(level), Bonus(item), Bonus(all), size,
                     SiegeText, SiegeStatKind.Nothing(item) ? SiegeMuted : SiegeGreen, SiegeStatKind.Nothing(all) ? SiegeMuted : Gold);
 
-                string Bonus(float value) => SiegeStatKind.Nothing(value) ? "-" : kind.Signed(value);
+                // Sums, so tenths of a percent will do, and whole ones from a hundred on: the columns are narrow at 4:3.
+                string Bonus(float value)
+                {
+                    float steps = Mathf.Abs(value) < 1f ? 1000f : 100f;
+                    return SiegeStatKind.Nothing(value) ? "-" : kind.Signed(kind.Share ? Mathf.Round(value * steps) / steps : value);
+                }
             }
             return y - r.y;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Anathema.Combat;
 using Anathema.Net;
@@ -55,10 +56,28 @@ namespace Anathema.Tests
         [Test]
         public void EachAttribute_RaisesItsOwnNumberAndNoOther()
         {
-            AreEqual(new SiegeStats { Health = 40f }, SiegeAttributes.Worth(Strength, 10), "Strength");
-            AreEqual(new SiegeStats { AttackSpeed = 0.15f }, SiegeAttributes.Worth(Agility, 10), "Agility");
-            AreEqual(new SiegeStats { AbilityDamage = 0.15f }, SiegeAttributes.Worth(Intelligence, 10), "Intelligence");
+            var own = new[] { new SiegeStats { Health = 40f }, new SiegeStats { AttackSpeed = 0.15f }, new SiegeStats { AbilityDamage = 0.15f } };
+            foreach (SiegeAttribute primary in Primaries)
+                for (int i = 0; i < SiegeAttributes.Count; i++)
+                {
+                    // Only the hero's primary one adds LMB damage besides.
+                    var lmb = new SiegeStats { AttackDamage = i == (int)primary ? 10f * SiegeAttributes.PrimaryDamage(primary) : 0f };
+                    AreEqual(own[i] + lmb, SiegeAttributes.Worth(i, 10, primary), $"{SiegeAttributes.Names[i]}, primary {primary}");
+                    AreEqual(own[i] + lmb, SiegeAttributes.Effects(Points(i, 10f), primary), $"{SiegeAttributes.Names[i]} on an item, primary {primary}");
+                }
+            Assert.AreEqual(0f, SiegeAttributes.PrimaryDamage(SiegeAttribute.None));
+            foreach (SiegeAttribute primary in Primaries.Skip(1)) Assert.Greater(SiegeAttributes.PrimaryDamage(primary), 0f, primary.ToString());
         }
+
+        static readonly SiegeAttribute[] Primaries = { SiegeAttribute.None, SiegeAttribute.Strength, SiegeAttribute.Agility, SiegeAttribute.Intelligence };
+
+        static SiegeStats Points(int attribute, float points) => new SiegeStats
+        {
+            Strength = attribute == Strength ? points : 0f, Agility = attribute == Agility ? points : 0f, Intelligence = attribute == Intelligence ? points : 0f
+        };
+
+        // "+1.5%", as the texts write a share.
+        static string Share(float share) => "+" + (share * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
         // --- Growth -----------------------------------------------------------------------------------------------------------
 
@@ -80,6 +99,19 @@ namespace Anathema.Tests
                 AbilityDamage = 0.015f * S(SiegeAttribute.Intelligence)
             };
             AreEqual(due, hero.Stats, champion);
+        }
+
+        // What the primary attribute gives of a level's LMB damage is taken out of the rest, whatever a point is worth.
+        [Test]
+        public void Levels_GiveTheSameLmbDamage_WithOrWithoutAPrimaryAttribute()
+        {
+            foreach (SiegeAttribute primary in Primaries)
+            {
+                float perLevel = primary == SiegeAttribute.Agility ? 0.045f : 0.05f, byPoints = SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PerLevel((int)primary, primary);
+                Assert.Less(primary == SiegeAttribute.None ? 0f : byPoints, perLevel, "the rest would be less than nothing");
+                foreach (int level in new[] { 2, 8, 15, 30, SiegeLevels.MaxLevel })
+                    Assert.AreEqual(perLevel * (level - 1), SiegeLevels.Stats(level, primary).AttackDamage, 0.0005f, $"{primary}, level {level}");
+            }
         }
 
         [Test]
@@ -153,11 +185,37 @@ namespace Anathema.Tests
             Assert.AreEqual(60, hero.PointsOf(Intelligence));
             foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(Learn(hero, attribute, 1));
             Assert.IsTrue(Learn(hero, Strength, 2));
-            AreEqual(before + new SiegeStats { Health = 32f, AttackSpeed = 0.03f, AbilityDamage = 0.06f }, hero.Stats, "after four ranks");
+            float lmb = 4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence); // the Psyker's primary attribute
+            AreEqual(before + new SiegeStats { Health = 32f, AttackSpeed = 0.03f, AbilityDamage = 0.06f, AttackDamage = lmb }, hero.Stats, "after four ranks");
             AreEqual(hero.Stats, hero.Grown, "there is no equipment");
             Assert.AreEqual(38, hero.PointsOf(Strength));
             Assert.AreEqual(32, hero.PointsOf(Agility));
             Assert.AreEqual(64, hero.PointsOf(Intelligence));
+        }
+
+        // From ranks and from equipment, on top of what levels give: of the hero's own attribute alone.
+        [Test]
+        public void PointsOfThePrimaryAttribute_RaiseLmbDamage_AndNoOthers([ValueSource(nameof(Champions))] string champion)
+        {
+            SiegeHero hero = Maxed(champion, 33);
+            float each = SiegeAttributes.PrimaryDamage(hero.Primary);
+            for (int i = 0; i < SiegeAttributes.Count; i++)
+            {
+                float before = hero.Stats.AttackDamage;
+                Assert.IsTrue(Learn(hero, i, 1));
+                Assert.AreEqual(i == (int)hero.Primary ? SiegeAttributes.RankPoints(i) * each : 0f, hero.Stats.AttackDamage - before, 0.0001f, "a rank of " + SiegeAttributes.Names[i]);
+            }
+            float bare = hero.Stats.AttackDamage;
+            var seen = new bool[SiegeAttributes.Count];
+            foreach (int id in new[] { SiegeItemCatalog.CrownOfBone, SiegeItemCatalog.RiposteGauntlets, SiegeItemCatalog.StarweaversWraps, SiegeItemCatalog.BoneKingsCrown })
+            {
+                Wear(hero, id);
+                SiegeStats on = SiegeItemCatalog.Get(id).Stats;
+                for (int i = 0; i < seen.Length; i++) seen[i] |= SiegeAttributes.PointsIn(on, i) > 0f;
+                float due = on.AttackDamage + SiegeAttributes.PointsIn(on, (int)hero.Primary) * each;
+                Assert.AreEqual(due, hero.Stats.AttackDamage - bare, 0.0001f, SiegeItemCatalog.Get(id).Name);
+            }
+            CollectionAssert.DoesNotContain(seen, false, "an attribute that none of these items has");
         }
 
         [Test]
@@ -195,18 +253,33 @@ namespace Anathema.Tests
             bool agile = hero.Primary == SiegeAttribute.Agility;
             float own = SiegeAttributes.MaxGrownAttackSpeed(hero.Primary);
             Assert.IsTrue(hero.CanLearn(Slot(Agility)), "there is still something to buy when ranks open");
-            for (int level = 29; level <= SiegeLevels.MaxLevel; level++)
+            for (int level = 29; level <= SiegeLevels.MaxLevel - 3; level++)
             {
                 SetLevel(hero, level);
                 while (hero.CanLearn(Slot(Agility))) Assert.IsTrue(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1));
             }
+            SetLevel(hero, SiegeLevels.MaxLevel); // with three points at least
             Assert.AreEqual(own, hero.Stats.AttackSpeed, 0.0001f);
             Assert.Less(own, SiegeHero.MaxAttackSpeed - 0.2f);
             if (!agile) Assert.Less(own, SiegeHero.MaxAttackSpeed * 0.5f, "not even close by itself");
             Assert.Greater(hero.Points, 0);
-            Assert.IsFalse(Learn(hero, Agility, hero.RankOf(Slot(Agility)) + 1), "sold a rank that would do nothing");
-            Assert.IsTrue(hero.CanLearn(Slot(Strength)));
             StringAssert.Contains(agile ? "at most +100%" : "at most +60%", hero.DescribeNext(Slot(Agility)));
+            AgilityBeyondALimit();
+            Assert.IsTrue(hero.CanLearn(Slot(Strength)));
+
+            // It would do nothing for most heroes, so it isn't sold. An Agility hero still gains the LMB damage.
+            void AgilityBeyondALimit()
+            {
+                int rank = hero.RankOf(Slot(Agility));
+                SiegeStats before = hero.Stats;
+                string next = hero.DescribeNext(Slot(Agility));
+                float lmb = SiegeAttributes.RankPoints(Agility) * SiegeAttributes.PrimaryDamage(SiegeAttribute.Agility);
+                Assert.AreEqual(agile, hero.CanLearn(Slot(Agility)));
+                Assert.AreEqual(agile, Learn(hero, Agility, rank + 1));
+                AreEqual(before + new SiegeStats { AttackDamage = agile ? lmb : 0f }, hero.Stats, "one more rank");
+                if (!agile) return;
+                StringAssert.StartsWith($"Rank {rank + 1}: +{SiegeAttributes.RankPoints(Agility)} Agility ({Share(lmb)} LMB damage only). ", next);
+            }
 
             // What a hero wears without looking for attack speed still leaves one of Strength or Intelligence well short of it.
             int Tier3(string line) => SiegeItemCatalog.All.Single(i => i.Line == line && i.Tier == 3).Id;
@@ -224,11 +297,12 @@ namespace Anathema.Tests
             Assert.IsTrue(hero.AtMaxAttackSpeed);
             Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, hero.AttackSpeedMultiplier, 0.0001f, "and never past it");
             StringAssert.Contains("limit of +125%", hero.DescribeNext(Slot(Agility)));
+            AgilityBeyondALimit();
 
             // Taking them off opens nothing that levels had closed.
             Wear(hero);
             Assert.AreEqual(own, hero.Stats.AttackSpeed, 0.0001f);
-            Assert.IsFalse(hero.CanLearn(Slot(Agility)));
+            AgilityBeyondALimit();
         }
 
         [Test]
@@ -267,6 +341,10 @@ namespace Anathema.Tests
             }
             Assert.AreEqual(server.Points, copy.Points);
             AreEqual(server.Stats, copy.Stats, champion);
+            int own = (int)server.Primary;
+            float plain = SiegeLevels.Stats(34, server.Primary).AttackDamage + server.Items.Total.AttackDamage;
+            float byPoints = (server.RankOf(Slot(own)) * SiegeAttributes.RankPoints(own) + server.ItemPoints(own)) * SiegeAttributes.PrimaryDamage(server.Primary);
+            Assert.AreEqual(plain + byPoints, copy.Stats.AttackDamage, 0.0001f, "LMB damage from ranks and equipment");
             Assert.AreEqual(server.GetComponent<Health>().Max, copy.GetComponent<Health>().Max, 0.01f);
         }
 
@@ -291,7 +369,21 @@ namespace Anathema.Tests
             hero.GrantRanks();
             Assert.AreEqual("Rank 1: +2 Agility (+3% attack speed).", hero.DescribeNext(Slot(Agility)));
             Assert.IsTrue(Learn(hero, Intelligence, 1));
-            Assert.AreEqual("Rank 2: +4 Intelligence (+6% ability damage and healing).", hero.DescribeNext(Slot(Intelligence)));
+            string lmb = Share(4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence)); // the Psyker's primary attribute
+            Assert.AreEqual($"Rank 2: +4 Intelligence ({lmb} LMB damage, +6% ability damage and healing).", hero.DescribeNext(Slot(Intelligence)));
+
+            // Just below its own limit an attribute doesn't promise what the limit cuts off.
+            SetLevel(hero, 40);
+            Assert.AreEqual("Rank 1: +2 Agility (+1.5% attack speed).", hero.DescribeNext(Slot(Agility)));
+
+            // Quarters of a percent aren't rounded away.
+            string seven = SiegeStatKind.Describe(new SiegeStats { Agility = 7f }, false, SiegeAttribute.Agility);
+            Assert.AreEqual($"+7 Agility ({Share(7f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Agility))} LMB damage, +10.5% attack speed)", seven);
+            Assert.AreEqual("+7 Agility (+10.5% attack speed)", SiegeStatKind.Describe(new SiegeStats { Agility = 7f }, false, SiegeAttribute.Strength));
+
+            Assert.AreEqual("raises LMB damage and attack speed", SiegeAttributes.DescribeRaises(Agility, SiegeAttribute.Agility));
+            Assert.AreEqual("raises LMB damage, ability damage and healing", SiegeAttributes.DescribeRaises(Intelligence, SiegeAttribute.Intelligence));
+            Assert.AreEqual("raises maximum health", SiegeAttributes.DescribeRaises(Strength, SiegeAttribute.Intelligence));
         }
     }
 }

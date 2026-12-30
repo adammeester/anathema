@@ -96,7 +96,7 @@ namespace Anathema.Siege
     // Every rank after the first adds the share once more: damage 0.15 is 100% at rank 1 and 160% at rank 5. "ex" holds
     // fields only the Shift version uses; it makes no difference to the values, only to how the text names them.
     // "ultimate" names the key that follows the ultimate's rules, for a champion whose ultimate isn't on F. "primary" is the
-    // attribute that grows fastest (SiegeAttributes).
+    // attribute that grows fastest and raises LMB damage (SiegeAttributes).
     public sealed class SiegeRankTable
     {
         public const string ResourcePath = "SiegeRanks/";

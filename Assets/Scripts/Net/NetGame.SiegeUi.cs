@@ -88,10 +88,10 @@ namespace Anathema.Net
             SiegeLabel(r, text, size, color, anchor, false, true);
         }
 
-        float SiegeWidth(string text, int size)
+        float SiegeWidth(string text, int size, bool bold = true)
         {
             siegeContent.text = text;
-            return SiegeStyle(size, TextAnchor.MiddleLeft, true, false).CalcSize(siegeContent).x;
+            return SiegeStyle(size, TextAnchor.MiddleLeft, bold, false).CalcSize(siegeContent).x;
         }
 
         static float SiegePulse(float speed) => 0.5f + 0.5f * Mathf.Sin(Time.time * speed);

@@ -45,9 +45,14 @@ namespace Anathema.Siege
         // What a hero's numbers are made of, once attributes are turned into what they give.
         public static readonly IReadOnlyList<SiegeStatKind> Bonuses = All.Where(k => k.Attribute < 0).ToArray();
 
+        // 0.0525 is "5.25%": a point of an attribute can be worth quarters of a percent. Among hundreds they don't matter, and
+        // the columns have no room for them.
+        public static string Percentage(float share) =>
+            (share * 100f).ToString(Mathf.Abs(share) < 1f ? "0.##" : "0.#", CultureInfo.InvariantCulture) + "%";
+
         // 25 health or 0.12 of something, without a sign.
         public string Amount(float value) => Share
-            ? (value * 100f).ToString("0.#", CultureInfo.InvariantCulture) + "%"
+            ? Percentage(value)
             : Mathf.RoundToInt(value).ToString(CultureInfo.InvariantCulture);
 
         // With its sign, for a bonus or a difference.
@@ -56,15 +61,16 @@ namespace Anathema.Siege
         // Too small a difference to show, or none at all.
         public static bool Nothing(float value) => Mathf.Abs(value) < 0.0005f;
 
-        // "+10 Strength (+40 maximum health), +11% damage reduction". Briefly "+10 strength, +11% damage reduction".
-        public static string Describe(SiegeStats stats, bool briefly = false)
+        // "+10 Strength (+40 maximum health), +11% damage reduction". Briefly "+10 strength, +11% damage reduction". With a
+        // primary attribute, its points name the LMB damage they give such a hero as well.
+        public static string Describe(SiegeStats stats, bool briefly = false, SiegeAttribute primary = SiegeAttribute.None)
         {
             var parts = new List<string>();
             foreach (SiegeStatKind kind in All)
             {
                 float value = kind.Of(stats);
                 if (Nothing(value)) continue;
-                string gives = kind.Attribute < 0 || briefly ? "" : $" ({Describe(SiegeAttributes.Worth(kind.Attribute, value))})";
+                string gives = kind.Attribute < 0 || briefly ? "" : $" ({Describe(SiegeAttributes.Worth(kind.Attribute, value, primary))})";
                 parts.Add($"{kind.Signed(value)} {(briefly ? kind.Name : kind.Full)}{gives}");
             }
             return string.Join(", ", parts);

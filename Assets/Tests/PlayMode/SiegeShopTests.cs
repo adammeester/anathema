@@ -114,7 +114,8 @@ namespace Anathema.Tests
 
         static SiegeItem Item(string line, int tier = 1) => SiegeItemCatalog.All.Single(i => i.Line == line && i.Tier == tier);
         static SiegeItem Item(int id) => SiegeItemCatalog.Get(id);
-        static SiegeStats Given(SiegeItem item) => SiegeAttributes.Effects(item.Stats); // what its numbers come to
+        // What its numbers come to, without the LMB damage a hero with its attribute as the primary one gets besides.
+        static SiegeStats Given(SiegeItem item) => SiegeAttributes.Effects(item.Stats, SiegeAttribute.None);
         void Buy(SiegeItem item) => game.SiegeSendBuy(item.Id);
         string Worn => string.Join(",", hero.Items.ToArray());
 
@@ -834,8 +835,10 @@ namespace Anathema.Tests
         public void CriticalChance_ComesFromEquipmentAlone()
         {
             foreach (SiegeAttribute primary in new[] { SiegeAttribute.Strength, SiegeAttribute.Agility, SiegeAttribute.Intelligence })
+            {
                 Assert.AreEqual(0f, SiegeLevels.Stats(SiegeLevels.MaxLevel, primary).CriticalChance, primary.ToString());
-            for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(0f, SiegeAttributes.Worth(i, 100).CriticalChance);
+                for (int i = 0; i < SiegeAttributes.Count; i++) Assert.AreEqual(0f, SiegeAttributes.Worth(i, 100, primary).CriticalChance);
+            }
             foreach (SiegeItemSlot slot in new[] { SiegeItemSlot.Ring, SiegeItemSlot.Gloves })
                 Assert.IsTrue(SiegeItemCatalog.All.Any(i => i.Slot == slot && i.Tier == 1 && !i.Forged && i.Stats.CriticalChance > 0f), "none to begin with among the " + slot);
             StringAssert.Contains("+3% LMB critical chance (x1.5 damage)", Item("ring_blade").Description);

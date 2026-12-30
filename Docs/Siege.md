@@ -128,9 +128,22 @@ left corner. There is no highest level that a run can reach.
 | Intelligence | 1.5% ability damage and healing | Grey Knight, Hospitaller, Plague Surgeon, Psyker, Sorcerer | 4 points |
 
 A level gives 2 points* of the champion's primary attribute and 1* of each other, and equipment adds more from the first wave on
-(Attributes on items). An attribute does the same for every champion, wherever its points come from: the primary one only grows
-faster, and raises no damage by itself. All three count from 0 at level 1, where a hero without equipment is exactly the arena's
-champion. An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
+(Attributes on items). A point does the above for every champion, wherever it comes from. All three count from 0 at level 1,
+where a hero without equipment is exactly the arena's champion.
+
+Points of the champion's own primary attribute raise LMB damage as well (`SiegeAttributes.PrimaryDamage`):
+
+| Primary attribute | LMB damage per point* | Per bought rank* | Of a level's LMB damage, this makes* |
+| --- | --- | --- | --- |
+| Strength | 0.3% | 1.2% | 0.6% of 5% |
+| Agility | 0.75% | 1.5% | 1.5% of 4.5% |
+| Intelligence | 0.3% | 1.2% | 0.6% of 5% |
+
+- It doesn't speed up levels: what the points give is taken out of a level's plain LMB damage, so a hero without equipment is
+  as strong at every level as it would be without this. What it adds is equipment and ranks: items with the champion's own
+  attribute are worth more to that champion than to others.
+- An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
+- The other two attributes raise no LMB damage. A test player without a primary attribute gets none from any.
 
 Once every ability is at its highest rank, ability points buy ranks of any attribute instead, in any order and without a last
 one, so there is always something left to spend points on. Until then attributes only grow with levels and equipment. The abilities take 27
@@ -149,8 +162,9 @@ Attack speed has two limits:
   fastest weapon, helmet, armour and gloves there are, all four.
 - Levels bring a hero to the first limit around level 35 to 41, sooner with ranks. In the fifteen waves nobody meets either: at
   level 15 an Agility hero has 42% from levels and everyone else 21%, and the fastest set adds 66%.
-- More Agility still counts up beyond a limit but does nothing, and no rank of it is sold. The panel shows MAX, and the tip and
-  the shop say which limit it is.
+- More Agility still counts up beyond a limit, but raises attack speed no further. An Agility hero still gets its LMB damage, so
+  ranks stay on sale. For everyone else it would do nothing, so no rank of it is sold. The panel shows MAX, and the tip and the
+  shop say which limit it is.
 - What a champion's own abilities add for a while comes on top: the Ork Nob's F, Red Thirst, and the Khorne Berserker's rage.
 
 The numbers are in `SiegeAttributes` and `SiegeHero`; a champion's primary attribute is `"primary"` in `Resources/SiegeRanks/<Character>.json`.
@@ -216,8 +230,11 @@ gloves, Intelligence on staves and amulets, Agility and Intelligence on wraps, a
 | Agility | 2 to 10 | 2 to 14 |
 | Intelligence | 2 to 19 | 3 to 30 |
 
-- A point is worth the same as one from a level, so 10 Agility on a pair of gloves is 15% attack speed. That is why Agility
-  comes in smaller numbers: a point of it does about as much for a hero as two of the others.
+- A point is worth the same as one from a level, so 10 Agility on a pair of gloves is 15% attack speed, and 7.5% LMB damage*
+  besides for an Agility hero. That is why Agility comes in smaller numbers: a point of it does about as much for a hero as two
+  of the others.
+- With the pointer on an item, the shop's bottom line gives what its points come to for the hero who is looking, LMB damage
+  included.
 - They cost no ability points, open no ranks and go when the item does. The panel's tip and the inventory say how many there are.
 - They stand in for most of the plain health, attack speed and ability damage items used to have. Helmets keep plain attack
   speed, and the Quartz Ring's line plain ability damage, and so does what is forged from them.

@@ -22,7 +22,7 @@ namespace Anathema.Siege
         readonly float[] learnedAt = new float[Slots];
         int ultimate; // index of the key that follows the ultimate's rules
 
-        public SiegeAttribute Primary { get; private set; } = SiegeAttribute.None; // the attribute that grows fastest
+        public SiegeAttribute Primary { get; private set; } = SiegeAttribute.None; // the attribute that grows fastest and raises LMB damage
         int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
 
         // One number of one ability that a rank, an upgrade card or both improve.
@@ -74,9 +74,20 @@ namespace Anathema.Siege
         public int ItemPoints(int attribute) => Mathf.RoundToInt(SiegeAttributes.PointsIn(Items.Total, attribute));
         public int PointsOf(int attribute) => SiegeAttributes.PerLevel(attribute, Primary) * (Level - 1) + BoughtPoints(attribute) + ItemPoints(attribute);
 
-        // Attack speed has a limit, and what levels and ranks give of it a lower one. More Agility would do nothing beyond either.
+        // Attack speed has a limit, and what levels and ranks give of it a lower one. Beyond either a rank of Agility does nothing
+        // more, except for an Agility hero: its LMB damage still rises.
         bool AtMaxGrownAttackSpeed => Grown.AttackSpeed > SiegeAttributes.MaxGrownAttackSpeed(Primary) - 0.0005f;
-        bool Wasted(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && (AtMaxAttackSpeed || AtMaxGrownAttackSpeed);
+        bool FastestByRanks(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && (AtMaxAttackSpeed || AtMaxGrownAttackSpeed);
+        bool Wasted(int slot) => FastestByRanks(slot) && Primary != SiegeAttribute.Agility;
+
+        // What another rank of this attribute gives, with no more attack speed than its limits leave room for.
+        SiegeStats NextRankGives(int attribute)
+        {
+            SiegeStats s = SiegeAttributes.Worth(attribute, SiegeAttributes.RankPoints(attribute), Primary);
+            float room = Mathf.Min(SiegeAttributes.MaxGrownAttackSpeed(Primary) - Grown.AttackSpeed, MaxAttackSpeed - Stats.AttackSpeed);
+            s.AttackSpeed = Mathf.Min(s.AttackSpeed, Mathf.Max(0f, room));
+            return s;
+        }
 
         // Whether a point has been spent yet.
         public bool HasLearned
@@ -300,11 +311,15 @@ namespace Anathema.Siege
             int next = ranks[slot] + 1;
             if (SiegeAttributes.IsSlot(slot))
             {
+                int most = Mathf.RoundToInt(MaxAttackSpeed * 100f), own = Mathf.RoundToInt(SiegeAttributes.MaxGrownAttackSpeed(Primary) * 100f);
                 if (Wasted(slot))
-                    return AtMaxAttackSpeed ? $"Attack speed is at its limit of +{Mathf.RoundToInt(MaxAttackSpeed * 100f)}%."
-                        : $"Levels and ranks give at most +{Mathf.RoundToInt(SiegeAttributes.MaxGrownAttackSpeed(Primary) * 100f)}% attack speed. Only equipment raises it further.";
+                    return AtMaxAttackSpeed ? $"Attack speed is at its limit of +{most}%."
+                        : $"Levels and ranks give at most +{own}% attack speed. Only equipment raises it further.";
                 int attribute = SiegeAttributes.OfSlot(slot), points = SiegeAttributes.RankPoints(attribute);
-                string gain = $"Rank {next}: +{points} {SiegeAttributes.Names[attribute]} ({SiegeStatKind.Describe(SiegeAttributes.Worth(attribute, points))}).";
+                string gain = $"Rank {next}: +{points} {SiegeAttributes.Names[attribute]} ({SiegeStatKind.Describe(NextRankGives(attribute))}{(FastestByRanks(slot) ? " only" : "")}).";
+                if (FastestByRanks(slot))
+                    gain += AtMaxAttackSpeed ? $" Attack speed is at its limit of +{most}%."
+                        : $" Levels and ranks give at most +{own}% attack speed.";
                 return AbilitiesMaxed ? gain : $"{gain} Requires every ability at its highest rank.";
             }
             if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";

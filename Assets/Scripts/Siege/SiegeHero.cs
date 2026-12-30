@@ -172,11 +172,11 @@ namespace Anathema.Siege
         public void Refresh()
         {
             SiegeStats bought = default;
-            for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i));
+            for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i), Primary);
             SiegeStats grown = SiegeLevels.Stats(Level, Primary) + bought;
             grown.AttackSpeed = Mathf.Min(grown.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(Primary));
             Grown = grown;
-            SiegeStats all = grown + SiegeAttributes.Effects(Items.Total);
+            SiegeStats all = grown + SiegeAttributes.Effects(Items.Total, Primary);
             all.AttackSpeed = Mathf.Min(all.AttackSpeed, MaxAttackSpeed);
             Stats = all;
             // A new level grants the health it adds. A bought rank doesn't, or saved points would be a heal in mid-fight.

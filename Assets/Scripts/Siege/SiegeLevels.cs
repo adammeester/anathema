@@ -48,6 +48,9 @@ namespace Anathema.Siege
         {
             SiegeStats s = PerLevel * levels;
             if (primary == SiegeAttribute.Agility) s.AttackDamage *= AgilityHeroAttackDamage;
+            // Part of it comes with the primary attribute's points; this is the rest. A hero without equipment gains the same
+            // from a level, whatever a point is worth.
+            s.AttackDamage -= SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel * levels;
             return s;
         }
 
@@ -55,13 +58,20 @@ namespace Anathema.Siege
         public static SiegeStats Stats(int level, SiegeAttribute primary)
         {
             SiegeStats s = Flat(level - 1, primary);
-            for (int i = 0; i < SiegeAttributes.Count; i++) s += SiegeAttributes.Worth(i, SiegeAttributes.PerLevel(i, primary) * (level - 1));
+            for (int i = 0; i < SiegeAttributes.Count; i++) s += SiegeAttributes.Worth(i, SiegeAttributes.PerLevel(i, primary) * (level - 1), primary);
             return s;
         }
 
-        // What so many levels give together: "+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +5% LMB damage".
-        // `middle` parts the attributes from the rest.
-        public static string Describe(int levels, SiegeAttribute primary, string middle = ", ") =>
-            SiegeAttributes.DescribeLevels(levels, primary) + middle + SiegeStatKind.Describe(Flat(levels, primary));
+        // What so many levels give together: "+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +n% LMB damage
+        // (+5% with Strength)". `middle` parts the attributes from the rest, which leaves out what the attributes come to. The
+        // LMB damage is given both ways: by itself it would look like less than a level is worth.
+        public static string Describe(int levels, SiegeAttribute primary, string middle = ", ")
+        {
+            SiegeStats flat = Flat(levels, primary);
+            string text = SiegeAttributes.DescribeLevels(levels, primary) + middle + SiegeStatKind.Describe(flat);
+            if (primary == SiegeAttribute.None) return text;
+            float all = flat.AttackDamage + SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel * levels;
+            return $"{text} (+{SiegeStatKind.Percentage(all)} with {SiegeAttributes.Names[(int)primary]})";
+        }
     }
 }

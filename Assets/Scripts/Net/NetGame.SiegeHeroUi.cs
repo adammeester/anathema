@@ -142,16 +142,20 @@ namespace Anathema.Net
                 if (!AttributeCell(i).Contains(Event.current.mousePosition)) continue;
                 int slot = SiegeAttributes.SlotOf(i);
                 bool primary = (int)hero.Primary == i;
-                var tip = new Rect(panel.xMax + 14f, panel.y, 400f, hero.CanLearn(slot) ? 158f : 134f);
+                string next = hero.DescribeNext(slot), worth = AttributeWorth(hero, i);
+                float text = next.Length > 110 ? 58f : 40f; // two numbers and what a rank requires take a third line
+                var tip = new Rect(panel.xMax + 14f, panel.y, 400f, (hero.CanLearn(slot) ? 118f : 94f) + text);
                 Frame(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f), primary ? Gold : DarkGold, 2f);
                 float x = tip.x + 14f, across = tip.width - 28f;
                 SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"{SiegeAttributes.Names[i]} {hero.PointsOf(i)}", 23, primary ? AttributeValue : SiegeText, TextAnchor.MiddleLeft);
                 if (hero.RankOf(slot) > 0) SiegeLabel(new Rect(x, tip.y + 8f, across, 28f), $"RANK {hero.RankOf(slot)}", 15, SiegeMuted, TextAnchor.MiddleRight);
-                SiegeLabel(new Rect(x, tip.y + 38f, across, 24f), AttributeWorth(hero, i), 17, SiegeText, TextAnchor.MiddleLeft, false);
+                int size = 17;
+                while (size > 12 && SiegeWidth(worth, size, false) > across) size--;
+                SiegeLabel(new Rect(x, tip.y + 38f, across, 24f), worth, size, SiegeText, TextAnchor.MiddleLeft, false);
                 string sources = $"{(primary ? "Primary attribute: " : "")}+{SiegeAttributes.PerLevel(i, hero.Primary)} per level";
                 if (hero.ItemPoints(i) > 0) sources += $", +{hero.ItemPoints(i)} from equipment";
                 SiegeLabel(new Rect(x, tip.y + 62f, across, 22f), sources, 15, SiegeMuted, TextAnchor.MiddleLeft, false);
-                SiegeParagraph(new Rect(x, tip.y + 88f, across, 40f), hero.DescribeNext(slot), 16, 12, Gold);
+                SiegeParagraph(new Rect(x, tip.y + 88f, across, text), next, 16, 12, Gold);
                 if (hero.CanLearn(slot)) SiegeLabel(new Rect(x, tip.yMax - 30f, across, 22f), $"Alt or Ctrl + {i + 1} spends an ability point on it.", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
                 return;
             }
@@ -159,12 +163,14 @@ namespace Anathema.Net
 
         static string AttributeWorth(SiegeHero hero, int attribute)
         {
-            SiegeStats gives = SiegeAttributes.Worth(attribute, hero.PointsOf(attribute) - hero.ItemPoints(attribute));
+            SiegeStats gives = SiegeAttributes.Worth(attribute, hero.PointsOf(attribute) - hero.ItemPoints(attribute), hero.Primary);
             gives.AttackSpeed = Mathf.Min(gives.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(hero.Primary));
-            gives += SiegeAttributes.Worth(attribute, hero.ItemPoints(attribute));
+            gives += SiegeAttributes.Worth(attribute, hero.ItemPoints(attribute), hero.Primary);
             gives.AttackSpeed = Mathf.Min(gives.AttackSpeed, SiegeHero.MaxAttackSpeed);
             string worth = SiegeStatKind.Describe(gives);
-            return worth.Length > 0 ? worth : $"Raises {SiegeAttributes.Raises[attribute]}";
+            if (worth.Length > 0) return worth;
+            string raises = SiegeAttributes.DescribeRaises(attribute, hero.Primary);
+            return char.ToUpperInvariant(raises[0]) + raises.Substring(1);
         }
 
         // Rises out of the panel beside the gold it was added to.

@@ -530,8 +530,11 @@ namespace Anathema.Tests
         [Test]
         public void Levels_AreDescribedByTheirNumbers()
         {
-            Assert.AreEqual("+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +5% LMB damage", SiegeLevels.Describe(1, SiegeAttribute.Strength));
-            Assert.AreEqual("+2 Strength, +4 Agility, +2 Intelligence\n+10 maximum health, +9% LMB damage", SiegeLevels.Describe(2, SiegeAttribute.Agility, "\n"));
+            // Without what the attributes come to, but for the LMB damage: with the primary one's points it is what a level is worth.
+            string Rest(float share, SiegeAttribute primary, int levels) =>
+                ((share - SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel) * levels * 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            Assert.AreEqual($"+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +{Rest(0.05f, SiegeAttribute.Strength, 1)}% LMB damage (+5% with Strength)", SiegeLevels.Describe(1, SiegeAttribute.Strength));
+            Assert.AreEqual($"+2 Strength, +4 Agility, +2 Intelligence\n+10 maximum health, +{Rest(0.045f, SiegeAttribute.Agility, 2)}% LMB damage (+9% with Agility)", SiegeLevels.Describe(2, SiegeAttribute.Agility, "\n"));
             int cost = SiegeLevels.Cost(1);
             Assert.AreEqual(1, SiegeLevels.LevelOf(cost - 1));
             Assert.AreEqual(2, SiegeLevels.LevelOf(cost));
