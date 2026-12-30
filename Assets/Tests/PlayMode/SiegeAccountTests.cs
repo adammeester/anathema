@@ -16,7 +16,7 @@ namespace Anathema.Tests
     // The account: what runs pay it, its levels, and what it keeps. No session needed.
     public class SiegeAccountTests
     {
-        const string TestPrefix = "Anathema.Test.Siege.";
+        static readonly string TestPrefix = SiegeDifficultyRuleTests.TestPrefix;
 
         string real; // the player's own account, before the test
 
@@ -313,7 +313,7 @@ namespace Anathema.Tests
         public IEnumerator SetUp()
         {
             real = RealAccount;
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
