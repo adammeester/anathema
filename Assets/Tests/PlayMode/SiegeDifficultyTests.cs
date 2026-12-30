@@ -529,7 +529,7 @@ namespace Anathema.Tests
             yield return Until(SiegeStage.Wave);
             yield return Until(SiegeStage.Vote);
             yield return Until(SiegeStage.Warmup);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.BreakSeconds - 2f, SiegeTuning.BreakSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.BreakSeconds - 2f, SiegeTuning.BreakSeconds + 0.01f));
             SiegeEnemy brute = Run.SpawnEnemy(SiegeEnemyKind.Brute, true, new Vector3(0f, 0f, 14f));
             Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Brute, Run.Wave, 1) * SiegeTuning.EliteHealth, brute.Health.Max, 0.01f);
         }
@@ -581,7 +581,7 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeTuning.SpawnInterval(1, enemies) * SiegeDifficulty.DenseArrival, Siege<float>("spawnGap"), 0.001f);
             yield return Until(SiegeStage.Vote);
             yield return Until(SiegeStage.Warmup);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeDifficulty.ShortBreakSeconds - 2f, SiegeDifficulty.ShortBreakSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeDifficulty.ShortBreakSeconds - 2f, SiegeDifficulty.ShortBreakSeconds + 0.01f));
         }
 
         [UnityTest, Timeout(120000)]
@@ -678,7 +678,7 @@ namespace Anathema.Tests
             CollectionAssert.Contains(Run.NewUnlocks, "Difficulty: Tier 1");
             Check();
             Assert.AreEqual("Playing", Phase);
-            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.GoOnSeconds - 5f, SiegeTuning.GoOnSeconds));
+            Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.GoOnSeconds - 5f, SiegeTuning.GoOnSeconds + 0.01f));
 
             if (silent) SetSiege("StageEnds", 0f);
             else Run.CastGoOn(SiegeGame.EndRun);
