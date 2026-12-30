@@ -20,6 +20,7 @@ namespace Anathema.Siege
         const float Wakes = 1.2f;            // seconds before its first blow: whoever broke the gate is right in front of it
         public const float Stride = 2.6f;    // seconds it walks on for after each attack on a player
         const float SpecialCooldown = 8f;
+        const float LastCharge = 9f;         // metres from the shrine: any closer, somebody past it could draw the charge beyond it
 
         // For the shrine: about 70 seconds to bring it down alone on wave 6, and 60 on wave 14.
         const float ShrineBlow = 54f;
@@ -98,7 +99,7 @@ namespace Anathema.Siege
         {
             switch (special)
             {
-                case Special.Charge: return TryCharge(target, 12f, 2.6f, 15f, 26f, 1.1f, 1.4f);
+                case Special.Charge: return Flat(At, ShrineAt) > LastCharge && TryCharge(target, 12f, 2.6f, 15f, 26f, 1.1f, 1.4f);
                 case Special.Volley:
                     Volley(target, 5, 10f, 1f, 1.4f, 0f, false);
                     return true;
@@ -352,7 +353,7 @@ namespace Anathema.Siege
         // --- The lanes ---------------------------------------------------------------------------------------------------------
 
         public const float MiddleWidth = 4.4f, SideWidth = 4f, SideOffset = 4.6f; // metres; the offset is from a lane's middle line
-        public const float LaneWarning = 1.5f, LaneStep = 0.4f; // seconds; one lane goes off after the other, so nobody is hit by two at once
+        public const float LaneWarning = 1.5f, LaneStep = 0.4f; // seconds; one lane goes off after the other
         const float LaneDamage = 20f;
 
         // Down the middle of the lane, from the ruin to the bend and from there across the plaza to its far edge.
@@ -379,27 +380,40 @@ namespace Anathema.Siege
             };
         }
 
-        // It stands still until the last of them has struck, and a stun or silence calls off all that are left.
+        // It stands still until the last of them has struck, and a stun or silence calls off all that are left. They cross near the
+        // shrine, so somebody there is hurt by one of the middles and one of the sides at most, not by all three in turn.
         void Lanes()
         {
+            var byMiddles = new HashSet<Health>();
+            var bySides = new HashSet<Health>();
             for (int i = 0; i < SiegeMap.Lanes; i++)
             {
                 int lane = (firstLane + i) % SiegeMap.Lanes;
                 float windup = LaneWarning + i * LaneStep;
-                List<SiegeAttack> middle = Down(Middle(lane, windup));
+                List<SiegeAttack> middle = Down(Middle(lane, windup), byMiddles);
                 if (i < SiegeMap.Lanes - 1)
                 {
                     foreach (SiegeAttack part in middle) Extra(part);
-                    if (fury) After(windup, () => { foreach (SiegeAttack side in Down(Sides(lane, LaneWarning))) Extra(side); });
+                    if (fury) After(windup, () => { foreach (SiegeAttack side in Down(Sides(lane, LaneWarning), bySides)) Extra(side); });
                     continue;
                 }
                 Together(middle, fury ? 0f : 1.8f);
-                if (fury) FollowWith(middle[0], () => Together(Down(Sides(lane, LaneWarning)), 1.8f));
+                if (fury) FollowWith(middle[0], () => Together(Down(Sides(lane, LaneWarning), bySides), 1.8f));
             }
             firstLane++;
         }
 
-        static List<SiegeAttack> Down(List<HazardSpec> lines) => lines.ConvertAll(spec => new SiegeAttack { Spec = spec, Damage = LaneDamage });
+        // `struck`: whoever one of them has struck already. A hit without damage doesn't land.
+        static List<SiegeAttack> Down(List<HazardSpec> lines, HashSet<Health> struck) => lines.ConvertAll(spec => new SiegeAttack
+        {
+            Spec = spec,
+            Damage = LaneDamage,
+            Riders = (victim, hit) =>
+            {
+                if (!struck.Add(victim)) hit.Damage = 0f;
+                return hit;
+            },
+        });
 
         // --- From a distance -----------------------------------------------------------------------------------------------------
 

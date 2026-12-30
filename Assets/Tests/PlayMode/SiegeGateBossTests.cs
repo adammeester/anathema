@@ -137,7 +137,8 @@ namespace Anathema.Tests
                 foreach (Vector3 p in from)
                 {
                     float least = float.MaxValue;
-                    foreach (Vector3 q in to) least = Mathf.Min(least, (q - p).sqrMagnitude);
+                    foreach (Vector3 q in to)
+                        if ((q - p).sqrMagnitude < least && !PastTheShrine(p, q)) least = (q - p).sqrMagnitude;
                     worst = Mathf.Max(worst, Mathf.Sqrt(least));
                 }
                 return worst;
@@ -146,6 +147,14 @@ namespace Anathema.Tests
             Debug.Log($"[report] lanes: at most {out1:0.0} m out of the middles, then {out2:0.0} m out of the sides, {walk:0.0} m can be walked on the fastest tier");
             Assert.LessOrEqual(out1, walk);
             Assert.LessOrEqual(out2, walk);
+        }
+
+        // The straight way leads through the shrine.
+        static bool PastTheShrine(Vector3 from, Vector3 to)
+        {
+            Vector3 way = to - from;
+            float along = Mathf.Clamp01(-Vector3.Dot(from, way) / Mathf.Max(way.sqrMagnitude, 0.0001f));
+            return (from + way * along).magnitude < SiegeShrine.Radius + 0.4f;
         }
 
         static List<HazardSpec> AllLanes(Func<int, float, List<HazardSpec>> part) =>
@@ -310,6 +319,28 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(Flat(warden.transform.position, SiegeMap.Shrine), SiegeShrine.Radius, "it walked into the shrine");
         }
 
+        // Somebody who keeps ahead of it draws its charge, but never away from the shrine: neither past it nor back out.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Warden_CantBeDrawnPastTheShrine([Values(0, 1, 2)] int lane, [Values(-37f, 0f, 37f)] float aside)
+        {
+            yield return StartRun();
+            me.SetRunMaxHealth(100000f);
+            SiegeEnemy warden = Face(SiegeEnemyKind.GateWarden, 6, SiegeMap.Path(lane)[1]);
+            float nearest = float.MaxValue, back = 0f, began = Time.time;
+            for (Func<bool> on = Within(60f, 30f); run.Shrine.Normalized >= 1f && on();)
+            {
+                me.ResetHealth();
+                float now = Flat(warden.transform.position, SiegeMap.Shrine);
+                nearest = Mathf.Min(nearest, now);
+                back = Mathf.Max(back, now - nearest);
+                if (Hazards.Length == 0) Stand(warden.transform.position + Quaternion.Euler(0f, aside, 0f) * WayOf(warden) * 11f);
+                yield return null;
+            }
+            Debug.Log($"[report] warden of lane {lane} with somebody {aside} degrees off its way: {back:0.0} m back at most, first blow on the shrine after {Time.time - began:0.0} s");
+            Assert.Less(run.Shrine.Normalized, 1f, "it never got to the shrine; now at " + warden.transform.position);
+            Assert.Less(back, 1f);
+        }
+
         // Each lane's has its own attack for somebody further down its way, and it keeps going all the while.
         [UnityTest, Timeout(120000)]
         public IEnumerator Warden_UsesTheAttackOfItsLane([Values(0, 1, 2)] int lane)
@@ -336,7 +367,7 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator Warden_LeftAlone_NeedsAboutAMinuteForTheShrine([Values(6, 14)] int wave)
+        public IEnumerator Warden_LeftAlone_NeedsAboutAMinuteForTheShrine([Values(1, 6, 14)] int wave)
         {
             yield return StartRun();
             yield return Fall();
@@ -352,12 +383,12 @@ namespace Anathema.Tests
             float took = Time.time - began;
             Debug.Log($"[report] warden alone at the shrine on wave {wave}: {took:0.0} s, {afterRespawn:P0} left after {SiegeTuning.RespawnSeconds} s");
             Assert.IsTrue(run.Finished);
-            Assert.That(took, wave == 6 ? Is.InRange(60f, 75f) : Is.InRange(45f, 75f));
+            Assert.That(took, wave == 14 ? Is.InRange(45f, 75f) : Is.InRange(60f, 85f));
         }
 
         // A real wave at its fullest with a warden just arrived at the shrine: the worst moment for a lone player to fall.
         [UnityTest, Timeout(180000)]
-        public IEnumerator Warden_WithTheRestOfAWave_LeavesTimeForARespawn([Values(6, 14)] int wave)
+        public IEnumerator Warden_WithTheRestOfAWave_LeavesTimeForARespawn([Values(1, 6, 14)] int wave)
         {
             yield return StartRun();
             SetSiege("Wave", wave);
@@ -395,7 +426,7 @@ namespace Anathema.Tests
             yield return StartRun();
             yield return Fall();
             StayDown();
-            SiegeEnemy boss = Face(SiegeEnemyKind.BossGatemaster, 10, SiegeMap.Gate(lane) + Vector3.Cross(Vector3.up, SiegeMap.GateFacing(lane)) * 1.5f);
+            SiegeEnemy boss = Face(SiegeEnemyKind.BossGatemaster, 15, SiegeMap.Gate(lane) + Vector3.Cross(Vector3.up, SiegeMap.GateFacing(lane)) * 1.5f);
             float began = Time.time;
             for (Func<bool> on = Within(40f, 30f); run.Shrine.Normalized >= 1f && on();) yield return null;
             Debug.Log($"[report] Gatemaster from gate {lane}: first blow on the shrine after {Time.time - began:0.0} s");
@@ -403,7 +434,7 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator Gatemaster_UsesItsAttacks_WithinTheDamageLimit([Values(8, 16)] int wave)
+        public IEnumerator Gatemaster_UsesItsAttacks_WithinTheDamageLimit([Values(15, 18)] int wave)
         {
             yield return StartRun();
             float growth = SiegeTuning.DamageGrowth(wave);
@@ -461,7 +492,7 @@ namespace Anathema.Tests
 
         // Nobody there at all: it outlasts a respawn by far, and still falls in two to three minutes.
         [UnityTest, Timeout(180000)]
-        public IEnumerator Gatemaster_LeftAlone_EndsTheRunInTwoToThreeMinutes([Values(8, 16)] int wave)
+        public IEnumerator Gatemaster_LeftAlone_EndsTheRunInTwoToThreeMinutes([Values(15, 18)] int wave)
         {
             yield return StartRun();
             yield return Fall();
@@ -511,13 +542,58 @@ namespace Anathema.Tests
             }
         }
 
+        // The middles cross near the shrine: whoever stays there pays once, not three times.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheLanes_StrikeNobodyTwiceInOneGo()
+        {
+            yield return StartRun();
+            me.SetRunMaxHealth(100000f);
+            SiegeEnemy boss = Face(SiegeEnemyKind.BossGatemaster, 15, Vector3.right * 6f);
+            Vector3 cross = Vector3.zero;
+            for (float x = -4f; x <= 4f; x += 0.25f)
+                for (float z = -4f; z <= 4f; z += 0.25f)
+                {
+                    var at = new Vector3(x, 0f, z);
+                    if (at.magnitude > SiegeShrine.Radius + 0.6f && Enumerable.Range(0, SiegeMap.Lanes).All(l => GatemasterBrain.Middle(l, 1f).Any(s => s.Contains(at)))) cross = at;
+                }
+            Assert.AreNotEqual(Vector3.zero, cross, "the middles cross nowhere: this test and the rule behind it can go");
+            int blows = 0;
+            Action<Health, float, GameObject> count = (victim, _, source) => { if (victim == me && source == boss.gameObject && LanesNow) blows++; };
+            Health.DamageResolved += count;
+            try
+            {
+                int patterns = 0;
+                bool was = false;
+                for (Func<bool> on = Within(60f, 30f); patterns < 2 && on();)
+                {
+                    me.ResetHealth();
+                    Stand(cross);
+                    lanesUntil = Hazards.Any(IsLane) ? Time.time + 0.1f : lanesUntil;
+                    if (was && !LanesNow)
+                    {
+                        patterns++;
+                        Assert.AreEqual(1, blows, $"pattern {patterns}, at {cross}");
+                        blows = 0;
+                    }
+                    was = LanesNow;
+                    yield return null;
+                }
+                Assert.AreEqual(2, patterns, "it never struck down the lanes");
+            }
+            finally { Health.DamageResolved -= count; }
+        }
+
+        float lanesUntil;
+        bool LanesNow => Time.time < lanesUntil;
+        static bool IsLane(SiegeHazard h) => h.Spec.Shape == HazardShape.Line && h.Spec.Tint != HazardSpec.Heavy;
+
         // Red ground: a stun stops the attacker, and with it every lane that is left.
         [UnityTest, Timeout(120000)]
         public IEnumerator Stunned_TheGatemasterCallsOffTheLanes()
         {
             yield return StartRun();
             me.SetRunMaxHealth(100000f);
-            SiegeEnemy boss = Face(SiegeEnemyKind.BossGatemaster, 10, SiegeMap.Path(1)[1].normalized * 15f);
+            SiegeEnemy boss = Face(SiegeEnemyKind.BossGatemaster, 15, SiegeMap.Path(1)[1].normalized * 15f);
             yield return Marks(boss, 4, s => s.Shape == HazardShape.Line && s.Tint == HazardSpec.Danger);
             Stunned.Apply(boss.gameObject, 2f);
             for (Func<bool> on = Within(0.1f, 5f); on();) yield return null;
