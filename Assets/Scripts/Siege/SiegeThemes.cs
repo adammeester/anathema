@@ -94,9 +94,9 @@ namespace Anathema.Siege
         {
             new Cast
             {
-                Swarmers = new Look[] { ("CinderKnives", 1f), ("Tollguard", 1f) },
-                Marksmen = new Look[] { ("Rotshot", 1f), ("FrostWick", 1f) },
-                Brutes = new Look[] { ("IronAbbot", 1f) },
+                Swarmers = new Look[] { ("CinderKnives", 1.25f), ("Tollguard", 1.25f) },
+                Marksmen = new Look[] { ("Rotshot", 1.6f), ("FrostWick", 1.5f) },
+                Brutes = new Look[] { ("IronAbbot", 1.05f) },
                 Elite = new Look[] { ("VeilMother", 1f), ("KnifeSaint", 1f), ("TollBastion", 1f) },
             },
             new Cast
