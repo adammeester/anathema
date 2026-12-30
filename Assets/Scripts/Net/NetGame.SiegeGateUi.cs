@@ -55,12 +55,17 @@ namespace Anathema.Net
             // What a fall does, while there is time to read it: between two waves.
             if (game.Stage == SiegeStage.Wave) return;
             string text = (game.GatesDown == SiegeMap.Lanes - 1
-                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Only beating them wins the run."
+                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Only beating them wins the run." + (game.EventsOver ? "" : " Events that haven't been held by then are skipped.")
                 : $"Destroying a gate shuts its lane, releases a gate warden and gives enemies {Percent(SiegeGateTuning.EnemyGrowth)}% more health and damage for the rest of the run. With all three destroyed, the final bosses follow. Only beating them wins the run.")
                 + FinaleStrengthText(game);
+            GatePanelText(r.x, y + 2f, r.width, text);
+        }
+
+        void GatePanelText(float x, float y, float width, string text)
+        {
             siegeContent.text = text;
-            float height = SiegeStyle(16, TextAnchor.UpperLeft, false, true).CalcHeight(siegeContent, r.width - 20f);
-            var box = new Rect(r.x, y + 2f, r.width, height + 14f);
+            float height = SiegeStyle(16, TextAnchor.UpperLeft, false, true).CalcHeight(siegeContent, width - 20f);
+            var box = new Rect(x, y, width, height + 14f);
             Frame(box, Panel, DarkGold, 2f);
             SiegeLabel(new Rect(box.x + 10f, box.y + 7f, box.width - 20f, height), text, 16, SiegeText, TextAnchor.UpperLeft, false, true);
         }
@@ -80,6 +85,10 @@ namespace Anathema.Net
                 SiegeLabel(inside, SiegeBosses.Name(game.FinaleBossOf(wave)), 15, tint, TextAnchor.MiddleLeft);
                 SiegeLabel(inside, now ? "FIGHTING" : beaten ? "DEFEATED" : wave == game.FinaleLast ? "LAST" : "", 13, now ? Ember : SiegeMuted, TextAnchor.MiddleRight);
             }
+            // How to keep the shrine standing, which is what a finale is lost by.
+            if (game.Stage != SiegeStage.Wave)
+                GatePanelText(r.x, y + 2f, r.width, "A final boss attacks the shrine after each hit it lands on a hero, and while no hero is near it. Its hits on the shrine deal "
+                    + $"{SiegeGateTuning.FinaleShrine:0.#} times the usual damage.");
         }
 
         static string GateHealthText(SiegeGate gate) => $"{Mathf.CeilToInt(gate.Health.Current)} / {Mathf.CeilToInt(gate.Health.Max)}";

@@ -184,10 +184,12 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 The gates at the ends of the lanes can be destroyed (`SiegeGateTuning`, `SiegeGame.Gates.cs`), from the first wave on. Doing so costs
 time away from the shrine, releases a strong enemy and makes the others stronger. Once all three are down the final bosses follow.
 
-**When to do it is the team's decision.** The final bosses are as strong on wave 2 as on wave 16. Going for them early is possible
-and meant to be lost. Waiting doesn't win either: no wave ends the run, and enemies keep growing. So the players have to judge when
-they are strong enough. During every break the gate panel says how much health the final bosses have and how much harder they hit
-than the coming wave.
+**When to do it is the team's decision.** The final bosses are as strong on wave 2 as on wave 16. Going for them early is allowed and
+meant to be extremely hard, but not ruled out: the fight is long and two blows kill, yet players who avoid nearly everything can win it.
+Nothing holds the finale back, no level, item or event; whoever goes early misses the events still to come. Waiting doesn't win either:
+no wave ends the run, and enemies keep growing. So the players have to judge when they are strong enough. During every break the gate
+panel says how much health the final bosses have, how much harder they hit than the coming wave, and that they are meant for heroes of
+about level 15 (`FinaleLevel`).
 
 | State | When | What players see |
 | --- | --- | --- |
@@ -200,14 +202,18 @@ than the coming wave.
   number of players changes, it is fitted at the start of the next wave and keeps its share. Damage over time counts, crowd
   control does nothing. A gate gives no gold.
 - **Its lane is shut for the rest of the run.** The enemies still to come use the other lanes, so a wave is as large and pays as
-  much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold is never marked in a shut lane.
+  much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold
+  is never marked in a shut lane, and moves to another when its gate falls, with its progress.
 - **Enemies are stronger for the rest of the run:** each destroyed gate adds 15%* (`EnemyGrowth`) to their health and damage, about as much
   as the next one or two waves would. Enemies already on the field keep their health, but deal the higher damage at once. It counts for
-  gate wardens and ordinary bosses, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
+  gate wardens, ordinary bosses and the enemies of events, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
   respawn. Kills pay the same.
 - **A gate warden comes out.** It heads for the shrine and fights only those in its way. It is a boss with a bar of its own, but leads
-  nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player half a boss's gold and experience
+  nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player 75%* of a boss's gold and experience
   (`WardenReward`) and one upgrade (`WardenPicks`), chosen when the wave is over, and drops an elite's orbs.
+- **Wardens don't get easier by coming early.** The first is as strong as on wave 8, the second as on wave 11 and the third as on wave 14
+  (`WardenStrength`), or as on the wave it comes out on if that is later. From 1,200* health on wave 1 (`WardenHealth`) that makes about
+  2,700, 3,700 and 4,900 for one player, with what the gates add: as much as a boss.
 - **The last gate** ends the attack: ordinary enemies still to come are called off and paid for in full, elites and bosses come out at
   once. When everything on the field has fallen, the final bosses follow.
 
@@ -223,9 +229,14 @@ only seen here. Breaking the gates early therefore skips no boss.
 
 - Each counts as a wave, for the account and for upgrades. They come without other enemies, one after the other out of different
   ruins, with an ordinary break before the first and 10 s* (`FinalePause`) before each of the others, after the upgrades have been chosen. There is no vote.
-- **Their strength never depends on the wave** (`FinaleStrength`): health, damage and damage to the shrine are those of wave 15. Each has 1.25* times the
-  health of that wave's boss (`FinaleHealth`), 6,750 for one player, and the Gatemaster 1.5* times (`LastBossHealth`), 8,100. Against the enemies of wave 3 they
-  hit 2.7 times as hard, against those of wave 10 1.4 times.
+- **Their strength never depends on the wave** (`FinaleStrength`): health and damage are those of wave 15. Each has 1.5* times the
+  health of that wave's boss (`FinaleHealth`), 8,100 for one player. The Gatemaster has 2.5* times as much (`LastBossHealth`), 13,500, and
+  deals 25%* more damage than the others (`LastBossDamage`). Against the enemies of wave 3 they hit 2.7 times as hard, against those of wave 10 1.4 times.
+- **No single blow kills from full health.** The heaviest takes 161, and the frailest champion starts with 175. Every blow is marked and can
+  be walked out of. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), so nobody needs a stun, and
+  the shrine isn't hurt by it.
+- **They turn on the shrine for hitting a hero**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
+  twice* the usual damage to it (`FinaleShrine`). Whoever isn't hit can take as long as they need.
 - On tier 5 the boss before it returns beside each of them, except beside the Breaker.
 - Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost.
 
