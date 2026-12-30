@@ -328,6 +328,27 @@ Tier 0 again with six seeds and two more champions, averages of 30 runs:
   The Hospitaller, whose basic attack does the least damage, needs 89 s for an ordinary wave instead of 71 s, and falls earlier on tiers 4 and 5.
 - Three runs a champion can't tell neighbouring tiers apart, but tiers 4 and 5 are clearly harder than tier 0.
 - Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
+
+**Gates and final bosses**, measured with hordes, events and gates together: one hero alone, tier 0, one seed each for the Hospitaller, Khorne
+Berserker, Psyker and Skitarii Ranger. The difficulty is intended and still has to be judged in a playtest. In the first table the bot
+is given the fallen gates, without their wardens, to measure the final bosses alone.
+
+| Finale begun after wave | How it plays | Won | Shrine at the end |
+| --- | --- | --- | --- |
+| 13, 14 and 16 (level 19 to 20) | Gets out of seven blows in ten | 12 of 12 | 25 to 77% |
+| 8 (level 13 to 15) | Notices every blow after 0.2 s | 4 of 4 | 15 to 53% |
+| 4 (level 7 to 11) | The same | 2 of 4 (Berserker, Hospitaller) | 36 and 48% |
+| 4 | Notices every blow after 0.2 to 0.4 s | 1 of 4 (Berserker) | 40% |
+| 4 | Gets out of seven blows in ten | 0 of 4 | |
+| 4 | Is never hit (damage switched off) | 4 of 4, in 10 to 22 minutes | 95 to 100% |
+
+The first and the fifth row are from just before final bosses stopped hurting the shrine with blows meant for a hero.
+
+- **An early finale can be won, by playing nearly without mistakes.** Every shrine that fell did so after blows that landed.
+- **Breaking the gates is the harder part for a lone player.** Of eight runs that attacked the gates themselves, four from wave 8 and four from wave
+  12, one broke all three (waves 12, 13 and 22) and won, on wave 23. The others lost the shrine with one gate down. A gate takes 9 to 46 s of
+  attacks within the wave it falls on, and that wave costs 10 to 88% of the shrine, half of it on average, with the warden's share.
+  The bot attacks whenever the shrine has over 40% and doesn't choose its moment, so a player should do better.
 - Co-op hasn't been measured. These runs are from just before brutes learned to slip out from behind a drum (`SiegeEnemy.Steer`), which concerns
   0.3% of the floor.
 
