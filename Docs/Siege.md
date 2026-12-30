@@ -346,8 +346,8 @@ The first and the fifth row are from just before final bosses stopped hurting th
 
 - **An early finale can be won, by playing nearly without mistakes.** Every shrine that fell did so after blows that landed.
 - **Breaking the gates is the harder part for a lone player.** Of eight runs that attacked the gates themselves, four from wave 8 and four from wave
-  12, one broke all three (waves 12, 13 and 22) and won, on wave 23. The others lost the shrine with one gate down. A gate takes 9 to 46 s of
-  attacks within the wave it falls on, and that wave costs 10 to 88% of the shrine, half of it on average, with the warden's share.
+  12, one broke all three (waves 12, 13 and 22) and won, on wave 23. The others lost the shrine with one gate down. At level 17 to 20 a full
+  gate takes 15 to 27 s of attacks, and the wave it falls on costs 10 to 88% of the shrine, half of it on average, with the warden's share.
   The bot attacks whenever the shrine has over 40% and doesn't choose its moment, so a player should do better.
 - Co-op hasn't been measured. These runs are from just before brutes learned to slip out from behind a drum (`SiegeEnemy.Steer`), which concerns
   0.3% of the floor.
