@@ -195,6 +195,7 @@ namespace Anathema.Siege
             {
                 w.WriteValueSafe(gate.Health.Current);
                 w.WriteValueSafe(gate.Health.Max);
+                w.WriteValueSafe((byte)gate.ReadFlags());
             }
         }
 
@@ -213,7 +214,8 @@ namespace Anathema.Siege
             {
                 r.ReadValueSafe(out float health);
                 r.ReadValueSafe(out float max);
-                if (i < breakable.Count) breakable[i].Receive(health, max);
+                r.ReadValueSafe(out byte flags);
+                if (i < breakable.Count) breakable[i].Receive(health, max, flags);
             }
         }
     }

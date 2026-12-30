@@ -504,6 +504,7 @@ namespace Anathema.Net
             SiegeGame game = SiegeGame.Current;
             if (!manager.IsServer || game == null) return;
             r.ReadValueSafe(out byte op);
+            if (OnGateAsk(op, sender, r)) return;
             if (op != AskHit && op != AskStatus)
             {
                 r.ReadValueSafe(out int value);
