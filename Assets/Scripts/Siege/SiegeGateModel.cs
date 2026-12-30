@@ -124,7 +124,7 @@ namespace Anathema.Siege
             // Turned up towards the camera as much as down the lane, so it is seen as well in the lanes that run across the screen.
             var plate = new GameObject("Plate").transform;
             plate.SetParent(seal.transform, false);
-            plate.localPosition = new Vector3(0f, 2.05f, 0.75f);
+            plate.localPosition = new Vector3(0f, 2.32f, 0.85f); // clear of the claws' tips
             plate.localRotation = Quaternion.Euler(38f, 0f, 0f);
             SiegeBody.Part(plate, PrimitiveType.Cylinder, Iron, Vector3.zero, new Vector3(2.5f, 0.08f, 2.5f));
             SiegeBody.Part(plate, PrimitiveType.Cylinder, Steel, new Vector3(0f, 0.05f, 0f), new Vector3(2.2f, 0.08f, 2.2f));
@@ -425,8 +425,8 @@ namespace Anathema.Siege
             }
             foreach (float side in new[] { -1f, 1f })
             {
-                Chain(new Vector3(side * 0.9f, 2.3f, 0.6f), new Vector3(side * 4.5f, 3.2f, -0.3f), 0.5f);
-                Chain(new Vector3(side * 0.9f, 1.7f, 0.95f), new Vector3(side * 4.4f, 0.25f, 0.9f), 0.25f);
+                Chain(new Vector3(side * 0.95f, 2.6f, 0.65f), new Vector3(side * 4.5f, 3.2f, -0.3f), 0.5f);
+                Chain(new Vector3(side * 0.95f, 1.95f, 1.1f), new Vector3(side * 4.4f, 0.25f, 0.9f), 0.25f);
             }
             return links.Build("Siege Gate Chains");
         }

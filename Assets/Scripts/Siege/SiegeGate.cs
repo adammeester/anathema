@@ -7,7 +7,7 @@ namespace Anathema.Siege
 {
     public enum SiegeGateState : byte
     {
-        Sealed, // can't be damaged on this wave at all
+        Sealed, // can't be damaged any more in this run
         Closed, // can be, but only while a wave is coming in
         Open,
         Fallen,

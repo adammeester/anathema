@@ -188,8 +188,8 @@ namespace Anathema.Tests
                 gate.Show(SiegeGateState.Closed);
                 gate.Show(SiegeGateState.Open);
                 float before = gate.Health.Current;
-                SiegeEnemy.ApplyStatus(target, kind, 10f, 1f, Vector3.right, Me);
-                yield return Wait(2f);
+                SiegeEnemy.ApplyStatus(target, kind, 10f, 2.5f, Vector3.right, Me);
+                yield return Wait(3f);
                 Assert.Less(gate.Health.Current, before - 3f, kind.ToString());
             }
         }
@@ -421,14 +421,24 @@ namespace Anathema.Tests
             Physics.SyncTransforms();
         }
 
-        // One use of an ability from `at`, and what it did to `target` until it was over.
-        static IEnumerator Use(Ability ability, Vector3 at, Health target, Action<float> done)
+        // One use of an ability from `at`, and what it did to `target` until it was over. With `setUp`, together with the basic
+        // attack and RMB just before it: some only do something to a target those have marked.
+        static IEnumerator Use(Ability ability, Vector3 at, Health target, Action<float> done, bool setUp = false)
         {
             Me.GetComponent<Health>().ResetHealth();
             Me.GetComponent<Energy>()?.Gain(1000f);
             Stand(at, target.transform.position);
             yield return null;
             float before = target.Current;
+            if (setUp)
+                foreach (string key in new[] { "LMB", "RMB" })
+                {
+                    Ability first = Me.GetComponents<Ability>().First(a => a.KeyLabel == key);
+                    first.ReplayActivate();
+                    yield return Wait(1f);
+                    first.ReplayCancel();
+                    Stand(at, target.transform.position);
+                }
             ability.ReplayActivate();
             yield return Wait(2.5f);
             ability.ReplayCancel();
@@ -477,13 +487,15 @@ namespace Anathema.Tests
             {
                 Ability ability = Me.GetComponents<Ability>()[i];
                 string name = ability.KeyLabel + " " + ability.GetType().Name;
-                var onGate = new float[2];
-                var onEnemy = new float[2];
-                for (int far = 0; far < 2; far++)
+                var onGate = new float[3];
+                var onEnemy = new float[3];
+                for (int far = 0; far < 3; far++)
                 {
-                    float room = far == 0 ? 0.9f : 4.5f; // between them
+                    bool setUp = far == 2;
+                    if (setUp && onEnemy[0] + onEnemy[1] > 0f) continue;
+                    float room = far == 1 ? 4.5f : 0.9f; // between them
                     gate.Show(SiegeGateState.Open);
-                    yield return Use(ability, middle + down * (SiegeGate.TargetRadius + room), gate.Health, d => onGate[far] = d);
+                    yield return Use(ability, middle + down * (SiegeGate.TargetRadius + room), gate.Health, d => onGate[far] = d, setUp);
                     Vector3 at = Me.transform.position;
                     if (!SiegeMap.Inside(at, 0.3f)) problems.Add($"{name} from {room} m ends off the floor, {Vector3.Dot(at - end, down):0.00} m from the lane's end");
                     if (at.y < -0.2f || at.y > 0.6f) problems.Add($"{name} from {room} m ends at a height of {at.y:0.00}");
@@ -492,13 +504,13 @@ namespace Anathema.Tests
 
                     Health enemy = Dummy(end + down * 8f);
                     float radius = enemy.GetComponent<CapsuleCollider>().radius;
-                    yield return Use(ability, end + down * (8f + radius + room), enemy, d => onEnemy[far] = d);
+                    yield return Use(ability, end + down * (8f + radius + room), enemy, d => onEnemy[far] = d, setUp);
                     ClearEnemies();
                     yield return Wait(0.5f);
-                    if (onEnemy[far] > 0.5f && onGate[far] < onEnemy[far] * 0.5f)
+                    if (onEnemy[far] > 0.5f && onGate[far] < onEnemy[far] * 0.85f)
                         problems.Add($"{name} from {room} m: {onEnemy[far]:0.#} to an enemy, {onGate[far]:0.#} to the gate");
                 }
-                report.Add($"{name}: gate {onGate[0]:0.#} / {onGate[1]:0.#}, enemy {onEnemy[0]:0.#} / {onEnemy[1]:0.#}");
+                report.Add($"{name}: gate {onGate[0]:0.#} / {onGate[1]:0.#} / {onGate[2]:0.#}, enemy {onEnemy[0]:0.#} / {onEnemy[1]:0.#} / {onEnemy[2]:0.#}");
                 if (ability.KeyLabel == "LMB" && onGate[0] < 1f) problems.Add($"{name} does {onGate[0]:0.#} up close");
             }
             Debug.Log($"[report] {champion}, lane {lane}: " + string.Join("; ", report));

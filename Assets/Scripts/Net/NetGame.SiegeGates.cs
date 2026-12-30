@@ -43,7 +43,7 @@ namespace Anathema.Net
             if (op == AskGateHit)
             {
                 r.ReadNetworkSerializable(out Hit hit);
-                if (hit.Damage > 0f && hit.Damage <= MaxSiegeHit) gates[lane].Health.ApplyHitLocal(hit, attacker.gameObject);
+                if (hit.Damage > 0f && hit.Damage <= MaxSiegeHit * SiegeTuning.EndlessGrowth(SiegeGame.Current.Wave)) gates[lane].Health.ApplyHitLocal(hit, attacker.gameObject);
                 return true;
             }
             r.ReadValueSafe(out int kind);
