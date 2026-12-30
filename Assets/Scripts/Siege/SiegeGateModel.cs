@@ -496,9 +496,9 @@ namespace Anathema.Siege
                     Block(new Vector3(x + Between(-0.2f, 0.2f), 0.55f + layer * 1.05f, 0.25f - layer * 0.15f + Between(-0.15f, 0.15f)), Tumbled(16f),
                         new Vector3(Between(1.3f, 1.75f), Between(1.1f, 1.45f), Between(1.1f, 1.5f)));
                 }
-                for (int i = 0; i < 6 - layer; i++) // the slope in front
-                    Block(new Vector3(Between(-3.9f, 3.9f), 0.25f + layer * 0.35f, 1.35f - layer * 0.3f + Between(-0.15f, 0.2f)), Tumbled(30f),
-                        new Vector3(Between(0.7f, 1.15f), Between(0.5f, 0.8f), Between(0.6f, 1f)));
+                for (int i = 0; i < 7 - layer; i++) // the slope in front, all there is to see of it where the wall hides the rest
+                    Block(new Vector3(-3.9f + 7.8f * (i + Between(0.2f, 0.8f)) / (7 - layer), 0.25f + layer * 0.35f, 1.65f - layer * 0.35f + Between(-0.2f, 0.25f)),
+                        Tumbled(30f), new Vector3(Between(0.9f, 1.4f), Between(0.5f, 0.85f), Between(0.8f, 1.2f)));
                 for (int i = 0; i < 7; i++) // and what rolled on
                     Block(new Vector3(Between(-4.3f, 4.3f), 0.12f, Between(1.9f, 2.9f)), Tumbled(40f), Vector3.one * Between(0.2f, 0.45f));
                 if (layer == 2)
