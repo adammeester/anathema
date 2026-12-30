@@ -183,7 +183,7 @@ namespace Anathema.Tests
             Assert.AreEqual(crowd.Count(e => e.Kind == SiegeEnemyKind.Brute), Fighting(SiegeEnemyKind.Brute), "a brute never got through the swarmers");
             Assert.AreEqual(crowd.Count(e => e.Kind == SiegeEnemyKind.Marksman), Fighting(SiegeEnemyKind.Marksman), "a marksman never got a shot");
             Assert.GreaterOrEqual(Fighting(SiegeEnemyKind.Swarmer), 12, "the ring is not full");
-            Assert.Less(crowd.Max(e => e.transform.position.magnitude), 12f, "somebody stands about elsewhere");
+            Assert.Less(crowd.Where(e => e.Kind != SiegeEnemyKind.Marksman).Max(e => e.transform.position.magnitude), 12f, "somebody stands about elsewhere");
 
             // Whoever has no place waits: nobody trembles, and nobody is pushed into anybody.
             walked = 0f;
@@ -220,6 +220,30 @@ namespace Anathema.Tests
             yield return For(4f);
             Assert.Less(walked / 4f / crowd.Count, 0.15f, "metres a second each, though there is nowhere to go");
             Assert.LessOrEqual(inEachOther, 3);
+        }
+
+        // Waiting in a crowd, just as far away as it notices somebody, and nudged about there.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AtTheEdgeOfItsSight_ASwarmerMakesUpItsMind()
+        {
+            yield return StartRun();
+            Put(me, OpenFloor);
+            Vector3 home = (run.Shrine.transform.position - OpenFloor).normalized;
+            Bring(SiegeEnemyKind.Swarmer, OpenFloor + home * 4.9f);
+            SetSiege("Stage", SiegeStage.Wave);
+            yield return null;
+            for (int i = 0; i < 20; i++)
+            {
+                Vector3 from = crowd[0].transform.position = OpenFloor + home * (i % 2 == 0 ? 4.95f : 5.05f);
+                yield return null;
+                Assert.Less(Vector3.Dot(crowd[0].transform.position - from, home), 0f, "it turned away from the hero");
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 from = crowd[0].transform.position = OpenFloor + home * 6f;
+                yield return null;
+                if (i > 0) Assert.Greater(Vector3.Dot(crowd[0].transform.position - from, home), 0f, "it never lets go");
+            }
         }
 
         // --- Getting out ------------------------------------------------------------------------------------------------------

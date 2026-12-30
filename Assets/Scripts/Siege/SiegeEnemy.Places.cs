@@ -21,7 +21,7 @@ namespace Anathema.Siege
         public Vector3 Place { get; private set; }
 
         Vector3 placeSide; // from whoever it wants to stand round to its place there
-        float nextPlace, placeSince, yieldedUntil;
+        float nextPlace, placeSince, yieldedUntil, backUntil;
         bool closedUp;
 
         void ForgetPlace()
@@ -61,6 +61,7 @@ namespace Anathema.Siege
             {
                 Vector3 there = Place - transform.position;
                 there.y = 0f;
+                probe = Mathf.Min(probe, there.magnitude); // a place beside a wall has the wall right behind it
                 return there.sqrMagnitude > 0.0025f ? there.normalized : straight;
             }
             float aside = Mathf.Asin(Mathf.Min(1f, behind / distance)) * Mathf.Rad2Deg;
@@ -107,8 +108,10 @@ namespace Anathema.Siege
             Vector3 push = SiegeCrowd.Apart(this, true, out SiegeCrowd.Pressed from);
             if (push.sqrMagnitude < 0.0025f) return;
             if (from != SiegeCrowd.Pressed.No) yieldedUntil = Time.time + 1f; // the place is the other's now: it looks for another
-            // Between two neighbours there is no way out to the side.
-            if (from == SiegeCrowd.Pressed.ByEarlier) push += (transform.position - walkingTo).normalized * 0.5f;
+            // Between two neighbours there is no way out to the side, only back, and once it goes back it does until it is clear of
+            // them: they would send it to and fro.
+            if (from == SiegeCrowd.Pressed.ByEarlier) backUntil = Time.time + 0.5f;
+            if (Time.time < backUntil) push += (transform.position - walkingTo).normalized * 0.5f;
             float step = SiegeTuning.SpeedOf(Kind) * Time.deltaTime;
             Vector3 move = Vector3.ClampMagnitude(push * 1.2f, 1f);
             if (!Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
