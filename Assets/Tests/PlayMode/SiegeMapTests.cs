@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
 using Anathema.Combat;
@@ -698,6 +699,42 @@ namespace Anathema.Tests
                 }
             Assert.Greater(shoved, 100);
             Assert.IsEmpty(stuck, $"{stuck.Count} of {shoved} stay where they are:\n{string.Join("\n", stuck)}");
+        }
+
+        // The gaps between the drums and the plaza's wall are narrower than a brute likes: pressed in there, it finds no way that is
+        // clear for its whole step ahead.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator BetweenADrumAndTheWall_ABruteFindsItsWayOut([Values] bool elite)
+        {
+            yield return StartRun();
+            yield return KillMe();
+            SetSiege("Stage", SiegeStage.Wave);
+            Time.captureDeltaTime = 0.02f;
+            List<Vector3> drums = Object.FindObjectsByType<CapsuleCollider>().Where(c => c.name == "Cover").Select(c => c.transform.position).ToList();
+            Assert.AreEqual(6, drums.Count);
+            var stuck = new List<string>();
+            for (int turn = -12; turn <= 12; turn += 4)
+                foreach (float off in new[] { 0f, 0.15f, 0.3f })
+                {
+                    var from = new Dictionary<SiegeEnemy, Vector3>();
+                    foreach (Vector3 drum in drums)
+                    {
+                        SiegeEnemy e = run.SpawnEnemy(SiegeEnemyKind.Brute, elite, drum);
+                        Vector3 outward = Quaternion.Euler(0f, turn, 0f) * drum.normalized;
+                        e.transform.position = from[e] = SiegeMap.Keep(outward * (SiegeMap.PlazaRadius - e.Radius - off), e.Radius);
+                    }
+                    var left = new List<SiegeEnemy>(from.Keys);
+                    for (Func<bool> on = Within(5f, 20f); left.Count > 0 && on();)
+                    {
+                        run.Shrine.Set(run.Shrine.Max);
+                        left.RemoveAll(e => Vector3.Distance(e.transform.position, from[e]) > 2f);
+                        yield return null;
+                    }
+                    foreach (SiegeEnemy e in left) stuck.Add($"from {from[e]} only to {e.transform.position}");
+                    foreach (SiegeEnemy e in from.Keys) e.Health.TakeDamage(100000f, null, true);
+                    yield return null;
+                }
+            Assert.IsEmpty(stuck, $"{stuck.Count} stay there:\n{string.Join("\n", stuck)}");
         }
 
         [UnityTest, Timeout(180000)]

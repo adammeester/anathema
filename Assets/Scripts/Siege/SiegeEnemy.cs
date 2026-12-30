@@ -301,8 +301,8 @@ namespace Anathema.Siege
             return false;
         }
 
-        const float Probe = 1.5f;
-        static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
+        const float Probe = 1.5f, SlipProbe = 0.5f;
+        static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f }, Slips = { 35f, -35f, 70f, -70f, 105f, -105f, 140f, -140f };
         static readonly RaycastHit[] hits = new RaycastHit[16];
         float detourSide = 1f, detourUntil, probe = Probe;
         bool throughShrine, squeezing; // the last step into a ring, shoulder to shoulder
@@ -394,22 +394,32 @@ namespace Anathema.Siege
         // Straight on if the way is clear, otherwise the nearest clear angle, keeping to one side so it doesn't dither.
         Vector3 Steer(Vector3 direction)
         {
-            for (int i = 0; i < Detours.Length; i++)
+            if (Clear(direction, Detours, probe, out Vector3 heading)) return heading;
+            // Shoved in behind a drum, a brute has that in front of it and the wall at its back, and no way is clear for long.
+            // Then it slips out sideways, step by step: turning round would only press it against the wall.
+            if (Clear(direction, Slips, Mathf.Min(SlipProbe, probe), out heading)) return heading;
+            detourSide = -detourSide;
+            detourUntil = 0f;
+            return -direction;
+        }
+
+        bool Clear(Vector3 direction, float[] angles, float distance, out Vector3 heading)
+        {
+            foreach (float turn in angles)
             {
-                float angle = Detours[i] * detourSide;
-                if (i > 0 && Time.time < detourUntil && angle * detourSide < 0f) continue;
-                Vector3 heading = Quaternion.Euler(0f, angle, 0f) * direction;
-                if (Blocked(heading, probe)) continue;
-                if (i > 0)
+                float angle = turn * detourSide;
+                if (turn < 0f && Time.time < detourUntil) continue;
+                heading = Quaternion.Euler(0f, angle, 0f) * direction;
+                if (Blocked(heading, distance)) continue;
+                if (turn != 0f)
                 {
                     detourSide = Mathf.Sign(angle);
                     detourUntil = Time.time + 0.8f;
                 }
-                return heading;
+                return true;
             }
-            detourSide = -detourSide;
-            detourUntil = 0f;
-            return -direction;
+            heading = direction;
+            return false;
         }
 
         // Scenery only: champions and other enemies don't count.
