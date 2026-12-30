@@ -45,16 +45,15 @@ namespace Anathema.EditorTools
         // The same game as a development build, which has the shortcuts for testing: F5 in Siege's first break goes to the final
         // bosses. For playing on this machine, not for handing out.
         [MenuItem("Anathema/Build Playtest")]
-        public static void BuildPlaytest()
+        public static void BuildPlaytest() => PlaytestBuilt();
+
+        // A build that fails halfway leaves an exe behind, so that alone doesn't say it worked.
+        public static void BuildPlaytestBatch() => EditorApplication.Exit(PlaytestBuilt() ? 0 : 1);
+
+        static bool PlaytestBuilt()
         {
             NetSceneBuilder.BuildAll();
-            Build(PlaytestExe, (int)StandaloneBuildSubtarget.Player, BuildOptions.Development);
-        }
-
-        public static void BuildPlaytestBatch()
-        {
-            BuildPlaytest();
-            EditorApplication.Exit(File.Exists(PlaytestExe) ? 0 : 1);
+            return Build(PlaytestExe, (int)StandaloneBuildSubtarget.Player, BuildOptions.Development);
         }
 
         // The dedicated server: a true headless Dedicated Server build when Unity's "Dedicated Server Build Support"
