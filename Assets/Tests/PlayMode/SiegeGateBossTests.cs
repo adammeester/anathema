@@ -572,8 +572,14 @@ namespace Anathema.Tests
             SetSiege("FinaleFrom", 2);
             SiegeEnemy boss = Face(SiegeEnemyKind.BossHerald, 2, SiegeMap.Path(0)[1].normalized * 9f);
             SiegeHazard channel = null;
+            // What the Herald calls is no part of the channel, and would go on marking ground until it is over.
+            void ClearTheCalled()
+            {
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.IsBoss && !e.Health.IsDead) e.Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
+            }
             for (Func<bool> on = Within(60f, 45f); channel == null && on();)
             {
+                ClearTheCalled();
                 me.Invulnerable = true;
                 if (Hazards.Length == 0) Stand(boss.transform.position + Vector3.forward * 9f);
                 channel = Hazards.FirstOrDefault(h => h.Spec.Tint == HazardSpec.Channel);
@@ -581,7 +587,12 @@ namespace Anathema.Tests
             }
             Assert.IsNotNull(channel, "it never channelled");
             Assert.AreEqual(HazardShape.Ring, channel.Spec.Shape);
-            while (Hazards.Any(h => h != channel && !h.Spec.Contains(new Vector3(500f, 0f, 500f)) && h.Spec.Tint != HazardSpec.Channel)) yield return null; // what came before it
+            while (Hazards.Any(h => h != channel && !h.Spec.Contains(new Vector3(500f, 0f, 500f)) && h.Spec.Tint != HazardSpec.Channel)) // what came before it
+            {
+                ClearTheCalled();
+                yield return null;
+            }
+            Assert.IsTrue(channel != null, "it was over before the rest was");
             me.Invulnerable = false;
             me.ResetHealth();
             float shrine = run.Shrine.Current;
@@ -589,8 +600,7 @@ namespace Anathema.Tests
             me.DamageTaken += (dealt, source) => hurt += $"{dealt:0} by {(source != null ? source.name : "nobody")}, ";
             while (channel != null)
             {
-                // What the Herald has called is no part of the channel.
-                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.IsBoss && !e.Health.IsDead) e.Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
+                ClearTheCalled();
                 Stand(channel.Spec.Origin - channel.Spec.Origin.normalized * distance);
                 yield return null;
             }
