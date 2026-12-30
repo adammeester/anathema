@@ -189,7 +189,7 @@ meant to be extremely hard, but not ruled out: the fight is long and two blows k
 Nothing holds the finale back, no level, item or event; whoever goes early misses the events still to come. Waiting doesn't win either:
 no wave ends the run, and enemies keep growing. So the players have to judge when they are strong enough. During every break the gate
 panel says how much health the final bosses have, how much harder they hit than the coming wave, and that they are meant for heroes of
-about level 15 (`FinaleLevel`).
+about level 19 (`FinaleLevel`).
 
 | State | When | What players see |
 | --- | --- | --- |

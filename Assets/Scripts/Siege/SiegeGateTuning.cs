@@ -44,7 +44,7 @@ namespace Anathema.Siege
         // no single one takes anybody from full health, there is always a way out of the marked ground, and the shrine only
         // suffers for blows that have landed (SiegeBossBrain.ShrineDue).
         public const int FinaleStrength = SiegeTuning.WaveCount;
-        public const int FinaleLevel = 15;           // about what a hero has reached by then; only said to players, never asked for
+        public const int FinaleLevel = 19;           // about what a hero has reached by then; only said to players, never asked for
         public const float FinaleShrine = 2f;        // times what the same blow of a boss does to the shrine in other waves
         public const float LastBossDamage = 1.25f;   // times what the others do to heroes
         // What curses add to that ends where a single blow would kill the frailest champion (175 health) at once.
