@@ -470,7 +470,9 @@ namespace Anathema.Tests
                     Stand(at, target.transform.position);
                 }
             ability.ReplayActivate();
-            yield return Wait(2.5f);
+            // Not a round number: the Skitarii Ranger's volley fires again after 2.5 s, and poison ticks on whole seconds. What falls
+            // on the very end of this would count once and be missed the next time.
+            yield return Wait(2.7f);
             ability.ReplayCancel();
             yield return Wait(0.5f);
             done(before - target.Current);

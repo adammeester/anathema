@@ -48,6 +48,7 @@ namespace Anathema.Tests
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            Time.maximumDeltaTime = 1f / 3f;
             foreach (NetPlayer friend in friends)
             {
                 NetPlayer.All.Remove(friend);

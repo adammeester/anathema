@@ -314,7 +314,7 @@ namespace Anathema.Siege
 
         void Hail()
         {
-            if (Time.time < nextRound) return;
+            if (Time.time < nextRound || SomebodyFlies()) return;
             if (rounds > 0)
             {
                 Round(Strays[step]);
@@ -380,8 +380,17 @@ namespace Anathema.Siege
             return false;
         }
 
+        // Whoever its slam has thrown can't steer until they land, 3 m from where they stood. It marks nothing until then, because
+        // the way out from here may not be one from there.
+        bool SomebodyFlies()
+        {
+            foreach (NetPlayer p in Here()) if (Knockback.TryGetVelocity(p.gameObject, out _)) return true;
+            return false;
+        }
+
         bool EverybodyGetsOut(List<HazardSpec> next)
         {
+            if (SomebodyFlies()) return false;
             foreach (NetPlayer p in Here()) if (!WayOut(p.transform.position, next)) return false;
             return true;
         }

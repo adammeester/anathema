@@ -192,7 +192,8 @@ namespace Anathema.Tests
             var random = new System.Random(5);
 
             Time.timeScale = 5f;
-            for (float end = Time.realtimeSinceStartup + 25f; Run.EventFighting && Time.realtimeSinceStartup < end;)
+            Time.maximumDeltaTime = 0.1f; // or a stutter lands two blows in one frame that are 0.3 s apart
+            for (float end = Time.realtimeSinceStartup + 40f; Run.EventFighting && Time.realtimeSinceStartup < end;)
             {
                 Vector3 at = Me.transform.position;
                 List<HazardSpec> fresh = Look();
@@ -245,8 +246,39 @@ namespace Anathema.Tests
                 Assert.That(fatal, Is.InRange(5f, 45f), report);
                 foreach (string attack in new[] { "Circle heavy 5", "Circle 2.2", "Ring", "Circle 6.5", "Line", "Circle 3.7" })
                     Assert.IsTrue(seen.ContainsKey(attack), "never used: " + attack + " (" + report + ")");
-                Assert.IsTrue(seen.ContainsKey("Line heavy"), "never charged (" + report + ")");
+                // It charges at whoever is 5 m away and has room to get out of the lane, which somebody who runs about on the
+                // highest tier, among the most rocks, may never be.
+                if (player == Habit.Still || tier == 0) Assert.IsTrue(seen.ContainsKey("Line heavy"), "never charged (" + report + ")");
             }
+        }
+
+        // A way out from where a hero is thrown from may be none from where they land. In the last third, when it marks the most.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WhileItsSlamThrowsAHero_TheGiantMarksNothing()
+        {
+            yield return StartRun();
+            SetSiege("Tier", 4);
+            yield return IntoEvent(SiegeEventKind.Survival, 4);
+            Me.Health.Invulnerable = true;
+            SetSiege("StageEnds", Time.time + SiegeEventTuning.SurvivalSeconds * 0.32f);
+            int between = 0, throws = 0;
+            float next = Time.time + 1f;
+            Look();
+            Time.timeScale = 3f;
+            while (Run.EventFighting)
+            {
+                yield return null;
+                bool flying = Knockback.TryGetVelocity(Me.gameObject, out _);
+                int fresh = Look().Count;
+                if (flying) Assert.AreEqual(0, fresh, $"marked in the middle of throw {throws}, with {Run.StageRemaining:0.0} s left");
+                else between += fresh;
+                if (Time.time < next) continue;
+                next = Time.time + 0.7f;
+                throws++;
+                Knockback.Force(Me.gameObject, SiegeArenas.Centre(SiegeArenas.Common) - Me.transform.position + Vector3.right * 0.1f, 3f, 0.25f);
+            }
+            Assert.Greater(throws, 10);
+            Assert.Greater(between, 15, "it goes on in between");
         }
 
         [UnityTest, Timeout(120000)]
