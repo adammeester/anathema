@@ -188,6 +188,8 @@ namespace Anathema.Tests
             SiegeGame run = SiegeGame.Current;
             Assert.AreEqual(1, NetPlayer.All.Count);
             Assert.AreEqual(SiegeTuning.PlayerTeam, NetPlayer.Local.Health.Team);
+            Assert.AreEqual(0, NetPlayer.Local.UpgradeMask, "talents are the arena's: a run is played with the base kit");
+            Assert.AreEqual(0, NetPlayer.Local.Upgrades.Mask);
             Assert.IsFalse(FogOfWar.Enabled);
             float health = NetPlayer.Local.Health.Max;
             Hero.GrantRanks(1); // a boss's rare cards are mostly for abilities, and those have to be known
@@ -604,8 +606,9 @@ namespace Anathema.Tests
                         ability.ReplayActivate(ex);
                         for (float until = Time.time + 1.5f; Time.time < until;)
                         {
+                            // One that is gone was killed: a swarmer falls to a single heavy swing, and leaves the field at once.
                             foreach (SiegeEnemy e in targets)
-                                if (e != null && e.Health.Current < e.Health.Max) hurt = true;
+                                if (e == null || e.Health.Current < e.Health.Max) hurt = true;
                             yield return null;
                         }
                         ability.ReplayCancel();

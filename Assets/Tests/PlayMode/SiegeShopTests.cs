@@ -130,7 +130,8 @@ namespace Anathema.Tests
                 Assert.AreEqual(i, item.Id);
                 Assert.IsTrue(names.Add(item.Name), "two items are called " + item.Name);
                 CollectionAssert.Contains(SiegeInventory.Places, item.Slot);
-                Assert.Greater(item.Price, 0);
+                if (item.Artefact) Assert.AreEqual(0, item.Price, item.Name + " can't be bought"); // SiegeArtefactTests has the rest
+                else Assert.Greater(item.Price, 0);
                 Assert.IsNotEmpty(item.Description, item.Name);
                 Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/" + item.Line), "no picture of " + item.Name);
             }
@@ -139,7 +140,7 @@ namespace Anathema.Tests
             foreach (SiegeItemSlot slot in Enum.GetValues(typeof(SiegeItemSlot)))
                 Assert.GreaterOrEqual(SiegeItemCatalog.All.Where(i => i.Slot == slot).Select(i => i.Line).Distinct().Count(), 2, slot.ToString());
             Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/forge"));
-            foreach (string picture in new[] { "1", "2", "3", "trinket", "forged1", "forged2", "forged3", "forged4", "empty" })
+            foreach (string picture in new[] { "1", "2", "3", "trinket", "forged1", "forged2", "forged3", "forged4", "artefact", "empty" })
             {
                 Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/back_" + picture));
                 Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/frame_" + picture));
@@ -149,7 +150,7 @@ namespace Anathema.Tests
         [Test]
         public void EveryLine_RisesInPriceAndInEveryStat_WithItsTier()
         {
-            foreach (IGrouping<string, SiegeItem> line in SiegeItemCatalog.All.Where(i => i.Slot != SiegeItemSlot.Trinket && !i.Forged).GroupBy(i => i.Line))
+            foreach (IGrouping<string, SiegeItem> line in SiegeItemCatalog.All.Where(i => i.Slot != SiegeItemSlot.Trinket && !i.Forged && !i.Artefact).GroupBy(i => i.Line))
             {
                 SiegeItem[] tiers = line.OrderBy(i => i.Tier).ToArray();
                 CollectionAssert.AreEqual(new[] { 1, 2, 3 }, tiers.Select(i => i.Tier), line.Key);
@@ -204,18 +205,19 @@ namespace Anathema.Tests
                 Assert.IsTrue(more, item.Name);
             }
 
-            foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => !i.Forged))
+            foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => !i.Forged && !i.Artefact))
                 Assert.IsTrue(item.Into.Count > 0 || SiegeItemCatalog.All.Any(i => i.Line == item.Line && i.Tier == item.Tier + 1), item.Name + " leads nowhere");
             foreach (SiegeItem item in forged.Where(i => i.Tier < 3)) Assert.IsNotEmpty(item.Into, item.Name);
             foreach (SiegeItem item in SiegeItemCatalog.All)
                 foreach (SiegeItem into in item.Into) Assert.IsTrue(into.Has(item.Line) && into.Price > item.Price, $"{item.Name} into {into.Name}");
-            foreach (SiegeItemSlot slot in Enum.GetValues(typeof(SiegeItemSlot))) Assert.IsTrue(forged.Any(i => i.Slot == slot), slot.ToString());
+            foreach (SiegeItemSlot slot in Enum.GetValues(typeof(SiegeItemSlot)))
+                Assert.AreEqual(slot != SiegeItemSlot.Artefact, forged.Any(i => i.Slot == slot), slot.ToString());
 
             // Every card in the shop has a key.
             int keys = ((KeyCode[])typeof(NetGame).GetField("WareKeys", Any).GetValue(null)).Length;
             Assert.AreEqual(keys, ((string)typeof(NetGame).GetField("WareKeyNames", Any).GetValue(null)).Length);
             foreach (IGrouping<int, SiegeItem> tier in forged.GroupBy(i => i.Tier)) Assert.GreaterOrEqual(keys, tier.Count());
-            foreach (IGrouping<SiegeItemSlot, SiegeItem> tab in SiegeItemCatalog.All.Where(i => !i.Forged).GroupBy(i => i.Slot)) Assert.GreaterOrEqual(keys, tab.Count());
+            foreach (IGrouping<SiegeItemSlot, SiegeItem> tab in SiegeItemCatalog.All.Where(i => !i.Forged && !i.Artefact).GroupBy(i => i.Slot)) Assert.GreaterOrEqual(keys, tab.Count());
         }
 
         // Of the worn items with one effect the first on its ladder counts, so whatever goes into an item has to stand below it.
@@ -246,10 +248,14 @@ namespace Anathema.Tests
         [Test]
         public void TheBestSets_StayWithinTheirMeans()
         {
-            float Most(Func<SiegeStats, float> stat) => SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot).Max(i => stat(i.Stats)));
+            // What the shop can fill, and the best prize of each duel.
+            SiegeItemSlot[] sold = SiegeInventory.Places.Where(slot => slot != SiegeItemSlot.Artefact).ToArray();
+            float Won(SiegeEventKind duel, Func<SiegeStats, float> stat) => SiegeArtefacts.Prizes(duel).Max(id => stat(Item(id).Stats));
+            float Most(Func<SiegeStats, float> stat) => sold.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot).Max(i => stat(i.Stats)))
+                + Won(SiegeEventKind.Duel, stat) + Won(SiegeEventKind.Mirror, stat);
             Assert.LessOrEqual(Most(s => s.Armour), SiegeHero.MaxArmour + 0.0001f);
             Assert.LessOrEqual(Most(s => s.CooldownReduction), SiegeHero.MaxCooldownReduction + 0.0001f);
-            int cheapestFull = SiegeInventory.Places.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot && (i.Tier >= 3 || slot == SiegeItemSlot.Trinket)).Min(i => i.Price));
+            int cheapestFull = sold.Sum(slot => SiegeItemCatalog.All.Where(i => i.Slot == slot && (i.Tier >= 3 || slot == SiegeItemSlot.Trinket)).Min(i => i.Price));
             Assert.Greater(cheapestFull, 5500);
             // Each tier of recipes asks for more than the one before, and there is time to make each.
             int Cheapest(int tier) => SiegeItemCatalog.All.Where(i => i.Forged && i.Tier == tier).Min(i => i.Price);
@@ -380,7 +386,7 @@ namespace Anathema.Tests
 
             // What is worn can't be worth more than what is made of it, whatever the recipe.
             foreach (SiegeItem item in SiegeItemCatalog.All.Where(i => i.Forged))
-                foreach (SiegeItem worn in SiegeItemCatalog.All)
+                foreach (SiegeItem worn in SiegeItemCatalog.All.Where(i => !i.Artefact))
                 {
                     items.Set(null);
                     items.Put(items.DealFor(worn).Place, worn.Id);
@@ -766,7 +772,7 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             MoveTo(new Vector3(0f, 0f, -9f));
-            var crowd = Enumerable.Range(0, 6).Select(i => Enemy(Vector3.forward * (2f + i))).ToList();
+            var crowd = Enumerable.Range(0, 12).Select(i => Enemy(Vector3.forward * (2f + i % 6) + Vector3.right * (i / 6))).ToList();
             float Struck()
             {
                 float lost = crowd.Sum(Lost);
@@ -934,7 +940,7 @@ namespace Anathema.Tests
             boons.Killed(me.transform.position);
             Assert.AreEqual(crown.Barrier, Shield, 0.01f);
             Assert.AreEqual(hurt + crown.Heal, me.Current, 0.05f);
-            for (int i = 0; i < 9; i++) boons.Killed(me.transform.position);
+            for (float up = crown.Barrier; up < T.CharmCap; up += crown.Barrier) boons.Killed(me.transform.position);
             Assert.AreEqual(T.CharmCap, Shield, 0.01f);
 
             // The unique one counts kills towards a wave of its own.

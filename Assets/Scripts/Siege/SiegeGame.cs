@@ -68,7 +68,7 @@ namespace Anathema.Siege
         }
 
         // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
-        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0);
+        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0) || ChoosingPrize;
 
         // Bosses that have fallen in this run. While upgrades are chosen, or whether to go on, the wave they follow is over but
         // still counts as the current one.
@@ -158,6 +158,7 @@ namespace Anathema.Siege
             Shop.transform.SetParent(transform, true);
             for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
             BuildGates();
+            SiegeArenas.Build(transform);
 
             SiegeHero.Gained += CountGold;
             foreach (NetPlayer p in NetPlayer.All)
@@ -167,7 +168,8 @@ namespace Anathema.Siege
                 foreach (SiegeBoons old in p.GetComponents<SiegeBoons>()) DestroyImmediate(old);
                 p.gameObject.AddComponent<SiegeBoons>();
                 SiegeHero hero = p.gameObject.AddComponent<SiegeHero>();
-                if (authority) p.Health.DamageScale = hero.TakenScale;
+                NetPlayer owner = p;
+                if (authority) p.Health.DamageScale = source => PlayerTakes(owner, hero, source);
             }
 
             if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
@@ -200,6 +202,7 @@ namespace Anathema.Siege
             {
                 if (p == null) continue;
                 p.Health.DamageScale = null;
+                if (authority) p.ServerSetTeam(SiegeTuning.PlayerTeam); // the run can end in the middle of a duel
                 foreach (SiegeHero hero in p.GetComponents<SiegeHero>()) Destroy(hero);
                 foreach (SiegeBoons b in p.GetComponents<SiegeBoons>()) Destroy(b);
             }
@@ -302,6 +305,9 @@ namespace Anathema.Siege
                 case SiegeStage.GoOn:
                     if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleGoOn();
                     break;
+                case SiegeStage.Event:
+                    TickEvent();
+                    break;
             }
 
             if (Time.time >= nextState) SendState();
@@ -355,26 +361,6 @@ namespace Anathema.Siege
             }
         }
 
-        void TickSpawns()
-        {
-            if (queue.Count == 0 || BreachMask == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive) return;
-            nextSpawn = Time.time + spawnGap;
-            SiegeSpawn next = queue[0];
-            queue.RemoveAt(0);
-
-            do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
-            Vector3 at = SiegeMap.Gate(nextBreach);
-            at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
-            Bring(next, at);
-        }
-
-        void Bring(SiegeSpawn next, Vector3 at)
-        {
-            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
-            if (next.Vanguard) vanguard = enemy.Id;
-        }
-
         // Server: brings an enemy into play with `share` of its usual health. Bosses use this for their reinforcements too.
         public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {
@@ -390,6 +376,11 @@ namespace Anathema.Siege
         // `killer`: whoever dealt the killing blow; null for an enemy that fell with its boss.
         public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
+            if (Stage == SiegeStage.Event)
+            {
+                EventEnemyDied(enemy, killer);
+                return;
+            }
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
@@ -412,8 +403,7 @@ namespace Anathema.Siege
 
         void RemoveEnemy(SiegeEnemy enemy)
         {
-            SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
-            Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            SiegeFx.PlayDeath(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
@@ -577,11 +567,17 @@ namespace Anathema.Siege
             PlayersChoosing = 0;
         }
 
-        // On to the next wave: its risk is voted on first, then comes the break.
+        // On to the next wave, by way of a special event when it is time for one.
         void NextWave()
         {
             Wave++;
             RebuildGates();
+            if (!BeginEvent()) ToNextWave();
+        }
+
+        // Its risk is voted on first, then comes the break.
+        void ToNextWave()
+        {
             BreachMask = GatesFor(Wave);
             Votes.Clear();
             VoteOptions.Clear();
@@ -594,9 +590,11 @@ namespace Anathema.Siege
                 // Playing it safe is always there; two of the three gambles join it.
                 var gambles = new List<SiegeRisk> { SiegeRisk.EliteHunt, SiegeRisk.HoldGround };
                 if (SiegeCurses.Roll(Curses, AllUnlocks(), new System.Random(0)) >= 0) gambles.Add(SiegeRisk.Relic);
-                while (gambles.Count > 2) gambles.RemoveAt(random.Next(gambles.Count));
+                bool duel = OffersDuel(); // in the place of one of them
+                while (gambles.Count > (duel ? 1 : 2)) gambles.RemoveAt(random.Next(gambles.Count));
                 VoteOptions.Add(SiegeRisk.Steady);
                 VoteOptions.AddRange(gambles);
+                if (duel) VoteOptions.Add(SiegeRisk.Duel);
                 EnterStage(SiegeStage.Vote, SiegeTuning.VoteSeconds);
             }
             SendState();
@@ -647,6 +645,17 @@ namespace Anathema.Siege
                     Announce(SiegeCurses.Name(curse).ToUpperInvariant(), SiegeCurses.Description(curse));
                 }
             }
+            if (Risk == SiegeRisk.Duel)
+            {
+                Risk = SiegeRisk.Steady; // the wave itself stays as it is
+                HoldEvent(SiegeEventTuning.DuelKind(DuelsHeld, NetPlayer.All.Count));
+                return;
+            }
+            StartBreak();
+        }
+
+        void StartBreak()
+        {
             EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier));
             SendState();
         }
@@ -689,7 +698,7 @@ namespace Anathema.Siege
         // Falling never ends the run: the shrine just stands with one defender fewer until they return.
         public void ServerPlayerDied(NetPlayer player)
         {
-            if (!authority || Finished) return;
+            if (!authority || Finished || EventPlayerDied(player)) return;
             returnsAt[player.OwnerClientId] = Time.time + SiegeTuning.RespawnSeconds * Modifiers.RespawnDelay;
             if (player == NetPlayer.Local) MyDeaths++;
             SendState();
@@ -721,6 +730,7 @@ namespace Anathema.Siege
             offers.Remove(client);
             picksLeft.Remove(client);
             CountChoosing();
+            if (authority) EventPlayerLeft(client);
         }
 
         public void ServerUnlocks(ulong client, uint mask) => unlocks[client] = mask;
@@ -880,6 +890,7 @@ namespace Anathema.Siege
                 w.WriteValueSafe(r.Value - Time.time);
             }
             WriteGates(ref w);
+            WriteEvents(ref w);
         }
 
         public void ReceiveState(Unity.Netcode.FastBufferReader r)
@@ -946,6 +957,7 @@ namespace Anathema.Siege
             }
             if (!wasDown && returnsAt.ContainsKey(me)) MyDeaths++;
             ReadGates(r);
+            ReadEvents(r);
 
             StageEnds = Time.time + remaining;
             Victory = victory;

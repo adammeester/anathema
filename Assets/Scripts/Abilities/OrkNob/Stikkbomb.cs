@@ -40,6 +40,9 @@ namespace Anathema.Abilities.OrkNob
         public override string ExName => "Stikkbomb Bundle";
         public override string ExDescription => "Stikkbomb Bundle";
 
+        // Bigger Boomz.
+        float BlastRadius => NobUpgrade.Has(gameObject, NobUpgrade.BiggerBoomz) ? NobUpgrade.BiggerBoomzRadius : radius;
+
         protected override float WindupDuration => windup;
         protected override Color WindupColor => NobKit.Brass;
 
@@ -78,7 +81,7 @@ namespace Anathema.Abilities.OrkNob
                 along = Mathf.Clamp(along, minRange * 0.6f, maxRange + exSpacing);
                 Vector3 spot = new Vector3(here.x + dir.x * along, here.y, here.z + dir.z * along);
                 targets.Add(spot);
-                BullgrynKit.GroundCircle(spot, radius, windup + flightTime + i * exDelay, NobKit.Brass);
+                BullgrynKit.GroundCircle(spot, BlastRadius, windup + flightTime + i * exDelay, NobKit.Brass);
             }
         }
 
@@ -98,21 +101,23 @@ namespace Anathema.Abilities.OrkNob
                 Vector3 spot = targets[i];
                 float delay = i * exDelay;
                 float dmg = bundle ? exDamage : damage;
-                if (delay <= 0f) Throw(hand, spot, dmg, owner);
-                else StartCoroutine(ThrowLater(delay, spot, dmg, owner));
+                // Burny Bombz: one burning area per use; a bundle lights it under the middle bomb.
+                bool burns = i == targets.Count / 2 && NobUpgrade.Has(gameObject, NobUpgrade.BurnyBombz);
+                if (delay <= 0f) Throw(hand, spot, dmg, owner, burns);
+                else StartCoroutine(ThrowLater(delay, spot, dmg, owner, burns));
             }
             Sfx.PlayAt(Sfx.AxeToss, transform.position, 0.3f, 0.8f, 0.9f, 0.4f);
         }
 
-        System.Collections.IEnumerator ThrowLater(float delay, Vector3 spot, float dmg, bool owner)
+        System.Collections.IEnumerator ThrowLater(float delay, Vector3 spot, float dmg, bool owner, bool burns)
         {
             yield return new WaitForSeconds(delay);
-            Throw(transform.position + Vector3.up * 1.8f + transform.right * 0.5f, spot, dmg, owner);
+            Throw(transform.position + Vector3.up * 1.8f + transform.right * 0.5f, spot, dmg, owner, burns);
         }
 
-        void Throw(Vector3 from, Vector3 spot, float dmg, bool owner)
+        void Throw(Vector3 from, Vector3 spot, float dmg, bool owner, bool burns)
         {
-            GrenadeShell.Launch(from, spot, flightTime, false, () => Burst(spot, dmg, owner));
+            GrenadeShell.Launch(from, spot, flightTime, false, () => Burst(spot, dmg, owner, burns));
         }
 
         protected override void Cancel()
@@ -120,21 +125,25 @@ namespace Anathema.Abilities.OrkNob
             // Bombs already thrown keep flying.
         }
 
-        void Burst(Vector3 centre, float dmg, bool owner)
+        void Burst(Vector3 centre, float dmg, bool owner, bool burns)
         {
-            Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.2f, radius, 0.3f, new Color(1f, 0.55f, 0.15f, 0.9f), 0.25f);
+            Anathema.Abilities.Psyker.PsykerFx.Ring(centre + Vector3.up * 0.1f, 0.2f, BlastRadius, 0.3f, new Color(1f, 0.55f, 0.15f, 0.9f), 0.25f);
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.4f, 0.95f, 1.1f, 0.8f);
-            if (!owner || this == null || Health == null) return;
+            if (this == null || Health == null) return;
+            if (burns)
+                Anathema.Abilities.Psyker.FirePool.Spawn(gameObject, Health.Team, centre, NobUpgrade.BurnyBombzRadius,
+                    NobUpgrade.BurnyBombzSeconds, NobUpgrade.BurnyBombzDamagePerSecond, owner);
+            if (!owner) return;
 
             bool marked = false;
             var struck = new List<Health>();
-            foreach (Collider col in Physics.OverlapSphere(centre + Vector3.up, radius + 1f, ~0, QueryTriggerInteraction.Ignore))
+            foreach (Collider col in Physics.OverlapSphere(centre + Vector3.up, BlastRadius + 1f, ~0, QueryTriggerInteraction.Ignore))
             {
                 Health enemy = col.GetComponentInParent<Health>();
                 if (enemy == null || enemy.Team == Health.Team || enemy.IsDead || struck.Contains(enemy)) continue;
                 Vector3 to = col.ClosestPoint(centre) - centre;
                 to.y = 0f;
-                if (to.magnitude > radius) continue;
+                if (to.magnitude > BlastRadius) continue;
                 struck.Add(enemy);
 
                 Vector3 out_ = enemy.transform.position - centre;

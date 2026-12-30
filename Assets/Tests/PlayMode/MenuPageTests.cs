@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using Anathema.Net;
 using Anathema.Siege;
+using Anathema.Upgrades;
 using NUnit.Framework;
 using Unity.Netcode;
 using UnityEngine;
@@ -41,6 +43,8 @@ namespace Anathema.Tests
         Rect Card(int index) => (Rect)Call("ModeCard", Wide, index);
         Rect Host => (Rect)Call("HostButton", Wide);
         Rect Join => (Rect)Call("JoinButton", Wide);
+        Rect Talents => (Rect)Call("TalentsButton", Wide);
+        TalentLibrary Library => (TalentLibrary)Field("library");
         static Rect Back => (Rect)typeof(NetGame).GetProperty("MenuBackButton", Any).GetValue(null);
 
         [UnitySetUp]
@@ -216,6 +220,81 @@ namespace Anathema.Tests
             Assert.AreEqual("", Notice);
         }
 
+        // --- Talents --------------------------------------------------------------------------------------------------------
+
+        // The Arena page leads to the talent trees and the presets, with no name or server asked for, and Esc leads back to it.
+        [UnityTest]
+        public IEnumerator ArenaPage_OpensTheTalents_AndTheyLeadBack()
+        {
+            var kept = new Dictionary<string, string>(); // the player's own presets are set aside
+            foreach (CharacterSelectView.CharacterInfo info in CharacterSelectView.Roster)
+            {
+                string key = "Anathema.Presets." + CharacterSelectView.KeyOf(info);
+                if (!PlayerPrefs.HasKey(key)) continue;
+                kept[key] = PlayerPrefs.GetString(key);
+                PlayerPrefs.DeleteKey(key);
+            }
+            TalentPresets.Reload();
+            string champion = CharacterSelectView.KeyOf(CharacterSelectView.Roster[1]);
+            try
+            {
+                SetField("playerName", "");
+                SetField("myCharacter", 1);
+                Click(Talents);
+                Assert.IsFalse(Library.IsOpen, "the button is on the Arena page, not on the home page");
+                SetField("menuPage", "Home"); // whatever was clicked there
+
+                Click(Card(0));
+                Assert.AreEqual("none saved yet", Call("PresetCount"));
+                Paint();
+                Click(Talents);
+                Assert.IsTrue(Library.IsOpen);
+                Assert.AreEqual(champion, Library.Character, "opens on the champion last chosen");
+                Assert.AreEqual("", Notice);
+                Paint();
+                yield return null;
+
+                Click(Host); // covered by the trees
+                AssertNoSession();
+                Assert.AreEqual("", Notice);
+                Click(Back);
+                Assert.AreEqual("Arena", Page);
+                Library.Save();
+                Assert.AreEqual(1, TalentPresets.For(champion).Count);
+
+                Press(KeyCode.Escape);
+                Assert.IsFalse(Library.IsOpen);
+                Assert.AreEqual("Arena", Page, "Esc closes the trees, not the page behind them as well");
+                Assert.AreEqual("1 saved", Call("PresetCount"));
+                Paint();
+                Press(KeyCode.Escape);
+                Assert.AreEqual("Home", Page);
+                AssertNoSession();
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey("Anathema.Presets." + champion);
+                foreach (KeyValuePair<string, string> preset in kept) PlayerPrefs.SetString(preset.Key, preset.Value);
+                PlayerPrefs.Save();
+                TalentPresets.Reload();
+            }
+        }
+
+        [Test]
+        public void ArenaPage_KeepsItsPiecesApart([Values(1920f, 1440f)] float width)
+        {
+            Rect host = (Rect)Call("HostButton", width), join = (Rect)Call("JoinButton", width), talents = (Rect)Call("TalentsButton", width);
+            Assert.IsFalse(host.Overlaps(join));
+            foreach (Rect button in new[] { host, join, talents })
+            {
+                Assert.GreaterOrEqual(button.xMin, 30f);
+                Assert.LessOrEqual(button.xMax, width - 30f);
+                Assert.LessOrEqual(button.yMax, 850f, "a notice is drawn from 874 down");
+                Assert.IsFalse(button.Overlaps(Back));
+            }
+            Assert.Greater(talents.yMin, host.yMax + 100f, "what hosting and joining do is written between them");
+        }
+
         // --- Asking for a session -------------------------------------------------------------------------------------------
 
         [UnityTest]
@@ -263,7 +342,7 @@ namespace Anathema.Tests
             Press(KeyCode.Return);
             Assert.AreEqual("", Notice);
 
-            var name = new Rect(Wide * 0.5f - 270f, 328f, 540f, 50f);
+            var name = new Rect(Wide * 0.5f - 270f, 306f, 540f, 50f);
             Click(name);
             Press(KeyCode.Return);
             Assert.AreEqual(Text("NameNotice"), Notice);

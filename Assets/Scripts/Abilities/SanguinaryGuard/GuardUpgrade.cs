@@ -107,21 +107,9 @@ namespace Anathema.Abilities.SanguinaryGuard
             return GuardWeapon.PowerSword;
         }
 
-        static bool Wields(int mask, int weapon) => (mask & (1 << weapon)) != 0;
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
 
-        // The fixed offers: Sets[pick][slot] lists alternatives for one card (a random one first; anything owned or
-        // blocked is skipped). Pick 0 is offered after round 1. Every set is Armament / Endurance / Ferocity, and the
-        // first one offers both weapons side by side.
-        //   - Armament: the weapons while he holds the sword; once he holds one, that weapon's own upgrades; a guard
-        //     who keeps the sword gets Death from Above or Seraphic Ascension there instead.
-        //   - Wrath of Baal and Blade of Sanguinius share a card, so they rarely come together.
-        public static readonly int[][][] Sets =
-        {
-            new[] { new[] { EncarmineAxe }, new[] { GlaiveEncarmine }, new[] { BloodWard, DeepVeins }, new[] { CrimsonMomentum, Unquenched, OverflowingChalice } },
-            new[] { new[] { HeadsmansDue, DancingBlade, EncarmineAxe, GlaiveEncarmine }, new[] { SanctifiedBlood, IronHalo }, new[] { WrathOfBaal, BladeOfSanguinius } },
-            new[] { new[] { Wellspring, BloodRicochet, DeathFromAbove }, new[] { IronHalo, BloodWard, DeepVeins }, new[] { DeathMask, SanguinaryRite, BrimmingChalice } },
-            new[] { new[] { HeadsmansDue, DancingBlade, Wellspring, BloodRicochet, DeathFromAbove, SeraphicAscension }, new[] { SanctifiedBlood, DeepVeins, IronHalo, BloodWard }, new[] { SeraphicAscension, BrimmingChalice, BladeOfSanguinius, WrathOfBaal } },
-        };
+        public const int PowerSword = 20;
 
         public static readonly UpgradeDef[] All =
         {
@@ -132,17 +120,13 @@ namespace Anathema.Abilities.SanguinaryGuard
                 "Your cuts become long, narrow thrusts (13 damage, 3.4m reach). The Exsanguinating Arc becomes Twin Crescent: two spins at 70% damage each, so its lifesteal lands twice. Blood Transfusion heals 18, then bounces to the nearest other ally within 6m for 10.")
                 .InGroup(WeaponGroup),
             new UpgradeDef(HeadsmansDue, UpgradeCategory.Armament, "Headsman's Due",
-                "Encarmine Axe only. Executioner's Cleave slows by 50% instead of 30%.")
-                .Requires(m => Wields(m, EncarmineAxe)),
+                "Encarmine Axe only. Executioner's Cleave slows by 50% instead of 30%."),
             new UpgradeDef(Wellspring, UpgradeCategory.Armament, "Wellspring",
-                "Encarmine Axe only. Sanguine Font lasts 5s, and allies who leave it keep healing for 2s.")
-                .Requires(m => Wields(m, EncarmineAxe)),
+                "Encarmine Axe only. Sanguine Font lasts 5s, and allies who leave it keep healing for 2s."),
             new UpgradeDef(DancingBlade, UpgradeCategory.Armament, "Dancing Blade",
-                "Glaive only. Landing both spins of Twin Crescent on the same enemy gives you 20 energy.")
-                .Requires(m => Wields(m, GlaiveEncarmine)),
+                "Glaive only. Landing both spins of Twin Crescent on the same enemy gives you 20 energy."),
             new UpgradeDef(BloodRicochet, UpgradeCategory.Armament, "Blood Ricochet",
-                "Glaive only. Blood Transfusion's bounce heals the full 18.")
-                .Requires(m => Wields(m, GlaiveEncarmine)),
+                "Glaive only. Blood Transfusion's bounce heals the full 18."),
 
             new UpgradeDef(SanctifiedBlood, UpgradeCategory.Endurance, "Sanctified Blood",
                 "Vitae no longer drains."),
@@ -174,6 +158,9 @@ namespace Anathema.Abilities.SanguinaryGuard
                 "Wings of the Angel's ascension lasts 7s instead of 5s."),
             new UpgradeDef(BladeOfSanguinius, UpgradeCategory.Ferocity, "Blade of Sanguinius",
                 "Blade Hurl ricochets: after its first hit it bounces to the nearest other enemy within 6m, up to 2 times, each bounce dealing half damage and stunning for half as long. It flies home from its last hit."),
+
+            new UpgradeDef(PowerSword, UpgradeCategory.Armament, "Power Sword",
+                "Balanced melee damage with an area lifesteal.").InGroup(WeaponGroup),
         };
     }
 }

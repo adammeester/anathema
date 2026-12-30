@@ -26,7 +26,7 @@ namespace Anathema.Net
             if (GUI.Button(new Rect(w - 30f - width, 132f, width, 52f), "CHAMPION PASSIVES", PassiveButton)) OpenPassives(passivesOf >= 0 ? passivesOf : myCharacter);
         }
 
-        // Champion select during Siege, where the arena modes show VIEW ALL UPGRADES. `r` is that button's place.
+        // Champion select during Siege, where the arena modes show TALENTS. `r` is that button's place.
         void DrawPassivesLobbyButton(Rect r, string champion)
         {
             int count = SiegePassiveCatalog.Loadout(champion).Length;
@@ -81,7 +81,7 @@ namespace Anathema.Net
             for (int i = 0; i < roster.Length; i++)
             {
                 var info = roster[i];
-                string key = UpgradeKey(info);
+                string key = CharacterSelectView.KeyOf(info);
                 var r = new Rect(area.x, area.y + i * row, area.width, row - 6f);
                 bool shown = i == passivesOf, over = GUI.enabled && r.Contains(Event.current.mousePosition);
                 Rect(r, shown ? Gold : over ? DarkGold : new Color(0.2f, 0.18f, 0.14f));
@@ -104,7 +104,7 @@ namespace Anathema.Net
 
         void DrawChampionPassives(Rect area, CharacterSelectView.CharacterInfo info)
         {
-            string key = UpgradeKey(info);
+            string key = CharacterSelectView.KeyOf(info);
             int[] loadout = SiegePassiveCatalog.Loadout(key);
 
             // Who this is for, and that nothing here is shared with the others.

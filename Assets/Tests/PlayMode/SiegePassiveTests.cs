@@ -817,7 +817,7 @@ namespace Anathema.Tests
         {
             var chalice = Me.GetComponent<Vitae>();
             Ability sword = Me.GetComponents<Ability>().First(a => a.KeyLabel == "LMB");
-            for (int i = 0; i < T.CrowdSize - 1; i++) Enemy(1.8f, i - 0.5f);
+            for (int i = 0; i < T.CrowdSize - 1; i++) Enemy(1.8f, (i - (T.CrowdSize - 2) * 0.5f) * 0.6f);
             chalice.Add(chalice.Max);
             Use(sword);
             yield return Wait(1.2f);
@@ -832,6 +832,17 @@ namespace Anathema.Tests
             Use(sword);
             yield return Wait(1.2f);
             Assert.AreEqual(T.CrowdBarrier, BarrierLeft, Tolerance);
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) e.Health.TakeDamage(100000f, null, true);
+            yield return Wait(T.CrowdSeconds);
+            Assert.IsFalse(Barrier.IsForReal(Me));
+
+            // The ones it kills were hit as well.
+            for (int i = 0; i < T.CrowdSize; i++) Enemy(1.8f, (i - (T.CrowdSize - 1) * 0.5f) * 0.6f).Health.SetRunMaxHealth(0f);
+            chalice.Add(chalice.Max);
+            Use(sword);
+            yield return Wait(1.2f);
+            Assert.IsEmpty(SiegeEnemy.All.Where(e => e != null && !e.Health.IsDead), "meant to fall to it");
+            Assert.AreEqual(T.CrowdBarrier, BarrierLeft, Tolerance, "a swing that leaves nobody standing");
         }
 
         // --- Ork Nob ------------------------------------------------------------------------------------------------------------------

@@ -242,6 +242,13 @@ namespace Anathema.Tests
             Assert.AreEqual(Lanes, Run.GatesDown);
             Assert.AreEqual(Full + 1, Run.FinaleFrom);
             Assert.AreEqual(Lanes, Kinds.Count(k => k == SiegeEnemyKind.GateWarden));
+            Assert.AreEqual(0, Run.BreachMask);
+            Assert.AreEqual(0, Queue.Count);
+            // Something still waiting to come out of a gate, with none left: it waits, and the game goes on.
+            Queue.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Swarmer });
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.AreEqual(1, Queue.Count);
+            Queue.Clear();
 
             var met = new List<SiegeEnemyKind>();
             int paid = 0;
@@ -268,6 +275,55 @@ namespace Anathema.Tests
             Assert.AreEqual(0, Run.FallenMask);
             Assert.AreEqual((1 << Lanes) - 1, Run.BreachMask);
             Assert.IsTrue(Enumerable.Range(0, Lanes).All(i => Run.GateState(i) == SiegeGateState.Sealed));
+        }
+
+        // Whoever goes for the final bosses early misses the events that were still to come, and gets none after them.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator OnceTheLastGateIsDown_NoEventIsHeld_AndNoDuelOffered()
+        {
+            yield return StartRun();
+            typeof(SiegeGame).GetField("duelChance", Any).SetValue(Run, 1f);
+            yield return IntoWave(SiegeEventTuning.SurvivalAfter);
+            Assert.IsFalse(Run.EventsOver);
+            var seen = new List<SiegeStage>();
+            void Note(SiegeStage stage)
+            {
+                seen.Add(stage);
+                if (stage == SiegeStage.Vote) CollectionAssert.DoesNotContain(Run.VoteOptions, SiegeRisk.Duel);
+            }
+            SiegeGame.StageChanged += Note;
+            try
+            {
+                foreach (int lane in Enumerable.Range(0, Lanes)) Run.Gates[lane].Health.Invulnerable = false;
+                for (int lane = 0; lane < Lanes; lane++) Break(lane);
+                Assert.IsTrue(Run.EventsOver);
+                yield return Until(SiegeStage.GoOn, 100f); // the waves pass 6 and 9 meanwhile, or the like
+                Run.CastGoOn(SiegeGame.GoOn);
+                yield return Until(SiegeStage.Vote);
+            }
+            finally { SiegeGame.StageChanged -= Note; }
+            CollectionAssert.DoesNotContain(seen, SiegeStage.Event);
+        }
+
+        // With a gate down, a pack comes out of the ones that still stand, all of it.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator APack_NeverComesOutOfADestroyedGate()
+        {
+            yield return StartRun();
+            yield return IntoWave(Full + 1);
+            Break(0);
+            ClearTheField();
+            int waiting = Queue.Count;
+            for (int packs = 0; packs < 4; packs++)
+            {
+                typeof(SiegeGame).GetField("nextSpawn", Any).SetValue(Run, 0f);
+                yield return null;
+                Assert.Greater(SiegeEnemy.All.Count, 1);
+                foreach (SiegeEnemy e in SiegeEnemy.All) Assert.AreNotEqual(0, LaneOf(e.transform.position));
+                waiting -= SiegeEnemy.All.Count;
+                Assert.AreEqual(waiting, Queue.Count);
+                ClearTheField();
+            }
         }
 
         // --- When a gate can be damaged -----------------------------------------------------------------------------------------

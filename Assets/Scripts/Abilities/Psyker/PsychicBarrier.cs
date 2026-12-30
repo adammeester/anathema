@@ -143,9 +143,27 @@ namespace Anathema.Abilities.Psyker
             if (remaining <= 0f)
             {
                 Drop(true);
+                Backlash();
                 if (Health.Net != null && Health.Net.IsSpawned) Health.Net.ServerShieldBroken(Anathema.Net.NetPlayer.ShieldKind.Kine);
             }
             return amount - taken;
+        }
+
+        // Backlash: a barrier that is destroyed (not one that fades) throws back everyone near her. Runs where the shield
+        // absorbs, so exactly one machine does it; the knockback reaches its victims from there.
+        void Backlash()
+        {
+            if (!PsykerUpgrade.Has(gameObject, PsykerUpgrade.Backlash)) return;
+            Vector3 centre = transform.position;
+            foreach (Health h in FindObjectsByType<Health>())
+            {
+                if (h.IsDead || h.Team == Health.Team || h.Structure || h.Invulnerable) continue;
+                Vector3 offset = h.transform.position - centre;
+                offset.y = 0f;
+                if (offset.magnitude > PsykerUpgrade.BacklashRadius) continue;
+                Knockback.Apply(h.gameObject, offset.sqrMagnitude > 0.0001f ? offset : transform.forward,
+                    PsykerUpgrade.BacklashKnockback, PsykerUpgrade.BacklashSeconds);
+            }
         }
 
         // Online: the server's copy ran the shield out; drop this machine's copy with the break effect.
@@ -181,7 +199,9 @@ namespace Anathema.Abilities.Psyker
             if (Health != null && Health.Absorber == (System.Func<float, GameObject, float>)Absorb) Health.Absorber = null;
             if (shell != null) Destroy(shell.gameObject);
             shell = null;
-            if (broken) PsykerFx.Ring(transform.position, 0.8f, 2.4f, 0.3f, PsykerFx.Cyan);
+            if (!broken) return;
+            bool backlash = PsykerUpgrade.Has(gameObject, PsykerUpgrade.Backlash);
+            PsykerFx.Ring(transform.position, 0.8f, backlash ? PsykerUpgrade.BacklashRadius : 2.4f, 0.3f, PsykerFx.Cyan, backlash ? 0.3f : 0.2f);
         }
 
         protected override void Cancel()

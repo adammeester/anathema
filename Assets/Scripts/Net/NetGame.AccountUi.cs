@@ -132,7 +132,7 @@ namespace Anathema.Net
         {
             CharacterSelectView.CharacterInfo[] roster = CharacterSelectView.Roster;
             int won = 0;
-            foreach (CharacterSelectView.CharacterInfo c in roster) if (PlayerAccount.HasWon(UpgradeKey(c))) won++;
+            foreach (CharacterSelectView.CharacterInfo c in roster) if (PlayerAccount.HasWon(CharacterSelectView.KeyOf(c))) won++;
             Rect(new Rect(r.x - 10f, r.y - 14f, r.width + 20f, 2f), DarkGold);
             SiegeLabel(new Rect(r.x, r.y, r.width, 30f), $"FIRST WINS   {won} / {roster.Length}", 21, Gold, TextAnchor.MiddleLeft);
             SiegeLabel(new Rect(r.x, r.y, r.width, 30f), "A champion's first win pays once, on any difficulty", 17, SiegeMuted, TextAnchor.MiddleRight, false);
@@ -142,7 +142,7 @@ namespace Anathema.Net
             float width = (r.width - gap * (across - 1)) / across;
             for (int i = 0; i < roster.Length; i++)
             {
-                bool done = PlayerAccount.HasWon(UpgradeKey(roster[i]));
+                bool done = PlayerAccount.HasWon(CharacterSelectView.KeyOf(roster[i]));
                 var chip = new Rect(r.x + i % across * (width + gap), r.y + 38f + i / across * (row + gap), width, row);
                 Rect(chip, new Color(1f, 1f, 1f, done ? 0.08f : 0.03f));
                 Rect(new Rect(chip.x, chip.y, 4f, chip.height), done ? Gold : new Color(0.25f, 0.24f, 0.22f));

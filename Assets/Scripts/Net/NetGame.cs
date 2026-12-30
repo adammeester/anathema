@@ -47,15 +47,17 @@ namespace Anathema.Net
         }
         public const ushort DefaultPort = 7777;
         public const float RoundPause = 5f;   // countdown (with the damage report) between rounds
-        // Between rounds: the report (RoundPause), then a prep phase where everyone is back at their spawn, confined to
-        // PrepRadius, unable to fight, picking an upgrade; then a short lock-in countdown before the round begins.
-        public const float PrepMin = 3f;        // the prep menu never closes sooner than this
-        public const float PrepWindow = 20f;    // longest it waits for slow pickers (then a random upgrade is taken)
-        public const float PrepCountdown = 3f;  // picks are locked and the barrier drops after this
+        // Before every round: a prep phase where everyone is at their spawn, confined to PrepRadius, unable to fight, with
+        // the talent screen up; then a short locked countdown before the round begins. Between rounds the report
+        // (RoundPause) comes first.
+        public const float PrepMin = 3f;        // prep never locks sooner than this
+        public const float PrepWindow = 20f;    // between rounds: time to change one row (then the build on screen locks in)
+        public const float BuildWindow = 40f;   // before round 1: time to choose a whole build
+        public const float PrepCountdown = 3f;  // builds are locked and the barrier drops after this
         public const float PrepRadius = 4.5f;   // small ready area at the edge of the arena; players run to the middle to meet
         public const float RoundIntro = 1.8f; // how long the "FIGHT!" banner shows when a round begins
-        // Match start (and rematch): everyone is held at their spawn as in a locked prep, the arena's name shows alone
-        // for ArenaTitleTime, then the PrepCountdown runs and round 1 begins.
+        // Before round 1, once builds are locked, the arena's name shows alone for ArenaTitleTime and then the
+        // PrepCountdown runs.
         public const float ArenaTitleTime = 2.5f;
 
         // The name shown on the loading-in title card for each online arena scene.
@@ -121,9 +123,16 @@ namespace Anathema.Net
         // The menu, or a surrender vote waiting on this player, needs the cursor shown.
         public static bool WantsCursor => Instance != null && (Instance.menuOpen || Instance.MyVotePending
             || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
+        // Server: builds may be locked in now, and whether they may differ in every row (before round 1) or only one.
+        // Never in Siege, which is played with the base kit and its own upgrades.
+        public bool TalentsOpen => phase == Phase.Prep && !SiegeMode;
+        public bool ChoosingWholeBuild => matchIntro;
         // Mouse/keys belong to the UI right now (menu open, or the pointer is on the vote panel's buttons).
-        public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
+        public static bool BlocksInput => PointerTaken || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.HoldsFire);
+        static bool PointerTaken => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
             || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
+        // Siege: this player looks on at a duel between two others, and their own character stands still meanwhile.
+        public static bool Watching => Instance != null && Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Watching;
 
         bool dedicated;
 
@@ -140,13 +149,14 @@ namespace Anathema.Net
         int lastDeadTeam = -1;    // server: team of the most recent death this round (wins a round everyone dies in)
         int bestOf = 3;           // 3 or 5; chosen by the host in the lobby
         float nextRoundTime;      // server: when the next round starts
-        float countdownEnd;       // both sides: when the between-rounds countdown reaches zero (the pick deadline)
-        float earliestNextRound;  // both sides: the prep menu stays open at least until this
-        bool prepLocked;          // both sides: picks are locked in and the round-start countdown is running
+        float countdownEnd;       // both sides: when the between-rounds countdown reaches zero (in prep, the talent deadline)
+        float earliestNextRound;  // both sides: prep lasts at least until this
+        bool prepLocked;          // both sides: builds are locked in and the round-start countdown is running
         float prepGoTime;         // both sides: when the locked countdown ends
-        bool matchIntro;          // both sides: this locked prep is the match start (arena title card + countdown)
-        int roundsCompleted;      // rounds finished this match; upgrade picks are numbered by it
-        readonly UpgradePickerView upgradePicker = new UpgradePickerView();
+        bool matchIntro;          // both sides: this prep comes before round 1 (whole builds, then the arena title card)
+        int roundsCompleted;      // rounds finished this match
+        readonly TalentScreen talents = new TalentScreen();
+        bool talentsOffered;      // the talent screen has been opened for this prep
         float roundElapsed;       // seconds into the current round (shown by the HUD timer)
         float introUntil;        // when the "ROUND N" banner stops showing
         bool frozen;
@@ -182,8 +192,7 @@ namespace Anathema.Net
         readonly bool[] roleFilter = new bool[3];
         bool draggingModel;
         float modelDrag;
-        bool showUpgrades;           // the "all upgrades" overlay on the champion-select screen
-        Vector2 upgradeScroll;
+        readonly TalentLibrary library = new TalentLibrary(); // every tree and the player's presets, over the menu and champion select
 
         // --- Creation ---------------------------------------------------------------------------------------------
 
@@ -526,7 +535,6 @@ namespace Anathema.Net
             msg.RegisterNamedMessageHandler("surrender", OnSurrenderMessage);
             msg.RegisterNamedMessageHandler("surrenderVote", OnSurrenderVoteMessage);
             msg.RegisterNamedMessageHandler("elim", OnEliminatedMessage);
-            msg.RegisterNamedMessageHandler("matchIntro", OnMatchIntroMessage);
             RegisterSiegeHandlers(msg);
         }
 
@@ -1242,6 +1250,7 @@ namespace Anathema.Net
         {
             if (Instance != this || manager == null) return;
 
+            if (library.IsOpen && phase != Phase.Menu && phase != Phase.Lobby) library.Close(); // the match is starting
             if (phase == Phase.Lobby && !dedicated) select.Show(); else select.Hide();
 
             // Client: the arena has loaded; stay on the loading screen until the server starts the match intro
@@ -1255,21 +1264,20 @@ namespace Anathema.Net
 
             if (!dedicated) UpdateGameMenu();
 
-            if (phase == Phase.Prep && !prepLocked && NetPlayer.Local != null && !menuOpen)
-                upgradePicker.HandleKeys(NetPlayer.Local.Upgrades);
+            OfferTalents();
 
             if (manager.IsServer)
             {
                 ServerExpireSurrenderVotes();
 
                 // Report -> prep area.
-                if (phase == Phase.RoundEnd && Time.time >= nextRoundTime) StartPrep();
+                if (phase == Phase.RoundEnd && Time.time >= nextRoundTime) StartPrep(false);
 
-                // Prep: lock in once everyone has chosen (and the menu has been up a moment) or the window runs out,
+                // Prep: lock once everyone has locked in (and it has been up a moment) or the window runs out,
                 // then count down and start the round.
                 if (phase == Phase.Prep)
                 {
-                    if (!prepLocked && ((AllUpgradesSettled() && Time.time >= earliestNextRound) || Time.time >= countdownEnd))
+                    if (!prepLocked && ((AllTalentsLocked() && Time.time >= earliestNextRound) || Time.time >= countdownEnd))
                         ServerLockPrep();
                     else if (prepLocked && Time.time >= prepGoTime)
                         StartNextRound();
@@ -1287,6 +1295,7 @@ namespace Anathema.Net
         }
 
         // --- Spectating: once you're down, the camera follows a living fighter (teammates first); click to switch ---
+        // So it does for a player who watches a duel in Siege, though they are standing.
 
         NetPlayer spectateTarget;
         TopDownCamera spectateCamera;
@@ -1297,7 +1306,7 @@ namespace Anathema.Net
         {
             NetPlayer me = NetPlayer.Local;
             bool inMatch = phase == Phase.Playing || phase == Phase.RoundEnd || phase == Phase.Over; // prep: everyone is back up
-            bool down = inMatch && me != null && me.Health.IsDead;
+            bool down = inMatch && me != null && (me.Health.IsDead || Watching);
 
             if (spectateCamera == null) spectateCamera = FindAnyObjectByType<TopDownCamera>();
             if (spectateCamera == null) return;
@@ -1312,7 +1321,7 @@ namespace Anathema.Net
                 return;
             }
 
-            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !BlocksInput))
+            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !PointerTaken && !TalentInspect.BlocksInput))
                 spectateTarget = NextSpectateTarget(me, spectateTarget);
 
             spectateCamera.SetTarget(spectateTarget != null ? spectateTarget.transform : me.transform);
@@ -1323,7 +1332,7 @@ namespace Anathema.Net
         {
             var candidates = new List<NetPlayer>();
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && p != me && !p.Health.IsDead) candidates.Add(p);
+                if (p != null && p != me && !p.Health.IsDead && (Siege.SiegeGame.Current == null || Siege.SiegeGame.Current.WorthWatching(p))) candidates.Add(p);
             if (candidates.Count == 0) return null;
 
             int myTeam = me.Health.Team;
@@ -1376,7 +1385,7 @@ namespace Anathema.Net
             frozen = false;
             surrenderedTeam = -1;
             ClearSurrender();
-            ServerBeginMatchIntro();
+            StartPrep(true);
         }
 
         const float SpawnRadius = 23f; // arena radius is 28; prep ring (PrepRadius) must stay inside it
@@ -1479,11 +1488,11 @@ namespace Anathema.Net
             return position;
         }
 
-        // Everyone has finished choosing (characters with no upgrades settle immediately).
-        bool AllUpgradesSettled()
+        // Everyone has locked in their talents.
+        bool AllTalentsLocked()
         {
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && p.UpgradeRound < roundsCompleted) return false;
+                if (p != null && !p.TalentsLocked) return false;
             return true;
         }
 
@@ -1572,7 +1581,6 @@ namespace Anathema.Net
                 nextRoundTime = Time.time + RoundPause;
                 countdownEnd = nextRoundTime;
                 manager.CustomMessagingManager.SendNamedMessageToAll("roundEnd", writer);
-                if (NetPlayer.Local != null) NetPlayer.Local.OnRoundEnded(roundsCompleted);
             }
         }
 
@@ -1596,7 +1604,6 @@ namespace Anathema.Net
             phase = Phase.RoundEnd;
             countdownEnd = Time.time + RoundPause;
             frozen = true;
-            if (NetPlayer.Local != null) NetPlayer.Local.OnRoundEnded(roundsCompleted);
         }
 
         void OnOverMessage(ulong sender, FastBufferReader reader)
@@ -1609,32 +1616,47 @@ namespace Anathema.Net
 
         // ---- Prep area ---------------------------------------------------------------------------------------------
 
-        void StartPrep()
+        // `first`: the prep before round 1 (a new match or a rematch), when whole builds are chosen.
+        void StartPrep(bool first)
         {
             if (!manager.IsServer) return;
 
             using var writer = new FastBufferWriter(8, Allocator.Temp);
-            writer.WriteValueSafe(true);
+            writer.WriteValueSafe(first);
             manager.CustomMessagingManager.SendNamedMessageToAll("prep", writer);
-            BeginPrep();
+            BeginPrep(first);
         }
 
         void OnPrepMessage(ulong sender, FastBufferReader reader)
         {
             if (manager.IsServer) return;
-            BeginPrep();
+            reader.ReadValueSafe(out bool first);
+            BeginPrep(first);
         }
 
-        // Everyone back at their spawn at full health, free to walk inside the prep ring but not to fight; upgrade menu open.
-        void BeginPrep()
+        // Everyone at their spawn at full health, free to walk inside the prep ring but not to fight; talent screen open.
+        void BeginPrep(bool first)
         {
             phase = Phase.Prep;
             frozen = false;
             prepLocked = false;
             Siege.SiegeGame.End(); // a rematch: the last run's shrine and enemies go
-            matchIntro = false;
+            matchIntro = first;
+            if (first) roundsCompleted = 0;
+            talents.Close();
+            talentsOffered = false;
+            TalentInspect.Close();
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null) p.BeginTalentChoice(first);
             earliestNextRound = Time.time + PrepMin;
-            countdownEnd = Time.time + PrepWindow;
+            countdownEnd = Time.time + (first ? BuildWindow : PrepWindow);
+            if (SiegeMode)
+            {
+                // No talents in Siege, so there is nothing to wait for: straight to the title card and the countdown.
+                talentsOffered = true;
+                prepLocked = true;
+                prepGoTime = Time.time + ArenaTitleTime + PrepCountdown;
+            }
 
             // The server owns health: everyone is restored there and can't be hurt during prep.
             if (manager.IsServer)
@@ -1678,43 +1700,45 @@ namespace Anathema.Net
             LockPrep();
         }
 
-        // Picks are final (anyone undecided gets a random one) and the round-start countdown runs.
+        // Builds are final (anyone still choosing locks in what is on their screen) and the round-start countdown runs,
+        // after the arena's title card if this is round 1. The countdown leaves time for a late build to reach the server.
         void LockPrep()
         {
             prepLocked = true;
-            prepGoTime = Time.time + PrepCountdown;
-            if (NetPlayer.Local != null) NetPlayer.Local.SettleUpgradePick();
+            prepGoTime = Time.time + PrepCountdown + (matchIntro ? ArenaTitleTime : 0f);
+            if (!talentsOffered) OpenTalents();
+            if (talents.IsOpen) LockInTalents();
+        }
+
+        // Opens the talent screen once per prep, as soon as this machine's own fighter exists.
+        void OfferTalents()
+        {
+            if (phase != Phase.Prep)
+            {
+                if (talents.IsOpen) talents.Close();
+                return;
+            }
+            if (!prepLocked && !talentsOffered) OpenTalents();
+        }
+
+        void OpenTalents()
+        {
+            NetPlayer me = NetPlayer.Local;
+            if (me == null || me.Upgrades == null) return;
+            talentsOffered = true;
+            talents.Open(me.Upgrades.Character, matchIntro ? 0 : me.UpgradeMask, matchIntro);
+            me.Upgrades.Choosing = talents.IsOpen;
+        }
+
+        void LockInTalents()
+        {
+            int mask = talents.LockIn();
+            if (NetPlayer.Local == null) return;
+            NetPlayer.Local.SubmitTalents(mask);
+            if (NetPlayer.Local.Upgrades != null) NetPlayer.Local.Upgrades.Choosing = false;
         }
 
         PrepArea prepArea;
-
-        // ---- Match intro: arena title card, then the round-1 countdown -----------------------------------------------
-
-        void ServerBeginMatchIntro()
-        {
-            if (!manager.IsServer) return;
-
-            using var writer = new FastBufferWriter(8, Allocator.Temp);
-            writer.WriteValueSafe(true);
-            manager.CustomMessagingManager.SendNamedMessageToAll("matchIntro", writer);
-            BeginMatchIntro();
-        }
-
-        void OnMatchIntroMessage(ulong sender, FastBufferReader reader)
-        {
-            if (manager.IsServer) return;
-            BeginMatchIntro();
-        }
-
-        // A prep that is locked from the start (nothing to pick before round 1): everyone held at their spawn, unable to
-        // fight, while the title card and countdown play. The server's prep tick starts the round at prepGoTime.
-        void BeginMatchIntro()
-        {
-            BeginPrep();
-            matchIntro = true;
-            prepLocked = true;
-            prepGoTime = Time.time + ArenaTitleTime + PrepCountdown;
-        }
 
         void StartNextRound()
         {
@@ -1740,11 +1764,10 @@ namespace Anathema.Net
             roundsCompleted = 0;
             surrenderedTeam = -1;
             ClearSurrender();
-            if (NetPlayer.Local != null) NetPlayer.Local.ResetUpgrades(); // a rematch starts from scratch
             using var writer = new FastBufferWriter(8, Allocator.Temp);
             writer.WriteValueSafe(true);
             manager.CustomMessagingManager.SendNamedMessageToAll("rematch", writer);
-            BeginMatchIntro();
+            BeginPrep(true); // whole builds again, with the last one filled in
         }
 
         // Host sends everyone back to character select without tearing down the connection.
@@ -1773,8 +1796,7 @@ namespace Anathema.Net
             roundsCompleted = 0;
             surrenderedTeam = -1;
             ClearSurrender();
-            if (NetPlayer.Local != null) NetPlayer.Local.ResetUpgrades();
-            BeginMatchIntro();
+            BeginPrep(true);
         }
 
         // Fresh round (or fresh match after a rematch): everyone back at their spawn, arena reset.
@@ -1787,10 +1809,12 @@ namespace Anathema.Net
             matchIntro = false;
             phase = Phase.Playing;
             introUntil = Time.time + RoundIntro;
+            talents.Close();
             if (prepArea != null) Destroy(prepArea.gameObject);
+            foreach (NetPlayer player in NetPlayer.All)
+                if (player != null) player.OnRoundStarted();
             if (NetPlayer.Local != null)
             {
-                NetPlayer.Local.SettleUpgradePick();
                 NetPlayer.Local.Health.Invulnerable = false;
                 NetPlayer.Local.ResetForRematch();
             }
@@ -1799,6 +1823,7 @@ namespace Anathema.Net
                 {
                     if (player == null) continue;
                     player.ServerResetRoundStats();
+                    if (!SiegeMode) player.ServerRevealTalents(); // it would give a player who chose nothing the default build
                     player.ServerResetForRound();
                     player.Health.Invulnerable = false;
                 }
@@ -1912,8 +1937,7 @@ namespace Anathema.Net
             int players = UsedSeats();
             var info = roster[Mathf.Clamp(myCharacter, 0, roster.Length - 1)];
             Color accent = info.accent;
-            if (showUpgrades && (SiegeMode || UpgradeCatalog.For(UpgradeKey(info)) == null)) showUpgrades = false;
-            bool modal = showUpgrades;
+            bool modal = library.IsOpen;
             Vector2 mouse = modal ? new Vector2(-10000f, -10000f) : Event.current.mousePosition;
             bool repaint = Event.current.type == EventType.Repaint;
             if (modal) GUI.enabled = false; // everything beneath the overlay is inert while it is open
@@ -2002,15 +2026,16 @@ namespace Anathema.Net
                 }
             }
 
-            // Opens the overlay listing every upgrade this champion can be offered (between rounds, so not in Siege).
+            // Opens this champion's talent tree and presets, to prepare before the match. Siege has passives instead.
+            string champion = CharacterSelectView.KeyOf(info);
             var ub = new Rect(left.x + 130, left.y + 666, left.width - 260, 40);
             if (SiegeMode)
             {
-                DrawPassivesLobbyButton(ub, UpgradeKey(info));
+                DrawPassivesLobbyButton(ub, champion);
             }
-            else if (UpgradeCatalog.For(UpgradeKey(info)) != null)
+            else if (TalentTrees.For(champion) != null)
             {
-                if (GUI.Button(ub, "VIEW ALL UPGRADES", new GUIStyle(button) { fontSize = 22 })) showUpgrades = true;
+                if (GUI.Button(ub, "TALENTS", new GUIStyle(button) { fontSize = 22 })) library.Open(champion);
             }
 
             if (!string.IsNullOrEmpty(info.footnote))
@@ -2181,7 +2206,7 @@ namespace Anathema.Net
             GUI.Label(new Rect(0, 1040, w, 36), status, labelCentered);
 
             GUI.enabled = true;
-            if (modal) DrawUpgradeOverlay(w, h, info);
+            if (modal) library.Draw(w, h);
 
             // Ability tooltip drawn last so it sits on top of everything.
             if (hoveredAbility != null)
@@ -2204,69 +2229,6 @@ namespace Anathema.Net
                 Rect(new Rect(tip.x + 14, tip.y + 66 + descH + 4, tip.width - 28, 1), DarkGold);
                 GUI.Label(new Rect(tip.x + 14, tip.y + 66 + descH + 10, tip.width - 28, statH), hoveredAbility.stats, statStyle);
             }
-        }
-
-        // Upgrade-catalog key for a roster entry, taken from its prefab ("Net/Player_GreyKnight" -> "GreyKnight").
-        static string UpgradeKey(CharacterSelectView.CharacterInfo info)
-        {
-            int i = info.prefabPath.LastIndexOf("Player_", System.StringComparison.Ordinal);
-            return i < 0 ? null : info.prefabPath.Substring(i + "Player_".Length);
-        }
-
-        // Modal list of every upgrade the champion can be offered, grouped by category.
-        void DrawUpgradeOverlay(float w, float h, CharacterSelectView.CharacterInfo info)
-        {
-            var all = UpgradeCatalog.For(UpgradeKey(info));
-            Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.72f));
-
-            var panel = new Rect(w * 0.5f - 560, 110, 1120, h - 220);
-            Frame(panel, new Color(0.04f, 0.05f, 0.08f, 0.99f), DarkGold, 3f);
-            Rect(new Rect(panel.x + 3, panel.y + 3, panel.width - 6, 8), new Color(info.accent.r, info.accent.g, info.accent.b, 0.85f));
-            GUI.Label(new Rect(panel.x + 24, panel.y + 20, panel.width - 200, 50), info.name + " - Upgrades",
-                new GUIStyle(headline) { fontSize = 34, alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white }, hover = { textColor = Color.white } });
-            if (GUI.Button(new Rect(panel.xMax - 170, panel.y + 22, 146, 46), "CLOSE", new GUIStyle(button) { fontSize = 22 }))
-                showUpgrades = false;
-            Rect(new Rect(panel.x + 24, panel.y + 76, panel.width - 48, 2), DarkGold);
-
-            var nameStyle = new GUIStyle(label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = Color.white } };
-            var descStyle = new GUIStyle(labelSmall) { fontSize = 18 };
-            var headStyle = new GUIStyle(label) { fontSize = 26, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = Gold } };
-            string[] catNames = { "ARMAMENT - weapon transformations", "ENDURANCE - defensive", "FEROCITY - ability enhancements", "REMEDY - support" };
-
-            const float rowGap = 10f;
-            float viewW = panel.width - 72f; // room for the scrollbar
-            float textW = viewW - 28f;
-            float total = 0f;
-            for (int c = 0; c < catNames.Length; c++)
-            {
-                bool any = false;
-                foreach (var u in all) if ((int)u.Category == c) { any = true; total += 30f + descStyle.CalcHeight(new GUIContent(u.Description), textW) + rowGap + 6f; }
-                if (any) total += 44f;
-            }
-
-            var view = new Rect(panel.x + 24, panel.y + 90, panel.width - 48, panel.height - 110);
-            upgradeScroll = GUI.BeginScrollView(view, upgradeScroll, new Rect(0, 0, viewW, total));
-            float y = 0f;
-            for (int c = 0; c < catNames.Length; c++)
-            {
-                bool first = true;
-                foreach (var u in all)
-                {
-                    if ((int)u.Category != c) continue;
-                    if (first)
-                    {
-                        GUI.Label(new Rect(0, y, viewW, 36), catNames[c], headStyle);
-                        y += 44f;
-                        first = false;
-                    }
-                    float dh = descStyle.CalcHeight(new GUIContent(u.Description), textW);
-                    Rect(new Rect(0, y, viewW, 30f + dh + 6f), new Color(1f, 1f, 1f, 0.04f));
-                    GUI.Label(new Rect(14, y + 2, textW, 28), u.Name, nameStyle);
-                    GUI.Label(new Rect(14, y + 30, textW, dh), u.Description, descStyle);
-                    y += 30f + dh + rowGap + 6f;
-                }
-            }
-            GUI.EndScrollView();
         }
 
         static string Abbreviation(string name)
@@ -2316,7 +2278,7 @@ namespace Anathema.Net
                     if (screen.z <= 0f) continue;
 
                     bool mine = player.IsOwner;
-                    bool ally = !mine && NetPlayer.Local != null && player.Health.Team == NetPlayer.Local.Health.Team;
+                    bool ally = !mine && Siege.SiegeGame.FriendHere(player.Health);
                     var style = new GUIStyle(labelCentered) { fontSize = 22, fontStyle = FontStyle.Bold };
                     style.normal.textColor = mine ? new Color(0.4f, 1f, 0.5f) : ally ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.4f, 0.35f);
                     float x = screen.x / uiScale;
@@ -2328,7 +2290,8 @@ namespace Anathema.Net
 
         void DrawMatch(float w, float h)
         {
-            DrawNameTags();
+            bool choosing = phase == Phase.Prep && !prepLocked && talents.IsOpen; // the talent screen covers everything
+            if (!choosing) DrawNameTags();
 
             // Score: rounds won by each team (yours first, in green), with the round number and match length alongside.
             int myTeam = NetPlayer.Local != null ? NetPlayer.Local.Health.Team : -1;
@@ -2350,7 +2313,7 @@ namespace Anathema.Net
             // ends), with a marble per round needed to win either side: yours on the left, everyone else on the right.
             if (phase == Phase.Playing) roundElapsed = Mathf.Max(0f, Time.time - (introUntil - RoundIntro));
             else if (phase == Phase.Prep) roundElapsed = 0f;
-            if (phase == Phase.Playing || phase == Phase.RoundEnd || phase == Phase.Prep)
+            if (phase == Phase.Playing || phase == Phase.RoundEnd || (phase == Phase.Prep && !choosing))
             {
                 int secs = Mathf.FloorToInt(roundElapsed);
                 var timerBox = new Rect(w * 0.5f - 60, 14, 120, 44);
@@ -2361,6 +2324,14 @@ namespace Anathema.Net
                 bool inMatch = order.Count > 0 && order[0] == myTeam; // spectators have no team of their own
                 for (int i = inMatch ? 1 : 0; i < order.Count; i++) otherScores.Add(teamScores[order[i]]);
                 RoundMarbles.Draw(w * 0.5f, 14, 1f, 74f, 44f, RoundsToWin, inMatch ? teamScores[myTeam] : 0, otherScores);
+            }
+
+            if (choosing)
+            {
+                string subtitleText = matchIntro
+                    ? $"Choose one talent from each row  ·  Best of {bestOf}"
+                    : $"Round {roundNumber}  ·  {scoreLine}  ·  You may change one row, or keep your build";
+                if (talents.Draw(w, h, subtitleText, countdownEnd - Time.time, OtherPlayers())) LockInTalents();
             }
 
             if (phase == Phase.Playing || phase == Phase.RoundEnd || phase == Phase.Prep)
@@ -2388,6 +2359,7 @@ namespace Anathema.Net
                     GUI.Label(new Rect(0, h * 0.36f + 8, w, 110), "FIGHT!", fight);
                     GUI.Label(new Rect(0, h * 0.36f + 108, w, 50), $"ROUND {roundNumber}      ·      {scoreLine}      ·      BEST OF {bestOf}", subtitle);
                 }
+                DrawTalentCallouts(w);
                 DrawEliminationBanner(w, h);
                 return;
             }
@@ -2415,7 +2387,7 @@ namespace Anathema.Net
 
             if (phase == Phase.Prep)
             {
-                DrawPrep(w, h, roundNumber, scoreLine);
+                if (!choosing) DrawPrep(w, h, roundNumber, scoreLine);
                 return;
             }
 
@@ -2450,12 +2422,67 @@ namespace Anathema.Net
         void DrawEliminationBanner(float w, float h) =>
             EliminationBanner.Draw(w, h, Time.time - eliminatedAt, eliminatedName, eliminatedFriendly);
 
-        // The prep area screen: the upgrade menu, then "waiting", then the round-start countdown.
+        // Everyone else, for the talent screen. A teammate's locked build shows at once; an enemy only ever shows what
+        // they have been seen playing.
+        List<TalentScreen.Other> OtherPlayers()
+        {
+            var list = new List<TalentScreen.Other>();
+            NetPlayer me = NetPlayer.Local;
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null || p == me || p.Upgrades == null) continue;
+                bool ally = me != null && p.Health.Team == me.Health.Team;
+                list.Add(new TalentScreen.Other
+                {
+                    Character = p.Upgrades.Character,
+                    Name = NameOf(p.OwnerClientId),
+                    Ally = ally,
+                    Mask = ally && p.UpcomingMask != 0 ? p.UpcomingMask : p.UpgradeMask,
+                    Status = ally ? "Choosing..." : p.TalentsLocked ? "Locked in" : "Hidden"
+                });
+            }
+            list.Sort((a, b) => b.Ally.CompareTo(a.Ally));
+            return list;
+        }
+
+        // As a round begins, what the enemy is playing: whole builds in round 1, after that only what they changed.
+        const float CalloutTime = 6f;
+
+        void DrawTalentCallouts(float w)
+        {
+            float age = Time.time - (introUntil - RoundIntro);
+            if (age > CalloutTime || NetPlayer.Local == null) return;
+
+            float alpha = Mathf.Clamp01((CalloutTime - age) / 0.6f);
+            Color old = GUI.color;
+            GUI.color = new Color(old.r, old.g, old.b, old.a * alpha);
+            var style = new GUIStyle(labelCentered) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false };
+            float y = 84f;
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null || p.Upgrades == null || p.Health.Team == NetPlayer.Local.Health.Team) continue;
+                TalentTree tree = TalentTrees.For(p.Upgrades.Character);
+                if (tree == null) continue;
+                List<Talent> cards = tree.NewCards(p.PreviousMask, p.UpgradeMask);
+                if (cards.Count == 0) continue;
+
+                string text = $"{NameOf(p.OwnerClientId)}  ·  {tree.Title}:  {string.Join(", ", cards.ConvertAll(c => c.Name))}";
+                style.normal.textColor = Color.Lerp(tree.Accent, Color.white, 0.35f);
+                float width = style.CalcSize(new GUIContent(text)).x + 48f;
+                var r = new Rect((w - width) * 0.5f, y, width, 36f);
+                Rect(r, new Color(0f, 0f, 0f, 0.6f * alpha));
+                GUI.Label(r, text, style);
+                y += 40f;
+            }
+            GUI.color = old;
+        }
+
+        // Prep once this player has locked in: waiting for the others, then the round-start countdown.
         void DrawPrep(float w, float h, int roundNumber, string scoreLine)
         {
             UpgradeState mine = NetPlayer.Local != null ? NetPlayer.Local.Upgrades : null;
 
-            if (matchIntro)
+            if (prepLocked && matchIntro)
             {
                 DrawMatchIntro(w, h);
                 return;
@@ -2468,25 +2495,25 @@ namespace Anathema.Net
                 GUI.Label(new Rect(0, h * 0.30f + 6, w, 50), $"ROUND {roundNumber} BEGINS IN", subtitle);
                 GUI.Label(new Rect(0, h * 0.30f + 50, w, 200), go.ToString(), new GUIStyle(title) { fontSize = 170 });
                 if (mine != null && mine.Mask != 0)
-                    GUI.Label(new Rect(0, h * 0.30f + 262, w, 50), UpgradePickerView.OwnedSummary(mine), new GUIStyle(labelCentered) { fontSize = 22 });
+                    GUI.Label(new Rect(0, h * 0.30f + 262, w, 50), TalentSummary(mine), new GUIStyle(labelCentered) { fontSize = 22 });
                 return;
             }
 
-            if (mine != null && mine.Pending)
-            {
-                upgradePicker.Draw(w, h, mine, roundNumber, countdownEnd - Time.time);
-                return;
-            }
-
-            // Chosen (or nothing to choose): wait for everyone else.
             Rect(new Rect(0, h * 0.14f, w, 190), new Color(0f, 0f, 0f, 0.55f));
             GUI.Label(new Rect(0, h * 0.14f + 8, w, 90), $"PREPARE FOR ROUND {roundNumber}", new GUIStyle(headline) { fontSize = 64 });
             GUI.Label(new Rect(0, h * 0.14f + 100, w, 40), $"{scoreLine}      ·      BEST OF {bestOf}", subtitle);
             GUI.Label(new Rect(0, h * 0.14f + 140, w, 40),
-                AllUpgradesSettled() ? "Ready" : "Waiting for the other players to choose...", subtitle);
+                AllTalentsLocked() ? "Ready" : $"Waiting for the other players to lock in  ·  {Mathf.Max(0, Mathf.CeilToInt(countdownEnd - Time.time))}s", subtitle);
             if (mine != null && mine.Mask != 0)
-                GUI.Label(new Rect(w * 0.5f - 700f, h - 250, 1400f, 50f), "UPGRADES:  " + UpgradePickerView.OwnedSummary(mine),
+                GUI.Label(new Rect(w * 0.5f - 700f, h - 250, 1400f, 50f), "TALENTS:  " + TalentSummary(mine),
                     new GUIStyle(labelCentered) { fontSize = 22 });
+        }
+
+        static string TalentSummary(UpgradeState state)
+        {
+            TalentTree tree = TalentTrees.For(state.Character);
+            if (tree == null || !tree.TryParse(state.Mask, out TalentBuild build)) return "";
+            return string.Join("  ·  ", System.Array.ConvertAll(tree.Cards(build), t => t.Name));
         }
 
         // Match start: the arena's name fades in on its own, then the round-1 countdown appears under it.
@@ -2537,7 +2564,9 @@ namespace Anathema.Net
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (menuOpen) CloseGameMenu();
+                if (talents.CloseMenu()) return;
+                if (TalentInspect.IsOpen) TalentInspect.Close();
+                else if (menuOpen) CloseGameMenu();
                 else OpenGameMenu();
             }
         }

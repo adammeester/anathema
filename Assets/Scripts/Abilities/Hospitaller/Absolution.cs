@@ -43,7 +43,10 @@ namespace Anathema.Abilities.Hospitaller
                 if (to.magnitude > radius) continue;
 
                 HospitallerFx.Burst(h.transform.position, 1.2f, Gold, 0.45f, 1.1f, h.transform);
-                if (!IsReplica) Purge.Apply(h.gameObject, gameObject);
+                if (IsReplica) continue;
+                Purge.Apply(h.gameObject, gameObject);
+                // Vow of Mercy: the light mends as well as cleanses (after the purge, which lifts any healing cut).
+                if (HospitallerUpgrade.Has(gameObject, HospitallerUpgrade.VowOfMercy)) Healing.Apply(h, HospitallerUpgrade.MercyHeal, gameObject);
             }
         }
 

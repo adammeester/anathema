@@ -204,6 +204,7 @@ namespace Anathema.Net
                 if (!cramped && !(cards && SiegePanelOpen)) DrawSiegeShop(w, h, game);
                 if (game.Stage == SiegeStage.Boons) DrawBoons(w, h, game);
                 else if (cards && game.Stage == SiegeStage.GoOn) DrawGoOn(w, h, game);
+                else if (game.Stage == SiegeStage.Event) DrawSiegeEvent(w, h, game);
                 else if (cards) DrawVote(w, h, game);
                 DrawSiegeDown(w, game, cards); // over the shade the cards lay on the arena
                 DrawSiegeList(w, game); // over the cards' shade: what is already owned bears on the choice
@@ -214,7 +215,7 @@ namespace Anathema.Net
 
         // Cards are on screen: upgrades to choose from, or the vote. A player who has voted may shop while the others decide.
         static bool SiegeCardsUp(SiegeGame game) =>
-            game.Stage == SiegeStage.Boons ? game.MyOffers.Length > 0
+            game.Stage == SiegeStage.Boons ? game.MyOffers.Length > 0 : game.Stage == SiegeStage.Event ? game.ChoosingPrize
             : (game.Stage == SiegeStage.GoOn || (game.Stage == SiegeStage.Vote && game.VoteOptions.Count > 0)) && (game.Choosing || !SiegePanelOpen);
 
         // Notices what changed since the last frame: a new run, the shrine losing health, new cards.
@@ -251,6 +252,11 @@ namespace Anathema.Net
         // Wave, shrine, boss, the wave's risk and the break before it, stacked down from the top centre.
         void DrawSiegeTop(float w, SiegeGame game)
         {
+            if (game.Stage == SiegeStage.Event)
+            {
+                DrawEventTop(w, game);
+                return;
+            }
             float cx = w * 0.5f;
             var strip = new Rect(cx - 230f, 12f, 460f, 46f);
             Frame(strip, Panel, DarkGold);
@@ -381,6 +387,7 @@ namespace Anathema.Net
                         lane.a = 0.65f + 0.35f * SiegePulse(5f);
                         SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), lane, false);
                     }
+            if (game.EventFighting) DrawEventPointer(w, h, game);
             if (game.Stage != SiegeStage.Wave) return;
             DrawGatePointers(w, h, game);
 
@@ -436,6 +443,7 @@ namespace Anathema.Net
                 y += 8f;
             }
 
+            DrawEventRows(game, x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
             DrawPassiveRows(x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
 
             SiegeBoons boons = CollectBoons(NetPlayer.Local);
@@ -489,13 +497,13 @@ namespace Anathema.Net
         void DrawSiegeDown(float w, SiegeGame game, bool cards)
         {
             NetPlayer me = NetPlayer.Local;
-            if (me == null || !me.Health.IsDead) return;
+            if (me == null || !me.Health.IsDead || game.EventPhase == SiegeEventPhase.Over && game.Stage == SiegeStage.Event) return;
             var box = new Rect(w * 0.5f - 300f, cards ? CardTop + CardHeight + 14f : 734f, 600f, cards ? 48f : 104f);
             Frame(box, Panel, DarkGold);
             int seconds = Mathf.CeilToInt(game.ReturnIn(LocalClientId));
-            SiegeLabel(new Rect(box.x, cards ? box.y : box.y + 8f, box.width, 48f), seconds > 0 ? $"YOU RETURN IN {seconds}" : "RETURNING", cards ? 28 : 36, Ember);
+            SiegeLabel(new Rect(box.x, cards ? box.y : box.y + 8f, box.width, 48f), game.Stage == SiegeStage.Event ? "YOU HAVE FALLEN" : seconds > 0 ? $"YOU RETURN IN {seconds}" : "RETURNING", cards ? 28 : 36, Ember);
             if (cards) return;
-            string line = "At the shrine, at full health   ·   the run continues while it stands";
+            string line = game.Stage == SiegeStage.Event ? "You return at full health when the event ends" : "At the shrine, at full health   ·   the run continues while it stands";
             if (spectateTarget != null)
             {
                 int standing = 0;
@@ -694,6 +702,16 @@ namespace Anathema.Net
                     tint = SiegeHold;
                     risk = $"A player must stand on a marked spot for {SiegeTuning.HoldSeconds:0} seconds in total before the wave ends. Otherwise the shrine loses {Percent(SiegeTuning.HoldPenalty)}% of its maximum health.";
                     reward = $"Once held, the shrine regains {Percent(SiegeTuning.HoldReward)}% of its maximum health.";
+                    break;
+                case SiegeRisk.Duel:
+                    name = "DUEL";
+                    tint = DuelTint;
+                    SiegeEventKind duel = SiegeEventTuning.DuelKind(game.DuelsHeld, NetPlayer.All.Count);
+                    bool versus = SiegeEventTuning.IsVersus(duel);
+                    risk = (versus ? NetPlayer.All.Count > 2 ? "Two players drawn at random fight each other in an arena, and the others watch." : "The two of you fight each other in an arena."
+                        : duel == SiegeEventKind.Mirror ? "You fight the image of your own champion in an arena." : "You fight a champion in an arena.") + " The wave that follows is unchanged.";
+                    reward = versus ? $"The winner takes 1 of {SiegeEventTuning.Prizes(duel).Count} artefacts. Everyone else gains {SiegeEventTuning.VersusGold(game.EventWave, game.RewardScale)} gold, and experience."
+                        : $"1 of {SiegeEventTuning.Prizes(duel).Count} artefacts, if you win. Losing costs nothing.";
                     break;
                 default:
                     name = "STEADY";

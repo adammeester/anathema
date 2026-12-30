@@ -40,42 +40,28 @@ namespace Anathema.Abilities.Mandrake
         public const float SpreadingFlameStrength = 0.5f;       // of the burst balefire's burn
         public const float SmotheringHealingCut = 0.4f;         // instead of Balefire.BurstHealingCut (30%), same 4s
 
-        // Three cards a round: Endurance, venom, balefire. A card shows the first of its alternatives not owned yet, so
-        // anything passed over comes back later. The three strongest picks (Veilwalker, Crippling Toxin, Twin Flames)
-        // are spread one per round, so taking one never means giving up another: Veilwalker is always on offer after
-        // round 1, Crippling Toxin after round 2, Twin Flames after round 3. Round 4 brings the venom capstone.
-        //
-        //   after round 1   Veilwalker         Envenomed Edge      Smothering Fire
-        //   after round 2   Shade's Embrace    Crippling Toxin     Spreading Flame
-        //   after round 3   Reaping Shadows    Hunter's Patience   Twin Flames
-        //   after round 4   (any Endurance left)  Witchfire Venom  (any balefire left)
-        public static readonly int[][][] Sets =
-        {
-            new[]
-            {
-                new[] { Veilwalker },
-                new[] { EnvenomedEdge },
-                new[] { SmotheringFire },
-            },
-            new[]
-            {
-                new[] { ShadesEmbrace, ReapingShadows, Veilwalker },
-                new[] { CripplingToxin, EnvenomedEdge, HuntersPatience },
-                new[] { SpreadingFlame, SmotheringFire, TwinFlames },
-            },
-            new[]
-            {
-                new[] { ReapingShadows, ShadesEmbrace, Veilwalker },
-                new[] { HuntersPatience, CripplingToxin, EnvenomedEdge },
-                new[] { TwinFlames, SpreadingFlame, SmotheringFire },
-            },
-            new[]
-            {
-                new[] { ShadesEmbrace, ReapingShadows, Veilwalker },
-                new[] { WitchfireVenom, HuntersPatience, CripplingToxin, EnvenomedEdge },
-                new[] { TwinFlames, SpreadingFlame, SmotheringFire },
-            },
-        };
+        // ---- Talents (appended with the talent trees; TalentTrees arranges them into rows) ----
+
+        public const int PathOfVenom = 10;
+        public const int PathOfBalefire = 11;
+        public const int PathOfShadow = 12;
+        public const int UnseenPassage = 13;
+        public const int LingeringShade = 14;
+        public const int DeepRend = 15;
+        public const int GhostStep = 16;
+        public const int SlipFree = 17;
+
+        public const string WeaponGroup = "path";   // one path at a time (the F1 test panel)
+
+        public const int PathOfVenomStacks = 1;                 // poison on Shadow Jump's empowered strike
+        public const float PathOfVenomDamagePerSecond = 1f;     // per stack, as his other poison
+        public const float PathOfVenomSeconds = 4f;
+        public const float PathOfBalefireRefund = 1.5f;         // seconds off Balefire when one bursts (one charge only)
+        public const float PathOfShadowVeilBonus = 1f;          // seconds added to Shadow Veil
+        public const float UnseenPassageSeconds = 1.5f;         // added to an active Shadow Veil, once per Veil
+        public const float LingeringShadeWindow = 5f;           // instead of 3s
+        public const float DeepRendStun = 1.6f;                 // from stealth, instead of 1.25s
+        public const float GhostStepSeconds = 2f;               // of Hasted's standard speed
 
         public static readonly UpgradeDef[] All =
         {
@@ -101,6 +87,23 @@ namespace Anathema.Abilities.Mandrake
                 "When your Balefire bursts, enemies within 3m catch a half-strength Balefire."),
             new UpgradeDef(SmotheringFire, UpgradeCategory.Ferocity, "Smothering Fire",
                 "Balefire's burst cuts the target's healing by 40% instead of 30%."),
+
+            new UpgradeDef(PathOfVenom, UpgradeCategory.Armament, "Path of Venom",
+                "Enhances poison. Shadow Jump's empowered strike applies 1 stack.").InGroup(WeaponGroup),
+            new UpgradeDef(PathOfBalefire, UpgradeCategory.Armament, "Path of Balefire",
+                "Enhances Balefire. Bursts reduce its cooldown by 1.5s.").InGroup(WeaponGroup),
+            new UpgradeDef(PathOfShadow, UpgradeCategory.Armament, "Path of Shadow",
+                "Enhances stealth. Shadow Veil duration increased to 6s, up from 5s.").InGroup(WeaponGroup),
+            new UpgradeDef(UnseenPassage, UpgradeCategory.Ferocity, "Unseen Passage",
+                "Shadow Jump extends an active Shadow Veil by 1.5s."),
+            new UpgradeDef(LingeringShade, UpgradeCategory.Ferocity, "Lingering Shade",
+                "Shadow Jump's empowered strike lasts 5s."),
+            new UpgradeDef(DeepRend, UpgradeCategory.Ferocity, "Deep Rend",
+                "Shadow Rend stuns for 1.6s from stealth."),
+            new UpgradeDef(GhostStep, UpgradeCategory.Endurance, "Ghost Step",
+                "Leaving Shadow Veil grants 15% movement speed for 2s."),
+            new UpgradeDef(SlipFree, UpgradeCategory.Endurance, "Slip Free",
+                "Umbral Riposte removes slows, bleeds and burns."),
         };
     }
 }

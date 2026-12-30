@@ -62,7 +62,7 @@ namespace Anathema.Player
             // Tuning values (health, speed, ability numbers) come from Resources/Stats/<Character>.json.
             CharacterStats.EnsureOn(gameObject);
 
-            // Between-round upgrades (only for characters that have an upgrade list).
+            // Talents (only for characters that have a talent tree).
             Anathema.Upgrades.UpgradeState.EnsureOn(gameObject);
 
             // Scenes built before the walk cycle existed don't have it on the model; add it so they still animate.
@@ -157,10 +157,10 @@ namespace Anathema.Player
         // The keyboard as a world-space direction (the camera is fixed, so this is the same everywhere it's computed).
         Vector2 SampleInput()
         {
-            if (health.IsDead) return Vector2.zero;
+            if (health.IsDead || Anathema.Net.NetGame.Watching) return Vector2.zero;
             if (cam == null) cam = Camera.main;
 
-            Vector2 keys = Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);
+            Vector2 keys = Anathema.Upgrades.TalentScreen.Typing ? Vector2.zero : Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);
             Vector3 forward = Vector3.forward;
             Vector3 right = Vector3.right;
             if (cam != null)

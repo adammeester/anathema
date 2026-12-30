@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Anathema.Siege;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Net
@@ -270,6 +271,11 @@ namespace Anathema.Net
                 DrawSiegeScreen(w, h);
                 return;
             }
+            if (library.IsOpen)
+            {
+                library.Draw(w, h); // covers the page it was opened from, and takes Esc
+                return;
+            }
 
             switch (menuPage)
             {
@@ -323,17 +329,18 @@ namespace Anathema.Net
             bool enter = EnterInField();
 
             float cx = w * 0.5f;
-            var panel = new Rect(cx - 420, 254, 840, 540);
+            var panel = new Rect(cx - 420, 238, 840, 626);
             MenuPanel(panel);
-            DrawOnlineFields(cx - 270, panel.y + 40, 540);
-            MenuArt.Draw(new Rect(cx - 280, panel.y + 240, 560, 26), "rule", 0.8f);
+            DrawOnlineFields(cx - 270, panel.y + 34, 540);
+            MenuArt.Draw(new Rect(cx - 280, panel.y + 228, 560, 26), "rule", 0.8f);
 
             const float column = 350f;
             bool host = MenuButton(HostButton(w), "HOST GAME", MenuButtonKind.Primary) || enter;
-            SiegeLabel(new Rect(cx - 20 - column, panel.y + 392, column, 90), "Opens the lobby on this server. You choose the game mode and the match length.", 21, SiegeText, TextAnchor.UpperCenter, false, true);
+            SiegeLabel(new Rect(cx - 20 - column, panel.y + 372, column, 90), "Opens the lobby on this server. You choose the game mode and the match length.", 21, SiegeText, TextAnchor.UpperCenter, false, true);
             bool join = MenuButton(JoinButton(w), "JOIN GAME");
-            SiegeLabel(new Rect(cx + 20, panel.y + 392, column, 90), "Enters the lobby that is already open on this server.", 21, SiegeText, TextAnchor.UpperCenter, false, true);
-            SiegeLabel(new Rect(panel.x, panel.yMax - 58, panel.width, 30), "The last side standing wins a round.", 19, SiegeMuted, TextAnchor.MiddleCenter, false);
+            SiegeLabel(new Rect(cx + 20, panel.y + 372, column, 90), "Enters the lobby that is already open on this server.", 21, SiegeText, TextAnchor.UpperCenter, false, true);
+            SiegeLabel(new Rect(panel.x, panel.y + 466, panel.width, 30), "The last side standing wins a round.", 19, SiegeMuted, TextAnchor.MiddleCenter, false);
+            DrawTalentsEntry(w, panel);
             DrawKeyHints(w, "ENTER", "Host game", "ESC", "Back");
 
             if (host) HostGame(GameMode.FreeForAll);
@@ -341,8 +348,28 @@ namespace Anathema.Net
             if (host || join) FocusMissingField();
         }
 
-        static Rect HostButton(float w) => new Rect(w * 0.5f - 370, 546, 350, 88);
-        static Rect JoinButton(float w) => new Rect(w * 0.5f + 20, 546, 350, 88);
+        static Rect HostButton(float w) => new Rect(w * 0.5f - 370, 510, 350, 88);
+        static Rect JoinButton(float w) => new Rect(w * 0.5f + 20, 510, 350, 88);
+        static Rect TalentsButton(float w) => new Rect(w * 0.5f + 90, 772, 280, 64);
+
+        // The way to every champion's talent tree and the player's presets for it. It needs neither a name nor a server, so it
+        // stands apart, along the bottom of the page's panel.
+        void DrawTalentsEntry(float w, Rect panel)
+        {
+            Rect button = TalentsButton(w);
+            float x = w * 0.5f - 370f, wide = button.x - 20f - x;
+            Rect(new Rect(x, panel.yMax - 112f, 740f, 2f), DarkGold);
+            SiegeLabel(new Rect(x, button.y - 2f, wide, 34f), "TALENT PRESETS", 24, Gold, TextAnchor.MiddleLeft);
+            SiegeLabel(new Rect(x, button.y + 32f, wide, 30f), $"Builds to load in a match  ·  {PresetCount()}", 20, SiegeText, TextAnchor.MiddleLeft, false);
+            if (MenuButton(button, "TALENTS")) library.Open(CharacterSelectView.KeyOf(CharacterSelectView.Roster[Mathf.Clamp(myCharacter, 0, CharacterSelectView.Roster.Length - 1)]));
+        }
+
+        static string PresetCount()
+        {
+            int saved = 0;
+            foreach (CharacterSelectView.CharacterInfo info in CharacterSelectView.Roster) saved += TalentPresets.For(CharacterSelectView.KeyOf(info)).Count;
+            return saved == 0 ? "none saved yet" : $"{saved} saved";
+        }
 
         void QuitGame()
         {

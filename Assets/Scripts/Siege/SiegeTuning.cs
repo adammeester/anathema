@@ -16,6 +16,7 @@ namespace Anathema.Siege
         Won,
         Lost,
         GoOn,   // the last boss has fallen: play on without an end, or stop here
+        Event = 32, // a special event away from the map (SiegeGame.Events)
     }
 
     // What the players voted to take on for the next wave.
@@ -25,11 +26,12 @@ namespace Anathema.Siege
         EliteHunt,  // a much tougher enemy joins the wave, carrying a bounty for every player
         Relic,      // a curse for the rest of the run, and more gold and experience from every kill for as long
         HoldGround, // a marked spot to hold during the wave: held, the shrine is mended; lost, the shrine is hurt
+        Duel = 32,  // no risk of the wave's: a duel is held before it (SiegeGame.Events), and the wave stays as it is
     }
 
     public enum SiegeEnemyKind : byte
     {
-        Swarmer,  // melee, heads for the shrine
+        Swarmer,  // melee, heads for the shrine; the crowd, felled by a hit or two
         Marksman, // keeps its distance; slow, readable shots
         Brute,    // big telegraphed slam
         BossBreaker,
@@ -38,6 +40,11 @@ namespace Anathema.Siege
         // Numbered apart, so kinds added elsewhere don't move them (SiegeGateTuning).
         GateWarden = 20,     // comes out of a gate that was destroyed; leads no wave
         BossGatemaster = 21, // the last of the final bosses
+        // Only in special events (SiegeEventEnemies). Every kind between the first boss and these is a boss, the gates' two included.
+        Giant = 32,
+        Straggler,
+        Duelist,
+        Mirror,
     }
 
     public struct SiegeSpawn
@@ -66,16 +73,17 @@ namespace Anathema.Siege
         public const int BossEvery = 5;              // every so many waves is led by a boss
 
         public const float FirstBreakSeconds = 10f;  // before wave 1, when there is nothing to spend yet
-        public const float BreakSeconds = 20f;       // before every other wave; cut short once everyone is ready
-        public const float VoteSeconds = 15f;
-        public const float BoonSeconds = 40f;        // for all of a player's picks for one boss together
+        public const float BreakSeconds = 12f;       // before every other wave; cut short once everyone is ready. The way to the
+                                                     // merchant and back takes 10 of them, and the enemy as long to reach the plaza
+        public const float VoteSeconds = 10f;        // cut short once everyone has voted
+        public const float BoonSeconds = 30f;        // for all of a player's picks for one boss together
 
         // Upgrades are what a boss is killed for: every one that falls earns each player this many, whatever the wave.
         public const int BoonPicks = 2;              // taken one after the other, once the wave is over
         public const int BoonChoices = 3;            // cards to choose each one from
         public const int RarePicks = 1;              // for each boss, the first so many of them are sure to include a rare one
 
-        public const float GoOnSeconds = 30f;        // to decide whether to play on after the victory
+        public const float GoOnSeconds = 20f;        // to decide whether to play on after the victory
         public const float RespawnSeconds = 20f;     // from falling to standing at the shrine again, on every wave
         public const float WaveHeal = 0.35f;         // share of maximum health every standing player gets back after a wave
         public const float OrbHeal = 0.12f;          // share of maximum health one healing orb restores
@@ -99,26 +107,33 @@ namespace Anathema.Siege
 
         // --- How a wave grows -------------------------------------------------------------------------------------------
 
-        // A wave is bought from a budget. More of it means more enemies, each worth gold and experience.
+        // A wave is bought from a budget: what it takes to kill, how much it threatens and what it pays all follow from that.
         public const float BudgetFirst = 14f, BudgetPerWave = 3.2f;
-        public const float BossBudget = 0.4f;        // share of its budget a boss wave spends on the boss's escort
-        const int SwarmerCost = 1, MarksmanCost = 2, BruteCost = 5;
+        public const float BossBudget = 0.6f;        // share of its budget a boss wave spends on the boss's escort
+        // The crowd is made of swarmers: a point buys this many, each weak enough to fall to a hit or two. More of them for a
+        // point, with less health and lighter blows, makes larger crowds without making a wave harder.
+        public const int SwarmersPerPoint = 3;
+        const int MarksmanCost = 2, BruteCost = 5;
         // The share of the budget each kind takes once it is common, the first wave it is seen on, and how many waves it
-        // takes to get from one to the other. Swarmers fill the rest.
-        const float MarksmanShare = 0.26f, BruteShare = 0.36f;
+        // takes to get from one to the other. Swarmers fill the rest. These two stay few, ten in a late wave alone and twenty
+        // for three players, or nobody could read their marks among so many others.
+        const float MarksmanShare = 0.22f, BruteShare = 0.32f;
         const int MarksmanFrom = 2, MixWaves = 3;
         public const int BruteFrom = 3;
 
         // An ordinary wave comes in evenly over this long however many there are, so it can't be over sooner; a boss's escort
         // is spread over most of the fight.
         public const float SpawnSeconds = 35f, SpawnSecondsPerWave = 1f, EscortSeconds = 60f;
-        public const int MaxAlive = 26;              // the rest wait at the gates
+        // They come in packs, each through one gate: something to cut through, and a moment to breathe before the next.
+        public const int PackSize = 6;
+        public const float PackSpacing = 1.3f;       // between neighbours, side by side in the gate: a pack fills a lane but for its edges
+        public const int MaxAlive = 60;              // the rest wait at the gates
 
         public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
         public const float DamagePerWave = 0.2f;     // added to every enemy's damage each wave: faster than heroes' health grows,
                                                      // because they kill faster too and wear armour
 
-        const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
+        const float SwarmerHealth = 11f, MarksmanHealth = 44f, BruteHealth = 180f;
         const float BreakerHealth = 2200f, HeraldHealth = 3300f, TyrantHealth = 5400f; // for one player, on their own wave
 
         // --- Past wave 15 -----------------------------------------------------------------------------------------------
@@ -137,7 +152,7 @@ namespace Anathema.Siege
         // ----------------------------------------------------------------------------------------------------------------
 
         public static bool IsBossWave(int wave) => wave % BossEvery == 0;
-        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker && kind <= SiegeEnemyKind.BossTyrant || SiegeGateTuning.Adds(kind);
+        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker && kind < SiegeEnemyKind.Giant;
         // The attack breaks once the last of these in a wave has fallen, and each earns upgrades.
         public static bool LeadsWave(SiegeEnemyKind kind) => IsBoss(kind) && kind != SiegeEnemyKind.GateWarden;
 
@@ -171,6 +186,7 @@ namespace Anathema.Siege
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
             if (SiegeGateTuning.Adds(kind)) return SiegeGateTuning.HealthOf(kind, wave, players);
+            if (SiegeEventEnemies.Is(kind)) return SiegeEventEnemies.HealthOf(kind, wave);
             float growth = (1f + HealthPerWave * (Sized(wave) - 1)) * EndlessGrowth(wave);
             // Each boss is made for one wave. Past the last they are all as tough as the toughest.
             if (wave > WaveCount && IsBoss(kind)) return TyrantHealth * BossHealthScale(players) * EndlessGrowth(wave);
@@ -193,6 +209,7 @@ namespace Anathema.Siege
 
         public static float SpeedOf(SiegeEnemyKind kind)
         {
+            if (SiegeEventEnemies.Is(kind)) return SiegeEventEnemies.SpeedOf(kind);
             switch (kind)
             {
                 case SiegeEnemyKind.Swarmer: return 4.3f; // champions walk at 4.8 to 5.2
@@ -215,7 +232,7 @@ namespace Anathema.Siege
             return mask;
         }
 
-        // Seconds between one enemy of a wave and the next.
+        // Seconds a wave takes for each of its enemies. A pack takes as many together.
         public static float SpawnInterval(int wave, int enemies) =>
             (IsBossWave(wave) ? EscortSeconds : SpawnSeconds + SpawnSecondsPerWave * (Sized(wave) - 1)) / Mathf.Max(1, enemies);
 
@@ -230,7 +247,7 @@ namespace Anathema.Siege
             float budget = (BudgetFirst + BudgetPerWave * (Sized(wave) - 1)) * CountScale(players) * countScale * (boss ? BossBudget : 1f);
             int brutes = Bought(budget, BruteShare, BruteFrom, BruteCost, wave);
             int marksmen = Bought(budget, MarksmanShare, MarksmanFrom, MarksmanCost, wave);
-            int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * BruteCost - marksmen * MarksmanCost) / SwarmerCost));
+            int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * BruteCost - marksmen * MarksmanCost) * SwarmersPerPoint));
 
             var plan = new List<SiegeSpawn>();
             for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });

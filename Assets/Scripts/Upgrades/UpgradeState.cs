@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Anathema.Abilities.GreyKnightInterceptor;
 using Anathema.Abilities.KhorneBerserker;
 using Anathema.Abilities.Mandrake;
@@ -11,28 +10,25 @@ using UnityEngine;
 
 namespace Anathema.Upgrades
 {
-    // The upgrades one character has taken this match, and the pick it is currently being offered.
+    // The talents one character is playing with. Everything that changes combat reads them through Has(), so the owner's
+    // machine (which resolves its attacks) and the replay on other machines agree.
     //
-    // Owner machine: rolls three offers when a round ends (BeginPick), applies the choice (Choose), and publishes the
-    // owned mask through NetPlayer. Replicas just follow the published mask (SetMaskFromNetwork), so the weapon a
-    // fighter wields looks right on every screen. Everything that changes combat reads the mask through Has(), so the
-    // owner's machine (which resolves all damage) and the replay on other machines agree.
+    // Online the server owns the mask: it checks what each player locked in and publishes it as the round starts, and
+    // every machine follows that (NetPlayer). Until then only the owner's own copy may show a build nobody else has seen.
+    // Offline the training arena sets it directly. Mask 0 is the base kit, with no talents.
     //
-    // Added to the player at runtime by PlayerMovement, so prefabs need no rebuild. Upgrades last until the match ends.
+    // Added to the player at runtime by PlayerMovement, so prefabs need no rebuild.
     [DefaultExecutionOrder(-190)]
     public class UpgradeState : MonoBehaviour
     {
         string character;
         Health health;
-        readonly List<UpgradeDef> offers = new List<UpgradeDef>();
-        int pendingRound;
 
         public int Mask { get; private set; }
         public string Character => character;
-        public IReadOnlyList<UpgradeDef> Offers => offers;
 
-        // A pick is waiting for the player to choose.
-        public bool Pending => offers.Count > 0;
+        // This player is on the talent screen: their clicks belong to it, so the ready-room dummies wait (ReadyRoom.CanTrain).
+        public bool Choosing { get; set; }
 
         // Raised whenever the owned set changes.
         public event Action<UpgradeState> Changed;
@@ -86,8 +82,6 @@ namespace Anathema.Upgrades
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // ---- Offline testing (the training arena has no rounds; see UpgradeTestPanel, F1) --------------------------
 
-        int debugRound;
-
         void Update()
         {
             if (NetGame.Online) return;
@@ -96,7 +90,7 @@ namespace Anathema.Upgrades
             if (Input.GetKeyDown(KeyCode.F8)) ResetAll();
         }
 
-        // Turn an upgrade on or off directly. Taking a weapon drops any other weapon, like the exclusive group in a real match.
+        // Turn a talent on or off directly, in combinations the tree would not allow. Taking a weapon or path drops any other.
         public void DebugToggle(int bit)
         {
             UpgradeDef[] all = UpgradeCatalog.For(character);
@@ -116,75 +110,17 @@ namespace Anathema.Upgrades
             Recompute();
         }
 
-        // Draw a real set of three offers, exactly as a round end would.
-        public void DebugRoll()
-        {
-            BeginPick(++debugRound);
-        }
 #endif
 
-        // Owner only. A round just ended: draw three offers, or, if there is nothing to offer, report the round as settled.
-        public void BeginPick(int round)
-        {
-            offers.Clear();
-            pendingRound = round;
-            offers.AddRange(UpgradeCatalog.OffersForRound(character, Mask, round, UnityEngine.Random.Range(0, int.MaxValue)));
-            if (offers.Count == 0) Publish(round);
-        }
+        // Back to the base kit.
+        public void ResetAll() => SetMask(0);
 
-        // Owner only: take offer `index`. Returns false if there is nothing to take.
-        public bool Choose(int index)
-        {
-            if (index < 0 || index >= offers.Count) return false;
-
-            UpgradeDef chosen = offers[index];
-            if (chosen.Group != null)
-            {
-                // Taking a weapon replaces the one already held.
-                UpgradeDef[] all = UpgradeCatalog.For(character);
-                if (all != null) foreach (UpgradeDef other in all) if (other.Group == chosen.Group) Mask &= ~other.Mask;
-            }
-            if (!chosen.Instant) Mask |= chosen.Mask;
-            offers.Clear();
-            Recompute();
-            Publish(pendingRound);
-            return true;
-        }
-
-        // Time ran out before the player chose: take a random offer so nobody is left behind. Weapons are a deliberate
-        // choice, so an idle player is never given one (unless a weapon is the only thing on offer).
-        public void AutoPickIfPending()
-        {
-            if (!Pending) return;
-
-            var safe = new List<int>();
-            for (int i = 0; i < offers.Count; i++)
-                if (offers[i].Group == null) safe.Add(i);
-
-            Choose(safe.Count > 0 ? safe[UnityEngine.Random.Range(0, safe.Count)] : UnityEngine.Random.Range(0, offers.Count));
-        }
-
-        // New match (rematch): forget everything.
-        public void ResetAll()
-        {
-            offers.Clear();
-            Mask = 0;
-            pendingRound = 0;
-            Recompute();
-            Publish(0);
-        }
-
-        // Replicas: follow the owner's published mask.
-        public void SetMaskFromNetwork(int mask)
+        // Take on a whole build.
+        public void SetMask(int mask)
         {
             if (mask == Mask) return;
             Mask = mask;
             Recompute();
-        }
-
-        void Publish(int round)
-        {
-            if (TryGetComponent(out NetPlayer net) && net.IsSpawned && net.IsOwner) net.PublishUpgrades(Mask, round);
         }
 
         // Passive stat upgrades (health, armour) are data on the catalog entries; add them up.

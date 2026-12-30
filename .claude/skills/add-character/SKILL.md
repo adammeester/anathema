@@ -58,9 +58,9 @@ Most of these fail quietly when missed.
 
 `CharacterNames`, `CharacterPrefabs` and `Roster` are matched **by index**. Append to the end of all three.
 
-Upgrades are optional: with no `UpgradeCatalog` entry, the between-rounds pick is skipped. Add them after the base kit
-plays well. They need a `<Name>Upgrade` class with `All` and `Sets`, both registered in `UpgradeCatalog`. Bit numbers are
-append-only.
+A talent tree is optional while the base kit is being tried out: without one the talent screen is skipped. It needs a
+`<Name>Upgrade` class with `All`, registered in `UpgradeCatalog`, and the four rows in `TalentTrees` (rules in
+`Docs/Talents.md`). Bit numbers are append-only and below 32.
 
 ## 5. Icons
 

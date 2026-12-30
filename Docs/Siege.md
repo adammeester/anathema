@@ -2,8 +2,8 @@
 
 A co-op mode for one to three players: defend a shrine on a map of its own, destroy the three gates enemies come through, and beat
 the final bosses that follow. Nothing else wins a run. Heroes gain levels and gold from every kill, buy equipment at a shop on the map, and
-earn upgrades to their abilities by killing bosses. A run is meant
-to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
+earn upgrades to their abilities by killing bosses. Two special events take them out of the lanes, and up to twice they can vote for a
+duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
@@ -43,9 +43,12 @@ Herald on 10, the Tyrant on 15, and then the same three again. Enemies grow even
 compounding, from there on (`EndlessPerWave`). Between two waves:
 
 1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
-2. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
-3. **Break** of 20 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
-   starts at once when every living player has. Alone, that is one press.
+2. **Event**, after waves 3 and 9. See Events.
+3. **Vote** on the coming wave's risk, or for a duel when one is offered. It ends as soon as everyone has voted. Boss waves have
+   no vote.
+4. **Break** of 12 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
+   starts at once when every living player has. Alone, that is one press. The walk to the merchant and back takes 10 s, and the
+   enemy needs as long to reach the plaza. The shop is open during waves too.
 
 Living players recover part of their health when a wave is cleared (`WaveHeal`), and elites and bosses drop orbs that heal
 a share of maximum health (`OrbHeal`).
@@ -55,6 +58,126 @@ a share of maximum health (`OrbHeal`).
 **The run is lost only when the shrine's health reaches 0** before the last of them has fallen. A fallen player returns beside the
 shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
 their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+
+### The crowd
+
+A wave is mostly swarmers: weak melee enemies that fall to one or two hits, three for each point of the wave's budget
+(`SwarmersPerPoint`). Marksmen and brutes stay few, so that their marks can still be read. Enemies come in packs of six
+(`PackSize`), side by side through one gate at a time, spread evenly over the time the wave takes to arrive. At most 60* are
+alive at once (`MaxAlive`); the rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd follows
+over a minute (`EscortSeconds`).
+
+| Ordinary enemies* | Wave 1 | Wave 14 | With the bosses | Whole run | For each player |
+| --- | --- | --- | --- | --- | --- |
+| Alone | 42 | 81 | 24, 34, 58 | 824 | 824 |
+| Two players | 67 | 133 | 34, 56, 83 | 1,311 | 656 |
+| Three players | 92 | 190 | 58, 83, 118 | 1,837 | 612 |
+
+A swarmer has 11 health on wave 1 and about 31 on wave 14, does 4 damage a hit before growth, and hurts the shrine a third as
+much as it would if a point bought only one. More swarmers for a point, each with less of everything, makes a larger crowd
+without making the wave harder.
+
+Enemies stand round whoever they are after. A blow reaches only so far, so about fifteen swarmers find a place round the shrine and
+ten round a hero; the others go round to a free side or wait behind them. Swarmers let a brute through. Enemies never block a
+hero, who can walk out of a closed ring. A swarmer's small blows are marked fainter than everybody else's and lie under them, and
+an unhurt swarmer shows no health bar.
+
+## Events
+
+Between two waves the players are taken to an arena of their own. No other timer runs meanwhile and the shrine can't be hurt. All
+numbers are in `SiegeEventTuning`.
+
+| Event | When | What to do | What it pays |
+| --- | --- | --- | --- |
+| Survival | After wave 3 (`SurvivalAfter`) | Stay alive for 60 s* against a giant that can't be hurt | 60%* of what the enemies of the wave before paid (`SurvivalPay`), to each player still alive |
+| Gold Rush | After wave 9 (`FarmingAfter`) | Kill weak enemies for 45 s*. They never go for the shrine | Up to 90%* of what the wave before paid (`FarmingPay`), to each player for every kill |
+| Duel, two players or more | When the party votes for one | Two players drawn at random fight each other for up to 75 s*. The others watch | The artefact the winner chose before it. Everyone else gets 30%* of what the wave before paid (`VersusPay`) |
+| Duel, a player alone | When they vote for one | Defeat a champion within 75 s* | The artefact chosen before it |
+| Mirror Duel, a player alone | The second one they vote for | Defeat the image of your own champion within 75 s* | The artefact chosen before it |
+
+- **A duel is offered at random and voted on.** Each vote from the one before wave 6 on has a 50%* chance (`DuelChance`) to offer
+  one in the place of one of the two gambles. It is held if it wins the vote, and the wave after it is then an ordinary one with no
+  risk. One that was voted down can be offered again. There are two in a run at most, and the second, with the stronger artefacts, is
+  offered before wave 11 at the earliest (`duelFrom`).
+- **Never two in one break.** The votes right after Survival and Gold Rush offer no duel.
+- **How one goes:** 6 s at the shrine with the rules and the reward, or up to 15 s to choose one of three artefacts; 3 s in the arena
+  before anything can be hurt; the fight; 4 s for the outcome. All four take five and a half minutes at the very most.
+- **Everyone enters and leaves at full health** with every ability ready, and with no less energy than they came with. Whoever fell
+  just before an event is back for it.
+- **Falling costs what the event would have paid and nothing else.** It isn't counted as a death and there is no wait to return. A
+  duel against a champion or an image whose time runs out is lost.
+- **The next events are listed** at the right edge from the first break on, with their rules and rewards when pointed at.
+
+**A duel between two players** is fought with their real abilities, as in the arena:
+
+- Both are drawn anew each time, whoever fought in the last one, and each chooses an artefact to fight for.
+- Levels, equipment and upgrades count: each hits as hard as they hit anything else, against the other's health and armour. Effects of
+  items, upgrades and passives that look for an enemy of the siege find none, so Skybreaker strikes nobody and an Answering Shield only
+  blocks.
+- They stand on opposite sides of the arena and can't use abilities until the countdown ends.
+- The first to fall loses. When the time runs out, whoever has the higher share of their health left wins; the same share wins nobody
+  anything.
+- Whoever leaves during the fight loses it. If one leaves before it, the duel is drawn again from those who are left.
+- The others stand at the shrine, where nothing can happen to them. Their camera follows one of the two, and a click switches to the
+  other.
+- There are none in endless waves. They pay the account nothing of their own: the wave an event follows was paid as it ended.
+
+**The giant** can't be hurt, moved or held, and answers to nothing but the ground it marks (`GiantBrain`). It never uses the same
+attack twice in a row, and each third of the minute shortens its pauses and adds to every attack; in the last, rocks also fall
+during the others. A blow takes 20 to 27% of a hero's health on wave 4.
+
+| Attack | Marked | Way out |
+| --- | --- | --- |
+| Slam | A heavy circle of 5 m on whoever is near, 1.9 s | Walk out, or turn it aside |
+| Charge | A heavy lane 5 m wide through whoever is far away, 1.4 s | Step aside |
+| Rocks | 2.2 m under every player and some beside them, 1.2 s, two to four rounds | Keep moving |
+| Rings | From the middle of the arena: all but the 6.5 m at its feet, then those, or the other way round | In, then out |
+| Cracks | Eight lines from its feet to the edge, 1.9 s, then eight through the gaps | Stand between two |
+
+Before it marks anything it works out whether every player can still walk to safety at the slowest champion's pace, 0.3 s after
+noticing, whatever else is on the ground (`WayOut`). If somebody can't, it does something else.
+
+**The stragglers** of Gold Rush have at most 60% of a swarmer's health, run at the nearest player from every side and step back after
+a blow. There are 60 for one player, or one and a half times the wave before if that is more (`FarmingCount`), and more for a larger
+party. They arrive over 36 s, and as many can stand at once as in a wave. Somebody who hits one at a time gets about three quarters
+of them.
+
+**The champion and the image**, whom a player meets alone, fight one player as another player would (`DuelBrain`): they circle at the edge of their reach, aim ahead of
+somebody who runs in a straight line and punish somebody who stands still for 1.5 s. Every blow is marked for at least 0.65 s, and
+after a heavy one they stand open. Their health is what a hero deals to one target in 40 s (the champion) or 42 s (the image) on
+that wave (`HeroDamage`: 40 a second on wave 7, 70 on wave 13), so a duel takes about as long whenever it is held.
+
+| The champion | Used when | Way out |
+| --- | --- | --- |
+| Two cuts, every other time a thrust after them | You are within 3.4 m | Step back twice: the second cut is longer and narrower |
+| Dash, heavy, 12 m long | You are more than 4.5 m away | Step aside, or turn it aside. It stands open for 1.1 s |
+| Turn with the long blade, heavy, 3.8 m around it | You stay close | Back out. It stands open for 1.6 s |
+| Three thrown blades | You keep more than 6 m away for 2.5 s | Stand between two |
+| Dash, wide cut and turn in one | Below half health | The same, one after the other. It stands open for 2.4 s |
+
+**The image** wears the player's own model, darkened and glowing in the champion's colour. It doesn't use the real abilities: those read
+the keyboard and spend energy, and none of them marks the ground. `MirrorKits` gives each champion a basic attack with the reach its
+stats file says, and three marked blows that resemble abilities of its own. A new champion needs a line there;
+`EveryChampion_HasAnImageOfItsOwn` fails without one.
+
+### Artefacts
+
+A duel's prize, and the only way to get one. Before a duel whoever fights in it chooses one of three; without a choice in time
+it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures under `Artefacts` in `siege_items.mjs`.
+
+| Artefact | Duel | Numbers | Effect |
+| --- | --- | --- | --- |
+| Skybreaker | 1 | +10% LMB damage, +6% ability damage | Every 4 s an LMB hit releases lightning: five strikes of 30 on different enemies, each up to 6 m from the last. A strike that kills doesn't count |
+| Ring of Command | 1 | +25 health, +5% LMB and ability damage | You and allies within 10 m deal 10% more damage, take 8% less and move 8% faster. Two don't add up |
+| Answering Shield | 1 | +40 health, 4% damage reduction | Every 8 s the next hit on you deals nothing, and whoever dealt it takes three times as much |
+| Horn of Echoes | 2 | +16% ability damage | A second after abilities other than LMB deal damage, 40% of the most any enemy took strikes it and everyone within 4 m again. Healing is repeated alike |
+| Undying Mask | 2 | +100 health | Once per wave a killing hit leaves you at 50% health and immune for a moment; enemies within 7 m take 150 and are thrown back |
+| Wellspring Orb | 2 | +8% ability damage, +8% attack speed | Every 10 energy spent throws a spark: 40 damage to an enemy within 10 m, 4 healable health to you and allies there |
+
+- They have two places of their own (`SiegeItemSlot.Artefact`), so nothing bought or forged comes off for one, and they are worn
+  beside the one unique item.
+- They can't be bought, sold or forged, and the merchant's advice leaves them out.
+- The first duel's are worth about what a forged item of tier 3 does beside its numbers, the second's about a unique item's.
 
 ## Gates and the final bosses
 
@@ -117,6 +240,7 @@ enemies stays.
 | Elite Hunt | An elite brute (`EliteHealth`) | A bounty of gold for every player when it falls (`EliteBounty`), on top of its normal reward |
 | Relic | A curse for the rest of the run | More gold and experience from every kill for the rest of the run (`RelicBonus`). Relics add up |
 | Hold Ground | Stand on a marked spot for a time (`HoldSeconds`) | The shrine is mended (`HoldReward`), or hurt if the ground isn't held (`HoldPenalty`) |
+| Duel, offered at random | A duel before the wave, which is then an ordinary one | An artefact for the winner. See Events |
 
 ## Difficulty
 
@@ -127,7 +251,7 @@ Every tier adds one rule to those of the tiers below it (`SiegeDifficulty`), and
 | --- | --- | --- |
 | 1 | From wave 3, one brute of every wave without a boss is an elite. It replaces an ordinary one, and an Elite Hunt's bounty is never on it | x1.25 |
 | 2 | A random curse from the start. It doesn't raise the gold and experience from kills, nor the account's pay for curses: only relics do | x1.5 |
-| 3 | Breaks of 12 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
+| 3 | Breaks of 8 s* (`ShortBreakSeconds`), and waves arrive in 30% less time (`DenseArrival`) | x1.8 |
 | 4 | Everything a boss's attack takes is 20% shorter: warning, recovery, the pause after it (`FastBossTime`) | x2.1 |
 | 5 | From wave 10, the boss before it returns beside every boss, and beside every final boss but the Breaker, with 70% of its health (`SecondBossHealth`). The wave breaks only when both have fallen, and each earns its own upgrades | x2.5 |
 
@@ -137,7 +261,7 @@ the tier exists and that the sender leads. If the leader changes in the lobby, t
 
 ## Endless
 
-When the last of the final bosses falls, the run is won and recorded. Then everybody votes for 30 s (`GoOnSeconds`): going on
+When the last of the final bosses falls, the run is won and recorded. Then everybody votes for 20 s (`GoOnSeconds`): going on
 takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
 won run, and the result screen shows the wave it reached.
 
@@ -152,23 +276,47 @@ won run, and the result screen shows the wave it reached.
 
 ### Balance so far
 
-These runs are from before the forge, the upgrades from bosses and the gates: a run was won by clearing wave 15 then. They have to be
-measured again.
+Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. "Before" is the game with a third of
+the enemies (5fa4a02), "now" the one with crowds. The same bot played both, with the same champions, seeds, cards and risks: 81 runs
+each. The bot aims better than a beginner and never loses track of a crowd, so compare the two columns, tiers and champions, and
+don't read the wins as a player's chances.
+These runs are from before breakable gates, when clearing wave 15 won the run, and from before the upgrades from bosses met the events
+with their gold and artefacts, which make heroes stronger. They have to be measured again.
 
-Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of seven blows in ten. Wins out of three runs each, the same
-three seeds on every tier:
+Wins out of three runs each, before → now:
 
-| Tier | Khorne Berserker | Psyker | Hospitaller | All | Wave reached, on average |
+| Tier | Khorne Berserker | Psyker | Hospitaller | All, of 9 | Wave reached, on average |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 3 | 1 | 3 | 7 of 9 | 15.0 |
-| 1 | 3 | 0 | 0 | 3 of 9 | 14.3 |
-| 2 | 3 | 1 | 1 | 5 of 9 | 14.3 |
-| 3 | 3 | 0 | 1 | 4 of 9 | 13.1 |
-| 4 | 3 | 0 | 1 | 4 of 9 | 13.2 |
-| 5 | 2 | 0 | 0 | 2 of 9 | 11.7 |
+| 0 | 3 → 3 | 2 → 0 | 3 → 3 | 8 → 6 | 15.0 → 15.0 |
+| 1 | 3 → 3 | 0 → 0 | 3 → 3 | 6 → 6 | 14.7 → 14.6 |
+| 2 | 3 → 3 | 1 → 0 | 3 → 3 | 7 → 6 | 14.9 → 14.4 |
+| 3 | 3 → 3 | 0 → 0 | 3 → 3 | 6 → 6 | 14.4 → 14.2 |
+| 4 | 3 → 3 | 0 → 0 | 1 → 1 | 4 → 4 | 13.4 → 13.2 |
+| 5 | 2 → 3 | 0 → 0 | 2 → 0 | 4 → 3 | 13.4 → 12.6 |
 
-So the highest tier is clearly harder than tier 0, but nine runs can't tell neighbouring tiers apart, and champions differ more than
-tiers do. Six endless runs on tier 0 ended on waves 17 to 24. Co-op hasn't been measured.
+Tier 0 again with six seeds and two more champions, averages of 30 runs:
+
+| | Before | Now |
+| --- | --- | --- |
+| Won | 26 | 24 |
+| Khorne Berserker, Psyker, Hospitaller, Skitarii Ranger, Plague Surgeon (of 6 each) | 6, 4, 6, 6, 4 | 6, 2, 6, 6, 4 |
+| Kills, and for each minute of a wave | 294, 17 | 831, 48 |
+| Swarmers that fall to one hit, waves 1 and 14 | 4%, 4% | 41%, 63% |
+| Minutes, and those outside waves | 23.1, 5.9 | 22.1, 4.0 |
+| Health lost in a wave, of the maximum | 39% | 40% |
+| The same on waves 5, 10 and 15 | 48%, 89%, 73% | 66%, 114%, 84% |
+| Deaths | 1.1 | 1.3 |
+| Shrine at the end | 52% | 53% |
+| Gold | 6,950 | 6,899 |
+
+- **The run is about as hard as it was.** Over all 81 pairs the share of wins went from 70% to 65%, with an uncertainty of 3 points, and
+  heroes lose the same share of their health. Boss waves take more than before, most late ordinary waves less.
+- **Champions differ more than tiers do.** The Khorne Berserker gains from crowds. The Psyker dies more often (3.8 → 5.5 times a run).
+  The Hospitaller, whose basic attack does the least damage, needs 89 s for an ordinary wave instead of 71 s, and falls earlier on tiers 4 and 5.
+- Three runs a champion can't tell neighbouring tiers apart, but tiers 4 and 5 are clearly harder than tier 0.
+- Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
+- Co-op hasn't been measured. These runs are from just before brutes learned to slip out from behind a drum (`SiegeEnemy.Steer`), which concerns
+  0.3% of the floor.
 
 ## Levels, gold and experience
 
@@ -299,7 +447,7 @@ forged item gives all its parts' numbers and more, and takes one place where its
 | --- | --- | --- | --- |
 | Worldsplitter | Tempest Blade, Thunderstep Anklet | 2,900 | The strongest lightning, also with Space, which gives speed |
 | Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | F makes RMB, Q, E, R and Space ready at once |
-| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every tenth kill sends out a wave of bone |
+| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every 25th kill sends out a wave of bone |
 | Sanctuary Plate | Shrinewarden's Plate, Champion's Helm | 2,700 | Heals further and more; the shrine takes less damage while the wearer is near |
 | Sunheart | Phoenix Heart, Archmage's Ring | 2,700 | Restores the most, burns the hardest, and heals allies nearby |
 | Cometfall Wraps | Starweaver's Wraps, Heartfire Amulet | 2,700 | Three stars, each on an enemy of its own |
@@ -324,6 +472,10 @@ A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more d
 Some general cards answer an enemy's death. The kill belongs to whoever lands the killing blow. Killing Spree and Momentum
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
 boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+
+A lone hero kills about 40 enemies on the first wave and 80 near the end, so what one kill gives is small. A Volatile Remains
+explosion takes about a quarter of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
+down goes up together.
 
 ## Account
 
@@ -376,7 +528,7 @@ don't.
 | Plague Surgeon | Shared Rot | 120 | LMB hits on an enemy with full Festering add 1 stack to the nearest other enemy within 4 m of it; once every 3 s |
 | Plague Surgeon | Parting Gift | 200 | Space adds 2 stacks of Festering to enemies within 4 m of the take-off |
 | Psyker | Charged Arrival | 120 | Space leaves enemies within 4 m of the arrival Charged for 6 s |
-| Psyker | Living Current | 200 | Each Charged enemy within 8 m reduces damage taken by 4%, up to 16% |
+| Psyker | Living Current | 200 | Each Charged enemy within 8 m reduces damage taken by 2%, up to 16% |
 | Skitarii Ranger | Pinning Fire | 120 | Every 6th LMB hit in a row on the same enemy slows it by 40% for 1.5 s |
 | Skitarii Ranger | Through Shot | 200 | LMB hits at 10 m or more also deal 25% of their damage to the nearest enemy within 4 m behind the target |
 | Hospitaller | Binding Light | 120 | Each enemy held by the LMB tether reduces damage taken by 6%, up to 2 enemies |
@@ -388,7 +540,7 @@ don't.
 | Sorcerer | Cursed Wake | 120 | Space curses enemies within 4 m of the start (10 damage after 3.5 s, as LMB does) |
 | Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one; once every 3 s |
 | Sanguinary Guard | Full Chalice | 120 | Start each wave with a full Blood Chalice |
-| Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 3 or more enemies grants a 15 health barrier for 5 s |
+| Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 5 or more enemies grants a 15 health barrier for 5 s |
 | Ork Nob | Loaded Guard | 120 | 10% less damage taken while LMB is fully charged |
 | Ork Nob | Come Closer | 200 | A charged LMB swing taunts enemies within 5 m for 1.5 s, less for elites and bosses |
 
@@ -412,9 +564,22 @@ needs one first.
 | --- | --- |
 | `Siege/SiegeTuning.cs` | Waves, enemies, risks, the shrine, bosses' health and all timings |
 | `Siege/SiegeGame.cs` | The director: stages, spawning, votes, readiness, returns, win and loss |
+| `Siege/SiegeGame.Hordes.cs` | How a wave arrives: packs, gates and the limit of living enemies |
+| `Siege/SiegeSnapshot.cs`, `Net/NetGame.SiegeSnapshots.cs` | Where the enemies are, packed for the network; sending and receiving it |
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
+| `Siege/SiegeEventTuning.cs` | When events are held, how long, what they pay, and their texts |
+| `Siege/SiegeGame.Events.cs` | An event from beginning to end: who is in it, prizes, wins and losses, and its part of the state message |
+| `Siege/SiegeArenas.cs`, `Assets/Editor/SiegeSceneBuilder.Arenas.cs` | Where the arenas are and what holds characters on them; their stonework |
+| `Siege/SiegeEventEnemies.cs` | What the enemies of events have in common |
+| `Siege/SiegeGiant.cs`, `SiegeStraggler.cs` | The giant of Survival; the weak enemies of Gold Rush |
+| `Siege/SiegeDuelist.cs`, `SiegeMirror.cs` | The two opponents of the duels |
+| `Siege/SiegeArtefacts.cs` | The artefacts: which duel offers which, their numbers and what they do |
+| `Net/NetGame.SiegeEvents.cs`, `NetGame.SiegeEventUi.cs` | The messages of events; everything they draw |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
+| `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
+| `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
+| `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
 | `Siege/SiegeGate.cs` | One gate: what can be hit, its health and how it looks |
@@ -450,7 +615,7 @@ needs one first.
 | `Siege/SiegeShrine.cs` | The shrine's health, and how it shows: crystal, votive fires, light |
 | `Art/siege_shop.py` | Models of the counter, the shopkeeper and the goods in the room |
 | `Art/siege_shrine.py` | Model of the shrine. `SiegeShrine` finds the parts that move by their names |
-| `Assets/Resources/Siege/*.prefab` | The shrine, and the counter with the shopkeeper (posed by `SiegeStall`). Generated by `SiegeSceneBuilder` with the map |
+| `Assets/Resources/Siege/*.prefab` | The shrine, the counter with the shopkeeper (posed by `SiegeStall`), and the two arenas. Generated by `SiegeSceneBuilder` with the map; the arenas also by **Anathema > Rebuild Siege Arenas** |
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
@@ -459,6 +624,16 @@ needs one first.
   free-for-all lobby. Players let in but not seated yet count towards the party (`Approve`).
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
+- **Snapshots are split.** An unreliable message can't be larger than about 1,260 bytes, and a crowd is. `SiegeSnapshot` takes 9
+  bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
+  lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
+- **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
+  through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
+  `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
+  than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. Measured in a development build without a window, drawing 1920 x 1080
+  with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
+- **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
+  new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
   bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
@@ -475,7 +650,8 @@ needs one first.
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
-  `SiegeBoons.Killed`, or in a trinket.
+  `SiegeBoons.Killed`, or in a trinket. Size them for two or three kills a second.
+- **A killed enemy is gone in the same frame.** Whatever counts the enemies an attack has hit must count those it killed too.
 - **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
   from it.
 - **The shrine must survive one respawn.** A lone player who falls leaves it undefended for 20 s, on boss waves too.
@@ -513,6 +689,21 @@ needs one first.
   reason for it, it sends a cue (`SiegePassives.Cue`).
 - **Passive ids are saved in the account:** add new ones at the end and never renumber them. The rules for champion kits hold for
   passives too: nothing on a kill, and nothing on every basic hit without a condition.
+- **An event is a stage** (`SiegeStage.Event`) that `NextWave` slips in before `ToNextWave`. The wave number has moved on by then, so an
+  event's opponents are as strong as the coming wave, and what it pays follows from the wave before.
+- **The arenas are real places,** 200 m from the shrine, built by every machine as a run begins; `Siege.unity` knows nothing of them.
+  `SiegeMap.HoldInside`, `Inside` and `Next` ask `SiegeArenas` first. They are 90 m apart, so whatever looks for the nearest player or enemy in an event needs a range
+  below that. A run only uses the first of the duel arenas.
+- **Enemies of events** are the kinds from `Giant` on (`SiegeEventEnemies.Is`). They are no bosses (`IsBoss`): they drop, count and
+  earn nothing by the rules of a wave. They can't be hurt, and a brain must not act, outside `Game.EventFighting`.
+- **Only the owner knows a player's energy and cooldowns,** so the server sends `OpRefit` as they enter and as they leave. They
+  can be in the middle of anything then. An ability that carries its caster somewhere over time, or shields them from the server's copy,
+  must be ended by `SiegeGame.Refit` (and `Restore` for what the server holds), or it drags them back out of the arena or the shrine.
+  `SiegeEventMoveTests` has the cases found so far.
+- **A duel between players changes one player's team** (`NetPlayer.ServerSetTeam`) for as long as its fight lasts, and every ability,
+  projectile, heal and hit check follows from that. `Reunite` puts it back when the fight ends, when players return, and when a run ends
+  in the middle. Whatever remembers a team for longer than that is wrong afterwards, so both hold their fire until the change is made.
+- **Marks of one blow that cross** share `SiegeAttack.Once`, so whoever stands where they meet is struck once.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.
 - **A new difficulty rule:** a tier constant and an effect in `SiegeDifficulty`, its `RuleName` and `Rule`, and an entry in
@@ -523,6 +714,10 @@ needs one first.
 
 ## Known limits
 
+- Events have been fought by test scripts and never by people. How hard the giant and the duels feel needs a playtest.
+- Items, upgrades and passives of Siege were never balanced against each other for a fight between players.
+- Two opponents start a duel with the energy they came with, which can be more for one of them.
+- The mirror image has blows of its own that resemble the champion's; it doesn't use their real abilities, items or upgrades.
 - A tether click by the Hospitaller that finds no target still counts towards "every 3rd" and "every 5th" LMB upgrades.
 - When a remote player's counter takes back a hit through defender's grace, the boss is not staggered.
 - The result screen shows only your own deaths.

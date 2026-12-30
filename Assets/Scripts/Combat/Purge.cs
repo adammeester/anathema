@@ -55,6 +55,34 @@ namespace Anathema.Combat
             if (target.TryGetComponent(out Health health)) health.ClearAfflictions();
         }
 
+        // What Shed removes, combined as flags.
+        public const int Slows = 1;       // slows and maims
+        public const int DamageOverTime = 2; // bleeds and burns (Balefire included); poison and marks stay
+
+        // A partial purge a character uses on themselves (the Psyker's Slip the Chains, the Mandrake's Slip Free). It
+        // takes the same route as Apply.
+        public static void Shed(GameObject target, int kinds)
+        {
+            if (target == null || !target.TryGetComponent(out Health holder) || holder.IsDead) return;
+            StripKinds(target, kinds, holder.IsAuthority);
+            if (!holder.IsAuthority && holder.Net != null)
+                holder.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.Purge, kinds, 0f, Vector3.zero, target);
+        }
+
+        public static void StripKinds(GameObject target, int kinds, bool authority)
+        {
+            if (target == null) return;
+            if ((kinds & Slows) != 0)
+            {
+                Remove<Slowed>(target);
+                Remove<Maimed>(target);
+            }
+            if ((kinds & DamageOverTime) == 0 || !authority) return;
+            if (Bleeding.IsBleedingForReal(target)) Object.Destroy(target.GetComponent<Bleeding>());
+            if (Burning.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Burning>());
+            if (Balefire.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Balefire>());
+        }
+
         static void Remove<T>(GameObject target) where T : Component
         {
             if (target.TryGetComponent(out T c)) Object.Destroy(c);

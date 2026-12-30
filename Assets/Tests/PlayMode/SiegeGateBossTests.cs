@@ -585,12 +585,16 @@ namespace Anathema.Tests
             me.Invulnerable = false;
             me.ResetHealth();
             float shrine = run.Shrine.Current;
+            string hurt = "";
+            me.DamageTaken += (dealt, source) => hurt += $"{dealt:0} by {(source != null ? source.name : "nobody")}, ";
             while (channel != null)
             {
+                // What the Herald has called is no part of the channel.
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.IsBoss && !e.Health.IsDead) e.Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
                 Stand(channel.Spec.Origin - channel.Spec.Origin.normalized * distance);
                 yield return null;
             }
-            Assert.AreEqual(distance < SiegeBossBrain.ChannelSafe, me.Current >= me.Max - 0.5f);
+            Assert.AreEqual(distance < SiegeBossBrain.ChannelSafe, me.Current >= me.Max - 0.5f, hurt);
             Assert.AreEqual(shrine, run.Shrine.Current, 0.5f);
         }
 

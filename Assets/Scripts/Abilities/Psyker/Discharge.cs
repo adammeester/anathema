@@ -30,7 +30,9 @@ namespace Anathema.Abilities.Psyker
         // it coming: a flickering warning line from her hand to each Charged target and a ring closing on their feet.
         // Breakable by a stun, silence, panic or knockback (refunded, like any wind-up). Who it actually strikes is
         // decided as it lands, so stepping out of range or losing the Charge in time dodges it.
-        protected override float WindupDuration => windup;
+        protected override float WindupDuration => CurrentWindup;
+        // Quick Snap: less warning, but still a visible one.
+        float CurrentWindup => PsykerUpgrade.Has(gameObject, PsykerUpgrade.QuickSnap) ? PsykerUpgrade.QuickSnapWindup : windup;
         protected override Color WindupColor => PsykerFx.Cyan;
 
         static readonly Color WarningColor = new Color(0.55f, 0.95f, 1f, 0.8f);
@@ -43,13 +45,13 @@ namespace Anathema.Abilities.Psyker
         protected override void OnWindupStart()
         {
             windupStart = Time.time;
-            Sfx.PlayAt(Sfx.ElectricBeam, transform.position, 0.25f, 1.4f, 1.6f, windup);
+            Sfx.PlayAt(Sfx.ElectricBeam, transform.position, 0.25f, 1.4f, 1.6f, CurrentWindup);
             ClearWarnings();
             if (warningMaterial == null) warningMaterial = VisualUtil.UnlitMaterial(WarningColor, 3004);
             foreach (Health target in FindTargets())
             {
                 warned.Add(target);
-                PsykerFx.Ring(target.transform.position + Vector3.up * 0.1f, 1.2f, 0.3f, windup, PsykerFx.Cyan, 0.08f);
+                PsykerFx.Ring(target.transform.position + Vector3.up * 0.1f, 1.2f, 0.3f, CurrentWindup, PsykerFx.Cyan, 0.08f);
 
                 var line = new GameObject("Discharge Warning").AddComponent<LineRenderer>();
                 line.transform.SetParent(transform, false);
@@ -75,7 +77,7 @@ namespace Anathema.Abilities.Psyker
         void DrawWarnings()
         {
             Vector3 hand = transform.position + Vector3.up * 1.4f + transform.forward * 0.4f;
-            float progress = windup > 0f ? Mathf.Clamp01((Time.time - windupStart) / windup) : 1f;
+            float progress = CurrentWindup > 0f ? Mathf.Clamp01((Time.time - windupStart) / CurrentWindup) : 1f;
             float width = Mathf.Lerp(0.03f, 0.09f, progress);
             for (int i = 0; i < warningLines.Count; i++)
             {

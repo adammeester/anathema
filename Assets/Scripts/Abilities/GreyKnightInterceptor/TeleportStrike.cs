@@ -1,4 +1,5 @@
 using Anathema.Combat;
+using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Abilities.GreyKnightInterceptor
@@ -27,6 +28,45 @@ namespace Anathema.Abilities.GreyKnightInterceptor
         public override float MovementRange => range;
         public override float MovementWindow => 1f;
 
+        // ---- Interceptor Order: two strikes in reserve, each recharging on its own -----------------------------------
+
+        readonly float[] chargeReady = new float[2];
+
+        bool TwoCharges => UpgradeState.Has(gameObject, GreyKnightUpgrade.InterceptorOrder);
+        float ChargeCooldown => GreyKnightUpgrade.InterceptorChargeCooldown * CooldownScale;
+        int ReadyCharges => (Time.time >= chargeReady[0] ? 1 : 0) + (Time.time >= chargeReady[1] ? 1 : 0);
+
+        public override int ChargeCapacity => TwoCharges ? 2 : 1;
+        public override int ChargesReady => TwoCharges ? ReadyCharges : 0;
+        protected override bool HasSpareCharge => TwoCharges && ReadyCharges > 0;
+
+        public override float CooldownRemaining =>
+            TwoCharges ? (ReadyCharges > 0 ? 0f : Mathf.Max(0f, Mathf.Min(chargeReady[0], chargeReady[1]) - Time.time)) : base.CooldownRemaining;
+
+        public override float CooldownNormalized
+        {
+            get
+            {
+                if (!TwoCharges) return base.CooldownNormalized;
+                return ChargeCooldown > 0f ? Mathf.Clamp01(CooldownRemaining / ChargeCooldown) : 0f;
+            }
+        }
+
+        public override float ChargeRechargeNormalized
+        {
+            get
+            {
+                if (!TwoCharges || ReadyCharges != 1 || ChargeCooldown <= 0f) return 0f;
+                return Mathf.Clamp01((Mathf.Max(chargeReady[0], chargeReady[1]) - Time.time) / ChargeCooldown);
+            }
+        }
+
+        public override void ResetCooldown()
+        {
+            base.ResetCooldown();
+            chargeReady[0] = chargeReady[1] = 0f;
+        }
+
         void Reset()
         {
             cooldown = 10f;
@@ -43,6 +83,9 @@ namespace Anathema.Abilities.GreyKnightInterceptor
 
         protected override void Activate()
         {
+            // Spends a ready charge; only that one starts recharging.
+            if (TwoCharges && !IsReplica) chargeReady[Time.time >= chargeReady[0] ? 0 : 1] = Time.time + ChargeCooldown;
+
             Vector3 from = transform.position;
             Vector3 to = FindDestination(from);
 
@@ -59,6 +102,8 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             GreyKnightSound.Blink(at: transform.position);
             PsychicFireRing.Spawn(to, burstRadius, 0.3f);
             if (IsReplica) return;
+            if (UpgradeState.Has(gameObject, GreyKnightUpgrade.ClosingFire) && TryGetComponent(out GreyKnightArmament armament))
+                armament.BeginClosingFire();
 
             int hits = 0;
             foreach (Health h in FindObjectsByType<Health>())
