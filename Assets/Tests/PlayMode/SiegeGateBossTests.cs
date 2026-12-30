@@ -510,7 +510,88 @@ namespace Anathema.Tests
             CollectionAssert.DoesNotContain(seen[0], "side", report);
             foreach (string attack in new[] { "sweep", "slam", "lane", "side" }) CollectionAssert.Contains(seen[1], attack, report);
             Assert.Greater(swarmers, 0, report);
-            Assert.LessOrEqual(worst, 36f * growth, report);
+            Assert.LessOrEqual(worst, 34f * SiegeGateTuning.LastBossDamage * growth, report);
+        }
+
+        static readonly SiegeEnemyKind[] FinalBosses = { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster };
+
+        // An early win has to be possible: no blow takes even the frailest champion from full health at once, and the shrine is
+        // only struck for blows that landed.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator FinalBosses_KillNobodyAtOnce_AndTurnOnTheShrineOnlyForABlowThatLanded([ValueSource(nameof(FinalBosses))] SiegeEnemyKind kind)
+        {
+            yield return StartRun();
+            float frailest = 175f; // the Psyker's, at level 1
+            Assert.AreEqual(frailest, me.Max, 0.1f);
+            me.SetRunMaxHealth(100000f);
+            SetSiege("FinaleFrom", 2);
+            SiegeEnemy boss = Face(kind, 2, SiegeMap.Path(0)[1].normalized * 9f);
+            Assert.IsTrue(run.InFinale);
+            float worst = 0f, began = Time.time;
+            me.DamageTaken += (dealt, source) => { if (source == boss.gameObject) worst = Mathf.Max(worst, dealt); };
+            // Next to it for 60 s without a scratch, 3 m to the side away from the shrine; half its health goes on the way.
+            me.Invulnerable = true;
+            for (Func<bool> on = Within(60f, 45f); on();)
+            {
+                Beside();
+                if (Time.time - began > 30f && boss.Health.Normalized > 0.6f) boss.Health.Strike(Hit.Direct(boss.Health.Max * 0.55f), me.gameObject, null, true);
+                yield return null;
+            }
+            // Its blows at the player may graze the shrine if they fight right at it; it never goes there by itself.
+            float clean = 1f - run.Shrine.Normalized;
+            run.Shrine.Set(run.Shrine.Max);
+            me.Invulnerable = false;
+            for (Func<bool> on = Within(60f, 45f); on();)
+            {
+                me.ResetHealth();
+                Beside();
+                yield return null;
+            }
+            string report = $"{kind}: worst blow {worst:0}, shrine lost {clean:P0} while nothing landed and {1f - run.Shrine.Normalized:P0} when everything did";
+            Debug.Log("[report] " + report);
+            Assert.Greater(worst, frailest * 0.5f, report);
+            Assert.Less(worst, frailest * 0.95f, report);
+            Assert.Less(clean, 0.05f, report);
+            Assert.Greater(1f - run.Shrine.Normalized, 0.1f, report);
+
+            void Beside()
+            {
+                foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) if (e != null && !e.IsBoss && !e.Health.IsDead) e.Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
+                Vector3 out_ = boss.transform.position;
+                out_.y = 0f;
+                if (Hazards.Length == 0) Stand(out_ + (out_.sqrMagnitude > 1f ? out_.normalized : Vector3.forward) * 3f);
+            }
+        }
+
+        // Nobody needs a stun for a final boss's channel: the ground around it is free.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FinalBoss_LeavesTheGroundAroundItFree_WhileItChannels([Values(4f, 9f)] float distance)
+        {
+            yield return StartRun();
+            me.SetRunMaxHealth(100000f);
+            SetSiege("FinaleFrom", 2);
+            SiegeEnemy boss = Face(SiegeEnemyKind.BossHerald, 2, SiegeMap.Path(0)[1].normalized * 9f);
+            SiegeHazard channel = null;
+            for (Func<bool> on = Within(60f, 45f); channel == null && on();)
+            {
+                me.Invulnerable = true;
+                if (Hazards.Length == 0) Stand(boss.transform.position + Vector3.forward * 9f);
+                channel = Hazards.FirstOrDefault(h => h.Spec.Tint == HazardSpec.Channel);
+                yield return null;
+            }
+            Assert.IsNotNull(channel, "it never channelled");
+            Assert.AreEqual(HazardShape.Ring, channel.Spec.Shape);
+            while (Hazards.Any(h => h != channel && !h.Spec.Contains(new Vector3(500f, 0f, 500f)) && h.Spec.Tint != HazardSpec.Channel)) yield return null; // what came before it
+            me.Invulnerable = false;
+            me.ResetHealth();
+            float shrine = run.Shrine.Current;
+            while (channel != null)
+            {
+                Stand(channel.Spec.Origin - channel.Spec.Origin.normalized * distance);
+                yield return null;
+            }
+            Assert.AreEqual(distance < SiegeBossBrain.ChannelSafe, me.Current >= me.Max - 0.5f);
+            Assert.AreEqual(shrine, run.Shrine.Current, 0.5f);
         }
 
         static string NameOf(HazardSpec s) =>

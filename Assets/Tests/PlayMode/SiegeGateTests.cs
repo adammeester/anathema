@@ -66,15 +66,19 @@ namespace Anathema.Tests
             {
                 float tyrant = SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, players), last = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossGatemaster, players);
                 foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant })
-                    Assert.AreEqual(tyrant * 2f, SiegeGateTuning.FinaleHealthOf(kind, players), 0.5f, "tougher than the last wave's, who comes with others");
+                    Assert.AreEqual(tyrant * 1.5f, SiegeGateTuning.FinaleHealthOf(kind, players), 0.5f, "tougher than the last wave's, who comes with others");
                 Assert.AreEqual(tyrant * 2.5f, last, 0.5f, "and the last one the toughest");
                 for (int wave = 1; wave <= Last + 1; wave++) Assert.AreEqual(last, SiegeTuning.HealthOf(SiegeEnemyKind.BossGatemaster, wave, players), 0.01f);
             }
         }
 
         [Test]
-        public void TheWarden_IsABossThatLeadsNothing_AndPaysHalf()
+        public void TheWarden_IsABossThatLeadsNothing_AsStrongAsTheGatesThatFell()
         {
+            Assert.AreEqual(8, SiegeGateTuning.WardenStrength(1, 1));
+            Assert.AreEqual(11, SiegeGateTuning.WardenStrength(2, 1));
+            Assert.AreEqual(14, SiegeGateTuning.WardenStrength(3, 1));
+            Assert.AreEqual(12, SiegeGateTuning.WardenStrength(1, 12), "never weaker than the wave it comes out on");
             Assert.IsTrue(SiegeTuning.IsBoss(SiegeEnemyKind.GateWarden));
             Assert.IsFalse(SiegeTuning.LeadsWave(SiegeEnemyKind.GateWarden));
             Assert.IsTrue(SiegeTuning.LeadsWave(SiegeEnemyKind.BossGatemaster));
@@ -434,8 +438,11 @@ namespace Anathema.Tests
             Assert.AreEqual(4, Run.FinaleBosses);
             Assert.AreEqual(5, Run.WonAt);
             Assert.AreEqual(early * SiegeGateTuning.EnemyScale(Lanes), Run.EnemyDamageScale, 0.001f, "this wave's enemies, for the rest of it");
-            CollectionAssert.AreEqual(new[] { 1, 2, 3 }.Select(down => Mathf.Round(SiegeTuning.HealthOf(SiegeEnemyKind.GateWarden, 1, 1) * SiegeGateTuning.EnemyScale(down))),
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }.Select(down => Mathf.Round(SiegeTuning.HealthOf(SiegeEnemyKind.GateWarden, SiegeGateTuning.WardenStrength(down, 1), 1) * SiegeGateTuning.EnemyScale(down))),
                 SiegeEnemy.All.Where(e => e.Kind == SiegeEnemyKind.GateWarden).Select(e => Mathf.Round(e.Health.Max)));
+
+            CollectionAssert.AreEqual(new[] { 8, 11, 14 }.Select(wave => SiegeTuning.DamageGrowth(wave) * SiegeGateTuning.EnemyScale(Lanes)),
+                SiegeEnemy.All.Where(e => e.Kind == SiegeEnemyKind.GateWarden).Select(e => Run.DamageScaleOf(e)));
 
             foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster })
             {
@@ -444,10 +451,11 @@ namespace Anathema.Tests
                 yield return null;
                 CollectionAssert.AreEqual(new[] { kind }, Kinds);
                 Assert.AreEqual(SiegeGateTuning.FinaleHealthOf(kind, 1), Run.Boss.Health.Max, 0.5f);
-                Assert.AreEqual(SiegeTuning.DamageGrowth(Last) * SiegeGateTuning.FinaleDamage, Run.EnemyDamageScale, 0.001f);
+                Assert.AreEqual(SiegeTuning.DamageGrowth(Last), Run.EnemyDamageScale, 0.001f);
+                Assert.AreEqual(Run.EnemyDamageScale * (kind == SiegeEnemyKind.BossGatemaster ? 1.25f : 1f), Run.DamageScaleOf(Run.Boss), 0.001f);
                 float before = Run.Shrine.Current;
                 Run.DamageShrine(10f, true);
-                Assert.AreEqual(10f * SiegeTuning.ShrineDamageScale(Last, true) * SiegeGateTuning.FinaleDamage, before - Run.Shrine.Current, 0.01f);
+                Assert.AreEqual(10f * SiegeTuning.ShrineDamageScale(Last, true) * SiegeGateTuning.FinaleShrine, before - Run.Shrine.Current, 0.01f);
                 Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1), Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(8f, 0f, 8f)).Health.Max, 0.01f, "whoever it calls");
             }
             yield return Until(SiegeStage.GoOn);

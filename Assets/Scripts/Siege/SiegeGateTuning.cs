@@ -27,25 +27,33 @@ namespace Anathema.Siege
 
         // --- The gate warden -----------------------------------------------------------------------------------------------
 
-        const float WardenHealth = 800f;             // for one player on wave 1; grows as ordinary enemies' does: about half of a boss
+        // As strong as on these waves for the first, second and third gate, or as on the wave it comes out on if that is later. So
+        // the first waves don't have the easiest ones, and breaking a gate there takes far more than walking up to it.
+        const int WardenFirst = 8, WardenStep = 3;
+        public static int WardenStrength(int gatesDown, int wave) => Mathf.Max(wave, WardenFirst + WardenStep * (Mathf.Clamp(gatesDown, 1, SiegeMap.Lanes) - 1));
+
+        const float WardenHealth = 1200f;            // for one player, before that growth: with it, about the health of a boss
         public const float WardenSpeed = 2.6f;       // slower than anything else, so whoever broke the gate can be back at the shrine first
-        public const float WardenReward = 0.5f;      // share of a boss's gold and experience
+        public const float WardenReward = 0.75f;     // share of a boss's gold and experience
         public const int WardenPicks = 1;            // upgrades each player chooses for it once the wave is over
 
         // --- The final bosses ---------------------------------------------------------------------------------------------
 
-        // Their health, their damage and what they do to the shrine are always those of this wave, however early they come, and
-        // then so much more: enough that a lone hero who starts on wave 4 loses to the first of them and one who starts on wave 7
-        // to the second or third. Without it a tough hero could wear them all down on wave 4, since only the shrine can lose.
+        // Their health and their damage are always those of this wave, however early they come. An early win is meant to be
+        // possible, for players who hardly make a mistake: so the fight is long and two blows kill a hero of the first waves, but
+        // no single one takes anybody from full health, there is always a way out of the marked ground, and the shrine only
+        // suffers for blows that have landed (SiegeBossBrain.ShrineDue).
         public const int FinaleStrength = SiegeTuning.WaveCount;
-        public const float FinaleDamage = 1.6f; // to heroes and to the shrine: a hero of the first waves dies to one or two blows
+        public const int FinaleLevel = 15;           // about what a hero has reached by then; only said to players, never asked for
+        public const float FinaleShrine = 2f;        // times what the same blow does to the shrine in other waves
+        public const float LastBossDamage = 1.25f;   // times what the others do to heroes
 
         // Every boss the run hasn't met yet, in the usual order, and then the one that is only seen here. So none is skipped by
         // breaking the gates early: the finale is just that much longer.
         public const float FinalePause = 10f;        // between two of them, after the upgrades for the first have been chosen
         public const float FinaleGap = 3f;           // seconds between a boss and the one that returns beside it
         // Times what the boss of that wave has: they come without other enemies.
-        const float FinaleHealth = 2f, LastBossHealth = 2.5f;
+        const float FinaleHealth = 1.5f, LastBossHealth = 2.5f;
 
         // `from`: the finale's first wave. Each of its bosses counts as a wave.
         public static int FinaleLength(int from) => SiegeTuning.BossKinds - Met(from) + 1;

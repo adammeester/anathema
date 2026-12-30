@@ -113,7 +113,7 @@ namespace Anathema.Siege
         float nextSpawn, spawnGap, nextState, nextSnapshot;
         int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
 
-        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * FinaleScale * Modifiers.EnemyDamage;
+        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * Modifiers.EnemyDamage;
 
         // --- Start and end ------------------------------------------------------------------------------------------------
 
@@ -382,7 +382,9 @@ namespace Anathema.Siege
             float health = HealthNow(kind) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealth : 1f) * share;
             int id = nextEnemy++;
             NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
-            return SiegeEnemy.Create(id, kind, elite, at, health, true);
+            SiegeEnemy enemy = SiegeEnemy.Create(id, kind, elite, at, health, true);
+            if (kind == SiegeEnemyKind.GateWarden) enemy.StrengthWave = SiegeGateTuning.WardenStrength(GatesDown, Wave);
+            return enemy;
         }
 
         // `killer`: whoever dealt the killing blow; null for an enemy that fell with its boss.
@@ -459,7 +461,7 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(StrengthWave, fromBoss) * FinaleScale * Modifiers.ShrineDamage
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(StrengthWave, fromBoss) * (InFinale ? SiegeGateTuning.FinaleShrine : 1f) * Modifiers.ShrineDamage
                 * SiegePassives.ShrineScale(Shrine.transform.position) * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
             if (Shrine.Current <= 0f) Finish(Victory);
         }
@@ -802,7 +804,7 @@ namespace Anathema.Siege
         public void Shoot(SiegeEnemy shooter, Vector3 direction, float damage, float speed, float range, float radius)
         {
             if (shooter == null) return;
-            damage *= EnemyDamageScale;
+            damage *= DamageScaleOf(shooter);
             NetGame.Instance.SiegeSendShot(shooter.Id, direction, damage, speed, range, radius);
             LaunchShot(shooter, direction, damage, speed, range, radius);
         }

@@ -30,7 +30,10 @@ namespace Anathema.Siege
         float followBy, pauseUntil, shrineAt;
 
         protected Vector3 ShrineAt => Game.Shrine.transform.position;
-        protected bool ShrineDue => Time.time >= shrineAt;
+        // In the finale it turns on the shrine for having struck a player, and not by the clock: players who avoid its blows can
+        // take as long as they need, and every mistake costs the shrine something as well.
+        protected bool ShrineDue => Game.InFinale ? landed : Time.time >= shrineAt;
+        bool landed;
         // Free to begin something new: not mid-blow, not open after one, and done walking about.
         protected bool MayAct => Me.Ready && Time.time >= pauseUntil;
 
@@ -38,7 +41,18 @@ namespace Anathema.Siege
         {
             shrineAt = Time.time + ShrineEvery;
             // The framework only calls off the blow the boss itself was winding up.
-            Me.Health.Died += (_, __) => DropPlans();
+            Me.Health.Died += (_, __) =>
+            {
+                DropPlans();
+                Health.DamageResolved -= Landed;
+            };
+            Health.DamageResolved += Landed;
+        }
+
+        void Landed(Health victim, float dealt, GameObject source)
+        {
+            if (Me == null) Health.DamageResolved -= Landed; // the run ended with it still standing
+            else if (dealt > 0f && source == Me.gameObject && victim.TryGetComponent(out NetPlayer _)) landed = true;
         }
 
         public sealed override void Tick()
@@ -165,7 +179,11 @@ namespace Anathema.Siege
         protected bool TurnsOnShrine(NetPlayer player) =>
             player == null || ShrineDue && (Flat(At, ShrineAt) < SiegeMap.PlazaRadius || Flat(At, player.transform.position) > InTheWay);
 
-        protected void ShrineStruck() => shrineAt = Time.time + ShrineEvery;
+        protected void ShrineStruck()
+        {
+            shrineAt = Time.time + ShrineEvery;
+            landed = false;
+        }
 
         // Close enough to strike the shrine without standing in it.
         protected float ShrineReach => SiegeShrine.Radius + Me.Radius + 0.4f;
@@ -238,7 +256,7 @@ namespace Anathema.Siege
                 // Thrown out of the lane rather than along it, or the boss would push them ahead of itself.
                 Vector3 side = Vector3.Cross(Vector3.up, lane.Direction);
                 Vector3 away = lane.Direction * 0.5f + (Vector3.Dot(to, side) < 0f ? -side : side);
-                Hit hit = Hit.Direct(laneDamage * Game.EnemyDamageScale).WithKnockback(away, 3f, 0.25f);
+                Hit hit = Hit.Direct(laneDamage * Game.DamageScaleOf(Me)).WithKnockback(away, 3f, 0.25f);
                 p.Health.Strike(hit, me.gameObject, landed =>
                 {
                     if (!landed) me.Stagger(); // the same rule as any heavy blow (see SiegeHazard.Resolve)
@@ -357,9 +375,15 @@ namespace Anathema.Siege
         // The whole map fills with purple from the shrine outwards, out to the gates: there is no running from it. A stun,
         // silence or panic ends it and staggers the boss; left alone it hurts everyone and the shrine, and no counter helps.
         // Survivable, but not twice in a row.
+        //
+        // A final boss leaves the ground around itself free, and the shrine alone: that fight has to be possible without a mistake
+        // for every champion, and not all of them can stop a channel.
+        public const float ChannelSafe = 5.5f;
         protected void Channel(float damage, float shrineDamage, float pause)
         {
-            HazardSpec all = HazardSpec.Circle(ShrineAt, SiegeMap.Reach, 4f).Tinted(HazardSpec.Channel);
+            bool final = Game.InFinale;
+            if (final) shrineDamage = 0f;
+            HazardSpec all = (final ? HazardSpec.Ring(At, ChannelSafe, SiegeMap.Reach * 2f, 4f) : HazardSpec.Circle(ShrineAt, SiegeMap.Reach, 4f)).Tinted(HazardSpec.Channel);
             all.Direction = Toward(ShrineAt);
             Act(new SiegeAttack
             {
@@ -372,7 +396,8 @@ namespace Anathema.Siege
             }, pause);
             channelling = true;
             nextBeam = 0f;
-            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", "Stun or silence it before the light reaches the gates");
+            Game.Announce(Me.DisplayName.ToUpperInvariant() + " IS CHANNELLING", final ? "Stand in the free circle around it, or stun or silence it"
+                : "Stun or silence it before the light reaches the gates");
         }
     }
 }

@@ -22,6 +22,7 @@ namespace Anathema.Siege
         public bool LeadsWave => SiegeTuning.LeadsWave(Kind);
         public Health Health { get; private set; }
         public SiegeBrain Brain { get; private set; }
+        public int StrengthWave; // server: a gate warden has the strength of this wave, whatever wave it is
         public float Radius { get; private set; } = 0.5f;
         public string DisplayName { get; private set; }
 

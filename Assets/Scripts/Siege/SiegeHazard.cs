@@ -211,7 +211,7 @@ namespace Anathema.Siege
             if (attack.Damage > 0f)
             {
                 GameObject source = owner != null ? owner.gameObject : game.gameObject;
-                float damage = attack.Damage * game.EnemyDamageScale * (owner != null && owner.Elite ? SiegeTuning.EliteDamage : 1f);
+                float damage = attack.Damage * game.DamageScaleOf(owner) * (owner != null && owner.Elite ? SiegeTuning.EliteDamage : 1f);
                 foreach (NetPlayer p in NetPlayer.All.ToArray())
                 {
                     if (p == null || p.Health.IsDead || !Spec.Contains(p.transform.position)) continue;

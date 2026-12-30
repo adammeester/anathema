@@ -87,9 +87,10 @@ namespace Anathema.Net
         // What the team has to weigh up: the final bosses don't get easier by coming early, so they are measured against now.
         static string FinaleStrengthText(SiegeGame game)
         {
-            float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
-            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) * SiegeGateTuning.FinaleDamage / (SiegeTuning.DamageGrowth(game.Wave) * game.GateScale);
-            return $"\n\nThey are just as strong on every wave: at least {health:N0} health each"
+            float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossBreaker, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
+            float last = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossGatemaster, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
+            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) / (SiegeTuning.DamageGrowth(game.Wave) * game.GateScale);
+            return $"\n\nThey are just as strong on every wave, meant for heroes of about level {SiegeGateTuning.FinaleLevel}: {health:N0} health each, the last one {last:N0}"
                 + (Mathf.Abs(harder - 1f) >= 0.05f ? $", and {harder:0.0} times the damage of this wave's enemies." : ".");
         }
 

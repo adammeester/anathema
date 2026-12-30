@@ -41,8 +41,13 @@ namespace Anathema.Siege
         public int StrengthWave => InFinale ? SiegeGateTuning.FinaleStrength : Wave;
         // What the destroyed gates have made of their health and damage, on top of that.
         public float GateScale => InFinale ? 1f : SiegeGateTuning.EnemyScale(GatesDown);
-        // What everything in the finale does more damage by, to heroes and to the shrine.
-        float FinaleScale => InFinale ? SiegeGateTuning.FinaleDamage : 1f;
+        // What one enemy's blows are multiplied by. Null for damage nobody deals.
+        public float DamageScaleOf(SiegeEnemy enemy)
+        {
+            if (enemy == null) return EnemyDamageScale;
+            if (enemy.Kind == SiegeEnemyKind.GateWarden) return SiegeTuning.DamageGrowth(Mathf.Max(Wave, enemy.StrengthWave)) * GateScale * Modifiers.EnemyDamage;
+            return EnemyDamageScale * (enemy.Kind == SiegeEnemyKind.BossGatemaster ? SiegeGateTuning.LastBossDamage : 1f);
+        }
 
         // Bosses that have fallen by the end of a wave, those of the finale included. Never less than before for a later wave.
         int BossesBy(int waves)
@@ -184,7 +189,8 @@ namespace Anathema.Siege
         }
 
         float HealthNow(SiegeEnemyKind kind) =>
-            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count) : SiegeTuning.HealthOf(kind, StrengthWave, NetPlayer.All.Count) * GateScale;
+            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count)
+                : SiegeTuning.HealthOf(kind, kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenStrength(GatesDown, Wave) : StrengthWave, NetPlayer.All.Count) * GateScale;
 
         // --- Banners --------------------------------------------------------------------------------------------------------
 
