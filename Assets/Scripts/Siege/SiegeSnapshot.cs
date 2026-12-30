@@ -20,6 +20,39 @@ namespace Anathema.Siege
             public int Flags;    // SiegeEnemy.ReadFlags
         }
 
+        // An enemy that has just come. Sent once, reliably. Its theme goes with it, because the other machines may not have heard yet
+        // that a gate has fallen, and would show the wrong one for as long as it lives.
+        public struct Arrival
+        {
+            public int Id;
+            public SiegeEnemyKind Kind;
+            public bool Elite;
+            public SiegeTheme Theme;
+            public Vector3 Position;
+            public float Health; // its maximum
+
+            public void Write(FastBufferWriter w)
+            {
+                w.WriteValueSafe(Id);
+                w.WriteValueSafe((byte)Kind);
+                w.WriteValueSafe(Elite);
+                w.WriteValueSafe((byte)Theme);
+                w.WriteValueSafe(Position);
+                w.WriteValueSafe(Health);
+            }
+
+            public static Arrival Read(FastBufferReader r)
+            {
+                r.ReadValueSafe(out int id);
+                r.ReadValueSafe(out byte kind);
+                r.ReadValueSafe(out bool elite);
+                r.ReadValueSafe(out byte theme);
+                r.ReadValueSafe(out Vector3 position);
+                r.ReadValueSafe(out float health);
+                return new Arrival { Id = id, Kind = (SiegeEnemyKind)kind, Elite = elite, Theme = (SiegeTheme)theme, Position = position, Health = health };
+            }
+        }
+
         // Unreliable messages have to fit in one packet: Netcode refuses more than about 1,260 bytes, and routes over the
         // internet may carry a little less than that.
         public const int MaxBytes = 1200;

@@ -222,6 +222,7 @@ about level 15 (`FinaleLevel`).
   as the next one or two waves would. Enemies already on the field keep their health, but deal the higher damage at once. It counts for
   gate wardens, ordinary bosses and the enemies of events, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
   respawn. Kills pay the same.
+- **Another theme of enemies attacks from then on** (`SiegeThemes`); see below. The banner names it.
 - **A gate warden comes out.** It heads for the shrine and fights only those in its way. It is a boss with a bar of its own, but leads
   nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player 75%* of a boss's gold and experience
   (`WardenReward`) and one upgrade (`WardenPicks`), chosen when the wave is over, and drops an elite's orbs.
@@ -230,6 +231,23 @@ about level 15 (`FinaleLevel`).
   2,700, 3,700 and 4,900 for one player, with what the gates add: as much as a boss.
 - **The last gate** ends the attack: ordinary enemies still to come are called off and paid for in full, elites and bosses come out at
   once. When everything on the field has fallen, the final bosses follow.
+
+**Themes.** The common enemies belong to one of four themes, by how many gates have been destroyed in the run:
+
+| Gates destroyed | Theme | Swarmers | Marksmen | Brutes | Elites |
+| --- | --- | --- | --- | --- | --- |
+| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Iron Abbot | Veil Mother |
+| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Undertow |
+| 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart |
+| 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
+
+- A theme changes looks and names only. Health, speed, blows, width, the height attacks hit and what a kill pays go by the kind.
+- An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
+- After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
+  reinforcements and the endless waves after a victory.
+- Bosses, gate wardens and the enemies of events belong to no theme.
+- Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
+  message: a joined machine may not know yet that a gate has fallen.
 
 **The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet, in that order, and then the Gatemaster, who is
 only seen here. Breaking the gates early therefore skips no boss.
@@ -603,6 +621,7 @@ needs one first.
 | `Net/NetGame.SiegeEvents.cs`, `NetGame.SiegeEventUi.cs` | The messages of events; everything they draw |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
+| `Siege/SiegeThemes.cs` | The themes of the common enemies: which one attacks, and the model and name each enemy has |
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |

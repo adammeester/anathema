@@ -16,6 +16,9 @@ namespace Anathema.Siege
 
         public int FallenMask { get; private set; }  // a bit per lane whose gate is down; none once they are rebuilt after a victory
         public int GatesDown { get; private set; }   // destroyed in this run, whether or not they were rebuilt since
+        // Of the enemies that come from now on. The gates destroyed count, not those that are down: rebuilding them after a victory
+        // doesn't bring the first theme back.
+        public SiegeTheme Theme => SiegeThemes.After(GatesDown);
         public int FinaleFrom { get; private set; }  // the wave the first of the final bosses counts as; 0 until the last gate falls
         bool gatesOpen;                              // enemies are still on their way through them, so they can be damaged
 
@@ -119,17 +122,20 @@ namespace Anathema.Siege
             if (HoldActive && BreachMask != 0 && Vector3.Angle(HoldPoint, SiegeMap.Path(gate.Lane)[1]) < 1f) HoldPoint = SiegeMap.HoldPoint(random, BreachMask);
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
             if (GatesDown < SiegeMap.Lanes)
-                Announce("GATE DESTROYED", $"A gate warden heads for the shrine. Enemies gain {Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage"
+                Announce("GATE DESTROYED: " + ThemeAttacks, $"A gate warden heads for the shrine. Enemies gain {Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage"
                     + (GatesDown == SiegeMap.Lanes - 1 ? ". The last gate holds back the final bosses" : $". The {LaneInText(gate.Lane)} is shut"));
             else
             {
                 FinaleFrom = Wave + 1;
                 CallOffTheRest(at);
-                Announce("ALL GATES DESTROYED", "The final bosses follow this wave, at full strength. A last gate warden heads for the shrine");
+                Announce("ALL GATES DESTROYED: " + ThemeAttacks, "The final bosses follow this wave, at full strength. A last gate warden heads for the shrine");
             }
             ShowGates();
             SendState();
         }
+
+        // In the banner's title: its second line is full already.
+        string ThemeAttacks => SiegeThemes.Name(Theme).ToUpperInvariant() + " ATTACKS";
 
         public static string LaneInText(int lane) => SiegeMap.LaneName(lane).ToLowerInvariant();
 

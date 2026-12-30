@@ -52,25 +52,25 @@ namespace Anathema.Siege
             new Part(PrimitiveType.Cube, new Color(0.3f, 0.3f, 0.33f), new Vector3(0.95f, 1.1f, 0.5f), new Vector3(0.45f, 0.45f, 1.1f)),
         };
 
-        // Puts the body of a common enemy on `body`. Returns its height.
-        public static float Build(SiegeEnemyKind kind, Transform body, out float radius, out string displayName)
+        // Puts the body of a common enemy on `body`. Returns its height. That and the radius are what attacks hit and what keeps
+        // a crowd apart, so they go by the kind alone: no theme is easier to hit than another.
+        public static float Build(SiegeTheme theme, SiegeEnemyKind kind, bool elite, int id, Transform body, out float radius, out string model, out string displayName)
         {
+            model = SiegeThemes.ModelOf(theme, kind, elite, id);
+            displayName = SiegeThemes.NameOf(model);
             switch (kind)
             {
                 case SiegeEnemyKind.Marksman:
                     Show(kind, marksman, body);
                     radius = 0.42f;
-                    displayName = "Marksman";
                     return 2.1f;
                 case SiegeEnemyKind.Brute:
                     Show(kind, brute, body);
                     radius = 0.8f;
-                    displayName = "Brute";
                     return 2.6f;
                 default:
                     Show(kind, swarmer, body);
                     radius = 0.4f;
-                    displayName = "Swarmer";
                     return 1.6f;
             }
         }
