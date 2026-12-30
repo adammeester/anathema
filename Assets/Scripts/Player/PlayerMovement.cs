@@ -157,7 +157,7 @@ namespace Anathema.Player
         // The keyboard as a world-space direction (the camera is fixed, so this is the same everywhere it's computed).
         Vector2 SampleInput()
         {
-            if (health.IsDead) return Vector2.zero;
+            if (health.IsDead || Anathema.Net.NetGame.Watching) return Vector2.zero;
             if (cam == null) cam = Camera.main;
 
             Vector2 keys = Anathema.Upgrades.TalentScreen.Typing ? Vector2.zero : Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);

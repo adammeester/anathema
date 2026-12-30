@@ -19,12 +19,15 @@ namespace Anathema.Siege
         // How many were drawn last.
         public static int Count { get; private set; }
 
-        static bool OfTheCrowd(SiegeEnemy e) => e.Kind == SiegeEnemyKind.Swarmer && !e.Elite;
+        static bool OfTheCrowd(SiegeEnemy e) => (e.Kind == SiegeEnemyKind.Swarmer || e.Kind == SiegeEnemyKind.Straggler) && !e.Elite;
+
+        // A duel's opponent has its bar at the top of the screen as a boss does, and the giant can't be hurt.
+        static bool WithoutBar(SiegeEnemy e) => e.IsBoss || SiegeEventEnemies.Is(e.Kind) && e.Kind != SiegeEnemyKind.Straggler;
 
         // The share of health its bar shows, or -1 for no bar: an unhurt swarmer has none, there is nothing to tell about it.
         public static float Share(SiegeEnemy e)
         {
-            if (e == null || e.IsBoss || e.Health.IsDead) return -1f;
+            if (e == null || WithoutBar(e) || e.Health.IsDead) return -1f;
             float share = e.Health.Normalized;
             return share >= 1f && OfTheCrowd(e) ? -1f : Mathf.Clamp01(share);
         }

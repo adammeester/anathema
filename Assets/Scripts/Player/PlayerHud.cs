@@ -343,7 +343,7 @@ namespace Anathema.Player
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {
                 if (p == null || p.Health == null || p.Health == health) continue;
-                bool ally = p.Health.Team == health.Team;
+                bool ally = p.Health.Team == health.Team || Siege.SiegeGame.FriendHere(p.Health);
 
                 string name = Net.NetGame.Online ? Net.NetGame.NameOf(p.OwnerClientId)
                     : CharacterKey(p.gameObject) ?? p.name;

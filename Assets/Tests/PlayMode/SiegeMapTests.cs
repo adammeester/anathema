@@ -557,6 +557,7 @@ namespace Anathema.Tests
             var corner = new Vector3(SiegeMap.ShopRoom.xMin + 0.6f, 0f, SiegeMap.ShopRoom.yMax - 0.6f);
             foreach (SiegeEnemyKind kind in Enum.GetValues(typeof(SiegeEnemyKind)))
             {
+                if (SiegeEventEnemies.Is(kind)) continue; // they never set foot on the map
                 Put(me, corner);
                 SiegeEnemy e = run.SpawnEnemy(kind, false, SiegeMap.Path(1)[1]);
                 var brain = new Follower();

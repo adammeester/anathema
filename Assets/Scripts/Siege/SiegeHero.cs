@@ -203,7 +203,7 @@ namespace Anathema.Siege
         {
             SiegeHero hero = Of(source);
             if (hero == null) return 1f;
-            return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim);
+            return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim) * hero.trinkets.DealtScale;
         }
     }
 }

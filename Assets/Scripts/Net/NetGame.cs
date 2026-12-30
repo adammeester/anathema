@@ -128,8 +128,11 @@ namespace Anathema.Net
         public bool TalentsOpen => phase == Phase.Prep && !SiegeMode;
         public bool ChoosingWholeBuild => matchIntro;
         // Mouse/keys belong to the UI right now (menu open, or the pointer is on the vote panel's buttons).
-        public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
+        public static bool BlocksInput => PointerTaken || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.HoldsFire);
+        static bool PointerTaken => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
             || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
+        // Siege: this player looks on at a duel between two others, and their own character stands still meanwhile.
+        public static bool Watching => Instance != null && Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Watching;
 
         bool dedicated;
 
@@ -1292,6 +1295,7 @@ namespace Anathema.Net
         }
 
         // --- Spectating: once you're down, the camera follows a living fighter (teammates first); click to switch ---
+        // So it does for a player who watches a duel in Siege, though they are standing.
 
         NetPlayer spectateTarget;
         TopDownCamera spectateCamera;
@@ -1302,7 +1306,7 @@ namespace Anathema.Net
         {
             NetPlayer me = NetPlayer.Local;
             bool inMatch = phase == Phase.Playing || phase == Phase.RoundEnd || phase == Phase.Over; // prep: everyone is back up
-            bool down = inMatch && me != null && me.Health.IsDead;
+            bool down = inMatch && me != null && (me.Health.IsDead || Watching);
 
             if (spectateCamera == null) spectateCamera = FindAnyObjectByType<TopDownCamera>();
             if (spectateCamera == null) return;
@@ -1317,7 +1321,7 @@ namespace Anathema.Net
                 return;
             }
 
-            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !BlocksInput && !TalentInspect.BlocksInput))
+            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !PointerTaken && !TalentInspect.BlocksInput))
                 spectateTarget = NextSpectateTarget(me, spectateTarget);
 
             spectateCamera.SetTarget(spectateTarget != null ? spectateTarget.transform : me.transform);
@@ -1328,7 +1332,7 @@ namespace Anathema.Net
         {
             var candidates = new List<NetPlayer>();
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && p != me && !p.Health.IsDead) candidates.Add(p);
+                if (p != null && p != me && !p.Health.IsDead && (Siege.SiegeGame.Current == null || Siege.SiegeGame.Current.WorthWatching(p))) candidates.Add(p);
             if (candidates.Count == 0) return null;
 
             int myTeam = me.Health.Team;
@@ -2274,7 +2278,7 @@ namespace Anathema.Net
                     if (screen.z <= 0f) continue;
 
                     bool mine = player.IsOwner;
-                    bool ally = !mine && NetPlayer.Local != null && player.Health.Team == NetPlayer.Local.Health.Team;
+                    bool ally = !mine && Siege.SiegeGame.FriendHere(player.Health);
                     var style = new GUIStyle(labelCentered) { fontSize = 22, fontStyle = FontStyle.Bold };
                     style.normal.textColor = mine ? new Color(0.4f, 1f, 0.5f) : ally ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.4f, 0.35f);
                     float x = screen.x / uiScale;

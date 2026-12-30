@@ -520,6 +520,12 @@ namespace Anathema.Abilities
                 System.Array.IndexOf(GetComponents<Ability>(), this), Vector3.zero, null);
         }
 
+        // Every spent charge is there again at once. Owner only.
+        public virtual void RefillCharges()
+        {
+            for (int i = 0; ChargeTimers != null && i < ChargeTimers.Length; i++) ChargeTimers[i] = 0f;
+        }
+
         protected void StartCooldown()
         {
             nextUseTime = Time.time + EffectiveCooldown / AttackSpeed;

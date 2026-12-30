@@ -4,22 +4,22 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    public enum SiegeItemSlot : byte { Weapon, Helmet, Armour, Gloves, Necklace, Ring, Trinket }
+    public enum SiegeItemSlot : byte { Weapon, Helmet, Armour, Gloves, Necklace, Ring, Trinket, Artefact }
 
-    // One thing the shop sells.
+    // One thing a hero can wear. The shop sells all of them but artefacts.
     public sealed class SiegeItem
     {
         public int Id;            // its place in SiegeItemCatalog.All; travels between machines
         public string Name;
         public SiegeItemSlot Slot;
-        public int Tier;          // 1 to 3; a forged item's is its recipe's, 1 to 4
-        public int Price;         // a forged item's parts and the forging together
+        public int Tier;          // 1 to 3; a forged item's is its recipe's, 1 to 4; an artefact's is the duel it is won in
+        public int Price;         // a forged item's parts and the forging together; an artefact has none
         public SiegeStats Stats;
-        public string Effect = ""; // what it does beside its numbers: trinkets and most forged items. Written from the numbers
+        public string Effect = ""; // what it does beside its numbers: trinkets, artefacts and most forged items. Written from the numbers
         public string Description; // its numbers and its effect
 
         // Items of one line are the same thing at different tiers: a worn one is upgraded for the difference in price. Also
-        // the name of their picture in Resources/SiegeItems. A trinket is a line of its own, and so is a forged item.
+        // the name of their picture in Resources/SiegeItems. A trinket is a line of its own, and so are forged items and artefacts.
         public string Line;
 
         // What a forged item is made of (item ids, forged ones included), and what the merchant asks for the work. Nothing else
@@ -31,6 +31,9 @@ namespace Anathema.Siege
         // The last tier of recipes: one of them is all a hero can wear, and none is made before enough bosses have fallen.
         public bool Unique => Forged && Tier == SiegeItemCatalog.UniqueTier;
         public int Bosses => Unique ? SiegeItemCatalog.UniqueBosses : 0;
+
+        // Won in a duel (SiegeArtefacts) and nowhere else. Never for sale, never sold, and no part of anything.
+        public bool Artefact => Slot == SiegeItemSlot.Artefact;
 
         // Where this goes next: the recipes that ask for it, and for a line's higher tiers also the ones of its own place that
         // are worth more and count it in full (SiegeInventory.Counts).
@@ -56,7 +59,7 @@ namespace Anathema.Siege
         public int SellValue => Mathf.FloorToInt(Price * SiegeItemCatalog.SellShare);
     }
 
-    // Everything the shop sells, prices and numbers included. Ids are the index: add new items at the end and never renumber
+    // Everything a hero can wear, prices and numbers included. Ids are the index: add new items at the end and never renumber
     // them.
     //
     // For scale: a hero has earned about 1,200 gold by the end of wave 5, 3,000 by wave 10 and 5,500 by wave 15, and starts
@@ -91,6 +94,10 @@ namespace Anathema.Siege
                          RingOfTwoPaths = 73, MisersSignet = 74;
         public const int Worldsplitter = 75, EndlessHour = 76, BoneKingsCrown = 77, SanctuaryPlate = 78, Sunheart = 79,
                          CometfallWraps = 80;
+
+        // Artefacts, by the duel they are won in. What they do is in SiegeArtefactTuning.
+        public const int Skybreaker = 81, RingOfCommand = 82, AnsweringShield = 83;
+        public const int HornOfEchoes = 84, UndyingMask = 85, WellspringOrb = 86;
 
         static readonly List<SiegeItem> all;
 
@@ -275,6 +282,16 @@ namespace Anathema.Siege
             Forge(CometfallWraps, SiegeItemSlot.Gloves, "cometfall", "Cometfall Wraps", 390, StarweaversWraps, Of("amulet", 3),
                 new SiegeStats { AbilityDamage = 0.32f, AttackSpeed = 0.14f, CooldownReduction = 0.13f });
 
+            // Artefacts come on top of everything that can be bought, so their numbers are small beside their effects: a tier 2
+            // ring's for the first duel, a tier 3 ring's for the second. With the best of everything else on, damage reduction
+            // just reaches its cap, and cooldown reduction is there already, so none of them adds to that.
+            Artefact(Skybreaker, 1, "skybreaker", "Skybreaker", new SiegeStats { AttackDamage = 0.1f, AbilityDamage = 0.06f });
+            Artefact(RingOfCommand, 1, "ring_command", "Ring of Command", new SiegeStats { Health = 25f, AttackDamage = 0.05f, AbilityDamage = 0.05f });
+            Artefact(AnsweringShield, 1, "answering_shield", "Answering Shield", new SiegeStats { Health = 40f, Armour = 0.04f });
+            Artefact(HornOfEchoes, 2, "horn_echoes", "Horn of Echoes", new SiegeStats { AbilityDamage = 0.16f });
+            Artefact(UndyingMask, 2, "undying_mask", "Undying Mask", new SiegeStats { Health = 100f });
+            Artefact(WellspringOrb, 2, "wellspring_orb", "Wellspring Orb", new SiegeStats { AbilityDamage = 0.08f, AttackSpeed = 0.08f });
+
             return list;
 
             void Line(SiegeItemSlot slot, string line, params (string name, int price, SiegeStats stats)[] tiers)
@@ -295,6 +312,17 @@ namespace Anathema.Siege
                 {
                     Id = id, Name = name, Slot = SiegeItemSlot.Trinket, Line = line, Tier = 1, Price = price,
                     Effect = effect, Description = effect,
+                });
+            }
+
+            void Artefact(int id, int duel, string line, string name, SiegeStats stats)
+            {
+                Debug.Assert(id == list.Count, "Item ids must match their order: " + name);
+                string effect = Whole(SiegeArtefactTuning.Describe(id));
+                list.Add(new SiegeItem
+                {
+                    Id = id, Name = name, Slot = SiegeItemSlot.Artefact, Line = line, Tier = duel, Stats = stats,
+                    Effect = effect, Description = SiegeStatKind.Describe(stats) + ". " + effect,
                 });
             }
 

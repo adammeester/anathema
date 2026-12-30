@@ -16,6 +16,7 @@ namespace Anathema.Siege
         Won,
         Lost,
         GoOn,   // the last boss has fallen: play on without an end, or stop here
+        Event = 32, // a special event away from the map (SiegeGame.Events)
     }
 
     // What the players voted to take on for the next wave.
@@ -25,6 +26,7 @@ namespace Anathema.Siege
         EliteHunt,  // a much tougher enemy joins the wave, carrying a bounty for every player
         Relic,      // a curse for the rest of the run, and more gold and experience from every kill for as long
         HoldGround, // a marked spot to hold during the wave: held, the shrine is mended; lost, the shrine is hurt
+        Duel = 32,  // no risk of the wave's: a duel is held before it (SiegeGame.Events), and the wave stays as it is
     }
 
     public enum SiegeEnemyKind : byte
@@ -35,6 +37,11 @@ namespace Anathema.Siege
         BossBreaker,
         BossHerald,
         BossTyrant,
+        // Only in special events (SiegeEventEnemies). Every kind between the first boss and these is a boss.
+        Giant = 32,
+        Straggler,
+        Duelist,
+        Mirror,
     }
 
     public struct SiegeSpawn
@@ -139,7 +146,7 @@ namespace Anathema.Siege
         // ----------------------------------------------------------------------------------------------------------------
 
         public static bool IsBossWave(int wave) => wave % BossEvery == 0;
-        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker;
+        public static bool IsBoss(SiegeEnemyKind kind) => kind >= SiegeEnemyKind.BossBreaker && kind < SiegeEnemyKind.Giant;
 
         // How many bosses have fallen once this many waves are cleared.
         public static int BossesBy(int waves) => waves / BossEvery;
@@ -176,6 +183,7 @@ namespace Anathema.Siege
 
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
+            if (SiegeEventEnemies.Is(kind)) return SiegeEventEnemies.HealthOf(kind, wave);
             float growth = (1f + HealthPerWave * (Sized(wave) - 1)) * EndlessGrowth(wave);
             // Each boss is made for one wave. Past the last they are all as tough as the toughest.
             if (wave > WaveCount && IsBoss(kind)) return TyrantHealth * BossHealthScale(players) * EndlessGrowth(wave);
@@ -198,6 +206,7 @@ namespace Anathema.Siege
 
         public static float SpeedOf(SiegeEnemyKind kind)
         {
+            if (SiegeEventEnemies.Is(kind)) return SiegeEventEnemies.SpeedOf(kind);
             switch (kind)
             {
                 case SiegeEnemyKind.Swarmer: return 4.3f; // champions walk at 4.8 to 5.2

@@ -38,7 +38,7 @@ const ink = `stroke="${INK}" stroke-width="2" stroke-linejoin="round"`;
 const sparks = (pts, c) => pts.map(([x, y, r = 3]) =>
   `<path d="M${x},${y - r} L${x + r * 0.28},${y - r * 0.28} L${x + r},${y} L${x + r * 0.28},${y + r * 0.28} L${x},${y + r} L${x - r * 0.28},${y + r * 0.28} L${x - r},${y} L${x - r * 0.28},${y - r * 0.28} Z" fill="${c}"/>`).join("");
 
-// --- Backs and frames, one per tier and one per tier of recipes; trinkets have theirs --------------------------------------------------------------
+// --- Backs and frames, one per tier and one per tier of recipes; trinkets and artefacts have theirs --------------------------------------------------------------
 
 const TIERS = {
   1: { back: "#4a3524", metal: ["#d9a878", "#96653a", "#4c2f18"], pips: 1 },
@@ -49,6 +49,7 @@ const TIERS = {
   forged2: { back: "#1c3a74", metal: ["#dfeaff", "#6f9cec", "#23407c"], pips: 2, crest: 2, gem: "#dce9ff" },
   forged3: { back: "#0f5560", metal: ["#e6feff", "#4fc3cf", "#125059"], pips: 3, crest: 3, gem: "#c9fbff" },
   forged4: { back: "#7a2410", metal: ["#ffe9c0", "#ff8444", "#7c2410"], pips: 4, crest: 4, gem: "#fff0b0" },
+  artefact: { back: "#74142f", metal: ["#fff6f0", "#f3abb6", "#7c2438"], pips: 0, laurels: true },
   empty: { back: "#15130f", metal: ["#5d564b", "#3f3a32", "#201d19"], pips: 0 },
 };
 // Over the edge of a forged item's frame, so it stands out from a shop tier by its outline and not only by its colour. Each tier
@@ -63,9 +64,26 @@ const crest = (tier, gem) => {
   return (tier === 4 ? horns : "") + studs + top + stone;
 };
 
+// An artefact's frame is won, not made: wings and a star over the top, laurels along the bottom, and light inside its edge.
+const laurels = () => {
+  const metal = `fill="url(#m)" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"`;
+  const feather = (long, r) => `<path transform="translate(47 ${10.4 - r * 0.12}) rotate(${r})" d="M0,-3 Q${-long * 0.55},-6.4 ${-long},-1.6 Q${-long * 0.6},3.6 0,3.4 Z" ${metal}/>`;
+  const wing = feather(39, 9) + feather(32, -1) + feather(23, -12);
+  const leaf = (x, y, r) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0,0 Q4,-5.4 11,-4.4 Q8,2 0,0 Z" ${metal}/>`;
+  const spray = `<path d="M47,96 Q34,98.5 20,94" fill="none" stroke="${INK}" stroke-width="3.6"/><path d="M47,96 Q34,98.5 20,94" fill="none" stroke="url(#m)" stroke-width="1.8"/>${leaf(42, 95.4, 196)}${leaf(34, 96, 200)}${leaf(26, 95, 208)}${leaf(43, 97, 160)}${leaf(35, 97.4, 166)}`;
+  const both = half => half + `<g transform="translate(100 0) scale(-1 1)">${half}</g>`;
+  const side = `<path d="M3.5,38 Q-1,50 3.5,62 L9.5,56 L12,50 L9.5,44 Z" ${metal}/><circle cx="5.8" cy="50" r="2.9" fill="#fff" stroke="${INK}" stroke-width="1.1"/>`;
+  const points = Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 4 : i % 4 ? 7 : 11, a = i * Math.PI / 8 - Math.PI / 2; return `${(50 + r * Math.cos(a)).toFixed(1)},${(8.4 + r * Math.sin(a) * 0.86).toFixed(1)}`; });
+  return `<rect x="9.8" y="9.8" width="80.4" height="80.4" rx="3.4" fill="none" stroke="#ffe2dc" stroke-width="1.5" opacity="0.9"/>`
+    + both(side) + both(spray) + `<path d="M50,89 L55.4,94.6 L50,100 L44.6,94.6 Z" fill="#fff" stroke="${INK}" stroke-width="1.3"/>`
+    + both(wing) + `<path d="M${points.join(" L")} Z" fill="#fff" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/><circle cx="50" cy="8.4" r="2.6" fill="#e8324f"/>`;
+};
+// And light falls from behind what is in it.
+const rays = `<g fill="#ffa9a0" opacity="0.2">${Array.from({ length: 12 }, (_, i) => `<path d="M50,47 L${i % 2 ? 46 : 44},-14 L${i % 2 ? 54 : 56},-14 Z" transform="rotate(${i * 30 + 15} 50 47)"/>`).join("")}</g>`;
+
 for (const [name, t] of Object.entries(TIERS)) {
   save("back_" + name, `<defs><radialGradient id="b" cx="0.5" cy="0.44" r="0.68"><stop offset="0" stop-color="${t.back}"/><stop offset="1" stop-color="#0b0806"/></radialGradient></defs>
-<rect x="3" y="3" width="94" height="94" rx="7" fill="url(#b)"/>
+<rect x="3" y="3" width="94" height="94" rx="7" fill="url(#b)"/>${t.laurels ? `<clipPath id="c"><rect x="3" y="3" width="94" height="94" rx="7"/></clipPath><g clip-path="url(#c)">${rays}</g>` : ""}
 <g fill="#000" opacity="0.22"><circle cx="22" cy="24" r="9"/><circle cx="80" cy="74" r="12"/><circle cx="24" cy="78" r="6"/></g>`);
 
   const corner = (r) => `<g transform="rotate(${r} 50 50)"><path d="M2,20 L2,8 Q2,2 8,2 L20,2 L16,9 L11.5,11.5 L9,16 Z" fill="url(#m)" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><circle cx="7.6" cy="7.6" r="1.9" fill="${INK}" opacity="0.75"/><circle cx="7.1" cy="7.1" r="1" fill="#fff" opacity="0.5"/></g>`;
@@ -79,7 +97,7 @@ for (const [name, t] of Object.entries(TIERS)) {
 <rect x="4" y="4" width="92" height="92" rx="7" fill="none" stroke="#39332c" stroke-width="5"/>
 <rect x="6.6" y="6.6" width="86.8" height="86.8" rx="5" fill="none" stroke="url(#m)" stroke-width="2.6"/>
 <rect x="8.6" y="8.6" width="82.8" height="82.8" rx="4" fill="none" stroke="#000" stroke-width="1" opacity="0.6"/>
-${[0, 90, 180, 270].map(corner).join("")}${pips}${t.crest ? crest(t.crest, t.gem) : ""}`);
+${[0, 90, 180, 270].map(corner).join("")}${pips}${t.crest ? crest(t.crest, t.gem) : ""}${t.laurels ? laurels() : ""}`);
 }
 
 // --- Weapons -----------------------------------------------------------------------------------------------------------
@@ -656,6 +674,71 @@ save("cometfall", `${halo(50, 56, 32, "#ff7a2a", 0.55)}${halo(50, 52, 20, "#5fb7
 <path d="M29,75 L72,75 L77,96 L26,96 Z" fill="url(#gold)" ${ink}/><path d="M30,82 L74,82 L75.4,90 L28,90 Z" fill="#1d2d5c" stroke="${INK}" stroke-width="1.3"/><g fill="#fff3c4"><circle cx="39" cy="86" r="1.7"/><circle cx="51" cy="86" r="2.3"/><circle cx="63" cy="86" r="1.7"/></g>
 ${comet(17, 52, 0.9)}${comet(84, 70, 0.62)}${comet(72, 36, 0.72)}`);
 
+// --- Artefacts ------------------------------------------------------------------------------------------------------------------
+
+// The blade is the bolt.
+const lightning = "M52,-8 L60,14 L53.5,17 L61,36 L54,39 L58,63 L43,63 L46.5,46 L39.5,43 L46,25 L40,22 Z";
+save("skybreaker", `${halo(62, 34, 30, "#5fa8ff", 0.95)}
+<g transform="rotate(45 50 50)">
+<path d="${lightning}" fill="none" stroke="#7fc0ff" stroke-width="9" stroke-linejoin="round" filter="url(#blur2)" opacity="0.9"/>
+<path d="${lightning}" fill="#f4faff" ${ink}/><path d="M52,-8 L60,14 L53.5,17 L61,36 L54,39 L58,63 L51,63 L50,41 L54,37 L48,20 L51,16 Z" fill="#5b9df5" opacity="0.8"/>
+<path d="M18,50 Q24,62 38,61 L62,61 Q76,62 82,50 Q86,68 67,72 L33,72 Q14,68 18,50 Z" fill="url(#gold)" ${ink}/><path d="M24,59 Q32,66 41,66 M76,59 Q68,66 59,66" fill="none" stroke="#fff0b8" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M50,57 L58,66.5 L50,76 L42,66.5 Z" fill="url(#sapphire)" ${ink}/><path d="M50,57 L53,66.5 L50,76 L46,66.5 Z" fill="#fff" opacity="0.45"/>
+<rect x="45.8" y="75" width="8.4" height="16" fill="#5a1a2a" ${ink}/><g stroke="#f3abb6" stroke-width="1.5"><path d="M46.2,80.4 L53.8,77.8"/><path d="M46.2,86.4 L53.8,83.8"/></g>
+<circle cx="50" cy="95" r="5.6" fill="url(#gold)" ${ink}/>
+</g>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M18,18 L26,27 L21,33 L31,44 M69,84 L77,77 L80,84 L89,72" stroke="#7fc0ff" stroke-width="6" filter="url(#blur2)"/><path d="M18,18 L26,27 L21,33 L31,44 M69,84 L77,77 L80,84 L89,72" stroke="${INK}" stroke-width="5.4"/><path d="M18,18 L26,27 L21,33 L31,44 M69,84 L77,77 L80,84 L89,72" stroke="#f4faff" stroke-width="3"/></g>
+${star(17, 17, 6.4, "#f4faff")}${star(89, 71, 6.4, "#f4faff")}`);
+
+// A crown on a band, and how far its word carries.
+save("ring_command", `${halo(50, 40, 32, "#ffb52e", 0.75)}
+<g fill="none" stroke="#ffd884" stroke-linecap="round"><path d="M18,54 A36,36 0 0 1 82,54" stroke-width="3" opacity="0.95"/><path d="M8,50 A46,46 0 0 1 92,50" stroke-width="2.4" opacity="0.6"/></g>
+${band("url(#gold)")}
+<path d="M24,60 L30,66 M76,60 L70,66 M33,80 L38,75 M67,80 L62,75" stroke="#7a5015" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M29,48 L23,20 L37,32 L50,12 L63,32 L77,20 L71,48 Q50,55 29,48 Z" fill="url(#gold)" ${ink}/><path d="M50,12 L63,32 L77,20 L71,48 Q60,51.6 50,51.6 Z" fill="#6d4512" opacity="0.3"/>
+<path d="M30,43 Q50,49 70,43 L71,48 Q50,55 29,48 Z" fill="#fff0b8" ${ink}/>
+<path d="M50,25 L57.5,34 L50,43 L42.5,34 Z" fill="url(#ruby)" ${ink}/><path d="M50,25 L52.6,34 L50,43 L46.4,34 Z" fill="#fff" opacity="0.4"/>
+<g stroke="${INK}" stroke-width="1.6"><circle cx="23" cy="19" r="4.2" fill="url(#ruby)"/><circle cx="77" cy="19" r="4.2" fill="url(#ruby)"/><circle cx="50" cy="10.5" r="4.6" fill="url(#ruby)"/></g>`);
+
+// What strikes it goes back.
+save("answering_shield", `${halo(42, 50, 34, "#9fd4ff", 0.7)}
+<path d="M42,8 Q58,17 76,16 Q79,58 42,93 Q5,58 8,16 Q26,17 42,8 Z" fill="url(#gold)" ${ink}/>
+<path d="M42,16.4 Q55,23.4 69,23 Q70,55 42,83 Q14,55 15,23 Q29,23.4 42,16.4 Z" fill="url(#silver)" ${ink}/>
+<path d="M42,16.4 Q55,23.4 69,23 Q70,55 42,83 Z" fill="#27406a" opacity="0.4"/><path d="M19,28 L31,27 L22,49 Q18,38 19,28 Z M37,25 L42,23 L27,58 L24.6,54 Z" fill="#fff" opacity="0.85"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M96,14 L62,41" stroke="${INK}" stroke-width="8.4"/><path d="M96,14 L62,41" stroke="#e0302f" stroke-width="4.8"/></g>
+<path d="M55,49 L88,79 L92,73 L97,95 L75,93 L81,87 L50,58 Z" fill="#7fc0ff" filter="url(#blur2)"/><path d="M55,49 L88,79 L92,73 L97,95 L75,93 L81,87 L50,58 Z" fill="#f4faff" ${ink}/>
+${star(54, 47, 15, "#fff3c4")}${star(54, 47, 7, "#ffffff")}`);
+
+save("horn_echoes", `${halo(64, 26, 30, "#3fe0c4", 0.8)}
+<g fill="none" stroke-linecap="round"><path d="M49,17 A21,21 0 0 1 89,20" stroke="#8ffff0" stroke-width="4.6"/><path d="M40,12 A31,31 0 0 1 98,15" stroke="#5fe8d2" stroke-width="3.6" opacity="0.8"/><path d="M31,8 A41,41 0 0 1 60,-8" stroke="#5fe8d2" stroke-width="3" opacity="0.5"/></g>
+<path d="M54,25 Q56,56 41,60 Q26,62 21,43 L12,46 Q12,84 44,84 Q82,82 87,31 Q70,38 54,25 Z" fill="url(#bone)" ${ink}/>
+<path d="M87,31 Q82,82 44,84 Q20,84 14,60 Q24,76 46,73 Q72,68 75,34 Z" fill="#5a4a2a" opacity="0.4"/>
+<path d="M53,41 Q66,50 84,46 L82,55 Q65,59 51,49 Z M31,58 Q28,70 32,82 L42,84 Q37,72 41,60 Z" fill="url(#gold)" ${ink}/><g fill="url(#emerald)" stroke="${INK}" stroke-width="1.4"><circle cx="67" cy="51" r="4"/><circle cx="36" cy="71" r="3.8"/></g>
+<path d="M10,48 L8,38 L20,33 L23,43 Z" fill="url(#gold)" ${ink}/>
+<ellipse cx="70.5" cy="27.5" rx="18.5" ry="7.6" transform="rotate(10 70.5 27.5)" fill="url(#gold)" ${ink}/><ellipse cx="70.5" cy="27" rx="13" ry="4.4" transform="rotate(10 70.5 27)" fill="#0c3a36" stroke="${INK}" stroke-width="1.4"/><ellipse cx="70.5" cy="26" rx="9" ry="2.6" transform="rotate(10 70.5 26)" fill="#8ffff0"/>`);
+
+// Broken once, and whole again: light holds the pieces.
+save("undying_mask", `${halo(50, 46, 38, "#fff0b0", 0.8)}
+<g stroke="#ffe8a0" stroke-width="3.4" stroke-linecap="round">${Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (0.94 + i * 1.12 / 12), c = Math.cos(a), s = Math.sin(a), far = i % 2 ? 41 : 47; return `<path d="M${(50 + c * 35).toFixed(1)},${(47 + s * 37).toFixed(1)} L${(50 + c * far).toFixed(1)},${(47 + s * far).toFixed(1)}"/>`; }).join("")}</g>
+<path d="M50,13 Q76,13 79,40 Q80,60 68,79 Q60,92 50,92 Q40,92 32,79 Q20,60 21,40 Q24,13 50,13 Z" fill="url(#gold)" ${ink}/>
+<path d="M50,13 Q76,13 79,40 Q80,60 68,79 Q60,92 50,92 Z" fill="#5a3208" opacity="0.32"/>
+<path d="M27,40 Q36,31 46,41 M73,40 Q64,31 54,41" fill="none" stroke="#6d4512" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M28,50 Q37,41 46,51 Q37,57 28,50 Z M72,50 Q63,41 54,51 Q63,57 72,50 Z" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M28,50 Q37,41 46,51 Q37,57 28,50 Z M72,50 Q63,41 54,51 Q63,57 72,50 Z" fill="#bfe9ff" filter="url(#blur2)" opacity="0.8"/>
+<path d="M50,46 L55.4,64 Q50,68 44.6,64 Z" fill="#ffe6a0" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M38,75 Q44,71 50,73 Q56,71 62,75 Q56,82 50,82 Q44,82 38,75 Z" fill="#8a3a1a" ${ink}/><path d="M39,75 Q50,78 61,75" fill="none" stroke="${INK}" stroke-width="1.6"/>
+<path d="M50,17 L56,25 L50,33 L44,25 Z" fill="url(#amethyst)" ${ink}/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M73,24 L65,33 L69,40 L61,58 L66,65 L58,88 M66,65 L76,66 M65,33 L58,30" stroke="#fff6cf" stroke-width="6" filter="url(#blur2)"/><path d="M73,24 L65,33 L69,40 L61,58 L66,65 L58,88 M66,65 L76,66 M65,33 L58,30" stroke="#fffdf0" stroke-width="2.6"/></g>
+${shine("M27,46 Q27,26 41,19", 2.2, 0.85)}`);
+
+save("wellspring_orb", `${halo(50, 42, 38, "#39c8ff", 0.9)}
+<path d="M30,80 Q50,72 70,80 L76,94 Q50,101 24,94 Z" fill="url(#gold)" ${ink}/><path d="M27,88 Q50,81 73,88" fill="none" stroke="${INK}" stroke-width="1.8"/>
+<circle cx="50" cy="44" r="29" fill="url(#sapphire)" ${ink}/>
+<g fill="none" stroke-linecap="round"><path d="M50,44 Q50,34 60,35 Q71,38 68,51 Q63,64 47,62 Q30,58 32,40 Q36,24 53,22" stroke="#aef0ff" stroke-width="7" filter="url(#blur2)"/><path d="M50,44 Q50,34 60,35 Q71,38 68,51 Q63,64 47,62 Q30,58 32,40 Q36,24 53,22" stroke="#e8fbff" stroke-width="3.6"/></g>
+<circle cx="50" cy="45" r="6" fill="#fff"/><circle cx="50" cy="45" r="9" fill="#fff" filter="url(#blur2)" opacity="0.8"/>
+<path d="M26,84 Q10,66 17,44 L24,48 Q22,62 36,76 Z M74,84 Q90,66 83,44 L76,48 Q78,62 64,76 Z" fill="url(#gold)" ${ink}/><path d="M50,86 L45,72 L50,64 L55,72 Z" fill="url(#gold)" ${ink}/>
+${shine("M30,32 Q35,22 45,19", 2.8, 0.9)}
+${bolt(16, 22, 0.62, -24)}${bolt(86, 24, 0.62, 24)}${sparks([[33, 6, 4.6], [68, 7, 4.6], [50, 4, 6]], "#e8fbff")}`);
+
 // The forge's tab: a hammer over an anvil.
 save("forge", `${halo(50, 56, 22, "#ff9a3c", 0.75)}
 <path d="M14,54 L78,54 Q92,54 95,46 L95,64 Q80,68 66,68 L63,78 L74,88 L74,94 L28,94 L28,88 L39,78 L36,68 Q18,68 14,54 Z" fill="url(#iron)" ${ink}/>
@@ -693,3 +776,4 @@ shape("gloves", `<path d="${hand}"/>`);
 shape("necklace", `<path d="M14,12 Q16,42 44,50 M86,12 Q84,42 56,50" fill="none" stroke-width="5"/><path d="M50,46 L66,62 L50,88 L34,62 Z"/>`);
 shape("ring", `<path d="M50,38 A27,26 0 1 0 50.1,38 Z M50,46 A19,18 0 1 1 49.9,46 Z"/><path d="M50,10 L62,22 L56,36 L44,36 L38,22 Z"/>`);
 shape("trinket", `<path d="M50,10 L60,40 L90,50 L60,60 L50,90 L40,60 L10,50 L40,40 Z M50,42 L58,50 L50,58 L42,50 Z"/>`);
+shape("artefact", `<path d="M28,12 L72,12 L71,20 L86,20 Q88,46 66,51 Q61,60 54,63 L54,74 L66,78 L66,88 L34,88 L34,78 L46,74 L46,63 Q39,60 34,51 Q12,46 14,20 L29,20 Z M21,26 Q21,40 31,44 L29.6,26 Z M79,26 Q79,40 69,44 L70.4,26 Z"/>`);

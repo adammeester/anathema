@@ -115,6 +115,11 @@ namespace Anathema.Abilities.Bullgryn
         }
         protected override bool ExReady => ExChargesReady > 0;
 
+        public override void RefillCharges()
+        {
+            for (int i = 0; i < RationSlots.Length; i++) RationSlots[i] = 0f;
+        }
+
         float[] RationSlots
         {
             get
