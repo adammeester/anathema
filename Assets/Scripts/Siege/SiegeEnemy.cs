@@ -24,6 +24,8 @@ namespace Anathema.Siege
         public SiegeBrain Brain { get; private set; }
         public int StrengthWave; // server: a gate warden has the strength of this wave, whatever wave it is
         public float Radius { get; private set; } = 0.5f;
+        public Vector3 Middle => transform.position + Vector3.up * middle; // of its body, for effects on it
+        float middle = 1f;
         public string DisplayName { get; private set; }
         public float BarHeight { get; private set; } // of its health bar, above the floor
 
@@ -86,6 +88,7 @@ namespace Anathema.Siege
             enemy.routeUntil = Time.time + RouteSeconds * share;
             enemy.nextPlace = Time.time + PlaceSeconds * share;
             height *= scale;
+            enemy.middle = height * 0.6f;
             enemy.DisplayName = elite ? "Hunted " + bossName : bossName;
 
             var body = go.AddComponent<CapsuleCollider>();
@@ -123,7 +126,7 @@ namespace Anathema.Siege
 
         // --- Being hurt -------------------------------------------------------------------------------------------------
 
-        float IncomingScale(GameObject source) => SiegeEventEnemies.Untouchable(Kind) ? 0f : SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
+        float IncomingScale(GameObject source) => SiegeEventEnemies.Untouchable(Kind) ? 0f : SiegeBoons.DealtScale(source, this) * SiegeHero.DealtScale(source, Health) * SiegeHero.CriticalScale(source, this) * (Staggered ? SiegeTuning.StaggerDamage : 1f);
 
         void CreditDamage(float dealt, GameObject source) => NetPlayer.ServerCreditDamage(source, gameObject, dealt);
 
@@ -376,7 +379,12 @@ namespace Anathema.Siege
             if (inSight) way = ToPlace(point, to, distance, stop);
             else ForgetPlace();
             squeezing = distance < stop + 0.3f;
-            if (way.sqrMagnitude > 0f) walking = Walk(way.normalized, speedScale);
+            if (way.sqrMagnitude > 0f)
+            {
+                // Hardly further than it takes: in one long frame a whole step could end inside the shrine. A usual frame's step
+                // is shorter than this ever allows.
+                walking = Walk(way.normalized, speedScale, Mathf.Max(distance - stop, 0.1f));
+            }
             else Turn(to);
             squeezing = false;
             walkingTo = point;
@@ -386,14 +394,14 @@ namespace Anathema.Siege
         }
 
         // Returns whether it was free to move, not whether it got anywhere.
-        public bool Walk(Vector3 direction, float speedScale = 1f)
+        public bool Walk(Vector3 direction, float speedScale = 1f, float furthest = float.MaxValue)
         {
             bool clean = Untouched;
             if (!clean && (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null) || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * ReflectDome.SlowMultiplier(gameObject)
                           * (clean ? 1f : Slowed.Multiplier(gameObject) * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f))
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
-            float step = speed * Time.deltaTime;
+            float step = Mathf.Min(speed * Time.deltaTime, furthest);
             if (step <= 0f) return false;
 
             Vector3 heading = Steer(direction);

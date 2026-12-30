@@ -1,4 +1,5 @@
 {
+  "primary": "agility",
   "abilities": {
     "BloodTransfusion": { "heal": 0.15, "selfShield": 0.15, "cooldown": -0.04 },
     "JumpPackDescent": { "damage": 0.18, "landingRadius": 0.05, "cooldown": -0.04 },

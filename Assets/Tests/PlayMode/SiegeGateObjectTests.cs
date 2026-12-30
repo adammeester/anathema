@@ -237,13 +237,43 @@ namespace Anathema.Tests
             gate.Hurt += () => hurt++;
 
             gate.Health.Strike(Hit.Direct(100f), Me, null, true);
-            float due = 100f * (1f + SiegeLevels.Stats(6).AbilityDamage);
+            float due = 100f * (1f + SiegeLevels.Stats(6, hero.Primary).AbilityDamage);
             Assert.AreEqual(Tough - due, gate.Health.Current, 0.1f);
             Assert.AreEqual(credit + due, dealt.Value, 0.1f);
             Assert.AreEqual(1, hurt);
             yield return Wait(0.5f);
             Assert.AreEqual(gold, hero.Gold);
             Assert.AreEqual(before, hero.Xp);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ItTakesCriticalHits_FromLmbOnly()
+        {
+            yield return StartRun();
+            SiegeGate gate = Gate(0);
+            SiegeHero hero = SiegeHero.Of(Me);
+            SiegeItem band = SiegeItemCatalog.All.First(i => i.Slot == SiegeItemSlot.Ring && i.Stats.CriticalChance > 0f);
+            hero.Items.Put(hero.Items.DealFor(band).Place, band.Id);
+            hero.Changed();
+            FieldInfo luck = typeof(SiegeHero).GetField("luck", Any);
+            object real = luck.GetValue(null);
+            try
+            {
+                float Lost(Hit hit, float roll)
+                {
+                    luck.SetValue(null, (Func<float>)(() => roll));
+                    float before = gate.Health.Current;
+                    gate.Health.Strike(hit, Me, null, true);
+                    return before - gate.Health.Current;
+                }
+                float plain = 100f * (1f + hero.Stats.AttackDamage), ability = 100f * (1f + hero.Stats.AbilityDamage);
+                Assert.AreEqual(plain, Lost(Hit.Direct(100f).AsBasic(), 1f), 0.1f);
+                Assert.AreEqual(0, SiegeFx.PlayingOf(SiegeFxKind.Critical));
+                Assert.AreEqual(plain * SiegeHero.CriticalDamage, Lost(Hit.Direct(100f).AsBasic(), 0f), 0.1f);
+                Assert.AreEqual(1, SiegeFx.PlayingOf(SiegeFxKind.Critical), "and shows it");
+                Assert.AreEqual(ability, Lost(Hit.Direct(100f), 0f), 0.1f);
+            }
+            finally { luck.SetValue(null, real); }
         }
 
         [UnityTest, Timeout(60000)]

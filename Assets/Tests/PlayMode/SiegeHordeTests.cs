@@ -65,7 +65,7 @@ namespace Anathema.Tests
             float xp = 0f;
             foreach (int wave in Waves)
             {
-                float hit = 10f * (1f + SiegeLevels.Stats(SiegeLevels.LevelOf(Mathf.FloorToInt(xp))).AttackDamage);
+                float hit = 10f * (1f + SiegeLevels.Stats(SiegeLevels.LevelOf(Mathf.FloorToInt(xp)), SiegeAttribute.Intelligence).AttackDamage);
                 Assert.LessOrEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1), 2f * hit, "wave " + wave);
                 xp += Plan(wave).Sum(s => SiegeRewards.Xp(s.Kind, s.Elite, wave, 1));
             }

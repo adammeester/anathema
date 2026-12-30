@@ -229,6 +229,27 @@ namespace Anathema.Tests
             Assert.Greater(expected, 20f);
             Assert.IsTrue(friend.Health.ApplyHitLocal(Hit.Direct(20f), Me.gameObject));
             Assert.AreEqual(expected, before - friend.Health.Current, 0.1f);
+
+            // Critical hits too, from LMB.
+            SiegeItem band = SiegeItemCatalog.All.First(i => i.Slot == SiegeItemSlot.Ring && i.Stats.CriticalChance > 0f);
+            Hero.Items.Put(Hero.Items.DealFor(band).Place, band.Id);
+            Hero.Changed();
+            System.Reflection.FieldInfo luck = typeof(SiegeHero).GetField("luck", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            object real = luck.GetValue(null);
+            try
+            {
+                float Lost(float roll)
+                {
+                    luck.SetValue(null, (System.Func<float>)(() => roll));
+                    float had = friend.Health.Current;
+                    Assert.IsTrue(friend.Health.ApplyHitLocal(Hit.Direct(10f).AsBasic(), Me.gameObject));
+                    return had - friend.Health.Current;
+                }
+                float plain = Lost(1f);
+                Assert.Greater(plain, 0f);
+                Assert.AreEqual(plain * SiegeHero.CriticalDamage, Lost(0f), 0.1f);
+            }
+            finally { luck.SetValue(null, real); }
         }
 
         [UnityTest, Timeout(120000)]

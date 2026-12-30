@@ -11,6 +11,7 @@ namespace Anathema.Siege
         Burst,  // a ring plus flying shards
         Beam,   // a streak from Position to To, Size wide
         Ground, // a disc of Size left on the floor for Seconds
+        Critical, // a four-pointed star that faces the camera, Size to its points
     }
 
     // Shared placeholder effects. The server calls SiegeGame.Fx, which plays one here and on every other machine.
@@ -28,12 +29,14 @@ namespace Anathema.Siege
         static readonly List<Effect> playing = new List<Effect>();
 
         public static int Playing => playing.Count;
+        public static int PlayingOf(SiegeFxKind kind) => playing.FindAll(e => e.Kind == kind).Count;
 
         public static void Play(SiegeFxKind kind, Color color, Vector3 position, float size, float seconds, Vector3 to)
         {
             if (NetGame.IsDedicated) return;
             SiegeCanvas.Ensure();
             playing.Add(new Effect { Kind = kind, Color = color, Position = position, To = to, Size = size, Seconds = Mathf.Max(0.05f, seconds), Start = Time.time });
+            if (kind == SiegeFxKind.Critical) Sfx.PlayAt(Sfx.MeleeImpact, position, 0.4f, 1.45f, 1.6f);
         }
 
         // The moment marked ground goes off. `faint`: one of a crowd's small blows, as its mark was.
@@ -105,6 +108,9 @@ namespace Anathema.Siege
                     case SiegeFxKind.Beam:
                         Streak(sheet, e.Position, e.To, Mathf.Max(0.08f, e.Size) * (1f - t), ahead, c);
                         break;
+                    case SiegeFxKind.Critical:
+                        Star(sheet, e.Position, e.Size, t, view, c);
+                        break;
                     default:
                         Ring(sheet, e.Position + Vector3.up * 0.2f, Mathf.Lerp(0.2f, e.Size, 1f - (1f - t) * (1f - t)), 0.25f * (1f - t) + 0.05f, ahead, c);
                         if (e.Kind == SiegeFxKind.Burst) Shards(sheet, e.Position, e.Size, t, ahead, c);
@@ -135,6 +141,21 @@ namespace Anathema.Siege
                 else sheet.Strip(at - 2, at);
                 if (i == corners - 1) sheet.Strip(at, first);
             }
+        }
+
+        // Out at once, then it lingers and thins, so it reads as an impact among the slower rings. It is drawn in front of the
+        // body it is about, which would hide most of it.
+        static void Star(SiegeSheet sheet, Vector3 centre, float size, float t, Transform view, Color32 color)
+        {
+            const int Corners = 8;
+            float r = size * Mathf.Lerp(0.5f, 1f, 1f - Mathf.Pow(1f - t, 4f)), width = 0.13f * (1f - t) + 0.02f;
+            centre -= view.forward * size;
+            Vector3 Corner(int i)
+            {
+                float a = i * Mathf.PI * 2f / Corners;
+                return centre + (view.right * Mathf.Cos(a) + view.up * Mathf.Sin(a)) * (i % 2 == 0 ? r : r * 0.24f);
+            }
+            for (int i = 0; i < Corners; i++) Streak(sheet, Corner(i), Corner(i + 1), width, view.forward, color);
         }
 
         const int ShardCount = 8;

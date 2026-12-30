@@ -446,7 +446,8 @@ namespace Anathema.Siege
             if (Sheltered(player)) return 0f;
             float scale = hero.TakenScale(source);
             if (!Versus || source == null || source == player.gameObject || !source.TryGetComponent(out NetPlayer _)) return scale;
-            return scale * SiegeHero.DealtScale(source, player.Health) * SiegeBoons.DealtScale(source, player.Health, null);
+            return scale * SiegeHero.DealtScale(source, player.Health) * SiegeBoons.DealtScale(source, player.Health, null)
+                   * SiegeHero.CriticalScale(source, player.Health, player.transform.position + Vector3.up, 0.5f);
         }
 
         // Any machine: the prize this player fights for.

@@ -295,8 +295,8 @@ won run, and the result screen shows the wave it reached.
 - The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. Past wave 15 the
   three bosses take turns, each as tough as that wave's. Upgrades keep coming until none are left, then the choice is skipped.
 - Every wave past 15 multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they
-  double every nine waves, whether or not the run is won yet. Heroes reach the highest level at about wave 20. After that only better items and the upgrades from bosses
-  make them stronger, so this overtakes every build.
+  double every nine waves, whether or not the run is won yet. Heroes go on gaining levels, but each adds the same amount, so this
+  overtakes every build.
 - The count beside the wave's number starts at the wave of the victory.
 - The number of enemies and the time they arrive over stay those of wave 15, or late waves would only take longer.
 - The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
@@ -307,8 +307,8 @@ Measured with a bot that plays alone, reacts after 0.2 to 0.4 s and gets out of 
 the enemies (5fa4a02), "now" the one with crowds. The same bot played both, with the same champions, seeds, cards and risks: 81 runs
 each. The bot aims better than a beginner and never loses track of a crowd, so compare the two columns, tiers and champions, and
 don't read the wins as a player's chances.
-These runs are from before breakable gates, when clearing wave 15 won the run, and from before the upgrades from bosses met the events
-with their gold and artefacts, which make heroes stronger. They have to be measured again.
+These runs are from before breakable gates, when clearing wave 15 won the run, and before the upgrades from bosses met the events with
+their gold and artefacts. They don't have attributes and critical hits either. All of that has to be measured again.
 
 Wins out of three runs each, before → now:
 
@@ -344,7 +344,7 @@ Tier 0 again with six seeds and two more champions, averages of 30 runs:
 - Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
 
 **Gates and final bosses**, measured with hordes, events and gates together: one hero alone, tier 0, one seed each for the Hospitaller, Khorne
-Berserker, Psyker and Skitarii Ranger. The difficulty is intended and still has to be judged in a playtest. In the first table the bot
+Berserker, Psyker and Skitarii Ranger, before attributes and critical hits came in. The difficulty is intended and still has to be judged in a playtest. In the first table the bot
 is given the fallen gates, without their wardens, to measure the final bosses alone.
 
 | Finale begun after wave | How it plays | Won | Shrine at the end |
@@ -370,10 +370,61 @@ The first and the fifth row are from just before final bosses stopped hurting th
 
 Every kill pays every player in full, whoever landed it. Larger parties face more enemies, so each kill pays less and
 heroes grow at the same pace alone and together. What a wave pays is in `SiegeRewards`; what a level costs and gives is in
-`SiegeLevels`. Each level adds maximum health, attack damage (LMB), ability damage and attack speed. Ability damage raises
-everything that isn't a basic hit, and healing and shields with it.
+`SiegeLevels`. Each level adds a little maximum health and attack damage (LMB), and points in three attributes. Ability damage
+raises everything that isn't a basic hit, and healing and shields with it.
 
-Experience is the bar under the abilities, with the level at its left end. Gold and all bonuses are in the lower left corner.
+Experience is the bar under the abilities, with the level at its left end. Gold, attributes and all bonuses are in the lower
+left corner. There is no highest level that a run can reach.
+
+### Attributes
+
+| Attribute | A point gives* | Primary attribute of | A bought rank gives* |
+| --- | --- | --- | --- |
+| Strength | 4 maximum health | Bullgryn, Khorne Berserker, Ork Nob | 4 points |
+| Agility | 1.5% attack speed | Mandrake, Skitarii Ranger, Sanguinary Guard | 2 points |
+| Intelligence | 1.5% ability damage and healing | Grey Knight, Hospitaller, Plague Surgeon, Psyker, Sorcerer | 4 points |
+
+A level gives 2 points* of the champion's primary attribute and 1* of each other, and equipment adds more from the first wave on
+(Attributes on items). A point does the above for every champion, wherever it comes from. All three count from 0 at level 1,
+where a hero without equipment is exactly the arena's champion.
+
+Points of the champion's own primary attribute raise LMB damage as well (`SiegeAttributes.PrimaryDamage`):
+
+| Primary attribute | LMB damage per point* | Per bought rank* | Of a level's LMB damage, this makes* |
+| --- | --- | --- | --- |
+| Strength | 0.3% | 1.2% | 0.6% of 5% |
+| Agility | 0.75% | 1.5% | 1.5% of 4.5% |
+| Intelligence | 0.3% | 1.2% | 0.6% of 5% |
+
+- It doesn't speed up levels: what the points give is taken out of a level's plain LMB damage, so a hero without equipment is
+  as strong at every level as it would be without this. What it adds is equipment and ranks: items with the champion's own
+  attribute are worth more to that champion than to others.
+- An Agility hero gains a little less LMB damage per level, because it multiplies with attack speed.
+- The other two attributes raise no LMB damage. A test player without a primary attribute gets none from any.
+
+Once every ability is at its highest rank, ability points buy ranks of any attribute instead, in any order and without a last
+one, so there is always something left to spend points on. Until then attributes only grow with levels and equipment. The abilities take 27
+points, the Bullgryn's 22, so the first attribute rank comes at hero level 28 (his at 23): around wave 31* (his 25), in endless
+waves. Click the plus beside it, or press Alt (or Ctrl) and 1, 2 or 3. A bought rank of Strength raises maximum health without
+healing, unlike a new level, so saved points are no heal in a fight.
+
+Attack speed has two limits:
+
+| What counts | Agility heroes | Everyone else |
+| --- | --- | --- |
+| Levels and bought ranks (`MaxGrownAttackSpeed`) | +100%* | +60%* |
+| Those and equipment together (`MaxAttackSpeed`) | +125%* | +125%* |
+
+- Levels and ranks alone never reach +125%. An Agility hero needs another 25% from items, everyone else 65%, which takes the
+  fastest weapon, helmet, armour and gloves there are, all four.
+- Levels bring a hero to the first limit around level 35 to 41, sooner with ranks. In the fifteen waves nobody meets either: at
+  level 15 an Agility hero has 42% from levels and everyone else 21%, and the fastest set adds 66%.
+- More Agility still counts up beyond a limit, but raises attack speed no further. An Agility hero still gets its LMB damage, so
+  ranks stay on sale. For everyone else it would do nothing, so no rank of it is sold. The panel shows MAX, and the tip and the
+  shop say which limit it is.
+- What a champion's own abilities add for a while comes on top: the Ork Nob's F, Red Thirst, and the Khorne Berserker's rage.
+
+The numbers are in `SiegeAttributes` and `SiegeHero`; a champion's primary attribute is `"primary"` in `Resources/SiegeRanks/<Character>.json`.
 
 A hero should be about level 15* and well equipped by wave 15. Enemies grow to match: their health by
 `HealthPerWave`, their damage by `DamagePerWave`, their number by `BudgetPerWave`.
@@ -424,6 +475,41 @@ necklace, and two each for rings and trinkets.
 Items come in three tiers. A better tier of an item that is already worn costs the difference, and an item that is sold or
 replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
 effect instead.
+
+### Attributes on items
+
+Most items carry points of an attribute beside their other numbers: Strength on helmets, armour and stone rings, Agility on
+gloves, Intelligence on staves and amulets, Agility and Intelligence on wraps, and whatever is forged from them.
+
+| Attribute | Shop items, tier 1 to 3* | Forged items* |
+| --- | --- | --- |
+| Strength | 3 to 21 | 4 to 52 |
+| Agility | 2 to 10 | 2 to 14 |
+| Intelligence | 2 to 19 | 3 to 30 |
+
+- A point is worth the same as one from a level, so 10 Agility on a pair of gloves is 15% attack speed, and 7.5% LMB damage*
+  besides for an Agility hero. That is why Agility comes in smaller numbers: a point of it does about as much for a hero as two
+  of the others.
+- With the pointer on an item, the shop's bottom line gives what its points come to for the hero who is looking, LMB damage
+  included.
+- They cost no ability points, open no ranks and go when the item does. The panel's tip and the inventory say how many there are.
+- They stand in for most of the plain health, attack speed and ability damage items used to have. Helmets keep plain attack
+  speed, and the Quartz Ring's line plain ability damage, and so does what is forged from them.
+- `SiegeAttributes.Effects` turns an item's points into bonuses. Compare items by what comes out of it, not by their fields.
+
+### Critical hits
+
+An LMB hit can be a critical one, which deals 1.5 times its damage (`SiegeHero.CriticalDamage`). The chance comes from
+equipment alone: the Copper Band's line of rings, the Leather Gloves' line, and whatever is forged from them. It adds up over
+everything worn: 23%* with the best of each the shop sells, 53%* with everything forged for it.
+
+- Gates and the other player in a duel can be struck critically as well.
+- The server rolls once for every enemy a hit strikes, so a swing through a crowd can be critical for some of them, and a beam
+  rolls each time it strikes.
+- Abilities, damage over time and what trinkets and upgrades add to an LMB hit are never critical.
+- A pale star on the enemy and a sharper sound show it to every player.
+- It multiplies LMB damage and attack speed. At a run's usual numbers 1% is worth about as much as 0.6% attack speed, which is
+  how items are weighed against each other.
 
 ### Forging
 
@@ -636,7 +722,8 @@ needs one first.
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
-| `Siege/SiegeStats.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are; what levels cost and give; what kills pay |
+| `Siege/SiegeAttributes.cs` | Strength, Agility and Intelligence: growth, worth, and the ranks ability points buy |
+| `Siege/SiegeStats.cs`, `SiegeStatKind.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are, and how they are written; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
@@ -683,7 +770,7 @@ needs one first.
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
-- **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
+- **The server owns a hero's growth.** It sends experience, gold, item ids, ability and attribute ranks; every machine works out the
   bonuses from those by itself.
 - **A hero's components outlive a fall.** `SiegeHero` and `SiegeBoons` sit on the player's object, which is moved and
   healed, never replaced, when they return. A retry removes and adds them.
@@ -720,7 +807,7 @@ needs one first.
 - **A gate is a `Health` that only exists for attacks while it is open.** Many abilities look for every `Health` in the scene, so its
   object is switched off otherwise. It isn't a `SiegeEnemy`, and nothing that counts or rewards enemies sees it.
 - **A gate warden is a boss that leads nothing.** Code that asks whether a wave's boss is there uses `SiegeTuning.LeadsWave`, not `IsBoss`.
-- **The HUD's lower corners are taken:** levels on the left from y 640, equipment on the right from y 540 (of 1080). The gate panel is in
+- **The HUD's lower corners are taken:** levels on the left from y 604, equipment on the right from y 540 (of 1080). The gate panel is in
   the upper left corner, the list of upgrades in the upper right.
 - **A recipe** is one `Forge` line in `SiegeItemCatalog`, under its tier and after everything it is made of, and a picture named
   after its line. An effect that several items share is a ladder in `SiegeForgeTuning`, the strongest first: a new item has to

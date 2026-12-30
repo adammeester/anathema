@@ -226,9 +226,9 @@ namespace Anathema.Net
             SiegeToAll(w);
         }
 
-        // A player's experience, gold, equipment and ability ranks: to everyone, since every copy works out its own bonuses
-        // from them.
-        public void SiegeSendHero(ulong client, int xp, int gold, int[] items, int ranks)
+        // A player's experience, gold, equipment, ability and attribute ranks: to everyone, since every copy works out its own
+        // bonuses from them.
+        public void SiegeSendHero(ulong client, int xp, int gold, int[] items, int ranks, int attributes)
         {
             if (!SiegeListeners) return;
             using FastBufferWriter w = SiegeWriter(OpHero);
@@ -237,6 +237,7 @@ namespace Anathema.Net
             w.WriteValueSafe(gold);
             w.WriteValueSafe(items);
             w.WriteValueSafe(ranks);
+            w.WriteValueSafe(attributes);
             SiegeToAll(w);
         }
 
@@ -360,7 +361,8 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int gold);
                     r.ReadValueSafe(out int[] items);
                     r.ReadValueSafe(out int ranks);
-                    game.ReceiveHero(heroClient, xp, gold, items, ranks);
+                    r.ReadValueSafe(out int attributes);
+                    game.ReceiveHero(heroClient, xp, gold, items, ranks, attributes);
                     break;
                 case OpPassives:
                     r.ReadValueSafe(out ulong passiveClient);

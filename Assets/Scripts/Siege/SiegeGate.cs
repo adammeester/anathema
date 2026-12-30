@@ -64,7 +64,8 @@ namespace Anathema.Siege
             if (!NetGame.IsDedicated) gate.model = SiegeGateModel.Build(gate);
             if (simulated)
             {
-                health.DamageScale = source => SiegeBoons.DealtScale(source, health, null) * SiegeHero.DealtScale(source, health);
+                health.DamageScale = source => SiegeBoons.DealtScale(source, health, null) * SiegeHero.DealtScale(source, health)
+                                               * SiegeHero.CriticalScale(source, health, target.transform.position + Vector3.up * TargetHeight * 0.5f, TargetRadius);
                 health.DamageTaken += (dealt, source) =>
                 {
                     NetPlayer.ServerCreditDamage(source, target, dealt);

@@ -17,7 +17,12 @@ namespace Anathema.Siege
     //     timings are replayed) and movement speed (predicted).
     public partial class SiegeHero : MonoBehaviour, IAttackSpeedModifier, IMoveSpeedModifier
     {
-        public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f;
+        // The attack speed is for levels, ranks and equipment together: see also SiegeAttributes.MaxGrownAttackSpeed. What a
+        // champion's own abilities add for a while comes on top.
+        public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f, MaxAttackSpeed = 1.25f;
+
+        // What a critical hit deals of the same hit's damage.
+        public const float CriticalDamage = 1.5f;
 
         // A crowd can fall within a few frames, so awards go out gathered, at most this often. The server's own numbers
         // never wait. The repeat mends a message that arrived before this component existed on the other machine.
@@ -28,7 +33,8 @@ namespace Anathema.Siege
         public int Level { get; private set; } = 1;
         public float LevelProgress => SiegeLevels.Progress(Xp);
         public SiegeInventory Items { get; } = new SiegeInventory();
-        public SiegeStats Stats { get; private set; } // levels and equipment together
+        public SiegeStats Grown { get; private set; } // from levels and attribute ranks
+        public SiegeStats Stats { get; private set; } // that and equipment together
 
         // Raised on every machine: (hero, new level), and (hero, gold gained, experience gained).
         public static event Action<SiegeHero, int> LevelledUp;
@@ -41,6 +47,7 @@ namespace Anathema.Siege
         float goldRest, xpRest; // server: parts of a point earned but not yet paid out
         bool unsent;            // server: an award the other machines haven't been told of
         float lastSent;
+        float boughtHealth;     // the part of the maximum health that ranks of Strength added
 
         void Awake()
         {
@@ -120,14 +127,15 @@ namespace Anathema.Siege
         {
             unsent = false;
             lastSent = Time.time;
-            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks);
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks, PackedAttributes);
         }
 
         // Other machines: the server's numbers.
-        public void Receive(int xp, int gold, int[] items, int packedRanks)
+        public void Receive(int xp, int gold, int[] items, int packedRanks, int packedAttributes)
         {
             Items.Set(items);
             for (int i = 0; i < SiegeRanks.Count; i++) SetRank(i, SiegeRanks.Unpack(packedRanks, i));
+            for (int i = 0; i < SiegeAttributes.Count; i++) SetRank(SiegeAttributes.SlotOf(i), SiegeAttributes.Unpack(packedAttributes, i));
             Refresh();
             Set(xp, gold);
         }
@@ -163,8 +171,17 @@ namespace Anathema.Siege
         // Also called when a taken upgrade changes a cooldown: RunCooldownScale is the product of both.
         public void Refresh()
         {
-            Stats = SiegeLevels.Stats(Level) + Items.Total;
-            health.SetRunMaxHealth(Stats.Health);
+            SiegeStats bought = default;
+            for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i), Primary);
+            SiegeStats grown = SiegeLevels.Stats(Level, Primary) + bought;
+            grown.AttackSpeed = Mathf.Min(grown.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(Primary));
+            Grown = grown;
+            SiegeStats all = grown + SiegeAttributes.Effects(Items.Total, Primary);
+            all.AttackSpeed = Mathf.Min(all.AttackSpeed, MaxAttackSpeed);
+            Stats = all;
+            // A new level grants the health it adds. A bought rank doesn't, or saved points would be a heal in mid-fight.
+            health.SetRunMaxHealth(Stats.Health, bought.Health - boughtHealth);
+            boughtHealth = bought.Health;
             health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
             ApplyRanks();
@@ -178,6 +195,7 @@ namespace Anathema.Siege
         }
 
         public float AttackSpeedMultiplier => 1f + Stats.AttackSpeed;
+        public bool AtMaxAttackSpeed => Stats.AttackSpeed > MaxAttackSpeed - 0.0005f;
         public float MoveSpeedMultiplier => 1f + Stats.MoveSpeed;
 
         // Server: how much of a hit on this player goes through (Health.DamageScale). Upgrades included.
@@ -205,5 +223,24 @@ namespace Anathema.Siege
             if (hero == null) return 1f;
             return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim) * hero.trinkets.DealtScale;
         }
+
+        static Func<float> luck = () => UnityEngine.Random.value; // the tests decide it themselves
+
+        // Server: rolls whether `source`'s hit on `victim`, which is being hit right now, is a critical one, and shows it on every
+        // machine. Only a basic hit can be. A swing rolls for each enemy it strikes and a beam each time it strikes; what
+        // trinkets and upgrades add to a hit is damage of its own and never rolls.
+        public static float CriticalScale(GameObject source, SiegeEnemy victim) => CriticalScale(source, victim.Health, victim.Middle, victim.Radius);
+
+        // The same for whatever isn't an enemy of a wave: a gate, or the other player in a duel. `middle` and `radius` are its
+        // body's, for the effect.
+        public static float CriticalScale(GameObject source, Health victim, Vector3 middle, float radius)
+        {
+            SiegeHero hero = victim.ResolvingBasic ? Of(source) : null;
+            if (hero == null || hero.Stats.CriticalChance <= 0f || luck() >= hero.Stats.CriticalChance) return 1f;
+            if (SiegeGame.Current != null) SiegeGame.Current.Fx(SiegeFxKind.Critical, CriticalTint, middle, radius * 0.8f + 0.5f, 0.3f);
+            return CriticalDamage;
+        }
+
+        static readonly Color CriticalTint = new Color(1f, 0.95f, 0.7f);
     }
 }

@@ -50,7 +50,7 @@ namespace Anathema.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
             hadAddress = PlayerPrefs.HasKey(AddressPref);
             savedAddress = PlayerPrefs.GetString(AddressPref, "");

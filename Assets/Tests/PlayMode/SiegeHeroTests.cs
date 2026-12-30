@@ -43,7 +43,7 @@ namespace Anathema.Tests
         [SetUp]
         public void SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own progress is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
         }
 
@@ -251,24 +251,28 @@ namespace Anathema.Tests
             LogAssert.ignoreFailingMessages = true;
             Ability lmb = Basic(Me);
             Stand();
-            float slow = 0f, fast = 0f;
-            if (champion == "Hospitaller")
+            float slow = 0f;
+            // The Hospitaller's is one steady beam: attack speed is how often it strikes.
+            IEnumerator Measure(Action<float> done) => champion == "Hospitaller" ? Ticks(lmb, n => done(1f / n)) : Rhythm(lmb, 6, done);
+            yield return Measure(s => slow = s);
+            foreach (int level in new[] { 20, SiegeLevels.MaxLevel }) // where a long run ends, and the limit
             {
-                // One steady beam: attack speed is how often it strikes.
-                yield return Ticks(lmb, n => slow = 1f / n);
-                SetLevel(SiegeLevels.MaxLevel);
-                yield return Ticks(lmb, n => fast = 1f / n);
-            }
-            else
-            {
-                yield return Rhythm(lmb, 6, s => slow = s);
-                SetLevel(SiegeLevels.MaxLevel);
+                SetLevel(level);
+                if (level == SiegeLevels.MaxLevel) // the limit takes equipment as well
+                {
+                    Assert.AreEqual(1f + SiegeAttributes.MaxGrownAttackSpeed(Hero.Primary), Hero.AttackSpeedMultiplier, 0.0001f);
+                    foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets })
+                        Hero.Items.Put(Hero.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
+                    Hero.Changed();
+                }
                 Stand();
-                yield return Rhythm(lmb, 6, s => fast = s);
+                float fast = 0f;
+                yield return Measure(s => fast = s);
+                float expected = 1f / Hero.AttackSpeedMultiplier;
+                Debug.Log($"[report] {champion}: {slow:0.000} s between attacks -> {fast:0.000} s, a factor of {fast / slow:0.000} where {expected:0.000} is due");
+                Assert.AreEqual(expected, fast / slow, 0.04f, "at level " + level);
             }
-            float expected = 1f / (1f + Hero.Stats.AttackSpeed);
-            Debug.Log($"[report] {champion}: {slow:0.000} s between attacks -> {fast:0.000} s, a factor of {fast / slow:0.000} where {expected:0.000} is due");
-            Assert.AreEqual(expected, fast / slow, 0.04f);
+            Assert.AreEqual(1f + SiegeHero.MaxAttackSpeed, Hero.AttackSpeedMultiplier, 0.0001f);
         }
 
         static IEnumerator Ticks(Ability tether, Action<int> done)
@@ -290,7 +294,8 @@ namespace Anathema.Tests
 
         // --- Armour, cooldowns and movement -----------------------------------------------------------------------------
 
-        // Levels don't give these, only equipment does. The test lets a level give them, so it needs no item.
+        // Levels don't give these, only equipment does. The test lets a level give them, so it needs no item. The basic attack
+        // comes back faster only by the attack speed a level's Agility gives.
         [UnityTest, Timeout(300000)]
         public IEnumerator CooldownReduction_ReachesEverythingButTheBasicAttack([ValueSource(nameof(Champions))] string champion)
         {
@@ -325,7 +330,7 @@ namespace Anathema.Tests
                 perLevel.SetValue(null, new SiegeStats { CooldownReduction = 0.25f, Armour = 0.2f, MoveSpeed = 0.1f });
                 SetLevel(2);
                 foreach (KeyValuePair<Ability, float> pair in Lengths())
-                    Assert.AreEqual(before[pair.Key] * (pair.Key.KeyLabel == "LMB" ? 1f : 0.75f), pair.Value, 0.02f, pair.Key.GetType().Name);
+                    Assert.AreEqual(before[pair.Key] * (pair.Key.KeyLabel == "LMB" ? 1f / Hero.AttackSpeedMultiplier : 0.75f), pair.Value, 0.02f, pair.Key.GetType().Name);
                 Assert.AreEqual(taken * 0.8f, Taken(), 0.05f);
                 Assert.AreEqual(1.1f, Hero.MoveSpeedMultiplier, 0.001f);
 
@@ -352,7 +357,7 @@ namespace Anathema.Tests
             float white = health.Recoverable;
 
             SetLevel(11);
-            SiegeStats gained = SiegeLevels.Stats(11);
+            SiegeStats gained = SiegeLevels.Stats(11, Hero.Primary);
             Assert.AreEqual(own + gained.Health, health.Max, 0.01f);
             Assert.AreEqual(hurt + gained.Health, health.Current, 0.6f, "a level grants the health it adds");
 
@@ -411,8 +416,8 @@ namespace Anathema.Tests
             Hero.Award(400f, 0f);
             Assert.Greater(Me.GetComponent<Health>().Max, own);
 
-            SiegeGame.Current.Shrine.Set(0f);
-            for (float end = Time.realtimeSinceStartup + 10f; Phase != "Over" && Time.realtimeSinceStartup < end;) yield return null;
+            typeof(SiegeGame).GetMethod("Finish", Any).Invoke(SiegeGame.Current, new object[] { false });
+            Assert.AreEqual("Over", Phase);
             Call("ChooseRematch");
             yield return UntilPlaying();
             Assert.AreEqual(1, Me.GetComponents<SiegeHero>().Length);
@@ -525,8 +530,11 @@ namespace Anathema.Tests
         [Test]
         public void Levels_AreDescribedByTheirNumbers()
         {
-            Assert.AreEqual("+10 maximum health, +2% attack speed, +5% LMB damage, +2% ability damage and healing", SiegeLevels.Describe(1));
-            StringAssert.StartsWith("+20 maximum health, +4% attack speed", SiegeLevels.Describe(2));
+            // Without what the attributes come to, but for the LMB damage: with the primary one's points it is what a level is worth.
+            string Rest(float share, SiegeAttribute primary, int levels) =>
+                ((share - SiegeAttributes.PrimaryDamage(primary) * SiegeAttributes.PrimaryPerLevel) * levels * 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            Assert.AreEqual($"+2 Strength, +1 Agility, +1 Intelligence, +5 maximum health, +{Rest(0.05f, SiegeAttribute.Strength, 1)}% LMB damage (+5% with Strength)", SiegeLevels.Describe(1, SiegeAttribute.Strength));
+            Assert.AreEqual($"+2 Strength, +4 Agility, +2 Intelligence\n+10 maximum health, +{Rest(0.045f, SiegeAttribute.Agility, 2)}% LMB damage (+9% with Agility)", SiegeLevels.Describe(2, SiegeAttribute.Agility, "\n"));
             int cost = SiegeLevels.Cost(1);
             Assert.AreEqual(1, SiegeLevels.LevelOf(cost - 1));
             Assert.AreEqual(2, SiegeLevels.LevelOf(cost));

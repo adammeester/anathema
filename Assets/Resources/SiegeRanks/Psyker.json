@@ -1,4 +1,5 @@
 {
+  "primary": "intelligence",
   "abilities": {
     "ChainLightning": { "damage": 0.15, "jumpRange": 0.06, "cooldown": -0.04, "ex": { "leechDamagePerSecond": 0.15, "leechHealPerSecond": 0.15 } },
     "Discharge": { "damage": 0.2, "range": 0.05, "cooldown": -0.04 },

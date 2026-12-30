@@ -11,14 +11,18 @@ namespace Anathema.Siege
 {
     // The hero's ability ranks (rules in SiegeRanks). The server's copy grants them; every copy applies them to its own
     // abilities, since the owner times cooldowns, the server deals the damage and the others replay ranges and durations.
+    // The three attributes (SiegeAttributes) are ranked the same way, on the slots after the abilities'.
     public partial class SiegeHero
     {
-        const int BasicBit = 1 << SiegeRanks.Count; // the left button in `heldKeys`, next to the slots
+        const int Slots = SiegeRanks.Count + SiegeAttributes.Count; // the abilities' keys, then the attributes
+        const int BasicBit = 1 << Slots; // the left button in `heldKeys`, next to the slots
 
-        readonly int[] ranks = new int[SiegeRanks.Count];
-        readonly bool[] present = new bool[SiegeRanks.Count]; // the keys this champion has an ability on
-        readonly float[] learnedAt = new float[SiegeRanks.Count];
+        readonly int[] ranks = new int[Slots];
+        readonly bool[] present = new bool[Slots]; // the keys this champion has an ability on, and every attribute
+        readonly float[] learnedAt = new float[Slots];
         int ultimate; // index of the key that follows the ultimate's rules
+
+        public SiegeAttribute Primary { get; private set; } = SiegeAttribute.None; // the attribute that grows fastest and raises LMB damage
         int heldKeys; // keys and buttons that spent a point (or tried to) and haven't been let go of since
 
         // One number of one ability that a rank, an upgrade card or both improve.
@@ -42,23 +46,55 @@ namespace Anathema.Siege
 
         public bool HasSlot(int slot) => present[slot];
         public bool IsUltimate(int slot) => slot == ultimate;
-        public int MaxRankOf(int slot) => SiegeRanks.MaxRankOf(IsUltimate(slot));
+        public int MaxRankOf(int slot) => SiegeAttributes.IsSlot(slot) ? SiegeAttributes.MaxRank : SiegeRanks.MaxRankOf(IsUltimate(slot));
         public int RankOf(int slot) => ranks[slot];
         public int PackedRanks => SiegeRanks.Pack(ranks); // as they are sent
+        public int PackedAttributes => SiegeAttributes.Pack(ranks);
         // The basic attack, and anything else that takes no points, is always known.
         public bool Knows(string slot) => SiegeRanks.IndexOf(slot) is int i && (i < 0 || !present[i] || ranks[i] > 0);
         // How long ago the last rank came, for the flash on its icon.
         public float SinceLearned(int slot) => learnedAt[slot] > 0f ? Time.time - learnedAt[slot] : float.PositiveInfinity;
 
-        // The hero level the next rank needs, 0 when there is none left.
-        public int NextRankLevel(int slot) => ranks[slot] < MaxRankOf(slot) ? SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1) : 0;
+        // The hero level the next rank needs, 0 when there is none left or it needs none, as an attribute's.
+        public int NextRankLevel(int slot) => ranks[slot] >= MaxRankOf(slot) || SiegeAttributes.IsSlot(slot) ? 0
+            : SiegeRanks.LevelFor(IsUltimate(slot), ranks[slot] + 1);
+
+        // Attributes are what points are for once no ability can take one: until then they only grow with levels.
+        public bool AbilitiesMaxed
+        {
+            get
+            {
+                for (int i = 0; i < SiegeRanks.Count; i++) if (present[i] && ranks[i] < MaxRankOf(i)) return false;
+                return true;
+            }
+        }
+
+        // An attribute's points: those bought with ranks, those of the equipment, and all of them.
+        int BoughtPoints(int attribute) => ranks[SiegeAttributes.SlotOf(attribute)] * SiegeAttributes.RankPoints(attribute);
+        public int ItemPoints(int attribute) => Mathf.RoundToInt(SiegeAttributes.PointsIn(Items.Total, attribute));
+        public int PointsOf(int attribute) => SiegeAttributes.PerLevel(attribute, Primary) * (Level - 1) + BoughtPoints(attribute) + ItemPoints(attribute);
+
+        // Attack speed has a limit, and what levels and ranks give of it a lower one. Beyond either a rank of Agility does nothing
+        // more, except for an Agility hero: its LMB damage still rises.
+        bool AtMaxGrownAttackSpeed => Grown.AttackSpeed > SiegeAttributes.MaxGrownAttackSpeed(Primary) - 0.0005f;
+        bool FastestByRanks(int slot) => slot == SiegeAttributes.SlotOf((int)SiegeAttribute.Agility) && (AtMaxAttackSpeed || AtMaxGrownAttackSpeed);
+        bool Wasted(int slot) => FastestByRanks(slot) && Primary != SiegeAttribute.Agility;
+
+        // What another rank of this attribute gives, with no more attack speed than its limits leave room for.
+        SiegeStats NextRankGives(int attribute)
+        {
+            SiegeStats s = SiegeAttributes.Worth(attribute, SiegeAttributes.RankPoints(attribute), Primary);
+            float room = Mathf.Min(SiegeAttributes.MaxGrownAttackSpeed(Primary) - Grown.AttackSpeed, MaxAttackSpeed - Stats.AttackSpeed);
+            s.AttackSpeed = Mathf.Min(s.AttackSpeed, Mathf.Max(0f, room));
+            return s;
+        }
 
         // Whether a point has been spent yet.
         public bool HasLearned
         {
             get
             {
-                for (int i = 0; i < SiegeRanks.Count; i++) if (ranks[i] > SiegeRanks.FreeRank(i)) return true;
+                for (int i = 0; i < Slots; i++) if (ranks[i] > SiegeRanks.FreeRank(i)) return true;
                 return false;
             }
         }
@@ -68,12 +104,13 @@ namespace Anathema.Siege
             get
             {
                 int spent = 0;
-                for (int i = 0; i < SiegeRanks.Count; i++) spent += Mathf.Max(0, ranks[i] - SiegeRanks.FreeRank(i));
+                for (int i = 0; i < Slots; i++) spent += Mathf.Max(0, ranks[i] - SiegeRanks.FreeRank(i));
                 return Mathf.Max(0, Level + Passives.ExtraPoints - spent);
             }
         }
 
         public bool CanLearn(int slot) => present[slot] && Points > 0 && ranks[slot] < MaxRankOf(slot) && Level >= NextRankLevel(slot)
+            && (!SiegeAttributes.IsSlot(slot) || (AbilitiesMaxed && !Wasted(slot)))
             && (SiegeGame.Current == null || !SiegeGame.Current.Finished);
 
         // --- Spending ---------------------------------------------------------------------------------------------------------
@@ -91,13 +128,14 @@ namespace Anathema.Siege
         public bool ServerLearn(int request)
         {
             int slot = SiegeRanks.RequestSlot(request);
-            if (slot >= SiegeRanks.Count || SiegeRanks.RequestRank(request) != ranks[slot] + 1 || !CanLearn(slot)) return false;
+            if (slot >= Slots || SiegeRanks.RequestRank(request) != ranks[slot] + 1 || !CanLearn(slot)) return false;
             SetRank(slot, ranks[slot] + 1);
             Changed();
             return true;
         }
 
-        // Server: every ability at `rank` (or its highest, if lower), whatever the level and points. For tests and probes.
+        // Server: every ability (no attribute) at `rank`, or its highest if lower, whatever the level and points. For tests and
+        // probes.
         public void GrantRanks(int rank = SiegeRanks.MaxRank)
         {
             for (int i = 0; i < SiegeRanks.Count; i++)
@@ -117,12 +155,12 @@ namespace Anathema.Siege
 
         // --- Keys and clicks (the owner's machine) ----------------------------------------------------------------------------
 
-        // Alt or Ctrl and an ability's key spend a point on it, and so does a click on the plus above its icon. None of these
-        // may also use the ability, now or while the key stays down, so whatever is pressed here belongs to this until it is
-        // let go of.
+        // Alt or Ctrl and an ability's key spend a point on it (1, 2 and 3 are the attributes), and so does a click on its plus.
+        // None of these may also use the ability, now or while the key stays down, so whatever is pressed here belongs to this
+        // until it is let go of.
         void ReadLearnKeys()
         {
-            for (int i = 0; i < SiegeRanks.Count; i++)
+            for (int i = 0; i < Slots; i++)
                 if (!Held(i)) heldKeys &= ~(1 << i);
             if (!Input.GetMouseButton(0)) heldKeys &= ~BasicBit;
 
@@ -131,7 +169,7 @@ namespace Anathema.Siege
                 heldKeys |= BasicBit;
                 AskLearn(clicked);
             }
-            for (int i = 0; i < SiegeRanks.Count; i++)
+            for (int i = 0; i < Slots; i++)
             {
                 if (!present[i] || !Pressed(i) || !Spending(i)) continue;
                 heldKeys |= 1 << i;
@@ -145,8 +183,12 @@ namespace Anathema.Siege
         {
             if (slot == "LMB") return (heldKeys & BasicBit) != 0 || Clicking(out _);
             int i = SiegeRanks.IndexOf(slot);
-            return i >= 0 && ((heldKeys & (1 << i)) != 0 || Spending(i));
+            return i >= 0 && KeyTaken(i);
         }
+
+        bool KeyTaken(int slot) => (heldKeys & (1 << slot)) != 0 || Spending(slot);
+        // The same for an attribute's number key, which also picks upgrade and vote cards.
+        public bool TakesNumber(int attribute) => KeyTaken(SiegeAttributes.SlotOf(attribute));
 
         bool Spending(int slot) => !NetGame.SiegeKeysBusy
             && SpendsPoint(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl), MouseAim.AltHeld, Pressed(slot), Points > 0, CanLearn(slot));
@@ -163,7 +205,7 @@ namespace Anathema.Siege
             return Input.GetMouseButtonDown(0) && !NetGame.MenuOpen && TryGetComponent(out PlayerHud hud) && hud.PointerOnLearnButton(out slot);
         }
 
-        static readonly KeyCode[] keys = { KeyCode.Mouse1, KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.Space, KeyCode.F };
+        static readonly KeyCode[] keys = { KeyCode.Mouse1, KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.Space, KeyCode.F, KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3 };
         static bool Held(int slot) => Input.GetKey(keys[slot]);
         static bool Pressed(int slot) => Input.GetKeyDown(keys[slot]);
 
@@ -173,6 +215,7 @@ namespace Anathema.Siege
         {
             SiegeRankTable table = SiegeRankTable.For(gameObject);
             ultimate = SiegeRanks.IndexOf(table.Ultimate);
+            Primary = table.Primary;
             foreach (Ability a in GetComponents<Ability>())
             {
                 int slot = SiegeRanks.IndexOf(SiegeBoons.SlotOf(a));
@@ -187,6 +230,7 @@ namespace Anathema.Siege
             foreach (Ability a in GetComponents<Ability>())
                 if (SiegeBoons.SlotOf(a) == "LMB") a.RunKeyTaken = KeyTaken;
             for (int i = 0; i < SiegeRanks.Count; i++) ranks[i] = SiegeRanks.FreeRank(i);
+            for (int i = 0; i < SiegeAttributes.Count; i++) present[SiegeAttributes.SlotOf(i)] = true;
         }
 
         // Ranks and upgrade cards write the same fields, so they are worked out together. Fields are changed by ratio, so
@@ -265,6 +309,19 @@ namespace Anathema.Siege
         public string DescribeNext(int slot)
         {
             int next = ranks[slot] + 1;
+            if (SiegeAttributes.IsSlot(slot))
+            {
+                int most = Mathf.RoundToInt(MaxAttackSpeed * 100f), own = Mathf.RoundToInt(SiegeAttributes.MaxGrownAttackSpeed(Primary) * 100f);
+                if (Wasted(slot))
+                    return AtMaxAttackSpeed ? $"Attack speed is at its limit of +{most}%."
+                        : $"Levels and ranks give at most +{own}% attack speed. Only equipment raises it further.";
+                int attribute = SiegeAttributes.OfSlot(slot), points = SiegeAttributes.RankPoints(attribute);
+                string gain = $"Rank {next}: +{points} {SiegeAttributes.Names[attribute]} ({SiegeStatKind.Describe(NextRankGives(attribute))}{(FastestByRanks(slot) ? " only" : "")}).";
+                if (FastestByRanks(slot))
+                    gain += AtMaxAttackSpeed ? $" Attack speed is at its limit of +{most}%."
+                        : $" Levels and ranks give at most +{own}% attack speed.";
+                return AbilitiesMaxed ? gain : $"{gain} Requires every ability at its highest rank.";
+            }
             if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";
             var text = new StringBuilder($"Rank {next}: ");
             if (next == 1) text.Append(IsUltimate(slot) ? "unlocks the ultimate" : "unlocks the ability");

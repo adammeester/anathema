@@ -56,7 +56,7 @@ namespace Anathema.Tests
         [SetUp]
         public void SetUp()
         {
-            SiegeProfile.Prefix = "Anathema.Test.Siege."; // the player's own account is never touched
+            SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own account is never touched
             SiegeProfile.Clear();
             PlayerAccount.Clear();
         }

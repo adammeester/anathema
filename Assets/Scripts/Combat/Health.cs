@@ -322,7 +322,7 @@ namespace Anathema.Combat
         // the other. Set on every copy.
         float runMaxHealth;
 
-        public void SetRunMaxHealth(float bonus)
+        public void SetRunMaxHealth(float bonus, float notGranted = 0f)
         {
             float delta = bonus - runMaxHealth;
             if (Mathf.Approximately(delta, 0f)) return;
@@ -330,7 +330,7 @@ namespace Anathema.Combat
             runMaxHealth = bonus;
             maxHealth += delta;
             if (IsDead) return;
-            Current = Mathf.Clamp(Current + Mathf.Max(0f, delta), 1f, maxHealth);
+            Current = Mathf.Clamp(Current + Mathf.Max(0f, delta - notGranted), 1f, maxHealth);
             Recoverable = Mathf.Clamp(Recoverable, 0f, maxHealth - Current);
         }
 
