@@ -5,15 +5,15 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // What a difficulty tier adds to a run (SiegeDifficulty), and what comes after its last wave: the victory counts from the
-    // moment the last boss falls, and then the players may play on until the shrine does. Whatever happens after that, the run
+    // What a difficulty tier adds to a run (SiegeDifficulty), and what comes after a victory: it counts from the
+    // moment the last of the final bosses falls, and then the players may play on until the shrine does. Whatever happens after that, the run
     // stays a won one.
     public partial class SiegeGame
     {
         public const int GoOn = 0, EndRun = 1; // what a player can vote for in SiegeStage.GoOn
 
-        public bool Victory { get; private set; }                   // the last boss has fallen
-        public bool Endless => Wave > WonAt && (Victory || FinaleFrom == 0); // playing on after it
+        public bool Victory { get; private set; }                   // the last of the final bosses has fallen
+        public bool Endless => Victory && Wave > WonAt;             // playing on after it
         public int EndlessWave => Endless ? Wave - WonAt : 0;
         public float BossTime => SiegeDifficulty.BossTime(Tier);
 
@@ -55,7 +55,7 @@ namespace Anathema.Siege
             return null;
         }
 
-        // --- After the last wave ----------------------------------------------------------------------------------------------
+        // --- After the victory ------------------------------------------------------------------------------------------------
 
         // Recorded before anybody is asked: playing on can't lose it.
         void WinRun()
@@ -67,7 +67,7 @@ namespace Anathema.Siege
             SiegeHazard.ClearAll();
             EnterStage(SiegeStage.GoOn, SiegeTuning.GoOnSeconds);
             RecordRun();
-            Announce("VICTORY", VictoryLine());
+            Announce("VICTORY", "Every gate is destroyed and the final bosses have fallen");
             SendState();
         }
 

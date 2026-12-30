@@ -31,12 +31,13 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void TheNextUpgrades_AreAnnouncedForEveryBossButTheLast()
+        public void TheNextUpgrades_AreAnnouncedForEveryBoss()
         {
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(1));
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(5));
             Assert.AreEqual(10, SiegeTuning.NextUpgradeWave(6));
-            Assert.AreEqual(0, SiegeTuning.NextUpgradeWave(11));
+            Assert.AreEqual(15, SiegeTuning.NextUpgradeWave(11));
+            Assert.AreEqual(20, SiegeTuning.NextUpgradeWave(16));
         }
 
         [Test]
@@ -195,19 +196,24 @@ namespace Anathema.Tests
             var stages = new HashSet<SiegeStage>();
             var bosses = new HashSet<SiegeEnemyKind>();
             var picks = new List<int>(); // the wave each upgrade was chosen after
+            const int broken = SiegeTuning.WaveCount + 1; // a wave past the last boss: his fall alone wins nothing
             for (float end = Time.realtimeSinceStartup + 200f; !run.Finished && Time.realtimeSinceStartup < end;)
             {
                 stages.Add(run.Stage);
                 NetPlayer.Local.Health.Invulnerable = true;
                 if (run.Boss != null) bosses.Add(run.Boss.Kind);
                 run.Shrine.Set(run.Shrine.Max); // this test is about the flow, not about holding the line
+                if (run.Wave == broken)
+                    foreach (SiegeGate gate in run.Gates)
+                        if (run.GateState(gate.Lane) == SiegeGateState.Open) gate.Health.Strike(Hit.Direct(100000f), NetPlayer.Local.gameObject, null, true);
                 KillEverything();
+                int earned = run.Wave == broken ? SiegeMap.Lanes * SiegeGateTuning.WardenPicks : SiegeTuning.BoonPicks;
                 if (run.Stage == SiegeStage.Boons && run.Choosing)
                 {
                     Assert.AreEqual(SiegeTuning.BoonChoices, run.MyOffers.Length);
                     Assert.AreEqual(run.MyOffers.Length, new HashSet<int>(run.MyOffers).Count, "the same card twice");
-                    Assert.AreEqual(SiegeTuning.BoonPicks, run.MyPicksTotal);
-                    Assert.AreEqual(SiegeTuning.BoonPicks - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
+                    Assert.AreEqual(earned, run.MyPicksTotal);
+                    Assert.AreEqual(earned - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
                     if (SiegeTuning.RareChoice(run.MyPicksLeft))
                         Assert.IsTrue(System.Array.Exists(run.MyOffers, id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare));
                     int own = System.Array.FindAll(run.MyOffers, id => SiegeBoonCatalog.Get(id).Champion == "OrkNob").Length;
@@ -224,11 +230,11 @@ namespace Anathema.Tests
                 yield return null;
             }
             Assert.AreEqual(SiegeStage.Won, run.Stage);
-            Assert.AreEqual(SiegeTuning.WaveCount, run.Result.WavesCleared);
-            Assert.AreEqual(3, bosses.Count);
-            Assert.AreEqual(3, run.Result.BossesKilled);
-            CollectionAssert.AreEqual(new[] { 5, 5, 10, 10 }, picks);
-            Assert.AreEqual(4, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
+            Assert.AreEqual(broken + 1, run.Result.WavesCleared);
+            CollectionAssert.IsSupersetOf(bosses, new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster });
+            Assert.AreEqual(4, run.Result.BossesKilled);
+            CollectionAssert.AreEqual(new[] { 5, 5, 10, 10, 15, 15, broken, broken, broken }, picks);
+            Assert.AreEqual(picks.Count, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
             Assert.IsTrue(stages.Contains(SiegeStage.Vote));
             Assert.AreEqual("Over", Phase);
 

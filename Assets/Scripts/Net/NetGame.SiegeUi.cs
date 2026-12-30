@@ -327,7 +327,7 @@ namespace Anathema.Net
             Frame(box, Panel, ready ? SiegeGreen : DarkGold, 2f);
             string key = ready ? $"READY   ·   [{ReadyKey}] TO CANCEL" : players > 1 ? $"[{ReadyKey}]  READY" : $"[{ReadyKey}]  START THE WAVE NOW";
             SiegeLabel(new Rect(box.x + 14f, y, 330f, 36f), key, 20, ready ? SiegeGreen : Gold, TextAnchor.MiddleLeft);
-            int choice = game.NextUpgradeWave(game.Wave, game.Victory);
+            int choice = game.NextUpgradeWave(game.Wave);
             // On the boss wave itself the line above says so (SiegeRiskLine).
             if (choice > game.Wave) SiegeLabel(new Rect(box.x, y, box.width - 14f, 36f), "Upgrades: " + NextUpgradesText(game, choice), 17, SiegeMuted, TextAnchor.MiddleRight, false);
             if (players < 2) return;
@@ -351,8 +351,7 @@ namespace Anathema.Net
             tint = Gold;
             if (FinaleRiskLine(game) is string finale) return finale;
             if (SiegeTuning.IsBossWave(game.Wave))
-                return game.Wave == SiegeTuning.WaveCount ? "FINAL WAVE"
-                    : $"BOSS WAVE   ·   Killing {(SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
+                return $"BOSS WAVE   ·   Killing {(SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
             switch (game.Risk)
             {
                 case SiegeRisk.EliteHunt:
@@ -440,7 +439,7 @@ namespace Anathema.Net
             DrawPassiveRows(x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
 
             SiegeBoons boons = CollectBoons(NetPlayer.Local);
-            int choice = game.NextUpgradeWave(game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave, game.Victory && game.Stage != SiegeStage.GoOn);
+            int choice = game.Stage == SiegeStage.GoOn ? 0 : game.NextUpgradeWave(game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave);
             if (siegeOwned.Count > 0 || choice > 0)
             {
                 SiegeWorldLabel(new Rect(x, y, width, 24f), "UPGRADES", 17, Gold);
@@ -864,7 +863,7 @@ namespace Anathema.Net
             int count = list != null ? list.Count : 0, done = 0;
             for (int i = 0; i < count; i++) if (list[i].Unlocked) done++;
             SiegeLabel(new Rect(panel.x, panel.y + 72f, panel.width, 30f),
-                $"{done} / {count} unlocked   ·   best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   victories {SiegeProfile.Victories}", 21, SiegeMuted, TextAnchor.MiddleCenter, false);
+                $"{done} / {count} unlocked   ·   best wave {SiegeProfile.BestWave}   ·   victories {SiegeProfile.Victories}", 21, SiegeMuted, TextAnchor.MiddleCenter, false);
             Rect(new Rect(panel.x + 30f, panel.y + 112f, panel.width - 60f, 2f), DarkGold);
 
             // Rows shrink rather than scroll when the list grows.

@@ -24,12 +24,11 @@ namespace Anathema.Net
 
         void DrawGateRows(Rect r, SiegeGame game)
         {
-            bool open = false, sealedAll = !SiegeGateTuning.Breakable(game.Wave);
+            bool open = false;
             foreach (SiegeGate gate in game.Gates) open |= game.GateState(gate.Lane) == SiegeGateState.Open;
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), "GATES", 17, open ? Ember : Gold, TextAnchor.MiddleLeft);
-            string when = open ? "OPEN: CAN BE DAMAGED" : sealedAll ? "SEALED ON THE LAST WAVE" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL THE NEXT WAVE" : "OPEN WHILE A WAVE ARRIVES";
+            string when = open ? "OPEN: CAN BE DAMAGED" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL THE NEXT WAVE" : "OPEN WHILE A WAVE ARRIVES";
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), when, 14, open ? Ember : SiegeMuted, TextAnchor.MiddleRight);
-            if (sealedAll && game.FallenMask == 0) return; // three full bars would only say the same again
 
             float y = r.y + 28f;
             foreach (SiegeGate gate in game.Gates)
@@ -47,11 +46,17 @@ namespace Anathema.Net
                 y += GateRow;
             }
 
+            if (game.GatesDown > 0)
+            {
+                SiegeHeading(new Rect(r.x, y - 2f, r.width, 24f), $"ENEMIES: +{Percent(game.GateScale - 1f)}% HEALTH AND DAMAGE", 14, Ember, TextAnchor.MiddleLeft);
+                y += 24f;
+            }
+
             // What a fall does, while there is time to read it: between two waves.
-            if (game.Stage == SiegeStage.Wave || sealedAll) return;
+            if (game.Stage == SiegeStage.Wave) return;
             string text = (game.GatesDown == SiegeMap.Lanes - 1
-                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Beating them wins the run."
-                : "Destroying a gate shuts its lane and releases a gate warden, which heads for the shrine. With all three destroyed, the final bosses follow.")
+                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Only beating them wins the run."
+                : $"Destroying a gate shuts its lane, releases a gate warden and gives enemies {Percent(SiegeGateTuning.EnemyGrowth)}% more health and damage for the rest of the run. With all three destroyed, the final bosses follow. Only beating them wins the run.")
                 + FinaleStrengthText(game);
             siegeContent.text = text;
             float height = SiegeStyle(16, TextAnchor.UpperLeft, false, true).CalcHeight(siegeContent, r.width - 20f);
@@ -83,9 +88,9 @@ namespace Anathema.Net
         static string FinaleStrengthText(SiegeGame game)
         {
             float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
-            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) / SiegeTuning.DamageGrowth(game.Wave);
+            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) / (SiegeTuning.DamageGrowth(game.Wave) * game.GateScale);
             return $"\n\nThey are always as strong as on wave {SiegeGateTuning.FinaleStrength}: at least {health:N0} health each"
-                + (harder >= 1.05f ? $", and {harder:0.0} times the damage of this wave's enemies." : ".");
+                + (Mathf.Abs(harder - 1f) >= 0.05f ? $", and {harder:0.0} times the damage of this wave's enemies." : ".");
         }
 
         // As SiegeWorldLabel, at one end of its line.
@@ -136,8 +141,7 @@ namespace Anathema.Net
         // --- Wording ------------------------------------------------------------------------------------------------------------
 
         static string SiegeWaveText(SiegeGame game) =>
-            game.InFinale && !game.Endless ? $"FINAL BOSS {game.FinaleNumber} / {game.FinaleBosses}"
-            : game.Endless || game.FinaleAhead ? $"WAVE {game.Wave}" : $"WAVE {game.Wave} / {SiegeTuning.WaveCount}";
+            game.InFinale ? $"FINAL BOSS {game.FinaleNumber} / {game.FinaleBosses}" : $"WAVE {game.Wave}";
 
         // The line under the shrine's bar once the last gate is down; null before.
         static string FinaleRiskLine(SiegeGame game)

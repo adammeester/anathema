@@ -29,16 +29,18 @@ namespace Anathema.Siege
         public int FinaleNumber => InFinale ? Wave - FinaleFrom + 1 : 0;
         public SiegeEnemyKind FinaleBossOf(int wave) => SiegeGateTuning.FinaleBoss(FinaleFrom, wave);
 
-        // The wave whose end is the victory, or was.
-        public int WonAt => FinaleFrom > 0 ? FinaleLast : SiegeTuning.WaveCount;
+        // The wave whose end is the victory, or was; 0 while a gate stands, since only the final bosses' fall wins a run.
+        public int WonAt => FinaleLast;
 
         public SiegeGateState GateState(int lane) =>
             (FallenMask & 1 << lane) != 0 ? SiegeGateState.Fallen
-            : Victory || !SiegeGateTuning.Breakable(Wave) ? SiegeGateState.Sealed
+            : Victory ? SiegeGateState.Sealed
             : gatesOpen && Stage == SiegeStage.Wave && (BreachMask & 1 << lane) != 0 ? SiegeGateState.Open : SiegeGateState.Closed;
 
         // The wave whose growth the enemies on the field have.
         public int StrengthWave => InFinale ? SiegeGateTuning.FinaleStrength : Wave;
+        // What the destroyed gates have made of their health and damage, on top of that.
+        public float GateScale => InFinale ? 1f : SiegeGateTuning.EnemyScale(GatesDown);
 
         // Bosses that have fallen by the end of a wave, those of the finale included. Never less than before for a later wave.
         int BossesBy(int waves)
@@ -49,10 +51,10 @@ namespace Anathema.Siege
         }
 
         // For telling players what is ahead (SiegeTuning.NextUpgradeWave): the next wave from `wave` on whose boss earns them
-        // upgrades, 0 for none. The last of the final bosses ends the run, like the last wave's.
-        public int NextUpgradeWave(int wave, bool endless)
+        // upgrades, 0 for none. The last of the final bosses ends the run, so there is nothing left to choose for.
+        public int NextUpgradeWave(int wave)
         {
-            if (!FinaleAhead) return FinaleFrom > 0 && !endless ? 0 : SiegeTuning.NextUpgradeWave(wave, endless);
+            if (!FinaleAhead) return SiegeTuning.NextUpgradeWave(wave);
             wave = Mathf.Max(wave, FinaleFrom);
             return wave < FinaleLast ? wave : 0;
         }
@@ -81,7 +83,7 @@ namespace Anathema.Siege
         // time they want, and there would be nothing to weigh up.
         void TickGates()
         {
-            bool open = Stage == SiegeStage.Wave && queue.Count > 0 && !Victory && SiegeGateTuning.Breakable(Wave);
+            bool open = Stage == SiegeStage.Wave && queue.Count > 0 && !Victory;
             if (open == gatesOpen) return;
             gatesOpen = open;
             ShowGates();
@@ -107,8 +109,8 @@ namespace Anathema.Siege
             Vector3 at = SiegeMap.Gate(gate.Lane);
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
             if (GatesDown < SiegeMap.Lanes)
-                Announce("GATE DESTROYED", $"The {LaneInText(gate.Lane)} is shut. A gate warden heads for the shrine"
-                    + (GatesDown == SiegeMap.Lanes - 1 ? ". The last gate holds back the final bosses" : ""));
+                Announce("GATE DESTROYED", $"A gate warden heads for the shrine. Enemies gain {Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage"
+                    + (GatesDown == SiegeMap.Lanes - 1 ? ". The last gate holds back the final bosses" : $". The {LaneInText(gate.Lane)} is shut"));
             else
             {
                 FinaleFrom = Wave + 1;
@@ -179,7 +181,7 @@ namespace Anathema.Siege
         }
 
         float HealthNow(SiegeEnemyKind kind) =>
-            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count) : SiegeTuning.HealthOf(kind, StrengthWave, NetPlayer.All.Count);
+            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count) : SiegeTuning.HealthOf(kind, StrengthWave, NetPlayer.All.Count) * GateScale;
 
         // --- Banners --------------------------------------------------------------------------------------------------------
 
@@ -196,9 +198,9 @@ namespace Anathema.Siege
         string ClearedLine() =>
             BossesBy(Wave) >= SiegeItemCatalog.UniqueBosses && BossesBy(Wave - 1) < SiegeItemCatalog.UniqueBosses ? "The merchant can now forge unique items"
             : FinaleAhead ? $"Next: {SiegeBosses.Name(FinaleBossOf(Wave + 1))}"
+            // Somebody who expects the run to end here has to hear what it takes.
+            : Wave == SiegeTuning.WaveCount && !Victory ? $"Enemies now gain {Mathf.RoundToInt(SiegeTuning.EndlessPerWave * 100f)}% health and damage with each wave. Destroy the gates and beat the final bosses to win"
             : SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one" : "";
-
-        string VictoryLine() => FinaleFrom > 0 ? "Every gate is destroyed and the final bosses have fallen" : $"The shrine stands after {SiegeTuning.WaveCount} waves";
 
         // --- State for the other machines ---------------------------------------------------------------------------------------
 

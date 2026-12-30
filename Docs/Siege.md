@@ -57,21 +57,25 @@ their level, gold, equipment and upgrades, and can still choose and vote. Only a
 
 ## Gates and the final bosses
 
-The gates at the ends of the lanes can be destroyed (`SiegeGateTuning`, `SiegeGame.Gates.cs`). Doing so costs time away from the
-shrine and releases a strong enemy, and it leads to another end of the run.
+The gates at the ends of the lanes can be destroyed (`SiegeGateTuning`, `SiegeGame.Gates.cs`), from the first wave on. Doing so costs
+time away from the shrine and releases a strong enemy, and once all three are down the final bosses follow.
+
+**When to do it is the team's decision.** The final bosses are as strong on wave 2 as on wave 16. Going for them early is
+possible and meant to be lost; the players have to judge when they are strong enough. During every break the gate panel says how much health the final
+bosses have and how much harder they hit than the coming wave.
 
 | State | When | What players see |
 | --- | --- | --- |
-| Sealed | Waves 1 to 4, wave 15, and after a victory | The HUD's gate panel says until when |
-| Open | Waves 5 to 14, while enemies of the wave are still to come | It can be damaged; its health is over it and in the panel |
-| Closed | Waves 5 to 14, once the whole wave is on the field, and between waves | It can't be damaged. Damage already done stays |
+| Open | Waves 1 to 14, while the wave comes through this gate | It can be damaged; its health is over it and in the panel |
+| Closed | Waves 1 to 14: lanes the wave doesn't use, and every gate once the whole wave is on the field and between waves | It can't be damaged. Damage already done stays |
+| Sealed | Wave 15, and after a victory | It can't be damaged any more |
 | Destroyed | From its fall until the end of the run | Rubble; no enemy comes out of it any more |
 
 - **Health** is 2,000* (`GateHealth`), times 1.8 and 2.6 for two and three players like a boss's, and the same on every wave. When the
   number of players changes, it is fitted at the start of the next wave and keeps its share. Damage over time counts, crowd
   control does nothing. A gate gives no gold.
 - **Its lane is shut for the rest of the run.** The enemies still to come use the other lanes, so a wave is as large and pays as
-  much as before. Ground to hold is never marked in a shut lane.
+  much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold is never marked in a shut lane.
 - **A gate warden comes out.** It heads for the shrine and fights only those in its way. It is a boss with a bar of its own, but leads
   nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player half a boss's gold and experience
   (`WardenReward`) and one upgrade (`WardenPicks`), chosen when the wave is over, and drops an elite's orbs.
@@ -83,17 +87,19 @@ only seen here. Breaking the gates early therefore skips no boss.
 
 | Last gate destroyed on wave | Final bosses | The run is won on wave |
 | --- | --- | --- |
+| 1 to 4 | Breaker, Herald, Tyrant, Gatemaster | 5 to 8 |
 | 5 to 9 | Herald, Tyrant, Gatemaster | 8 to 12 |
 | 10 to 14 | Tyrant, Gatemaster | 12 to 16 |
 
 - Each counts as a wave, for the account and for upgrades. They come without other enemies, one after the other out of different
   ruins, with an ordinary break before the first and 10 s* (`FinalePause`) before each of the others, after the upgrades have been chosen. There is no vote.
-- Their health fits the wave they come on: that of the ordinary bosses, evenly from one boss wave to the next, times 1.25*
-  (`FinaleHealth`), and 1.5* for the Gatemaster (`LastBossHealth`).
-- On tier 5 the boss before it returns beside each of them.
+- **Their strength never depends on the wave** (`FinaleStrength`): health, damage and damage to the shrine are those of wave 15. Each has 1.25* times the
+  health of that wave's boss (`FinaleHealth`), 6,750 for one player, and the Gatemaster 1.5* times (`LastBossHealth`), 8,100. Against the enemies of wave 3 they
+  hit 2.7 times as hard, against those of wave 10 1.4 times.
+- On tier 5 the boss before it returns beside each of them, except beside the Breaker.
 - Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost, also past wave 15.
 
-**Players who leave a gate standing** play the run to wave 15, and its boss decides it. That is why gates are sealed again on wave
+**Players who leave a gate standing** play the run to wave 15, and its boss decides it. That is why gates are sealed on wave
 15: a finale opened there could only take a victory away. After any victory the destroyed gates are rebuilt, sealed for good, and
 endless waves use all three lanes.
 
@@ -332,8 +338,8 @@ numbers.
 | Each account level reached (`SiegeAccountLevels.Sigils`) | 10 |
 
 Every Sigil a run pays comes with 10 experience (`XpPerSigil`); those for a level don't. On tier 0 a won run pays 100, one lost
-on wave 8 pays 38 and one lost on wave 3 pays 8. The shortest victory through the gates (all three on wave 5, won on wave 8) pays 100 as
-well, and later ones more. The pay is the same alone and in co-op.
+on wave 8 pays 38 and one lost on wave 3 pays 8. A victory through the gates pays 100 as well if all three fell
+on wave 5, and more if later. The pay is the same alone and in co-op.
 
 A run pays at every new stage, so each wave's pay is safe as soon as it is cleared. Leaving, losing the connection or closing
 the game keeps it.
@@ -479,7 +485,7 @@ needs one first.
   must read its fields as it is used rather than keep copies.
 - **What earns upgrades is the boss's death** (`SiegeGame.ServerEnemyDied`), not the wave, so any boss added to a run pays.
 - **Which wave wins a run** is `SiegeGame.WonAt`, and which boss a wave has can depend on the run: ask `SiegeGame` (`InFinale`,
-  `FinaleBossOf`, `NextUpgradeWave`) rather than `SiegeTuning` when it is about the run on screen. `BreachMask` never holds a shut lane.
+  `FinaleBossOf`, `NextUpgradeWave`, `StrengthWave`) rather than `SiegeTuning` when it is about the run on screen. `BreachMask` never holds a shut lane.
 - **A gate is a `Health` that only exists for attacks while it is open.** Many abilities look for every `Health` in the scene, so its
   object is switched off otherwise. It isn't a `SiegeEnemy`, and nothing that counts or rewards enemies sees it.
 - **A gate warden is a boss that leads nothing.** Code that asks whether a wave's boss is there uses `SiegeTuning.LeadsWave`, not `IsBoss`.

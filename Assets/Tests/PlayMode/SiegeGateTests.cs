@@ -19,9 +19,11 @@ namespace Anathema.Tests
         const int Last = SiegeTuning.WaveCount;
 
         [Test]
-        public void Gates_CanBeBroken_OnEveryWaveButTheLast()
+        public void Gates_AreToughAsBossesAreForTheParty_AndEachMakesEnemiesStronger()
         {
-            for (int wave = 1; wave <= Last + 10; wave++) Assert.AreEqual(wave <= 14, SiegeGateTuning.Breakable(wave), "wave " + wave);
+            Assert.AreEqual(1f, SiegeGateTuning.EnemyScale(0));
+            Assert.AreEqual(1.15f, SiegeGateTuning.EnemyScale(1), 0.001f);
+            Assert.AreEqual(1.45f, SiegeGateTuning.EnemyScale(SiegeMap.Lanes), 0.001f);
             Assert.AreEqual(2000f, SiegeGateTuning.HealthFor(1));
             Assert.AreEqual(3600f, SiegeGateTuning.HealthFor(2), 0.5f);
             Assert.AreEqual(5200f, SiegeGateTuning.HealthFor(3), 0.5f);
@@ -32,11 +34,11 @@ namespace Anathema.Tests
         public void TheFinale_HasEveryBossTheRunHasNotMet_InOrder_ThenTheGatemaster()
         {
             var all = new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster };
-            for (int broken = 1; broken <= SiegeGateTuning.LastWave; broken++)
+            for (int broken = 1; broken <= Last * 3; broken++)
             {
                 int from = broken + 1, length = SiegeGateTuning.FinaleLength(from);
                 var met = new List<SiegeEnemyKind>();
-                for (int wave = 1; wave <= broken; wave++) if (SiegeTuning.IsBossWave(wave)) met.Add(SiegeTuning.BossOf(wave));
+                for (int wave = 1; wave <= Mathf.Min(broken, Last); wave++) if (SiegeTuning.IsBossWave(wave)) met.Add(SiegeTuning.BossOf(wave));
                 for (int wave = from; wave < from + length; wave++)
                 {
                     SiegeEnemyKind kind = SiegeGateTuning.FinaleBoss(from, wave);
@@ -87,21 +89,20 @@ namespace Anathema.Tests
 
         static int Pay(SiegeRunResult run) => SiegeAccountRewards.Total(SiegeAccountRewards.Itemise(run, false));
 
-        // Breaking gates must never make a run worth less to the account: not when it is won sooner for it, and not when it is
-        // lost to the final bosses after the wave that would have been the victory.
+        // Breaking gates must never make a run worth less to the account than the same waves with the gates standing, however the
+        // finale ends.
         [Test]
         public void BreakingGates_NeverPaysTheAccountLess()
         {
             int won = Pay(new SiegeRunResult { Won = true, WavesCleared = Last, BossesKilled = 3 });
-            for (int broken = 1; broken <= SiegeGateTuning.LastWave; broken++)
+            for (int broken = 1; broken <= Last * 2; broken++)
             {
                 int length = SiegeGateTuning.FinaleLength(broken + 1), before = SiegeTuning.BossesBy(broken);
                 for (int beaten = 0; beaten <= length; beaten++)
                 {
                     var run = new SiegeRunResult { Won = beaten == length, WavesCleared = broken + beaten, BossesKilled = before + beaten, GatesDown = SiegeMap.Lanes };
-                    Assert.AreEqual(run.Won, SiegeAccountRewards.Won(run), "a victory is the last boss's");
                     var without = new SiegeRunResult { WavesCleared = run.WavesCleared, BossesKilled = SiegeTuning.BossesBy(run.WavesCleared) };
-                    Assert.Greater(Pay(run), Mathf.Min(won, Pay(without)), $"gates down on wave {broken}, {beaten} beaten");
+                    Assert.Greater(Pay(run), Pay(without), $"gates down on wave {broken}, {beaten} beaten");
                     // Sooner than that nobody wins; even then it is more than its waves pay by themselves.
                     if (run.Won && broken >= SiegeTuning.BossEvery) Assert.GreaterOrEqual(Pay(run), won, "won after wave " + broken);
                 }
@@ -271,12 +272,6 @@ namespace Anathema.Tests
         public IEnumerator AGate_CanOnlyBeDamaged_WhileEnemiesAreStillToCome_ThroughThatGate()
         {
             yield return StartRun();
-            yield return IntoWave(Last);
-            Assert.IsNotEmpty(Queue);
-            Assert.AreEqual(SiegeGateState.Sealed, Run.GateState(0));
-            Break(0);
-            Assert.AreEqual(1f, Run.Gates[0].Health.Normalized);
-
             yield return IntoWave(Full - 1); // uses two lanes
             for (int lane = 0; lane < Lanes; lane++)
             {
@@ -438,8 +433,9 @@ namespace Anathema.Tests
             Assert.AreEqual(2, Run.FinaleFrom);
             Assert.AreEqual(4, Run.FinaleBosses);
             Assert.AreEqual(5, Run.WonAt);
-            Assert.AreEqual(early, Run.EnemyDamageScale, "this wave stays what it is");
-            Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.GateWarden, 1, 1), SiegeEnemy.All.First(e => e.Kind == SiegeEnemyKind.GateWarden).Health.Max, 0.5f);
+            Assert.AreEqual(early * SiegeGateTuning.EnemyScale(Lanes), Run.EnemyDamageScale, 0.001f, "this wave's enemies, for the rest of it");
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }.Select(down => Mathf.Round(SiegeTuning.HealthOf(SiegeEnemyKind.GateWarden, 1, 1) * SiegeGateTuning.EnemyScale(down))),
+                SiegeEnemy.All.Where(e => e.Kind == SiegeEnemyKind.GateWarden).Select(e => Mathf.Round(e.Health.Max)));
 
             foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster })
             {
@@ -457,13 +453,12 @@ namespace Anathema.Tests
             yield return Until(SiegeStage.GoOn);
             Assert.AreEqual(5, Run.Wave);
             Assert.AreEqual(4, Run.Result.BossesKilled);
-            Assert.AreEqual(0, Run.NextUpgradeWave(Run.Wave, false));
 
             // The waves after it are ordinary ones again.
             Run.CastGoOn(SiegeGame.GoOn);
             yield return Until(SiegeStage.Wave);
             Assert.AreEqual(6, Run.Wave);
-            Assert.AreEqual(SiegeTuning.DamageGrowth(6), Run.EnemyDamageScale, 0.001f);
+            Assert.AreEqual(SiegeTuning.DamageGrowth(6) * SiegeGateTuning.EnemyScale(Lanes), Run.EnemyDamageScale, 0.001f);
         }
 
         // The finale's own pace: no votes, a full break before it and short ones inside it, a boss alone on the field.
@@ -473,7 +468,7 @@ namespace Anathema.Tests
             yield return StartRun();
             yield return IntoWave(12);
             for (int lane = 0; lane < Lanes; lane++) Break(lane);
-            Assert.AreEqual(13, Run.NextUpgradeWave(12, false));
+            Assert.AreEqual(13, Run.NextUpgradeWave(12));
             var stages = new List<SiegeStage>();
             var breaks = new List<float>();
             void Note(SiegeStage stage)
@@ -503,7 +498,7 @@ namespace Anathema.Tests
                 yield return null;
                 Assert.AreEqual(SiegeTuning.BoonPicks, Run.MyPicksTotal);
                 Assert.AreEqual(3, Run.BossesDown);
-                Assert.AreEqual(0, Run.NextUpgradeWave(14, false), "the last one ends the run");
+                Assert.AreEqual(0, Run.NextUpgradeWave(14), "the last one ends the run");
                 yield return Until(SiegeStage.GoOn);
             }
             finally { SiegeGame.StageChanged -= Note; }
@@ -515,12 +510,12 @@ namespace Anathema.Tests
             Assert.AreEqual(4, Run.Result.BossesKilled);
         }
 
-        // Every gate down on the last wave that allows it: the Tyrant comes when he always does, but he isn't the end any more.
+        // The Tyrant comes when he always does, as the first of two.
         [UnityTest, Timeout(180000)]
-        public IEnumerator TheLatestFinale_GoesPastTheLastWave_AndLosingItIsADefeat_ThatPaysNoLess()
+        public IEnumerator LosingToTheLastBoss_IsADefeat_ThatPaysNoLessThanTheWavesAlone()
         {
             yield return StartRun();
-            yield return IntoWave(SiegeGateTuning.LastWave);
+            yield return IntoWave(Last - 1);
             for (int lane = 0; lane < Lanes; lane++) Break(lane);
             Assert.AreEqual(Last, Run.FinaleFrom);
             Assert.AreEqual(Last + 1, Run.WonAt);
@@ -544,10 +539,9 @@ namespace Anathema.Tests
             yield return null;
             Assert.AreEqual(SiegeStage.Lost, Run.Stage);
             Assert.IsFalse(Run.Result.Won);
-            Assert.IsFalse(SiegeAccountRewards.Won(Run.Result));
             Assert.AreEqual(0, SiegeProfile.Victories);
             Assert.IsFalse(PlayerAccount.HasWon("Psyker"));
-            Assert.GreaterOrEqual(Run.Account.Sigils, 100, "less than the same run without broken gates");
+            Assert.AreEqual(Last * SiegeAccountRewards.Wave + 3 * SiegeAccountRewards.Boss + Lanes * SiegeAccountRewards.Gate, Run.Account.Sigils);
         }
 
         // An early victory: the ordinary waves that were left come after it, without a second victory on the way.
@@ -574,7 +568,7 @@ namespace Anathema.Tests
                 Assert.AreEqual(1f, Run.Gates[0].Health.Normalized, "a rebuilt gate can't be broken again");
                 yield return IntoWave(Last);
                 Assert.AreEqual(SiegeEnemyKind.BossTyrant, Run.Boss.Kind);
-                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, 1), Run.Boss.Health.Max, 0.5f);
+                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, 1) * SiegeGateTuning.EnemyScale(Lanes), Run.Boss.Health.Max, 0.5f);
                 ClearTheField();
                 yield return null;
                 yield return null;
@@ -590,26 +584,46 @@ namespace Anathema.Tests
             Assert.AreEqual(Lanes, Run.Result.GatesDown);
         }
 
-        // A run won the ordinary way with a gate down: it is there again for the waves after it.
-        [UnityTest, Timeout(180000)]
-        public IEnumerator WithAGateStanding_TheLastWaveWins_AndTheOthersAreRebuiltAfterIt()
+        // Nobody wins by waiting: the waves go on past the last boss, stronger each time, until the last gate is down as well.
+        [UnityTest, Timeout(240000)]
+        public IEnumerator WithAGateStanding_NoWaveWinsTheRun_AndEnemiesKeepGrowing()
         {
             yield return StartRun();
-            yield return IntoWave(SiegeGateTuning.LastWave);
+            yield return IntoWave(Last - 1);
             Break(0);
             Break(1);
             yield return IntoWave(Last);
-            Assert.AreEqual(SiegeGateState.Sealed, Run.GateState(2));
+            Assert.AreEqual(SiegeGateState.Open, Run.GateState(2));
             Assert.AreEqual(1 << 2, Run.BreachMask);
+            Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.BossTyrant, Last, 1) * SiegeGateTuning.EnemyScale(2), Run.Boss.Health.Max, 0.5f);
+            ClearTheField();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(SiegeStage.Boons, Run.Stage, "the last boss earns upgrades like any other");
+            Assert.IsFalse(Run.Victory);
+            yield return Until(SiegeStage.Wave);
+            Assert.AreEqual(Last + 1, Run.Wave);
+            Assert.IsFalse(Run.Endless);
+            Assert.AreEqual(0, SiegeProfile.Victories);
+            Assert.IsFalse(PlayerAccount.HasWon("Psyker"));
+            Assert.AreEqual(SiegeTuning.DamageGrowth(Last) * (1f + SiegeTuning.EndlessPerWave) * SiegeGateTuning.EnemyScale(2), Run.EnemyDamageScale, 0.001f);
+            Assert.AreEqual(20, Run.NextUpgradeWave(Run.Wave));
+
+            // Every other boss has been met by now, so only the Gatemaster is left.
+            yield return IntoWave(Last + 7);
+            Break(2);
+            Assert.AreEqual(1, Run.FinaleBosses);
+            Assert.AreEqual(SiegeEnemyKind.BossGatemaster, Run.FinaleBossOf(Last + 8));
             yield return Until(SiegeStage.GoOn);
-            Assert.AreEqual(Last, Run.Result.WavesCleared);
-            Assert.AreEqual(3, Run.Result.BossesKilled);
-            Assert.AreEqual(3, Run.FallenMask, "not while they are being asked");
+            Assert.AreEqual(Last + 8, Run.Result.WavesCleared);
+            Assert.AreEqual(5, Run.Result.BossesKilled);
+            Assert.AreEqual(1, SiegeProfile.Victories);
+            Assert.AreEqual((1 << Lanes) - 1, Run.FallenMask, "not while they are being asked");
             Run.CastGoOn(SiegeGame.GoOn);
             yield return Until(SiegeStage.Vote);
             Assert.AreEqual(0, Run.FallenMask);
             Assert.AreEqual((1 << Lanes) - 1, Run.BreachMask);
-            Assert.AreEqual(2, Run.Result.GatesDown);
+            Assert.AreEqual(Lanes, Run.Result.GatesDown);
             Assert.IsTrue(Run.Gates.All(g => g.Health.Normalized == 1f));
         }
 
@@ -745,7 +759,7 @@ namespace Anathema.Tests
             Assert.AreEqual(0, Run.FinaleFrom);
             Assert.AreEqual(Lanes, Run.Gates.Count);
             Assert.AreEqual(Lanes, Object.FindObjectsByType<SiegeGate>().Length);
-            Assert.IsTrue(Run.Gates.All(g => g.Health.Normalized == 1f && g.State == SiegeGateState.Sealed));
+            Assert.IsTrue(Run.Gates.All(g => g.Health.Normalized == 1f && g.State == SiegeGateState.Closed));
         }
 
         // The gates fit the party at the start of each wave, with the damage already done to them.

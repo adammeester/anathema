@@ -60,6 +60,8 @@ namespace Anathema.Siege
 
         // --- The run ----------------------------------------------------------------------------------------------------
 
+        // How far the growth below goes evenly; from there on it compounds (EndlessPerWave). Not the end of a run: only the final
+        // bosses are, whenever the players let them come (SiegeGateTuning).
         public const int WaveCount = 15;
         public const int BossEvery = 5;              // every so many waves is led by a boss
 
@@ -73,7 +75,7 @@ namespace Anathema.Siege
         public const int BoonChoices = 3;            // cards to choose each one from
         public const int RarePicks = 1;              // for each boss, the first so many of them are sure to include a rare one
 
-        public const float GoOnSeconds = 30f;        // to decide whether to play on after the last wave
+        public const float GoOnSeconds = 30f;        // to decide whether to play on after the victory
         public const float RespawnSeconds = 20f;     // from falling to standing at the shrine again, on every wave
         public const float WaveHeal = 0.35f;         // share of maximum health every standing player gets back after a wave
         public const float OrbHeal = 0.12f;          // share of maximum health one healing orb restores
@@ -119,9 +121,10 @@ namespace Anathema.Siege
         const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
         const float BreakerHealth = 2200f, HeraldHealth = 3300f, TyrantHealth = 5400f; // for one player, on their own wave
 
-        // --- Past the last wave -----------------------------------------------------------------------------------------
+        // --- Past wave 15 -----------------------------------------------------------------------------------------------
 
-        // A run that was won may go on until the shrine falls. Every wave past the last multiplies what has grown by then:
+        // Players who leave a gate standing get there, and so do those who play on after a victory, until the shrine falls. Every
+        // wave past it multiplies what has grown by then:
         // enemies' health, their damage, and what they do to the shrine. Heroes stop growing at about wave 20, at the highest
         // level and with nothing better left to buy, and gain only upgrades from there, so growth that compounds overtakes
         // any build in the end: it doubles every nine waves. The number of enemies and the time they arrive over stay as they
@@ -151,15 +154,9 @@ namespace Anathema.Siege
 
         public static float BoonTime(int picks) => BoonSeconds * picks / BoonPicks;
 
-        // For telling players what is ahead: the first wave from `wave` on whose boss earns them upgrades, or 0 when there is
-        // none left. The last boss ends the run, so there is nothing left to choose for, unless the players go on. What grants
-        // upgrades is the kill itself (SiegeGame.ServerEnemyDied).
-        public static int NextUpgradeWave(int wave, bool endless = false)
-        {
-            for (; endless || wave < WaveCount; wave++)
-                if (IsBossWave(wave)) return wave;
-            return 0;
-        }
+        // For telling players what is ahead: the first wave from `wave` on whose boss earns them upgrades. What grants them is
+        // the kill itself (SiegeGame.ServerEnemyDied), and the finale has its own (SiegeGame.NextUpgradeWave).
+        public static int NextUpgradeWave(int wave) => (Mathf.Max(wave, 1) + BossEvery - 1) / BossEvery * BossEvery;
 
         // What waves past the last multiply health and damage by; 1 up to there.
         public static float EndlessGrowth(int wave) => wave <= WaveCount ? 1f : Mathf.Pow(1f + EndlessPerWave, wave - WaveCount);

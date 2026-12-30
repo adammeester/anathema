@@ -6,25 +6,24 @@ namespace Anathema.Siege
     // Breakable gates: the numbers and the plain rules. How a run carries them out is in SiegeGame.Gates.
     //
     // Players can go up a lane and destroy its gate while a wave comes through it. That lane then stays shut and the rest of the
-    // attack uses the others, but a gate warden comes out of it and heads for the shrine. Once all three gates are down the final
-    // bosses follow, one after the other, and beating the last of them wins the run. They are as strong on wave 4 as on wave 14, so
-    // when to break the gates is for the team to judge: too early is possible, and loses the run. Players who leave a gate standing
-    // play to the last wave instead, as if there were no gates to break.
+    // attack uses the others, but a gate warden comes out of it and heads for the shrine, and enemies are stronger for the rest of
+    // the run. Once all three gates are down the final bosses follow, one after the other, and beating the last of them is the only
+    // way to win. They are as strong on wave 4 as on wave 14, so when to break the gates is for the team to judge: too early is
+    // possible, and loses the run. Waiting is no way out either: waves go on, and grow, for as long as a gate stands.
     public static class SiegeGateTuning
     {
-        // --- When a gate can be damaged -----------------------------------------------------------------------------------
-
-        // Sealed on the last wave: its boss decides a run whose gates still stand, and a finale opened there could only take a
-        // victory away.
-        public const int LastWave = SiegeTuning.WaveCount - 1;
-        public static bool Breakable(int wave) => wave <= LastWave;
-
         // --- The gate -------------------------------------------------------------------------------------------------------
 
         // The same on every wave, while heroes get stronger: about 40 seconds of a lone hero's attacks on wave 6, a third of
         // that by wave 14. Damage stays from one wave to the next, so a gate can be broken in several goes.
         const float GateHealth = 2000f;
         public static float HealthFor(int players) => GateHealth * SiegeTuning.BossHealthScale(players);
+
+        // What each destroyed gate adds to enemies' health and damage for the rest of the run: about as much as the next one or
+        // two waves would. Not to what they do to the shrine, which has to outlast a lone player's respawn however many are
+        // down, and not to the final bosses, whose strength is fixed.
+        public const float EnemyGrowth = 0.15f;
+        public static float EnemyScale(int gatesDown) => 1f + EnemyGrowth * gatesDown;
 
         // --- The gate warden -----------------------------------------------------------------------------------------------
 
@@ -43,13 +42,16 @@ namespace Anathema.Siege
         // breaking the gates early: the finale is just that much longer.
         public const float FinalePause = 10f;        // between two of them, after the upgrades for the first have been chosen
         public const float FinaleGap = 3f;           // seconds between a boss and the one that returns beside it
-        // Times what the last wave's boss has: they come without other enemies.
+        // Times what the boss of that wave has: they come without other enemies.
         const float FinaleHealth = 1.25f, LastBossHealth = 1.5f;
 
         // `from`: the finale's first wave. Each of its bosses counts as a wave.
-        public static int FinaleLength(int from) => SiegeTuning.BossKinds - SiegeTuning.BossesBy(from - 1) + 1;
+        public static int FinaleLength(int from) => SiegeTuning.BossKinds - Met(from) + 1;
 
-        public static SiegeEnemyKind FinaleBoss(int from, int wave) => InOrder(SiegeTuning.BossesBy(from - 1) + wave - from);
+        public static SiegeEnemyKind FinaleBoss(int from, int wave) => InOrder(Met(from) + wave - from);
+
+        // How many of the ordinary bosses came before the finale. Past the third they only come round again.
+        static int Met(int from) => Mathf.Min(SiegeTuning.BossesBy(from - 1), SiegeTuning.BossKinds);
 
         static SiegeEnemyKind InOrder(int index) =>
             index < SiegeTuning.BossKinds ? (SiegeEnemyKind)((int)SiegeEnemyKind.BossBreaker + index) : SiegeEnemyKind.BossGatemaster;
@@ -57,7 +59,7 @@ namespace Anathema.Siege
         // The boss that comes back beside it on the tier that has them do so (SiegeDifficulty.BossesReturn). As in an ordinary run,
         // the first of all has none before it.
         public static bool HasSecond(int from, int wave, int tier) => SiegeDifficulty.BossesReturn(tier) && FinaleBoss(from, wave) != SiegeEnemyKind.BossBreaker;
-        public static SiegeEnemyKind FinaleSecond(int from, int wave) => InOrder(SiegeTuning.BossesBy(from - 1) + wave - from - 1);
+        public static SiegeEnemyKind FinaleSecond(int from, int wave) => InOrder(Met(from) + wave - from - 1);
 
         public static List<SiegeSpawn> FinalePlan(int from, int wave, int tier)
         {

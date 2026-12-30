@@ -443,7 +443,7 @@ namespace Anathema.Net
             else SiegeAskInt(AskVote, option);
         }
 
-        // Whether to play on after the last wave: SiegeGame.GoOn or EndRun.
+        // Whether to play on after the victory: SiegeGame.GoOn or EndRun.
         public void SiegeSendGoOn(int choice)
         {
             if (manager.IsServer) SiegeGame.Current.ServerGoOn(manager.LocalClientId, choice);

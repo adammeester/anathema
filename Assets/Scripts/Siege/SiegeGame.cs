@@ -113,7 +113,7 @@ namespace Anathema.Siege
         float nextSpawn, spawnGap, nextState, nextSnapshot;
         int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
 
-        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * Modifiers.EnemyDamage;
+        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * Modifiers.EnemyDamage;
 
         // --- Start and end ------------------------------------------------------------------------------------------------
 

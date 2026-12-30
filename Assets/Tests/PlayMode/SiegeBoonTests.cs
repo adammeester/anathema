@@ -281,7 +281,7 @@ namespace Anathema.Tests
             PlayerPrefs.SetInt(SiegeProfile.Prefix + "Unlocks", unchecked((int)0xFFFFFF00));
             PlayerPrefs.SetInt(SiegeProfile.Prefix + "BestWave", 9999);
             Assert.AreEqual(0u, SiegeProfile.Unlocks, "bits nothing uses");
-            Assert.AreEqual(SiegeTuning.WaveCount, SiegeProfile.BestWave);
+            Assert.AreEqual(999, SiegeProfile.BestWave);
         }
 
         // --- Effects, offline ----------------------------------------------------------------------------------------------

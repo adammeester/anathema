@@ -73,7 +73,7 @@ namespace Anathema.Siege
         }
 
         // The furthest wave ever reached on the way to a victory, 0 before the first run.
-        public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, SiegeTuning.WaveCount);
+        public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, MostWaves);
         public static int Victories => Mathf.Max(0, PlayerPrefs.GetInt(VictoriesKey, 0));
 
         // The number of players last chosen on the Siege page; alone until one is. Not progress, just not asked for twice.
@@ -128,7 +128,7 @@ namespace Anathema.Siege
         // follows a victory only counts for the furthest wave (RecordWave).
         public static List<string> RecordRun(SiegeRunResult result)
         {
-            int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, SiegeTuning.WaveCount);
+            int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, MostWaves);
             RecordWave(result.Tier, reached);
             if (result.Won) PlayerPrefs.SetInt(TierWinsKey, TierWins | 1 << SiegeDifficulty.Clamp(result.Tier));
             PlayerPrefs.SetInt(BestWaveKey, Mathf.Max(BestWave, reached));

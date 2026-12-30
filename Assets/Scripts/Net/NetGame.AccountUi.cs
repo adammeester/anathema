@@ -79,7 +79,7 @@ namespace Anathema.Net
             y += 38f;
             int unlocked = 0, best = SiegeProfile.BestWave;
             foreach (SiegeMilestone m in SiegeProfile.Milestones) if (m.Unlocked) unlocked++;
-            Row("Best wave", best > SiegeTuning.WaveCount ? best.ToString() : $"{best} / {SiegeTuning.WaveCount}");
+            Row("Best wave", best.ToString());
             Row("Victories", SiegeProfile.Victories.ToString());
             Row("Upgrades and curses unlocked", $"{unlocked} / {SiegeProfile.Milestones.Count}");
 
