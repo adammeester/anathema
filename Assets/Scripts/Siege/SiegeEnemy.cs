@@ -357,7 +357,9 @@ namespace Anathema.Siege
                             && (SiegeGame.Current.Shrine.transform.position - point).sqrMagnitude < 1f;
             Vector3 way = SiegeMap.Next(transform.position, point) - transform.position;
             way.y = 0f;
-            walking = Walk(way.normalized, speedScale);
+            // Hardly further than it takes: in one long frame a whole step could end inside the shrine. A usual frame's step is
+            // shorter than this ever allows.
+            walking = Walk(way.normalized, speedScale, Mathf.Max(to.magnitude - stop, 0.1f));
             walkingTo = point;
             probe = Probe;
             throughShrine = false;
@@ -365,13 +367,13 @@ namespace Anathema.Siege
         }
 
         // Returns whether it was free to move, not whether it got anywhere.
-        public bool Walk(Vector3 direction, float speedScale = 1f)
+        public bool Walk(Vector3 direction, float speedScale = 1f, float furthest = float.MaxValue)
         {
             if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
                           * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
-            float step = speed * Time.deltaTime;
+            float step = Mathf.Min(speed * Time.deltaTime, furthest);
             if (step <= 0f) return false;
 
             Vector3 heading = Steer(direction);
