@@ -35,7 +35,10 @@ namespace Anathema.Siege
         public SiegeGateState GateState(int lane) =>
             (FallenMask & 1 << lane) != 0 ? SiegeGateState.Fallen
             : Victory || !SiegeGateTuning.Breakable(Wave) ? SiegeGateState.Sealed
-            : gatesOpen && Stage == SiegeStage.Wave ? SiegeGateState.Open : SiegeGateState.Closed;
+            : gatesOpen && Stage == SiegeStage.Wave && (BreachMask & 1 << lane) != 0 ? SiegeGateState.Open : SiegeGateState.Closed;
+
+        // The wave whose growth the enemies on the field have.
+        public int StrengthWave => InFinale ? SiegeGateTuning.FinaleStrength : Wave;
 
         // Bosses that have fallen by the end of a wave, those of the finale included. Never less than before for a later wave.
         int BossesBy(int waves)
@@ -49,7 +52,7 @@ namespace Anathema.Siege
         // upgrades, 0 for none. The last of the final bosses ends the run, like the last wave's.
         public int NextUpgradeWave(int wave, bool endless)
         {
-            if (!FinaleAhead) return SiegeTuning.NextUpgradeWave(wave, endless);
+            if (!FinaleAhead) return FinaleFrom > 0 && !endless ? 0 : SiegeTuning.NextUpgradeWave(wave, endless);
             wave = Mathf.Max(wave, FinaleFrom);
             return wave < FinaleLast ? wave : 0;
         }
@@ -100,17 +103,19 @@ namespace Anathema.Siege
             if (!authority || Finished || (FallenMask & bit) != 0) return;
             FallenMask |= bit;
             GatesDown++;
-            BreachMask &= ~bit;
+            BreachMask = GatesFor(Wave);
             Vector3 at = SiegeMap.Gate(gate.Lane);
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
             if (GatesDown < SiegeMap.Lanes)
-                Announce("GATE DESTROYED", $"The {LaneInText(gate.Lane)} is shut. A gate warden heads for the shrine");
+                Announce("GATE DESTROYED", $"The {LaneInText(gate.Lane)} is shut. A gate warden heads for the shrine"
+                    + (GatesDown == SiegeMap.Lanes - 1 ? ". The last gate holds back the final bosses" : ""));
             else
             {
                 FinaleFrom = Wave + 1;
                 CallOffTheRest(at);
-                Announce("ALL GATES DESTROYED", "The final bosses follow this wave. A last gate warden heads for the shrine");
+                Announce("ALL GATES DESTROYED", "The final bosses follow this wave, at full strength. A last gate warden heads for the shrine");
             }
+            ShowGates();
             SendState();
         }
 
@@ -147,7 +152,20 @@ namespace Anathema.Siege
         }
 
         // The final bosses come out of the ruins of the gates, each from another one.
-        int GatesFor(int wave) => IsFinale(wave) ? 1 << wave % SiegeMap.Lanes : SiegeTuning.OpenGates(wave) & ~FallenMask;
+        // Other waves use as many lanes as they always do: while not all are in use yet, another one takes the place of a shut lane.
+        int GatesFor(int wave)
+        {
+            if (IsFinale(wave)) return 1 << wave % SiegeMap.Lanes;
+            int planned = SiegeTuning.OpenGates(wave), open = planned & ~FallenMask, missing = 0;
+            for (int i = 0; i < SiegeMap.Lanes; i++) if ((planned & ~open & 1 << i) != 0) missing++;
+            for (int i = 0; i < SiegeMap.Lanes && missing > 0; i++)
+            {
+                if (((open | FallenMask) & 1 << i) != 0) continue;
+                open |= 1 << i;
+                missing--;
+            }
+            return open;
+        }
 
         float BreakBefore(int wave) =>
             IsFinale(wave) && wave > FinaleFrom ? Mathf.Min(SiegeGateTuning.FinalePause, SiegeDifficulty.BreakSeconds(Tier)) : SiegeDifficulty.BreakSeconds(Tier);
@@ -161,7 +179,7 @@ namespace Anathema.Siege
         }
 
         float HealthNow(SiegeEnemyKind kind) =>
-            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, Wave, NetPlayer.All.Count) : SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count);
+            InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count) : SiegeTuning.HealthOf(kind, StrengthWave, NetPlayer.All.Count);
 
         // --- Banners --------------------------------------------------------------------------------------------------------
 
@@ -170,7 +188,7 @@ namespace Anathema.Siege
         string FinaleLine()
         {
             string leader = SiegeBosses.Title(FinaleBossOf(Wave));
-            return SiegeDifficulty.BossesReturn(Tier) ? $"{leader}. {SiegeBosses.Name(SiegeGateTuning.FinaleSecond(FinaleFrom, Wave))} returns beside it" : leader;
+            return SiegeGateTuning.HasSecond(FinaleFrom, Wave, Tier) ? $"{leader}. {SiegeBosses.Name(SiegeGateTuning.FinaleSecond(FinaleFrom, Wave))} returns beside it" : leader;
         }
 
         string ClearedTitle() => InFinale ? $"FINAL BOSS {FinaleNumber} OF {FinaleBosses} DEFEATED" : $"WAVE {Wave} CLEARED";
@@ -178,7 +196,6 @@ namespace Anathema.Siege
         string ClearedLine() =>
             BossesBy(Wave) >= SiegeItemCatalog.UniqueBosses && BossesBy(Wave - 1) < SiegeItemCatalog.UniqueBosses ? "The merchant can now forge unique items"
             : FinaleAhead ? $"Next: {SiegeBosses.Name(FinaleBossOf(Wave + 1))}"
-            : Wave + 1 == SiegeGateTuning.FirstWave ? "A boss leads the next one. From then on the gates can be destroyed"
             : SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one" : "";
 
         string VictoryLine() => FinaleFrom > 0 ? "Every gate is destroyed and the final bosses have fallen" : $"The shrine stands after {SiegeTuning.WaveCount} waves";

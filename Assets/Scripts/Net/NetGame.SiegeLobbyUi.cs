@@ -91,7 +91,7 @@ namespace Anathema.Net
             string[] facts =
             {
                 $"{SiegeTuning.WaveCount} waves. Every {SiegeTuning.BossEvery}th wave brings a boss.",
-                $"From wave {SiegeGateTuning.FirstWave}, the gates enemies come through can be destroyed. Each releases a gate warden. With all {SiegeMap.Lanes} destroyed, the final bosses follow, and beating them wins the run.",
+                $"Destroying all {SiegeMap.Lanes} gates brings the final bosses, always at full strength. Beating them wins the run.",
                 "Kills give experience and gold. The merchant on the map sells equipment.",
                 $"If you fall, you return after {SiegeTuning.RespawnSeconds:0} seconds. The run is lost when the shrine's health reaches 0."
             };

@@ -24,22 +24,19 @@ namespace Anathema.Net
 
         void DrawGateRows(Rect r, SiegeGame game)
         {
-            bool open = false, sealedAll = true;
-            foreach (SiegeGate gate in game.Gates)
-            {
-                SiegeGateState state = game.GateState(gate.Lane);
-                open |= state == SiegeGateState.Open;
-                sealedAll &= state == SiegeGateState.Sealed || state == SiegeGateState.Fallen;
-            }
-            SiegeWorldLabel(new Rect(r.x, r.y, r.width, 24f), "GATES", 17, open ? Ember : Gold);
-            string when = open ? "CAN BE DAMAGED" : !sealedAll ? "SHUT UNTIL THE WAVE" : game.Wave < SiegeGateTuning.FirstWave ? $"SEALED UNTIL WAVE {SiegeGateTuning.FirstWave}" : "SEALED";
-            SiegeSide(new Rect(r.x, r.y, r.width, 24f), when, 14, open ? Ember : SiegeMuted);
+            bool open = false, sealedAll = !SiegeGateTuning.Breakable(game.Wave);
+            foreach (SiegeGate gate in game.Gates) open |= game.GateState(gate.Lane) == SiegeGateState.Open;
+            SiegeHeading(new Rect(r.x, r.y, r.width, 24f), "GATES", 17, open ? Ember : Gold, TextAnchor.MiddleLeft);
+            string when = open ? "OPEN: CAN BE DAMAGED" : sealedAll ? "SEALED ON THE LAST WAVE" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL THE NEXT WAVE" : "OPEN WHILE A WAVE ARRIVES";
+            SiegeHeading(new Rect(r.x, r.y, r.width, 24f), when, 14, open ? Ember : SiegeMuted, TextAnchor.MiddleRight);
             if (sealedAll && game.FallenMask == 0) return; // three full bars would only say the same again
 
             float y = r.y + 28f;
             foreach (SiegeGate gate in game.Gates)
             {
-                bool fallen = game.GateState(gate.Lane) == SiegeGateState.Fallen;
+                SiegeGateState state = game.GateState(gate.Lane);
+                bool fallen = state == SiegeGateState.Fallen;
+                open = state == SiegeGateState.Open;
                 Color lane = SiegeMap.LaneColor(gate.Lane);
                 var bar = new Rect(r.x, y, r.width, GateRow - 6f);
                 SiegeBar(bar, fallen ? 0f : gate.Health.Normalized, open ? GateOpenFill : GateShutFill, fallen ? GateShutFill : open ? Color.Lerp(DarkGold, Ember, SiegePulse(4f)) : DarkGold);
@@ -52,9 +49,10 @@ namespace Anathema.Net
 
             // What a fall does, while there is time to read it: between two waves.
             if (game.Stage == SiegeStage.Wave || sealedAll) return;
-            string text = game.GatesDown == SiegeMap.Lanes - 1
-                ? "Destroying the last gate ends the wave's attack, releases a gate warden and brings the final bosses after the wave. Beating them wins the run."
-                : "Destroying a gate shuts its lane and releases a gate warden, which heads for the shrine. Once all three are destroyed, the final bosses follow.";
+            string text = (game.GatesDown == SiegeMap.Lanes - 1
+                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Beating them wins the run."
+                : "Destroying a gate shuts its lane and releases a gate warden, which heads for the shrine. With all three destroyed, the final bosses follow.")
+                + FinaleStrengthText(game);
             siegeContent.text = text;
             float height = SiegeStyle(16, TextAnchor.UpperLeft, false, true).CalcHeight(siegeContent, r.width - 20f);
             var box = new Rect(r.x, y + 2f, r.width, height + 14f);
@@ -64,7 +62,7 @@ namespace Anathema.Net
 
         void DrawFinalBosses(Rect r, SiegeGame game)
         {
-            SiegeWorldLabel(new Rect(r.x, r.y, r.width, 24f), "FINAL BOSSES", 17, Ember);
+            SiegeHeading(new Rect(r.x, r.y, r.width, 24f), "FINAL BOSSES", 17, Ember, TextAnchor.MiddleLeft);
             float y = r.y + 28f;
             for (int wave = game.FinaleFrom; wave <= game.FinaleLast; wave++, y += GateRow)
             {
@@ -81,16 +79,27 @@ namespace Anathema.Net
 
         static string GateHealthText(SiegeGate gate) => $"{Mathf.CeilToInt(gate.Health.Current)} / {Mathf.CeilToInt(gate.Health.Max)}";
 
-        // At the right end of a line whose left end is a heading over the arena.
-        void SiegeSide(Rect r, string text, int size, Color color)
+        // What the team has to weigh up: the final bosses don't get easier by coming early, so they are measured against now.
+        static string FinaleStrengthText(SiegeGame game)
         {
-            SiegeLabel(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, size, new Color(0f, 0f, 0f, 0.85f), TextAnchor.MiddleRight);
-            SiegeLabel(r, text, size, color, TextAnchor.MiddleRight);
+            float health = SiegeGateTuning.FinaleHealthOf(SiegeEnemyKind.BossTyrant, NetPlayer.All.Count) * game.Modifiers.EnemyHealth;
+            float harder = SiegeTuning.DamageGrowth(SiegeGateTuning.FinaleStrength) / SiegeTuning.DamageGrowth(game.Wave);
+            return $"\n\nThey are always as strong as on wave {SiegeGateTuning.FinaleStrength}: at least {health:N0} health each"
+                + (harder >= 1.05f ? $", and {harder:0.0} times the damage of this wave's enemies." : ".");
+        }
+
+        // As SiegeWorldLabel, at one end of its line.
+        void SiegeHeading(Rect r, string text, int size, Color color, TextAnchor anchor)
+        {
+            SiegeLabel(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, size, new Color(0f, 0f, 0f, 0.85f), anchor);
+            SiegeLabel(r, text, size, color, anchor);
         }
 
         // --- In the arena -----------------------------------------------------------------------------------------------------
 
-        // Over a gate in view that can be hit, or was hit before: its health, where the player is looking.
+        // Over a gate in view that can be hit: its health, where the player is looking. Someone who stands right in front of it has
+        // its top above the edge of the screen; the bar then stays at the edge.
+        const float GateBarNear = 16f; // metres
         void DrawGateBars(float w, float h, SiegeGame game)
         {
             Camera cam = Camera.main;
@@ -98,12 +107,13 @@ namespace Anathema.Net
             foreach (SiegeGate gate in game.Gates)
             {
                 if (game.GateState(gate.Lane) != SiegeGateState.Open) continue;
-                Vector3 s = cam.WorldToScreenPoint(gate.transform.position + Vector3.up * (SiegeGate.TargetHeight + 1f));
+                Vector3 foot = gate.transform.position, s = cam.WorldToScreenPoint(foot + Vector3.up * (SiegeGate.TargetHeight + 1f));
                 var at = new Vector2(s.x / uiScale, (Screen.height - s.y) / uiScale);
-                if (s.z <= 0f || at.x < 0f || at.x > w || at.y < 0f || at.y > h - 230f) continue;
+                bool near = NetPlayer.Local != null && Vector3.Distance(NetPlayer.Local.transform.position, foot) < GateBarNear;
+                if (s.z <= 0f || !near && (at.x < 0f || at.x > w || at.y < 0f || at.y > h - 230f)) continue;
                 // Below what is stacked at the top of the screen, and clear of the panels at the sides.
                 const float width = 220f;
-                float x = Mathf.Clamp(at.x - width * 0.5f, SidePanel + 14f, w - SidePanel - 14f - width), y = Mathf.Max(at.y, 236f);
+                float x = Mathf.Clamp(at.x - width * 0.5f, SidePanel + 14f, w - SidePanel - 14f - width), y = Mathf.Clamp(at.y, siegeBosses.Count > 0 ? 200f : 176f, h - 260f);
                 SiegeWorldLabel(new Rect(x, y - 26f, width, 24f), "GATE", 17, Ember);
                 SiegeBar(new Rect(x, y, width, 22f), gate.Health.Normalized, GateOpenFill, Color.Lerp(DarkGold, Ember, SiegePulse(4f)));
                 SiegeWorldLabel(new Rect(x, y, width, 22f), GateHealthText(gate), 15, Color.white);
@@ -136,7 +146,7 @@ namespace Anathema.Net
             if (!game.InFinale) return "ALL GATES DESTROYED   ·   The final bosses follow this wave";
             string name = SiegeBosses.Name(game.FinaleBossOf(game.Wave)).ToUpperInvariant();
             return game.Wave == game.FinaleLast ? $"{name}   ·   The last boss. Beating it wins the run"
-                : $"{name}   ·   Killing {(SiegeDifficulty.BossesReturn(game.Tier) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
+                : $"{name}   ·   Killing {(SiegeGateTuning.HasSecond(game.FinaleFrom, game.Wave, game.Tier) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
         }
 
         // Which boss the next upgrades wait for.

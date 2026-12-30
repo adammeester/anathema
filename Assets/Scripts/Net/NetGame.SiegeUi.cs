@@ -258,6 +258,7 @@ namespace Anathema.Net
             SiegeLabel(inside, SiegeWaveText(game), 26, Gold, TextAnchor.MiddleLeft);
             DrawSiegeTopTabs(strip, game);
             string status = game.Stage == SiegeStage.Warmup ? $"{(game.InFinale ? "COMES" : game.Wave == 1 ? "FIRST WAVE" : "NEXT WAVE")} IN {Mathf.CeilToInt(game.StageRemaining)}"
+                : game.Stage == SiegeStage.Wave && game.InFinale ? "" // the boss's own bar says it
                 : game.Stage == SiegeStage.Wave ? (game.EnemiesLeft == 1 ? "1 ENEMY LEFT" : $"{game.EnemiesLeft} ENEMIES LEFT")
                 : game.Stage == SiegeStage.Boons || game.Stage == SiegeStage.GoOn ? "CLEARED" : "NEXT";
             SiegeLabel(inside, status, 22, game.Stage == SiegeStage.Warmup ? Ember : SiegeText, TextAnchor.MiddleRight);
