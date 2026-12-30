@@ -262,8 +262,7 @@ namespace Anathema.Tests
                 SiegeCrowd.Moved(crowd[1]);
             }
             Waits(goal);
-            Assert.IsTrue(SiegeCrowd.FindPlace(crowd[0], goal, 3f, _ => true, out float turn));
-            Assert.Greater(Mathf.Abs(turn), 20f, "the other one is nearer");
+            Assert.IsFalse(SiegeCrowd.FindPlace(crowd[0], goal, 3f, _ => true, out float turn), "the other one is nearer to all of them");
             Waits(goal + Vector3.back * 9f);
             Assert.IsTrue(SiegeCrowd.FindPlace(crowd[0], goal, 3f, _ => true, out turn));
             Assert.Less(Mathf.Abs(turn), 20f, "kept free for somebody who is after a hero");
@@ -274,7 +273,7 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             Put(me, OpenFloor);
-            Bring(SiegeEnemyKind.Marksman, OpenFloor + Vector3.forward * 12.5f + Vector3.right * 4f);
+            Bring(SiegeEnemyKind.Marksman, OpenFloor + new Vector3(9f, 0f, 9f)); // a little too far for a shot, and the shrine not in between
             SetSiege("Stage", SiegeStage.Wave);
             bool came = false;
             for (float end = Time.time + 6f; Time.time < end && !crowd[0].Attacking;)
@@ -282,10 +281,10 @@ namespace Anathema.Tests
                 yield return Next();
                 came |= crowd[0].HasPlace;
             }
+            Assert.IsTrue(came, "it was in range from the start");
             Assert.IsTrue(crowd[0].Attacking, "never got a shot");
             yield return Next();
             Assert.IsFalse(crowd[0].HasPlace || crowd[0].Waiting, "it isn't going anywhere");
-            Debug.Log("[report] marksman had a place on the way: " + came);
         }
 
         // --- Getting out ------------------------------------------------------------------------------------------------------
