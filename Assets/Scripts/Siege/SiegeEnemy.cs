@@ -166,7 +166,12 @@ namespace Anathema.Siege
         // Server: a status effect a client's ability laid directly on this enemy.
         public void ApplyStatus(NetPlayer.StatusKind kind, float a, float b, Vector3 direction, GameObject source)
         {
-            if (Health.IsDead) return;
+            if (!Health.IsDead) ApplyStatus(gameObject, kind, a, b, direction, source);
+        }
+
+        // The same for anything the server owns that has no NetPlayer (a gate).
+        public static void ApplyStatus(GameObject gameObject, NetPlayer.StatusKind kind, float a, float b, Vector3 direction, GameObject source)
+        {
             switch (kind)
             {
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(gameObject, a); break;
@@ -461,7 +466,10 @@ namespace Anathema.Siege
         float targetYaw;
         int shownFlags;
 
-        public int ReadFlags()
+        public int ReadFlags() => ReadFlags(gameObject) | (Staggered ? FlagStagger : 0);
+
+        // What the other machines should draw on something the server owns that has no NetPlayer.
+        public static int ReadFlags(GameObject gameObject)
         {
             int f = 0;
             if (Stunned.HasStun(gameObject)) f |= FlagStun;
@@ -473,7 +481,6 @@ namespace Anathema.Siege
             if (Balefire.IsBurning(gameObject)) f |= FlagBalefire;
             if (RubricMark.IsMarked(gameObject)) f |= FlagRubric;
             if (Petrified.IsActive(gameObject)) f |= FlagPetrify;
-            if (Staggered) f |= FlagStagger;
             return f;
         }
 
@@ -483,25 +490,30 @@ namespace Anathema.Siege
             targetYaw = yaw;
             // A death always comes as its own message, so a snapshot never kills.
             Health.SyncFromNetwork(Mathf.Max(1f, health), 0f, 0f, 0f);
-            int changed = flags ^ shownFlags;
+            ShowFlags(gameObject, flags ^ shownFlags, flags);
             shownFlags = flags;
-            Toggle<Stunned>(changed, flags, FlagStun, Stunned.ShowReplica);
-            Toggle<Rooted>(changed, flags, FlagRoot, Rooted.ShowReplica);
-            Toggle<Panicked>(changed, flags, FlagPanic, Panicked.ShowReplica);
-            Toggle<Burning>(changed, flags, FlagBurn, Burning.ShowReplica);
-            Toggle<Bleeding>(changed, flags, FlagBleed, Bleeding.ShowReplica);
-            Toggle<Poisoned>(changed, flags, FlagPoison, Poisoned.ShowReplica);
-            Toggle<Balefire>(changed, flags, FlagBalefire, Balefire.ShowReplica);
-            Toggle<RubricMark>(changed, flags, FlagRubric, RubricMark.ShowReplica);
-            Toggle<Petrified>(changed, flags, FlagPetrify, Petrified.ShowReplica);
-            if ((changed & FlagStun) != 0 && (flags & FlagStun) == 0 && TryGetComponent(out StunFx stars)) Destroy(stars);
         }
 
-        void Toggle<T>(int changed, int flags, int bit, System.Action<GameObject> show) where T : Component
+        // Draws what ReadFlags found on the server's copy. Of `changed`, the bits that differ from what is drawn now.
+        public static void ShowFlags(GameObject gameObject, int changed, int flags)
+        {
+            Toggle<Stunned>(gameObject, changed, flags, FlagStun, Stunned.ShowReplica);
+            Toggle<Rooted>(gameObject, changed, flags, FlagRoot, Rooted.ShowReplica);
+            Toggle<Panicked>(gameObject, changed, flags, FlagPanic, Panicked.ShowReplica);
+            Toggle<Burning>(gameObject, changed, flags, FlagBurn, Burning.ShowReplica);
+            Toggle<Bleeding>(gameObject, changed, flags, FlagBleed, Bleeding.ShowReplica);
+            Toggle<Poisoned>(gameObject, changed, flags, FlagPoison, Poisoned.ShowReplica);
+            Toggle<Balefire>(gameObject, changed, flags, FlagBalefire, Balefire.ShowReplica);
+            Toggle<RubricMark>(gameObject, changed, flags, FlagRubric, RubricMark.ShowReplica);
+            Toggle<Petrified>(gameObject, changed, flags, FlagPetrify, Petrified.ShowReplica);
+            if ((changed & FlagStun) != 0 && (flags & FlagStun) == 0 && gameObject.TryGetComponent(out StunFx stars)) Destroy(stars);
+        }
+
+        static void Toggle<T>(GameObject gameObject, int changed, int flags, int bit, System.Action<GameObject> show) where T : Component
         {
             if ((changed & bit) == 0) return;
             if ((flags & bit) != 0) show(gameObject);
-            else if (TryGetComponent(out T existing)) Destroy(existing);
+            else if (gameObject.TryGetComponent(out T existing)) Destroy(existing);
         }
 
         void Follow()
