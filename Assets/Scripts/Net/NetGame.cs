@@ -289,6 +289,9 @@ namespace Anathema.Net
         // server opens a fresh, empty lobby (it never quits by itself).
         void ServerResetToLobby(string reason)
         {
+            // Closing the server lets its players go one by one, and no scene can be loaded any more.
+            if (manager.ShutdownInProgress) return;
+
             Debug.Log($"[Server] {reason} Resetting to an empty lobby.");
 
             for (int i = 0; i < seats.Length; i++) seats[i] = default; // cleared first: the disconnects below are expected
