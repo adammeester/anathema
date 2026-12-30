@@ -26,7 +26,7 @@ namespace Anathema.Siege
             foreach (string model in models) Load(model);
         }
 
-        // Standing, weapons and horns included. The same on every machine, a dedicated server too: colliders are made from it.
+        // Standing, weapons and horns included. Not what attacks hit: that goes by the kind (SiegeFigure).
         public static float Height(string model)
         {
             SiegeModel found = Load(model);
