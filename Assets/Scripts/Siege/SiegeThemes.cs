@@ -115,9 +115,9 @@ namespace Anathema.Siege
             },
             new Cast
             {
-                Swarmers = new Look[] { ("KnifeSaint", 1f), ("Ashfang", 1f), ("TollBastion", 1f) },
-                Marksmen = new Look[] { ("Rotwarden", 1f), ("WinterOracle", 1f), ("NightSail", 1f), ("BileCrown", 1f) },
-                Brutes = new Look[] { ("FurnaceKing", 1f), ("Tidecrusher", 1f), ("Broodspire", 1f) },
+                Swarmers = new Look[] { ("KnifeSaint", 0.68f), ("Ashfang", 0.55f), ("TollBastion", 0.68f) },
+                Marksmen = new Look[] { ("Rotwarden", 0.85f), ("WinterOracle", 0.87f), ("NightSail", 0.5f), ("BileCrown", 0.55f) },
+                Brutes = new Look[] { ("FurnaceKing", 1.1f), ("Tidecrusher", 0.9f), ("Broodspire", 0.85f) },
                 Elite = new Look[] { ("BloomRegent", 1f) },
             },
         };
