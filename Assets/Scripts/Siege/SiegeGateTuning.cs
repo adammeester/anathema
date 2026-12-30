@@ -45,7 +45,7 @@ namespace Anathema.Siege
         // suffers for blows that have landed (SiegeBossBrain.ShrineDue).
         public const int FinaleStrength = SiegeTuning.WaveCount;
         public const int FinaleLevel = 15;           // about what a hero has reached by then; only said to players, never asked for
-        public const float FinaleShrine = 2f;        // times what the same blow does to the shrine in other waves
+        public const float FinaleShrine = 2f;        // times what the same blow of a boss does to the shrine in other waves
         public const float LastBossDamage = 1.25f;   // times what the others do to heroes
 
         // Every boss the run hasn't met yet, in the usual order, and then the one that is only seen here. So none is skipped by

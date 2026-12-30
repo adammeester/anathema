@@ -449,7 +449,7 @@ namespace Anathema.Siege
             After(1f, () => { foreach (SiegeAttack blast in Blasts(1, 19f, 1.3f)) Extra(blast); });
         }
 
-        // Swarmers come out of the ruins and run for the shrine. Stopping it in time means none come.
+        // Swarmers come out of the ruins, a few from each, and run for the shrine. Stopping it in time means none come.
         void Call()
         {
             if (!called) Game.Announce("THE RUINS OPEN", "Swarmers come down every lane");
@@ -461,11 +461,16 @@ namespace Anathema.Siege
             for (int lane = 0; lane < SiegeMap.Lanes; lane++)
                 for (int i = 0; i < each; i++)
                 {
-                    Vector3 at = SiegeMap.Gate(lane) + SiegeMap.GateFacing(lane) * (i * 1.8f);
+                    Vector3 facing = SiegeMap.GateFacing(lane), at = SiegeMap.Gate(lane) + facing * (i * 1.8f);
                     Extra(new SiegeAttack
                     {
                         Spec = CircleAt(at, 0.8f, 1.4f).Tinted(CallTint),
-                        Struck = () => Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at),
+                        Struck = () =>
+                        {
+                            Vector3 across = Vector3.Cross(Vector3.up, facing);
+                            for (int n = 0; n < SiegeTuning.SwarmersPerPoint; n++)
+                                Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at + across * ((n - (SiegeTuning.SwarmersPerPoint - 1) * 0.5f) * SiegeTuning.PackSpacing));
+                        },
                     });
                 }
         }
