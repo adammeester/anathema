@@ -696,6 +696,16 @@ namespace Anathema.Net
                     risk = $"A player must stand on a marked spot for {SiegeTuning.HoldSeconds:0} seconds in total before the wave ends. Otherwise the shrine loses {Percent(SiegeTuning.HoldPenalty)}% of its maximum health.";
                     reward = $"Once held, the shrine regains {Percent(SiegeTuning.HoldReward)}% of its maximum health.";
                     break;
+                case SiegeRisk.Duel:
+                    name = "DUEL";
+                    tint = DuelTint;
+                    SiegeEventKind duel = SiegeEventTuning.DuelKind(game.DuelsHeld, NetPlayer.All.Count);
+                    bool versus = SiegeEventTuning.IsVersus(duel);
+                    risk = (versus ? NetPlayer.All.Count > 2 ? "Two players drawn at random fight each other in an arena, and the others watch." : "The two of you fight each other in an arena."
+                        : duel == SiegeEventKind.Mirror ? "You fight the image of your own champion in an arena." : "You fight a champion in an arena.") + " The wave that follows is unchanged.";
+                    reward = versus ? $"The winner takes 1 of {SiegeEventTuning.Prizes(duel).Count} artefacts. Everyone else gains {SiegeEventTuning.VersusGold(game.EventWave, game.RewardScale)} gold, and experience."
+                        : $"1 of {SiegeEventTuning.Prizes(duel).Count} artefacts, if you win. Losing costs nothing.";
+                    break;
                 default:
                     name = "STEADY";
                     tint = SiegeMuted;

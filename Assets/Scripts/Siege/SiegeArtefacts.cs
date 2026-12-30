@@ -5,8 +5,8 @@ using C = Anathema.Siege.SiegeItemCatalog;
 
 namespace Anathema.Siege
 {
-    // The items only a duel can win. Before each duel every player names one of its three to fight for, and winning gives that
-    // one: so a run brings two artefacts at most, one of each set. They are in the catalogue like everything else that is worn,
+    // The items only a duel can win. Before each duel whoever fights in it names one of its three to fight for, and winning gives
+    // that one: so a run brings two artefacts at most, one of each set. They are in the catalogue like everything else that is worn,
     // but have places of their own, which the shop neither fills nor empties.
     public static class SiegeArtefacts
     {
@@ -15,7 +15,7 @@ namespace Anathema.Siege
 
         // Catalogue ids of what the winner of this duel can choose from.
         public static IReadOnlyList<int> Prizes(SiegeEventKind kind) =>
-            kind == SiegeEventKind.Duel ? First : kind == SiegeEventKind.Mirror ? Second : Array.Empty<int>();
+            kind == SiegeEventKind.Duel || kind == SiegeEventKind.Versus ? First : kind == SiegeEventKind.Mirror || kind == SiegeEventKind.FinalVersus ? Second : Array.Empty<int>();
 
         // Server: puts an artefact on a hero, in the first of their places that is free. Nothing comes off for it: there are as
         // many places as duels, and one that is worn already isn't given again.

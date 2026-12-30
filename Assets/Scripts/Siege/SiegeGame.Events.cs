@@ -13,6 +13,11 @@ namespace Anathema.Siege
     // Everybody enters an event at full health and is back at the shrine at full health after it, whatever happened there.
     // Falling in one costs what it would have paid and nothing else: it is no death of the run, there is no waiting to return,
     // and the energy a player came with is theirs again.
+    //
+    // A duel between two players is fought with everything an arena match is: for as long as the fight lasts one of the two is
+    // on the other side (NetPlayer.ServerSetTeam), and their champions do to each other what they do there. What they have
+    // bought and learnt counts, against the other's health and armour. Effects of items and upgrades that look for enemies of
+    // the siege find none.
     public partial class SiegeGame
     {
         // --- What the HUD shows (every machine) -----------------------------------------------------------------------------
@@ -24,10 +29,7 @@ namespace Anathema.Siege
         public int EventLeft { get; private set; }                  // farming: enemies still to be killed, those to come included
         public int EventTotal { get; private set; }                 // farming: how many there are in all
 
-        public int Kills { get; private set; }                      // by the whole party, in waves
         public int DuelsHeld { get; private set; }
-        public int DuelAt { get; private set; }                     // the kills that open the next duel; 0 when there is none left
-        public bool DuelOpen => DuelAt > 0 && Kills >= DuelAt;      // it follows this wave, or the next if another event does
 
         readonly Dictionary<ulong, SiegeEntrant> entrants = new Dictionary<ulong, SiegeEntrant>();
         public IReadOnlyDictionary<ulong, SiegeEntrant> Entrants => entrants;
@@ -36,10 +38,39 @@ namespace Anathema.Siege
         public SiegeEntrant Mine => EntrantOf(NetGame.Instance.LocalClientId);
 
         public bool ChoosingPrize => Stage == SiegeStage.Event && EventPhase == SiegeEventPhase.Call && SiegeEventTuning.IsDuel(Event)
-                                     && SiegeEventTuning.Prizes(Event).Count > 0 && entrants.ContainsKey(NetGame.Instance.LocalClientId) && Mine.Prize < 0;
+                                     && SiegeEventTuning.Prizes(Event).Count > 0 && entrants.ContainsKey(NetGame.Instance.LocalClientId) && Mine.State == SiegeEventState.In && Mine.Prize < 0;
+
+        bool Versus => Stage == SiegeStage.Event && SiegeEventTuning.IsVersus(Event);
+        // This player looks on at a duel between two others, from the moment those two are in the arena.
+        public bool Watching => Versus && EventPhase != SiegeEventPhase.Call && Mine.State == SiegeEventState.Watching;
+        // Their abilities hold still: a player who watches, and both opponents until the countdown is over. Until then they are
+        // still on the same side, and what one of them laid down would be the other's as well.
+        public bool HoldsFire => Watching || (Versus && EventPhase == SiegeEventPhase.Ready);
+        // Who the camera of somebody who has fallen or watches can follow.
+        public bool WorthWatching(NetPlayer p) => !Versus || EntrantOf(p.OwnerClientId).State != SiegeEventState.Watching;
+
+        // The two of a duel between players, in the same order on every machine; null for one who has left.
+        public void Duellists(out NetPlayer first, out NetPlayer second)
+        {
+            first = second = null;
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p == null || !entrants.TryGetValue(p.OwnerClientId, out SiegeEntrant e) || e.State == SiegeEventState.Watching) continue;
+                if (first == null) first = p;
+                else second = p;
+            }
+            if (second != null && second.OwnerClientId < first.OwnerClientId) (first, second) = (second, first);
+        }
+
+        // Whoever fights `p` in a duel between players.
+        public NetPlayer RivalOf(NetPlayer p)
+        {
+            Duellists(out NetPlayer first, out NetPlayer second);
+            return p == first ? second : p == second ? first : null;
+        }
 
         // The wave an event was earned with, which is what it pays by.
-        int EventWave => Wave - 1;
+        public int EventWave => Wave - 1;
         // What the event has paid each player who still stands in it, or would if it ended now, before what they wear adds to it.
         public int EventGold => Event == SiegeEventKind.Survival ? Mathf.FloorToInt(SiegeEventTuning.WavePay(EventWave) * SiegeEventTuning.SurvivalPay * RewardScale)
             : Event == SiegeEventKind.Farming && EventTotal > 0
@@ -52,7 +83,7 @@ namespace Anathema.Siege
         public NetPlayer DuellistIn(int arena)
         {
             foreach (KeyValuePair<ulong, SiegeEntrant> e in entrants)
-                if (e.Value.Arena == arena) return PlayerOf(e.Key);
+                if (e.Value.Arena == arena && e.Value.State != SiegeEventState.Watching) return PlayerOf(e.Key);
             return null;
         }
 
@@ -68,48 +99,18 @@ namespace Anathema.Siege
 
         // --- Holding one (server) ---------------------------------------------------------------------------------------------
 
-        int partyPlanned;            // the party size DuelAt was worked out for
+        float duelChance = SiegeEventTuning.DuelChance;
         int farmingToCome;
         float farmingNext;
 
-        // At the start of a run, and once a duel is over.
-        void PlanDuel()
-        {
-            partyPlanned = Mathf.Max(1, NetPlayer.All.Count);
-            DuelAt = DuelsHeld < SiegeEventTuning.Duels ? Mathf.Max(Kills + 1, SiegeEventTuning.DuelKills(DuelsHeld, partyPlanned)) : 0;
-        }
-
-        // A smaller party meets fewer enemies from now on, so what is left to kill shrinks with it.
-        void ReplanDuel(int players)
-        {
-            players = Mathf.Max(1, players);
-            if (DuelAt > Kills && players != partyPlanned)
-                DuelAt = Kills + Mathf.CeilToInt((DuelAt - Kills) * SiegeTuning.CountScale(players) / SiegeTuning.CountScale(partyPlanned));
-            partyPlanned = players;
-        }
-
-        // An enemy fell in a wave. Whoever killed it, it counts for everyone.
-        void CountKill()
-        {
-            bool open = DuelOpen;
-            Kills++;
-            if (!open && DuelOpen && !EventsOver && Wave < SiegeTuning.WaveCount)
-                Announce(SiegeEventTuning.Name(SiegeEventTuning.DuelKind(DuelsHeld)) + " UNLOCKED", $"It begins once wave {DuelWave} is cleared");
-        }
-
-        // The wave an open duel follows: this one, or the next when another event follows this one.
-        public int DuelWave => SiegeEventTuning.After(Wave) != SiegeEventKind.None ? Wave + 1 : Wave;
+        // Whether the vote before this wave has a duel among its choices. Drawn anew each time, so one that was voted down can
+        // come back later.
+        bool OffersDuel() => !EventsOver && SiegeEventTuning.CanOffer(DuelsHeld, Wave) && random.NextDouble() < duelChance;
 
         // No event is held any more: past the last wave there are only waves, and also once the run is won, however early that was.
         public bool EventsOver => Victory || Wave > SiegeTuning.WaveCount;
 
-        SiegeEventKind DueEvent()
-        {
-            if (EventsOver || NetPlayer.All.Count == 0) return SiegeEventKind.None;
-            SiegeEventKind due = SiegeEventTuning.After(Wave - 1);
-            // Never two in one break: a duel opened at the same time follows the next wave.
-            return due != SiegeEventKind.None ? due : DuelOpen ? SiegeEventTuning.DuelKind(DuelsHeld) : SiegeEventKind.None;
-        }
+        SiegeEventKind DueEvent() => EventsOver || NetPlayer.All.Count == 0 ? SiegeEventKind.None : SiegeEventTuning.After(Wave - 1);
 
         // Called between two waves, with the wave number already on the coming one. False when it is time for no event.
         bool BeginEvent()
@@ -125,15 +126,32 @@ namespace Anathema.Siege
             Event = kind;
             bool duel = SiegeEventTuning.IsDuel(kind);
             entrants.Clear();
-            int place = 0;
-            foreach (NetPlayer p in NetPlayer.All)
-                if (p != null)
-                    entrants[p.OwnerClientId] = new SiegeEntrant { Arena = duel ? SiegeArenas.FirstDuel + place++ : SiegeArenas.Common, Prize = -1 };
+            if (SiegeEventTuning.IsVersus(kind)) DrawDuellists();
+            else
+            {
+                int place = 0;
+                foreach (NetPlayer p in NetPlayer.All)
+                    if (p != null)
+                        entrants[p.OwnerClientId] = new SiegeEntrant { Arena = duel ? SiegeArenas.FirstDuel + place++ : SiegeArenas.Common, Prize = -1 };
+            }
             EventLeft = EventTotal = 0;
             float call = duel && SiegeEventTuning.Prizes(kind).Count > 0 ? SiegeEventTuning.PrizeSeconds : SiegeEventTuning.CallSeconds;
             EnterStage(SiegeStage.Event, call);
             EnterPhase(SiegeEventPhase.Call, call);
             SendState();
+        }
+
+        // Two at random, whoever fought the last time. Everybody else watches.
+        void DrawDuellists()
+        {
+            var party = new List<ulong>();
+            foreach (NetPlayer p in NetPlayer.All) if (p != null) party.Add(p.OwnerClientId);
+            for (int drawn = 0; party.Count > 0; drawn++)
+            {
+                int i = random.Next(party.Count);
+                entrants[party[i]] = new SiegeEntrant { Arena = SiegeArenas.FirstDuel, State = drawn < 2 ? SiegeEventState.In : SiegeEventState.Watching, Prize = -1 };
+                party.RemoveAt(i);
+            }
         }
 
         void TickEvent()
@@ -142,6 +160,12 @@ namespace Anathema.Siege
             switch (EventPhase)
             {
                 case SiegeEventPhase.Call:
+                    // One of the two has left before it began: whoever is still there makes up the duel.
+                    if (Versus && MissingDuellist())
+                    {
+                        HoldEvent(SiegeEventTuning.DuelKind(DuelsHeld, NetPlayer.All.Count));
+                        break;
+                    }
                     if (time || EveryoneChose()) EnterArenas();
                     break;
                 case SiegeEventPhase.Ready:
@@ -157,10 +181,16 @@ namespace Anathema.Siege
             }
         }
 
+        bool MissingDuellist()
+        {
+            Duellists(out _, out NetPlayer second);
+            return second == null;
+        }
+
         bool EveryoneChose()
         {
             if (!SiegeEventTuning.IsDuel(Event) || SiegeEventTuning.Prizes(Event).Count == 0) return false;
-            foreach (SiegeEntrant e in entrants.Values) if (e.Prize < 0) return false;
+            foreach (SiegeEntrant e in entrants.Values) if (e.State == SiegeEventState.In && e.Prize < 0) return false;
             return true;
         }
 
@@ -169,16 +199,23 @@ namespace Anathema.Siege
             int prizes = SiegeEventTuning.IsDuel(Event) ? SiegeEventTuning.Prizes(Event).Count : 0;
             if (prizes > 0)
                 foreach (ulong client in new List<ulong>(entrants.Keys))
-                    if (entrants[client].Prize < 0) SetEntrant(client, prize: random.Next(prizes));
+                    if (entrants[client].State == SiegeEventState.In && entrants[client].Prize < 0) SetEntrant(client, prize: random.Next(prizes));
 
             EnterPhase(SiegeEventPhase.Ready, SiegeEventTuning.ReadySeconds);
             SendState(); // before the opponents: whose image a mirror is follows from the entrants
             int index = 0, together = entrants.Count;
+            Duellists(out _, out NetPlayer second);
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p == null || !entrants.TryGetValue(p.OwnerClientId, out SiegeEntrant e)) continue;
                 bool common = e.Arena == SiegeArenas.Common;
                 Restore(p, true);
+                if (e.State == SiegeEventState.Watching) continue;
+                if (SiegeEventTuning.IsVersus(Event))
+                {
+                    p.GetComponent<PlayerMovement>().ServerPlace(p == second ? SiegeArenas.Across(e.Arena) : SiegeArenas.Start(e.Arena, 0, 1));
+                    continue;
+                }
                 p.GetComponent<PlayerMovement>().ServerPlace(SiegeArenas.Start(e.Arena, common ? index++ : 0, common ? together : 1));
                 if (!common) SpawnEnemy(Event == SiegeEventKind.Mirror ? SiegeEnemyKind.Mirror : SiegeEnemyKind.Duelist, false, SiegeArenas.Opposite(e.Arena));
             }
@@ -194,7 +231,18 @@ namespace Anathema.Siege
         {
             EnterPhase(SiegeEventPhase.Fight, SiegeEventTuning.FightSeconds(Event));
             farmingNext = Time.time;
+            if (SiegeEventTuning.IsVersus(Event))
+            {
+                Duellists(out _, out NetPlayer second);
+                if (second != null) second.ServerSetTeam(SiegeTuning.EnemyTeam);
+            }
             SendState();
+        }
+
+        // Everybody defends the same shrine again.
+        static void Reunite()
+        {
+            foreach (NetPlayer p in NetPlayer.All) if (p != null) p.ServerSetTeam(SiegeTuning.PlayerTeam);
         }
 
         void TickFarming()
@@ -231,6 +279,7 @@ namespace Anathema.Siege
         void EndFight()
         {
             bool duel = SiegeEventTuning.IsDuel(Event);
+            if (SiegeEventTuning.IsVersus(Event)) EndVersus();
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p == null || EntrantOf(p.OwnerClientId).State != SiegeEventState.In) continue;
@@ -240,6 +289,30 @@ namespace Anathema.Siege
             EnterPhase(SiegeEventPhase.Over, SiegeEventTuning.OverSeconds);
             DismissEnemies();
             SendState();
+        }
+
+        // Out of time, whoever has kept more of their health wins. The same share, which is what two who never fought have, wins
+        // nobody anything.
+        void EndVersus()
+        {
+            Reunite();
+            Duellists(out NetPlayer first, out NetPlayer second);
+            if (first != null && second != null && EntrantOf(first.OwnerClientId).State == SiegeEventState.In && EntrantOf(second.OwnerClientId).State == SiegeEventState.In)
+            {
+                float ahead = first.Health.Normalized - second.Health.Normalized;
+                if (Mathf.Abs(ahead) > 0.001f) WinDuel(ahead > 0f ? first : second);
+            }
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && EntrantOf(p.OwnerClientId).State != SiegeEventState.Won) PayEvent(p, SiegeEventTuning.VersusPay);
+        }
+
+        // The artefact they fought for is theirs.
+        void WinDuel(NetPlayer winner)
+        {
+            SetEntrant(winner.OwnerClientId, state: SiegeEventState.Won);
+            IReadOnlyList<int> prizes = SiegeEventTuning.Prizes(Event);
+            int prize = EntrantOf(winner.OwnerClientId).Prize;
+            if (prize >= 0 && prize < prizes.Count && winner.TryGetComponent(out SiegeHero hero)) SiegeArtefacts.Give(hero, prizes[prize]);
         }
 
         // Gold and experience for one player, as a share of what the wave before paid.
@@ -264,15 +337,14 @@ namespace Anathema.Siege
         void LeaveEvent()
         {
             DismissEnemies();
-            if (SiegeEventTuning.IsDuel(Event))
-            {
-                DuelsHeld++;
-                PlanDuel();
-            }
+            Reunite();
+            bool duel = SiegeEventTuning.IsDuel(Event);
+            if (duel) DuelsHeld++;
             foreach (NetPlayer p in NetPlayer.All) if (p != null) Restore(p, false);
             Event = SiegeEventKind.None;
             entrants.Clear();
-            ToNextWave();
+            if (duel) StartBreak(); // it was the choice of this wave's vote
+            else ToNextWave();
         }
 
         // --- What happens in one (server) ---------------------------------------------------------------------------------------
@@ -301,10 +373,7 @@ namespace Anathema.Siege
             }
             NetPlayer winner = DuellistIn(arena);
             if (!SiegeEventEnemies.IsDuelist(kind) || winner == null || EntrantOf(winner.OwnerClientId).State != SiegeEventState.In) return;
-            SetEntrant(winner.OwnerClientId, state: SiegeEventState.Won);
-            IReadOnlyList<int> prizes = SiegeEventTuning.Prizes(Event);
-            int prize = EntrantOf(winner.OwnerClientId).Prize;
-            if (prize >= 0 && prize < prizes.Count && winner.TryGetComponent(out SiegeHero hero)) SiegeArtefacts.Give(hero, prizes[prize]);
+            WinDuel(winner);
             SendState();
         }
 
@@ -316,10 +385,22 @@ namespace Anathema.Siege
             if (e.State == SiegeEventState.In && EventPhase == SiegeEventPhase.Fight)
             {
                 SetEntrant(player.OwnerClientId, state: SiegeEventState.Lost);
-                if (SiegeEventTuning.IsDuel(Event)) ClearDuel(e.Arena);
+                if (SiegeEventTuning.IsVersus(Event)) WonByDefault();
+                else if (SiegeEventTuning.IsDuel(Event)) ClearDuel(e.Arena);
             }
             SendState();
             return true;
+        }
+
+        // One of two opponents fell or left, so the duel is the other's.
+        void WonByDefault()
+        {
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && EntrantOf(p.OwnerClientId).State == SiegeEventState.In)
+                {
+                    WinDuel(p);
+                    return;
+                }
         }
 
         // The opponent of somebody who fell or left has nobody to fight.
@@ -336,16 +417,25 @@ namespace Anathema.Siege
 
         void EventPlayerLeft(ulong client)
         {
-            int players = 0;
-            foreach (NetPlayer p in NetPlayer.All) if (p != null && p.OwnerClientId != client) players++;
-            ReplanDuel(players);
             if (!entrants.TryGetValue(client, out SiegeEntrant e)) return;
             entrants.Remove(client);
-            if (Stage == SiegeStage.Event && SiegeEventTuning.IsDuel(Event)) ClearDuel(e.Arena);
+            if (Stage != SiegeStage.Event || !SiegeEventTuning.IsDuel(Event)) return;
+            if (!SiegeEventTuning.IsVersus(Event)) ClearDuel(e.Arena);
+            else if (e.State == SiegeEventState.In && EventPhase != SiegeEventPhase.Call) WonByDefault();
         }
 
         // Nobody can be hurt in an event but by what they are fighting in it.
         bool Sheltered(NetPlayer p) => Stage == SiegeStage.Event && (EventPhase != SiegeEventPhase.Fight || EntrantOf(p.OwnerClientId).State != SiegeEventState.In);
+
+        // How much of a hit on a player goes through. In a duel between two of them each hits as hard as they do anything else,
+        // or whoever has put their gold into health and armour would win it.
+        float PlayerTakes(NetPlayer player, SiegeHero hero, GameObject source)
+        {
+            if (Sheltered(player)) return 0f;
+            float scale = hero.TakenScale(source);
+            if (!Versus || source == null || source == player.gameObject || !source.TryGetComponent(out NetPlayer _)) return scale;
+            return scale * SiegeHero.DealtScale(source, player.Health) * SiegeBoons.DealtScale(source, player.Health, null);
+        }
 
         // Any machine: the prize this player fights for.
         public void ChoosePrize(int index)
@@ -358,6 +448,7 @@ namespace Anathema.Siege
         public void ServerPrize(ulong client, int index)
         {
             if (!authority || Stage != SiegeStage.Event || EventPhase != SiegeEventPhase.Call || index < 0 || index >= SiegeEventTuning.Prizes(Event).Count) return;
+            if (EntrantOf(client).State != SiegeEventState.In) return;
             SetEntrant(client, prize: index);
             SendState();
         }
@@ -402,8 +493,6 @@ namespace Anathema.Siege
 
         void WriteEvents(ref Unity.Netcode.FastBufferWriter w)
         {
-            w.WriteValueSafe(Kills);
-            w.WriteValueSafe(DuelAt);
             w.WriteValueSafe((byte)DuelsHeld);
             w.WriteValueSafe((byte)Event);
             if (Event == SiegeEventKind.None) return;
@@ -423,12 +512,8 @@ namespace Anathema.Siege
 
         void ReadEvents(Unity.Netcode.FastBufferReader r)
         {
-            r.ReadValueSafe(out int kills);
-            r.ReadValueSafe(out int duelAt);
             r.ReadValueSafe(out byte held);
             r.ReadValueSafe(out byte kind);
-            Kills = kills;
-            DuelAt = duelAt;
             DuelsHeld = held;
             bool fresh = Event != (SiegeEventKind)kind;
             int mine = fresh ? -1 : Mine.Prize;

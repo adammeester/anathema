@@ -110,25 +110,28 @@ namespace Anathema.Siege
         }
 
         // Server: how much harder `source` hits this enemy, which is being hit right now.
-        public static float DealtScale(GameObject source, SiegeEnemy victim)
+        public static float DealtScale(GameObject source, SiegeEnemy victim) => victim != null ? DealtScale(source, victim.Health, victim) : 1f;
+
+        // The same for any victim. `enemy` is null for a player, whom two of them can make each other's in a duel.
+        public static float DealtScale(GameObject source, Health victim, SiegeEnemy enemy)
         {
-            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim) : 1f;
+            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim, enemy) : 1f;
         }
 
         // Some of these are for the basic attack and some for abilities, which here means everything else: damage over time
         // and what the upgrades deal themselves as well.
-        float DealtTo(SiegeEnemy victim)
+        float DealtTo(Health victim, SiegeEnemy enemy)
         {
             float scale = Time.time < tranceUntil ? 1f + T.TranceDealt : 1f;
-            if (victim.Health.ResolvingBasic)
+            if (victim.ResolvingBasic)
             {
                 if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
                 return scale * (1f + Spree * T.SpreeBonus);
             }
-            if (Has(SiegeBoonCatalog.BreakersEye))
+            if (enemy != null && Has(SiegeBoonCatalog.BreakersEye))
             {
-                if (victim.IsBoss && victim.Staggered) scale *= 1f + T.BreakerStaggered;
-                if (victim.Elite) scale *= 1f + T.BreakerElite;
+                if (enemy.IsBoss && enemy.Staggered) scale *= 1f + T.BreakerStaggered;
+                if (enemy.Elite) scale *= 1f + T.BreakerElite;
             }
             if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathDealt;
             return scale;

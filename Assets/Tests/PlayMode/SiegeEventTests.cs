@@ -40,22 +40,37 @@ namespace Anathema.Tests
             Assert.AreEqual(0, SiegeEventTuning.NextFixed(SiegeEventTuning.FarmingAfter + 1));
         }
 
-        // Whatever the waves are planned as, the first duel comes about halfway and the second before the last boss, even when
-        // every boss falls before its escort has arrived.
         [Test]
-        public void DuelKills_AreReachedMidRunAndLate([Values(1, 2, 3)] int players)
+        public void ADuel_IsOnlyOfferedWhereAVoteIs_AndNeverRightAfterAnotherEvent()
         {
-            int first = SiegeEventTuning.DuelKills(0, players), second = SiegeEventTuning.DuelKills(1, players), kills = 0, firstBy = 0, secondBy = 0;
-            Assert.Greater(first, 0);
-            Assert.Greater(second, first);
-            for (int wave = 1; wave < Last; wave++)
+            var offered = new List<int>[SiegeEventTuning.Duels];
+            for (int held = 0; held < offered.Length; held++)
             {
-                if (!SiegeTuning.IsBossWave(wave)) kills += SiegeTuning.Plan(wave, players, 1f, new System.Random(wave)).Count;
-                if (firstBy == 0 && kills >= first) firstBy = wave;
-                if (secondBy == 0 && kills >= second) secondBy = wave;
+                offered[held] = new List<int>();
+                for (int wave = 1; wave <= Last + 5; wave++) if (SiegeEventTuning.CanOffer(held, wave)) offered[held].Add(wave);
+                Assert.IsFalse(offered[held].Exists(SiegeTuning.IsBossWave), "a boss wave has no vote");
+                Assert.IsFalse(offered[held].Exists(w => SiegeEventTuning.After(w - 1) != SiegeEventKind.None));
+                Assert.GreaterOrEqual(offered[held][0], SiegeEventTuning.DuelFrom(held));
+                Assert.Less(offered[held][offered[held].Count - 1], Last);
+                // A party that always votes for one should seldom go without.
+                Assert.Less(Mathf.Pow(1f - SiegeEventTuning.DuelChance, offered[held].Count), 0.1f);
             }
-            Assert.That(firstBy, Is.InRange(5, 8));
-            Assert.That(secondBy, Is.InRange(11, Last - 2));
+            Assert.Greater(offered[1][0], offered[0][0]);
+            for (int wave = 1; wave <= Last; wave++) Assert.IsFalse(SiegeEventTuning.CanOffer(SiegeEventTuning.Duels, wave));
+        }
+
+        [Test]
+        public void ADuel_IsBetweenPlayers_WheneverThereAreTwo()
+        {
+            for (int duel = 0; duel < SiegeEventTuning.Duels; duel++)
+            {
+                SiegeEventKind alone = SiegeEventTuning.DuelKind(duel, 1), two = SiegeEventTuning.DuelKind(duel, 2);
+                Assert.IsFalse(SiegeEventTuning.IsVersus(alone));
+                Assert.IsTrue(SiegeEventTuning.IsVersus(two));
+                Assert.AreEqual(two, SiegeEventTuning.DuelKind(duel, 3));
+                CollectionAssert.AreEqual(SiegeEventTuning.Prizes(alone), SiegeEventTuning.Prizes(two), "the prizes are the same");
+                Assert.AreEqual(3, SiegeEventTuning.Prizes(two).Count);
+            }
         }
 
         [Test]
@@ -73,7 +88,7 @@ namespace Anathema.Tests
         public void EveryText_IsThere_AndNamesNothingFromTheChampionsWorld()
         {
             var texts = new List<string>();
-            foreach (SiegeEventKind kind in new[] { SiegeEventKind.Survival, SiegeEventKind.Farming, SiegeEventKind.Duel, SiegeEventKind.Mirror })
+            foreach (SiegeEventKind kind in new[] { SiegeEventKind.Survival, SiegeEventKind.Farming, SiegeEventKind.Duel, SiegeEventKind.Mirror, SiegeEventKind.Versus, SiegeEventKind.FinalVersus })
             {
                 texts.AddRange(new[]
                 {
@@ -177,54 +192,75 @@ namespace Anathema.Tests
             Assert.AreEqual(Me.Health.Max, Me.Health.Current, 0.01f);
         }
 
-        [UnityTest, Timeout(120000)]
-        public IEnumerator TheFirstDuel_OpensByKills_AndWaitsForTheWaveToEnd()
+        // Up to the vote before `wave`.
+        IEnumerator UpToTheVote(int wave)
         {
-            yield return StartRun();
-            Assert.AreEqual(SiegeEventTuning.DuelKills(0, 1), Run.DuelAt);
-            SetSiege("Kills", Run.DuelAt - 1);
-            EndOfWave(6);
-            Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Gate(0));
-            Assert.IsFalse(Run.DuelOpen);
-            KillEverything();
-            Assert.IsTrue(Run.DuelOpen, "every enemy a wave brings counts");
-            Assert.AreEqual(SiegeStage.Wave, Run.Stage);
-            yield return WaitFor(() => Run.Stage == SiegeStage.Event);
-            Assert.AreEqual(SiegeEventKind.Duel, Run.Event);
-            Assert.AreEqual(SiegeArenas.FirstDuel, Run.Mine.Arena);
-            int kills = Run.Kills;
-            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
-            Assert.AreEqual(kills, Run.Kills, "what falls in an event opens no other");
-            Assert.AreEqual(1, Run.DuelsHeld);
-            Assert.AreEqual(SiegeEventTuning.DuelKills(1, 1), Run.DuelAt);
-            Assert.IsFalse(Run.DuelOpen);
+            EndOfWave(wave - 1);
+            yield return WaitFor(() => Run.Stage != SiegeStage.Wave);
+            Assert.AreEqual(SiegeStage.Vote, Run.Stage);
+            Assert.AreEqual(wave, Run.Wave);
         }
 
-        // Two in a row would keep the players from the shop for minutes.
+        static void OfferDuels(bool always) => typeof(SiegeGame).GetField("duelChance", Any).SetValue(Run, always ? 1f : 0f);
+
         [UnityTest, Timeout(120000)]
-        public IEnumerator ADuelOpenedBeforeAnotherEvent_FollowsTheNextWave()
+        public IEnumerator ADuel_IsVotedFor_AndTheBreakFollowsIt()
         {
             yield return StartRun();
-            SetSiege("Kills", Run.DuelAt + 5);
-            EndOfWave(SiegeEventTuning.FarmingAfter);
-            yield return WaitFor(() => Run.Stage == SiegeStage.Event);
-            Assert.AreEqual(SiegeEventKind.Farming, Run.Event);
-            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
-            Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "a boss wave is next");
-            EndOfWave(SiegeEventTuning.FarmingAfter + 2);
+            OfferDuels(true);
+            yield return UpToTheVote(6);
+            Assert.AreEqual(3, Run.VoteOptions.Count, "it takes the place of another choice");
+            Assert.AreEqual(SiegeRisk.Steady, Run.VoteOptions[0]);
+            Assert.AreEqual(SiegeRisk.Duel, Run.VoteOptions[2]);
+            Run.CastVote(2);
             yield return WaitFor(() => Run.Stage == SiegeStage.Event);
             Assert.AreEqual(SiegeEventKind.Duel, Run.Event);
+            Assert.AreEqual(SiegeRisk.Steady, Run.Risk, "the wave stays as it is");
+            Assert.AreEqual(SiegeArenas.FirstDuel, Run.Mine.Arena);
+            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
+            Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "this wave has had its vote");
+            Assert.AreEqual(6, Run.Wave);
+            Assert.AreEqual(1, Run.DuelsHeld);
+
+            yield return UpToTheVote(7);
+            Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel), "too early for the second");
+            yield return UpToTheVote(11);
+            Run.CastVote(Run.VoteOptions.IndexOf(SiegeRisk.Duel));
+            yield return WaitFor(() => Run.Stage == SiegeStage.Event);
+            Assert.AreEqual(SiegeEventKind.Mirror, Run.Event);
+            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
+            yield return UpToTheVote(12);
+            Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel), "there are no more than two");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ADuelVotedDown_IsNotHeld_AndCanBeOfferedAgain()
+        {
+            yield return StartRun();
+            OfferDuels(true);
+            yield return UpToTheVote(6);
+            Run.CastVote(0);
+            yield return WaitFor(() => Run.Stage != SiegeStage.Vote);
+            Assert.AreEqual(SiegeStage.Warmup, Run.Stage);
+            Assert.AreEqual(0, Run.DuelsHeld);
+            yield return UpToTheVote(7);
+            Assert.IsTrue(Run.VoteOptions.Contains(SiegeRisk.Duel));
+            OfferDuels(false);
+            yield return UpToTheVote(8);
+            Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel));
+            Assert.AreEqual(3, Run.VoteOptions.Count);
         }
 
         [UnityTest, Timeout(120000)]
         public IEnumerator PastTheLastWave_ThereAreNoEvents()
         {
             yield return StartRun();
-            SetSiege("Kills", 100000);
+            OfferDuels(true);
             EndOfWave(SiegeTuning.WaveCount + 1);
             SetSiege("Victory", true);
             yield return WaitFor(() => Run.Stage != SiegeStage.Wave);
             Assert.AreNotEqual(SiegeStage.Event, Run.Stage);
+            Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel));
             Assert.AreEqual(SiegeTuning.WaveCount + 2, Run.Wave);
         }
 
@@ -233,12 +269,14 @@ namespace Anathema.Tests
         public IEnumerator OnceTheRunIsWon_ThereAreNoEvents()
         {
             yield return StartRun();
-            SetSiege("Kills", 100000);
+            OfferDuels(true);
             EndOfWave(SiegeEventTuning.SurvivalAfter);
             SetSiege("Victory", true);
             yield return WaitFor(() => Run.Stage != SiegeStage.Wave);
             Assert.AreNotEqual(SiegeStage.Event, Run.Stage);
             Assert.AreEqual(SiegeEventTuning.SurvivalAfter + 1, Run.Wave);
+            yield return UpToTheVote(SiegeEventTuning.DuelFrom(0));
+            Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel));
         }
 
         [UnityTest, Timeout(120000)]
@@ -324,20 +362,6 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator ASmallerParty_NeedsFewerKillsForTheNextDuel()
-        {
-            yield return StartRun();
-            AddFriend(77);
-            CallSiege("PlanDuel");
-            int together = Run.DuelAt;
-            Assert.AreEqual(SiegeEventTuning.DuelKills(0, 2), together);
-            SetSiege("Kills", 20);
-            NetPlayer.All.RemoveAll(p => p.OwnerClientId == 77);
-            Run.PlayerLeft(77);
-            Assert.AreEqual(20 + (together - 20) / SiegeTuning.CountScale(2), Run.DuelAt, 1.01f);
-        }
-
-        [UnityTest, Timeout(120000)]
         public IEnumerator ADuelThatRunsOutOfTime_IsLost_AndCostsNothing()
         {
             yield return StartRun();
@@ -366,9 +390,8 @@ namespace Anathema.Tests
             Assert.AreNotSame(old, Run);
             Assert.AreEqual(SiegeStage.Warmup, Run.Stage);
             Assert.AreEqual(SiegeEventKind.None, Run.Event);
-            Assert.AreEqual(0, Run.Kills);
+            Assert.AreEqual(0, Run.DuelsHeld);
             Assert.AreEqual(0, SiegeEnemy.All.Count);
-            Assert.AreEqual(SiegeEventTuning.DuelKills(0, 1), Run.DuelAt);
         }
 
         [UnityTest, Timeout(120000)]
@@ -376,7 +399,6 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             AddFriend(77);
-            SetSiege("Kills", 42);
             yield return IntoEvent(SiegeEventKind.Duel);
             CallSiege("SetEntrant", 77UL, (SiegeEventState?)SiegeEventState.Lost, (int?)1);
             var go = new GameObject("Other machine");
@@ -395,8 +417,6 @@ namespace Anathema.Tests
             Assert.IsTrue(copy.EventFighting);
             Assert.AreEqual(Run.StageRemaining, copy.StageRemaining, 0.2f);
             Assert.AreEqual(SiegeEventTuning.DuelSeconds, copy.EventPhaseSeconds, 0.01f);
-            Assert.AreEqual(42, copy.Kills);
-            Assert.AreEqual(Run.DuelAt, copy.DuelAt);
             Assert.AreEqual(2, copy.Entrants.Count);
             Assert.AreEqual(SiegeEventState.Lost, copy.EntrantOf(77).State);
             Assert.AreEqual(1, copy.EntrantOf(77).Prize);

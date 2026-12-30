@@ -3,8 +3,7 @@ using UnityEngine;
 namespace Anathema.Siege
 {
     // The round floors the special events are held on, far enough from the map and from each other that no camera, ability or
-    // enemy reaches from one to the next. One is for everybody; the others are a duel each, so all players fight theirs at the
-    // same time. They exist on every machine for the whole run, and SiegeMap keeps characters on them as it does on the map.
+    // enemy reaches from one to the next. One is for everybody; the others are a duel each, of which a run uses the first. They exist on every machine for the whole run, and SiegeMap keeps characters on them as it does on the map.
     public static class SiegeArenas
     {
         public const int Common = 0, FirstDuel = 1;
@@ -51,6 +50,9 @@ namespace Anathema.Siege
 
         // Where their opponent starts.
         public static Vector3 Opposite(int arena) => Centre(arena) + Vector3.forward * (Radius(arena) * 0.45f);
+
+        // Where the second of two players starts who fight each other: as far from the middle as the first.
+        public static Vector3 Across(int arena) => Centre(arena) + new Vector3(0f, 0.1f, Radius(arena) * 0.5f);
 
         // --- Building them --------------------------------------------------------------------------------------------------
 

@@ -1,8 +1,8 @@
 # Siege
 
 A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
-from every kill, buy equipment at a shop on the map, and earn upgrades to their abilities by killing bosses. Four special
-events take them out of the lanes, two of them duels for artefacts. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
+from every kill, buy equipment at a shop on the map, and earn upgrades to their abilities by killing bosses. Two special
+events take them out of the lanes, and up to twice they can vote for a duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
@@ -40,8 +40,9 @@ A run is 15 waves (`WaveCount`); after the last of them the players may play on 
 boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two waves:
 
 1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
-2. **Event**, four times in a run. See Events.
-3. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
+2. **Event**, after waves 3 and 9. See Events.
+3. **Vote** on the coming wave's risk, or for a duel when one is offered. It ends as soon as everyone has voted. Boss waves have
+   no vote.
 4. **Break** of 20 s* (`BreakSeconds`; `FirstBreakSeconds` before wave 1) to go shopping. `G` readies up, and the wave
    starts at once when every living player has. Alone, that is one press.
 
@@ -61,24 +62,35 @@ numbers are in `SiegeEventTuning`.
 | --- | --- | --- | --- |
 | Survival | After wave 3 (`SurvivalAfter`) | Stay alive for 60 s* against a giant that can't be hurt | 60%* of what the enemies of the wave before paid (`SurvivalPay`), to each player still alive |
 | Gold Rush | After wave 9 (`FarmingAfter`) | Kill weak enemies for 45 s*. They never go for the shrine | Up to 90%* of what the wave before paid (`FarmingPay`), to each player for every kill |
-| Duel | Once the party has killed enough, by the end of wave 6 at the latest | Defeat a champion alone within 75 s* | The artefact chosen before it |
-| Mirror Duel | The same, by the end of wave 12 | Defeat the image of your own champion within 75 s* | The artefact chosen before it |
+| Duel, two players or more | When the party votes for one | Two players drawn at random fight each other for up to 75 s*. The others watch | The artefact the winner chose before it. Everyone else gets 30%* of what the wave before paid (`VersusPay`) |
+| Duel, a player alone | When they vote for one | Defeat a champion within 75 s* | The artefact chosen before it |
+| Mirror Duel, a player alone | The second one they vote for | Defeat the image of your own champion within 75 s* | The artefact chosen before it |
 
-- **What opens a duel** is a number of kills by all players together, because every kill pays everyone and nobody should race for
-  them. It isn't written down anywhere: `DuelKills` adds up the enemies the ordinary waves up to 6 or 12 will bring for a party
-  this large, so it follows when the waves change. Bosses' escorts count when they are killed, so it is usually reached earlier. A
-  party that shrinks needs fewer from then on. What falls in an event doesn't count.
-- **Never two in one break.** A duel that opens before another event follows the wave after it.
+- **A duel is offered at random and voted on.** Each vote from the one before wave 6 on has a 50%* chance (`DuelChance`) to offer
+  one in the place of one of the two gambles. It is held if it wins the vote, and the wave after it is then an ordinary one with no
+  risk. One that was voted down can be offered again. There are two in a run at most, and the second, with the stronger artefacts, is
+  offered before wave 11 at the earliest (`duelFrom`).
+- **Never two in one break.** The votes right after Survival and Gold Rush offer no duel.
 - **How one goes:** 6 s at the shrine with the rules and the reward, or up to 15 s to choose one of three artefacts; 3 s in the arena
   before anything can be hurt; the fight; 4 s for the outcome. All four take five and a half minutes at the very most.
 - **Everyone enters and leaves at full health** with every ability ready, and with no less energy than they came with. Whoever fell
   just before an event is back for it.
 - **Falling costs what the event would have paid and nothing else.** It isn't counted as a death and there is no wait to return. A
-  duel whose time runs out is lost.
-- **Duels are fought at the same time,** each player in an arena of their own. Whoever is done waits for the others; whoever fell
-  watches them.
-- **Who leaves the run** takes their opponent along, and the others go on.
+  duel against a champion or an image whose time runs out is lost.
 - **The next events are listed** at the right edge from the first break on, with their rules and rewards when pointed at.
+
+**A duel between two players** is fought with their real abilities, as in the arena:
+
+- Both are drawn anew each time, whoever fought in the last one, and each chooses an artefact to fight for.
+- Levels, equipment and upgrades count: each hits as hard as they hit anything else, against the other's health and armour. Effects of
+  items, upgrades and passives that look for an enemy of the siege find none, so Skybreaker strikes nobody and an Answering Shield only
+  blocks.
+- They stand on opposite sides of the arena and can't use abilities until the countdown ends.
+- The first to fall loses. When the time runs out, whoever has the higher share of their health left wins; the same share wins nobody
+  anything.
+- Whoever leaves during the fight loses it. If one leaves before it, the duel is drawn again from those who are left.
+- The others stand at the shrine, where nothing can happen to them. Their camera follows one of the two, and a click switches to the
+  other.
 - There are none in endless waves. They pay the account nothing of their own: the wave an event follows was paid as it ended.
 
 **The giant** can't be hurt, moved or held, and answers to nothing but the ground it marks (`GiantBrain`). It never uses the same
@@ -101,7 +113,7 @@ a blow. There are 60 for one player, or one and a half times the wave before if 
 party. They arrive over 36 s, and as many can stand at once as in a wave. Somebody who hits one at a time gets about three quarters
 of them.
 
-**The duels' opponents** fight one player as another player would (`DuelBrain`): they circle at the edge of their reach, aim ahead of
+**The champion and the image**, whom a player meets alone, fight one player as another player would (`DuelBrain`): they circle at the edge of their reach, aim ahead of
 somebody who runs in a straight line and punish somebody who stands still for 1.5 s. Every blow is marked for at least 0.65 s, and
 after a heavy one they stand open. Their health is what a hero deals to one target in 40 s (the champion) or 42 s (the image) on
 that wave (`HeroDamage`: 40 a second on wave 7, 70 on wave 13), so a duel takes about as long whenever it is held.
@@ -121,8 +133,8 @@ stats file says, and three marked blows that resemble abilities of its own. A ne
 
 ### Artefacts
 
-A duel's prize, and the only way to get one. Before each duel every player chooses one of three; whoever chooses none in time fights
-for a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures under `Artefacts` in `siege_items.mjs`.
+A duel's prize, and the only way to get one. Before a duel whoever fights in it chooses one of three; without a choice in time
+it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures under `Artefacts` in `siege_items.mjs`.
 
 | Artefact | Duel | Numbers | Effect |
 | --- | --- | --- | --- |
@@ -146,6 +158,7 @@ for a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures u
 | Elite Hunt | An elite brute (`EliteHealth`) | A bounty of gold for every player when it falls (`EliteBounty`), on top of its normal reward |
 | Relic | A curse for the rest of the run | More gold and experience from every kill for the rest of the run (`RelicBonus`). Relics add up |
 | Hold Ground | Stand on a marked spot for a time (`HoldSeconds`) | The shrine is mended (`HoldReward`), or hurt if the ground isn't held (`HoldPenalty`) |
+| Duel, offered at random | A duel before the wave, which is then an ordinary one | An artefact for the winner. See Events |
 
 ## Difficulty
 
@@ -540,14 +553,17 @@ needs one first.
 - **An event is a stage** (`SiegeStage.Event`) that `NextWave` slips in before `ToNextWave`. The wave number has moved on by then, so an
   event's opponents are as strong as the coming wave, and what it pays follows from the wave before.
 - **The arenas are real places,** 200 m from the shrine, built by every machine as a run begins; `Siege.unity` knows nothing of them.
-  `SiegeMap.HoldInside`, `Inside` and `Next` ask `SiegeArenas` first. Up to three duels run at once 90 m apart, so whatever looks for
-  the nearest player or enemy in an event needs a range below that.
+  `SiegeMap.HoldInside`, `Inside` and `Next` ask `SiegeArenas` first. They are 90 m apart, so whatever looks for the nearest player or enemy in an event needs a range
+  below that. A run only uses the first of the duel arenas.
 - **Enemies of events** are the kinds from `Giant` on (`SiegeEventEnemies.Is`). They are no bosses (`IsBoss`): they drop, count and
   earn nothing by the rules of a wave. They can't be hurt, and a brain must not act, outside `Game.EventFighting`.
 - **Only the owner knows a player's energy and cooldowns,** so the server sends `OpRefit` as they enter and as they leave. They
   can be in the middle of anything then. An ability that carries its caster somewhere over time, or shields them from the server's copy,
   must be ended by `SiegeGame.Refit` (and `Restore` for what the server holds), or it drags them back out of the arena or the shrine.
   `SiegeEventMoveTests` has the cases found so far.
+- **A duel between players changes one player's team** (`NetPlayer.ServerSetTeam`) for as long as its fight lasts, and every ability,
+  projectile, heal and hit check follows from that. `Reunite` puts it back when the fight ends, when players return, and when a run ends
+  in the middle. Whatever remembers a team for longer than that is wrong afterwards, so both hold their fire until the change is made.
 - **Marks of one blow that cross** share `SiegeAttack.Once`, so whoever stands where they meet is struck once.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.
@@ -560,6 +576,8 @@ needs one first.
 ## Known limits
 
 - Events have been fought by test scripts and never by people. How hard the giant and the duels feel needs a playtest.
+- Items, upgrades and passives of Siege were never balanced against each other for a fight between players.
+- Two opponents start a duel with the energy they came with, which can be more for one of them.
 - The mirror image has blows of its own that resemble the champion's; it doesn't use their real abilities, items or upgrades.
 - A tether click by the Hospitaller that finds no target still counts towards "every 3rd" and "every 5th" LMB upgrades.
 - When a remote player's counter takes back a hit through defender's grace, the boss is not staggered.

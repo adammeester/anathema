@@ -12,6 +12,8 @@ namespace Anathema.Siege
         Farming,  // everyone against a stream of weak enemies that pay gold and experience
         Duel,     // each player alone against a champion, for an artefact
         Mirror,   // the same against the image of their own champion
+        Versus,      // two players drawn at random against each other, for an artefact, while the others watch
+        FinalVersus, // the same for the artefacts of the second set
     }
 
     public enum SiegeEventPhase : byte
@@ -22,31 +24,43 @@ namespace Anathema.Siege
         Over,  // how it went, and nothing can be hurt any more
     }
 
-    public enum SiegeEventState : byte { In, Won, Lost }
+    // Watching: a duel between two others. Such a player stands at the shrine and sees the duel's arena.
+    public enum SiegeEventState : byte { In, Won, Lost, Watching }
 
     // One player's part in the event being held.
     public struct SiegeEntrant
     {
-        public int Arena;             // SiegeArenas
+        public int Arena;             // SiegeArenas; for whoever watches, the one they look at
         public SiegeEventState State; // Lost: fell, or ran out of time in a duel
         public int Prize;             // duels: which of SiegeEventTuning.Prizes they fight for; -1 until chosen
     }
 
     // Every number of the special events, and when they are held. An event comes between two waves, in the place of nothing:
-    // the vote and the break follow it as they always do. All of them last five and a half minutes together at the very most, so a run stays within
+    // the break follows it as it always does, and so does the vote, unless it was the vote that called for it. All of them last five and a half minutes together at the very most, so a run stays within
     // its 20 to 30 minutes.
     //
-    // Two are held after a fixed wave. The duels are opened by the enemies the party has killed, counted together, because
-    // everyone is paid for every kill and nobody should have to race for them. How many it takes comes from the waves as they
-    // are planned, so it follows whenever those change.
+    // Two are held after a fixed wave. A duel turns up at random among the choices of the vote before a wave, and is held only
+    // if it wins that vote. With two players or more it is one between two of them, drawn at random each time; a player alone
+    // meets a champion, and the second time their own image.
     public static class SiegeEventTuning
     {
         // --- When ---------------------------------------------------------------------------------------------------------
 
         public const int SurvivalAfter = 3, FarmingAfter = 9; // waves; never one led by a boss, which brings upgrades already
         public const int Duels = 2;
-        static readonly int[] duelBy = { 6, 12 };             // the kills are reached by the end of these waves at the latest
-        public static SiegeEventKind DuelKind(int duel) => duel == 0 ? SiegeEventKind.Duel : SiegeEventKind.Mirror;
+        // The first wave whose vote can offer the first and the second duel. The artefacts of the second set are worth more, so
+        // they wait until the shop sells equipment to match.
+        static readonly int[] duelFrom = { 6, 11 };
+        public const float DuelChance = 0.5f; // that such a vote offers one
+        public static int DuelFrom(int duel) => duelFrom[duel];
+
+        public static SiegeEventKind DuelKind(int duel, int players) =>
+            players > 1 ? (duel == 0 ? SiegeEventKind.Versus : SiegeEventKind.FinalVersus) : duel == 0 ? SiegeEventKind.Duel : SiegeEventKind.Mirror;
+
+        // Can the vote before this wave offer the duel that comes after `held` others? Not right after another event: two in one
+        // break would keep the players from the shop for minutes. A boss wave has no vote.
+        public static bool CanOffer(int held, int wave) =>
+            held < Duels && wave >= duelFrom[held] && wave <= SiegeTuning.WaveCount && !SiegeTuning.IsBossWave(wave) && After(wave - 1) == SiegeEventKind.None;
 
         // The event that always follows this wave.
         public static SiegeEventKind After(int wave) =>
@@ -60,23 +74,14 @@ namespace Anathema.Siege
             return 0;
         }
 
-        // The enemies a party this large has to kill, all together, before the first or the second duel. Only ordinary waves
-        // are counted: a boss that falls early takes the rest of its wave along before it has come through the gates.
-        public static int DuelKills(int duel, int players)
-        {
-            int kills = 0;
-            for (int wave = 1; wave <= duelBy[duel]; wave++)
-                if (!SiegeTuning.IsBossWave(wave)) kills += SiegeTuning.Plan(wave, players, 1f, new System.Random(wave)).Count;
-            return kills / 5 * 5; // a round number is easier to keep in mind
-        }
-
         // --- How long -----------------------------------------------------------------------------------------------------
 
         public const float CallSeconds = 6f, PrizeSeconds = 15f; // the second for a duel, cut short once everyone has chosen
         public const float ReadySeconds = 3f, OverSeconds = 4f;
         public const float SurvivalSeconds = 60f, FarmingSeconds = 45f, DuelSeconds = 75f;
 
-        public static bool IsDuel(SiegeEventKind kind) => kind == SiegeEventKind.Duel || kind == SiegeEventKind.Mirror;
+        public static bool IsVersus(SiegeEventKind kind) => kind == SiegeEventKind.Versus || kind == SiegeEventKind.FinalVersus;
+        public static bool IsDuel(SiegeEventKind kind) => kind == SiegeEventKind.Duel || kind == SiegeEventKind.Mirror || IsVersus(kind);
 
         public static float FightSeconds(SiegeEventKind kind) =>
             kind == SiegeEventKind.Survival ? SurvivalSeconds : kind == SiegeEventKind.Farming ? FarmingSeconds : DuelSeconds;
@@ -86,6 +91,9 @@ namespace Anathema.Siege
         // As shares of what the enemies of the wave before it paid. The survival bonus is for whoever still stands at the end;
         // the other is what the whole stream of enemies comes to, for each player.
         public const float SurvivalPay = 0.6f, FarmingPay = 0.9f;
+        // For everyone a duel between two players gives no artefact: whoever lost it and whoever watched. Only one can win it, and
+        // the mode shares what it pays everywhere else.
+        public const float VersusPay = 0.3f;
 
         static readonly Dictionary<int, float> wavePay = new Dictionary<int, float>();
 
@@ -129,7 +137,7 @@ namespace Anathema.Siege
             {
                 case SiegeEventKind.Survival: return "SURVIVAL";
                 case SiegeEventKind.Farming: return "GOLD RUSH";
-                case SiegeEventKind.Duel: return "DUEL";
+                case SiegeEventKind.Duel: case SiegeEventKind.Versus: case SiegeEventKind.FinalVersus: return "DUEL";
                 case SiegeEventKind.Mirror: return "MIRROR DUEL";
                 default: return "";
             }
@@ -142,7 +150,7 @@ namespace Anathema.Siege
             {
                 case SiegeEventKind.Survival: return "Survival";
                 case SiegeEventKind.Farming: return "Gold rush";
-                case SiegeEventKind.Duel: return "Duel";
+                case SiegeEventKind.Duel: case SiegeEventKind.Versus: case SiegeEventKind.FinalVersus: return "Duel";
                 case SiegeEventKind.Mirror: return "Mirror duel";
                 default: return "";
             }
@@ -155,6 +163,7 @@ namespace Anathema.Siege
             {
                 case SiegeEventKind.Survival: return "You lose this bonus and nothing else";
                 case SiegeEventKind.Farming: return alone ? "The event ends. You keep what you have earned" : "You stop fighting, but are still paid for what the others kill";
+                case SiegeEventKind.Versus: case SiegeEventKind.FinalVersus: return "The duel is lost. You are paid like everyone who watched";
                 default: return "The duel is lost. It costs nothing else";
             }
         }
@@ -167,6 +176,7 @@ namespace Anathema.Siege
                 case SiegeEventKind.Farming: return $"Kill as many weak enemies as you can in {FarmingSeconds:0} seconds";
                 case SiegeEventKind.Duel: return $"Defeat the champion alone within {DuelSeconds:0} seconds";
                 case SiegeEventKind.Mirror: return $"Defeat the image of your own champion within {DuelSeconds:0} seconds";
+                case SiegeEventKind.Versus: case SiegeEventKind.FinalVersus: return $"Defeat the other player. After {DuelSeconds:0} seconds the higher share of health left wins";
                 default: return "";
             }
         }
@@ -178,8 +188,11 @@ namespace Anathema.Siege
             {
                 case SiegeEventKind.Survival: return $"{Mathf.FloorToInt(WavePay(wave) * SurvivalPay * scale)} gold and experience for each player still alive at the end";
                 case SiegeEventKind.Farming: return $"Up to {Mathf.FloorToInt(WavePay(wave) * FarmingPay * scale)} gold and experience for each player";
+                case SiegeEventKind.Versus: case SiegeEventKind.FinalVersus: return $"The winner's choice of artefact. Everyone else gains {VersusGold(wave, scale)} gold, and experience";
                 default: return "The artefact you choose. Losing costs nothing else";
             }
         }
+
+        public static int VersusGold(int wave, float scale) => Mathf.FloorToInt(WavePay(wave) * VersusPay * scale);
     }
 }

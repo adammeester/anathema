@@ -26,6 +26,7 @@ namespace Anathema.Siege
         EliteHunt,  // a much tougher enemy joins the wave, carrying a bounty for every player
         Relic,      // a curse for the rest of the run, and more gold and experience from every kill for as long
         HoldGround, // a marked spot to hold during the wave: held, the shrine is mended; lost, the shrine is hurt
+        Duel = 32,  // no risk of the wave's: a duel is held before it (SiegeGame.Events), and the wave stays as it is
     }
 
     public enum SiegeEnemyKind : byte

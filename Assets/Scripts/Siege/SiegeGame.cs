@@ -166,7 +166,7 @@ namespace Anathema.Siege
                 p.gameObject.AddComponent<SiegeBoons>();
                 SiegeHero hero = p.gameObject.AddComponent<SiegeHero>();
                 NetPlayer owner = p;
-                if (authority) p.Health.DamageScale = source => Sheltered(owner) ? 0f : hero.TakenScale(source);
+                if (authority) p.Health.DamageScale = source => PlayerTakes(owner, hero, source);
             }
 
             if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
@@ -176,7 +176,6 @@ namespace Anathema.Siege
             if (authority)
             {
                 TakeStartingCurses();
-                PlanDuel();
                 SendState();
             }
         }
@@ -200,6 +199,7 @@ namespace Anathema.Siege
             {
                 if (p == null) continue;
                 p.Health.DamageScale = null;
+                if (authority) p.ServerSetTeam(SiegeTuning.PlayerTeam); // the run can end in the middle of a duel
                 foreach (SiegeHero hero in p.GetComponents<SiegeHero>()) Destroy(hero);
                 foreach (SiegeBoons b in p.GetComponents<SiegeBoons>()) Destroy(b);
             }
@@ -388,7 +388,6 @@ namespace Anathema.Siege
                 EventEnemyDied(enemy, killer);
                 return;
             }
-            CountKill();
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
@@ -599,9 +598,11 @@ namespace Anathema.Siege
                 // Playing it safe is always there; two of the three gambles join it.
                 var gambles = new List<SiegeRisk> { SiegeRisk.EliteHunt, SiegeRisk.HoldGround };
                 if (SiegeCurses.Roll(Curses, AllUnlocks(), new System.Random(0)) >= 0) gambles.Add(SiegeRisk.Relic);
-                while (gambles.Count > 2) gambles.RemoveAt(random.Next(gambles.Count));
+                bool duel = OffersDuel(); // in the place of one of them
+                while (gambles.Count > (duel ? 1 : 2)) gambles.RemoveAt(random.Next(gambles.Count));
                 VoteOptions.Add(SiegeRisk.Steady);
                 VoteOptions.AddRange(gambles);
+                if (duel) VoteOptions.Add(SiegeRisk.Duel);
                 EnterStage(SiegeStage.Vote, SiegeTuning.VoteSeconds);
             }
             SendState();
@@ -652,6 +653,17 @@ namespace Anathema.Siege
                     Announce(SiegeCurses.Name(curse).ToUpperInvariant(), SiegeCurses.Description(curse));
                 }
             }
+            if (Risk == SiegeRisk.Duel)
+            {
+                Risk = SiegeRisk.Steady; // the wave itself stays as it is
+                HoldEvent(SiegeEventTuning.DuelKind(DuelsHeld, NetPlayer.All.Count));
+                return;
+            }
+            StartBreak();
+        }
+
+        void StartBreak()
+        {
             EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier));
             SendState();
         }
