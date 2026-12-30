@@ -358,7 +358,7 @@ namespace Anathema.Siege
         // Down the middle of the lane, from the ruin to the bend and from there across the plaza to its far edge.
         public static List<HazardSpec> Middle(int lane, float windup)
         {
-            const float Short = 1.2f; // of the bend, so nobody standing in it is struck by both parts
+            const float Short = 1.5f; // of the bend, so nobody standing in it is struck by both parts
             Vector3 bend = SiegeMap.Path(lane)[1], gate = SiegeMap.Path(lane)[2];
             return new List<HazardSpec>
             {
