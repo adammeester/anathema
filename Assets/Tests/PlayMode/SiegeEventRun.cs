@@ -167,7 +167,7 @@ namespace Anathema.Tests
         // Another player who isn't really there: the server only looks at who is in the list.
         protected NetPlayer AddFriend(ulong id)
         {
-            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"), new Vector3(4f, 0f, 0f), Quaternion.identity);
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Varkesh"), new Vector3(4f, 0f, 0f), Quaternion.identity);
             go.SetActive(false);
             NetPlayer friend = go.GetComponent<NetPlayer>();
             typeof(NetworkBehaviour).GetProperty("OwnerClientId").SetValue(friend, id);

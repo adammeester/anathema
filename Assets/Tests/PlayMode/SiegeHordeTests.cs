@@ -104,14 +104,17 @@ namespace Anathema.Tests
         }
 
         // The weakest basic hits are worth about 10 at level 1. Levels alone, without a single item, have to keep up.
+        // Those of the Hunt are the frail ones, with what two fallen gates add. The Brood's and the Court's are tougher on purpose,
+        // and from the middle of the run on they take more.
         [Test]
-        public void ASwarmer_FallsToTwoBasicHits_AllRunLong()
+        public void ASwarmer_FallsToTwoBasicHits_AllRunLong([Values(SiegeTheme.Choir, SiegeTheme.Hunt)] SiegeTheme theme)
         {
+            float gates = SiegeGateTuning.EnemyScale((int)theme); // each theme comes with one more gate gone
             float xp = 0f;
             foreach (int wave in Waves)
             {
                 float hit = 10f * (1f + SiegeLevels.Stats(SiegeLevels.LevelOf(Mathf.FloorToInt(xp)), SiegeAttribute.Intelligence).AttackDamage);
-                Assert.LessOrEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1), 2f * hit, "wave " + wave);
+                Assert.LessOrEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1, theme) * gates, 2f * hit, "wave " + wave);
                 xp += Plan(wave).Sum(s => SiegeRewards.Xp(s.Kind, s.Elite, wave, 1));
             }
         }

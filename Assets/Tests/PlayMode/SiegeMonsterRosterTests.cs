@@ -12,31 +12,67 @@ namespace Anathema.Tests
 {
     public class SiegeMonsterRosterTests
     {
+        SiegeDrawing before;
+
+        [SetUp]
+        public void SetUp()
+        {
+            before = SiegeFigure.Drawing;
+            SiegeFigure.Drawing = SiegeDrawing.Skeletal;
+        }
+
+        [TearDown]
+        public void TearDown() => SiegeFigure.Drawing = before;
+
+        // The same creature at the same size, whichever way it is drawn, and a switch in mid-run changes nothing but the picture.
+        [Test]
+        public void BothDrawings_ShowTheSameMonster([ValueSource(typeof(SiegeThemes), nameof(SiegeThemes.All))] SiegeTheme theme)
+        {
+            foreach ((SiegeEnemyKind kind, bool elite) in new[] { (SiegeEnemyKind.Swarmer, false), (SiegeEnemyKind.Marksman, false), (SiegeEnemyKind.Brute, false), (SiegeEnemyKind.Brute, true) })
+                for (int id = 1; id <= 12; id++)
+                {
+                    SiegeFigure.Drawing = SiegeDrawing.Skeletal;
+                    SiegeEnemy enemy = SiegeEnemy.Create(id, kind, elite, Vector3.zero, 100f, false, theme);
+                    try
+                    {
+                        string model = enemy.Model, name = enemy.DisplayName;
+                        float radius = enemy.Radius;
+                        int components = enemy.gameObject.GetComponentCount();
+                        Assert.AreEqual(model, enemy.Body.GetChild(0).name);
+                        Assert.IsNull(enemy.Figure);
+                        float bones = enemy.Body.GetChild(0).lossyScale.y;
+                        SiegeFigure.Switch();
+                        Assert.AreEqual(model, enemy.Figure.Model.name);
+                        Assert.IsNull(enemy.Body.GetComponent<SiegeMonsterAnimator>());
+                        float imported = Resources.Load<GameObject>("Siege/Monsters/" + model).transform.localScale.y;
+                        Assert.AreEqual(bones / imported, enemy.Figure.Renderer.transform.lossyScale.y, 0.001f, model);
+                        Assert.AreEqual((model, name, radius, components), (enemy.Model, enemy.DisplayName, enemy.Radius, enemy.gameObject.GetComponentCount()));
+                    }
+                    finally { Object.DestroyImmediate(enemy.gameObject); }
+                }
+        }
+
         [Test]
         public void EachImportedMonsterIsReachableAndHasFourBoundClips()
         {
             var names = new HashSet<string>();
-            foreach (SiegeEnemyKind kind in Enum.GetValues(typeof(SiegeEnemyKind)))
-            {
-                if (SiegeFinalBosses.Adds(kind)) continue; // built from primitives, without a model
-                int count = SiegeTuning.IsBoss(kind) ? 1 : 12;
-                for (int id = 1; id <= count; id++)
-                {
-                    Check(kind, id, false);
-                    if (kind == SiegeEnemyKind.Brute) Check(kind, id, true);
-                }
-            }
+            foreach (SiegeEnemyKind boss in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant })
+                Check(boss.ToString(), body => SiegeMonsterVisuals.Build(body, boss));
+            foreach (SiegeTheme theme in SiegeThemes.All)
+                foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute })
+                    foreach (bool elite in new[] { false, true })
+                        foreach (string model in SiegeThemes.ModelsOf(theme, kind, elite)) Check(model, body => SiegeMonsterVisuals.Show(model, 1f, elite, body));
             var models = Resources.LoadAll<GameObject>("Siege/Monsters");
             Assert.AreEqual(27, models.Length);
             CollectionAssert.AreEquivalent(models.Select(m => m.name), names);
 
-            void Check(SiegeEnemyKind kind, int id, bool elite)
+            void Check(string what, Action<Transform> build)
             {
                 var body = new GameObject("Body");
                 try
                 {
-                    SiegeMonsterVisuals.Build(body.transform, kind, id, elite);
-                    Assert.IsNotNull(body.GetComponent<SiegeMonsterAnimator>());
+                    build(body.transform);
+                    Assert.IsNotNull(body.GetComponent<SiegeMonsterAnimator>(), what);
                     Assert.IsEmpty(body.GetComponentsInChildren<Collider>(true));
                     var model = body.transform.GetChild(0);
                     if (!names.Add(model.name)) return;

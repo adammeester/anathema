@@ -554,7 +554,7 @@ namespace Anathema.Tests
                 float before = Run.Shrine.Current;
                 Run.DamageShrine(10f, true);
                 Assert.AreEqual(10f * SiegeTuning.ShrineDamageScale(Last, true) * SiegeGateTuning.FinaleShrine, before - Run.Shrine.Current, 0.01f);
-                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1), Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(8f, 0f, 8f)).Health.Max, 0.01f, "whoever it calls");
+                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1, SiegeTheme.Court), Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(8f, 0f, 8f)).Health.Max, 0.01f, "whoever it calls");
             }
             yield return Until(SiegeStage.GoOn);
             Assert.AreEqual(5, Run.Wave);

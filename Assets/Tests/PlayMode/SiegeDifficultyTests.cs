@@ -747,7 +747,7 @@ namespace Anathema.Tests
             yield return UntilOneIs(e => e.Kind == SiegeEnemyKind.Swarmer);
             SiegeEnemy swarmer = SiegeEnemy.All.Find(e => e.Kind == SiegeEnemyKind.Swarmer);
             float gates = SiegeGateTuning.EnemyScale(SiegeMap.Lanes); // what they gave enemies lasts for the rest of the run
-            Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1) * (1f + SiegeTuning.EndlessPerWave) * gates, swarmer.Health.Max, 0.01f);
+            Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, Last, 1, SiegeTheme.Court) * (1f + SiegeTuning.EndlessPerWave) * gates, swarmer.Health.Max, 0.01f);
             SiegeHero hero = SiegeHero.Of(NetPlayer.Local.gameObject);
             int gold = hero.Gold;
             Kill(swarmer);

@@ -239,7 +239,7 @@ namespace Anathema.Tests
                         typeof(NetGame).GetField("siegeBanners", Any | BindingFlags.Static).GetValue(null), null); // so that this one is in the picture
                     Break(lane);
                     Assert.AreEqual(1, heard.Count);
-                    Assert.AreEqual(last && lanes > 1 ? "ALL LANES CLOSED" : SiegeMap.LaneName(lane) + " CLOSED", heard[0].Key);
+                    Assert.AreEqual((last && lanes > 1 ? "ALL LANES CLOSED: " : SiegeMap.LaneName(lane) + " CLOSED: ") + SiegeThemes.Name(SiegeThemes.After(lane + 1)).ToUpperInvariant() + " ATTACKS", heard[0].Key);
                     said = heard[0];
                     StringAssert.StartsWith(last ? "The final bosses follow" : "No more enemies come out of it", heard[0].Value);
                     for (int i = 0; i < lanes; i++) AssertLooksClosed(i, i <= lane);

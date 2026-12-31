@@ -84,6 +84,7 @@ namespace Anathema.Siege
             {
                 if (Current == null) return;
                 Current.TickTestRun();
+                if (Input.GetKeyDown(KeyCode.F10)) SiegeFigure.Switch();
                 if (!Input.GetKeyDown(KeyCode.F5)) return;
                 Current.SkipToFinale(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? EarlySkip : UsualSkip);
             }
@@ -95,7 +96,7 @@ namespace Anathema.Siege
                 style.fontSize = Mathf.RoundToInt(15f * Screen.height / 1080f);
                 GUI.Label(new Rect(12f, 8f, Screen.width * 0.6f, style.fontSize * 2f), Current.TestRun
                     ? "Test run: nothing is saved to your account"
-                    : $"Test build:  F5  final bosses after wave {UsualSkip}   ·   Shift + F5  after wave {EarlySkip}", style);
+                    : $"Test build:  F5  final bosses after wave {UsualSkip}   ·   Shift + F5  after wave {EarlySkip}   ·   F10  the enemies' other drawing (now {SiegeFigure.Drawing})", style);
             }
         }
 #endif

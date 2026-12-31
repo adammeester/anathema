@@ -770,6 +770,7 @@ namespace Anathema.Tests
             Assert.AreEqual(kind == SiegeEnemyKind.BossColossus ? HazardShape.Lee : kind == SiegeEnemyKind.BossHerald || kind == SiegeEnemyKind.BossMatriarch ? HazardShape.Ring : HazardShape.Path, blow.Spec.Shape);
             // Nothing but the blow itself: no rocks, bolts or pools from before it, and nobody it has called.
             foreach (SiegeHazard other in Hazards) if (other != blow) SiegeHazard.Cancel(IdOf(other));
+            foreach (Projectile shot in Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None)) Object.Destroy(shot.gameObject);
             Time.timeScale = 2f;
 
             Stunned.Apply(boss.gameObject, 1f);

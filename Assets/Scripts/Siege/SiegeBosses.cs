@@ -37,7 +37,7 @@ namespace Anathema.Siege
         public static float Build(SiegeEnemyKind kind, Transform root, out float radius, out string displayName)
         {
             displayName = Name(kind);
-            if (!SiegeFinalBosses.Adds(kind) && !SiegeGateTuning.Adds(kind)) SiegeMonsterVisuals.Build(root, kind, 0, false); // those have no animated model yet
+            SiegeMonsterVisuals.Build(root, kind);
             switch (kind)
             {
                 case SiegeEnemyKind.BossBreaker: radius = 1.1f; return 3.2f;
