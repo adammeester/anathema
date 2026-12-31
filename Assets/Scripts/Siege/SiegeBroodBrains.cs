@@ -162,11 +162,11 @@ namespace Anathema.Siege
             // Seen from its thrower to the ground, bit by bit. It comes down as the mark is full.
             Vector3 from = At + Vector3.up * 1.6f;
             const float Thrown = 0.3f;
-            const int Bits = 5;
+            const int Bits = 6;
             for (int i = 0; i < Bits; i++)
             {
                 float a = i / (float)Bits, b = (i + 1f) / Bits;
-                After(Mathf.Lerp(Thrown, Windup, a), () => Game.Fx(SiegeFxKind.Beam, Slime, Arc(from, at, a), 0.45f, 0.4f, Arc(from, at, b)));
+                After(Mathf.Lerp(Thrown, Windup, a), () => Game.Fx(SiegeFxKind.Beam, Slime, Arc(from, at, a), 0.24f, 0.45f, Arc(from, at, b)));
             }
             Me.Begin(new SiegeAttack
             {

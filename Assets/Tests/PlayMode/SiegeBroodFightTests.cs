@@ -254,11 +254,13 @@ namespace Anathema.Tests
         }
 
         public enum Cut { Stun, Shove, Death, CalledOff }
+        public enum Who { Swarmer, Marksman, Brute, Elite }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator WhatStopsOne_StopsItsAttack([Values] Cut cut, [Values(SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute)] SiegeEnemyKind kind, [Values] bool elite)
+        public IEnumerator WhatStopsOne_StopsItsAttack([Values] Cut cut, [Values] Who who)
         {
-            if (elite && kind != SiegeEnemyKind.Brute) Assert.Ignore("only brutes come as elites");
+            bool elite = who == Who.Elite;
+            SiegeEnemyKind kind = elite ? SiegeEnemyKind.Brute : (SiegeEnemyKind)Enum.Parse(typeof(SiegeEnemyKind), who.ToString());
             yield return Ready();
             Stand(Ground);
             SiegeEnemy e = Bring(kind, elite, Ground + Vector3.back * Close(kind));
@@ -280,7 +282,7 @@ namespace Anathema.Tests
             yield return null;
             yield return null;
             Assert.IsEmpty(Marks);
-            yield return For(0.45f); // whatever was in the air has faded, and nothing new begins that soon
+            yield return For(0.48f); // whatever was in the air has faded, and nothing new begins that soon
             Assert.IsEmpty(blows);
             if (kind == SiegeEnemyKind.Marksman && cut != Cut.Death) Assert.AreEqual(0, SiegeFx.Playing, "it still flies");
         }
