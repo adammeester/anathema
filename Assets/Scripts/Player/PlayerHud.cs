@@ -189,6 +189,8 @@ namespace Anathema.Player
             string ranks = RankText(ability);
             string description = info != null ? info.description : "";
             string stats = info != null ? StatsTag(ability) + info.stats : "";
+            string siege = shown.SiegeRules ? Siege.SiegeKitText.For(shown.GetType().Name, ex) : "";
+            if (siege.Length > 0) description += (description.Length > 0 ? "\n\n" : "") + siege;
 
             float ts = scale * TooltipScale;
             float tipW = 460f * ts, pad = 14f * ts, textW = tipW - pad * 2f;

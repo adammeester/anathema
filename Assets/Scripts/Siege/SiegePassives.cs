@@ -287,16 +287,19 @@ namespace Anathema.Siege
                 After(0f, () => Healing.Apply(health, T.TrailHeal, gameObject));
             if (Has(SiegePassiveCatalog.OpenWounds) && TryGetComponent(out Rage rage) && rage.DisplayMax > 0 && rage.DisplayStacks >= rage.DisplayMax)
                 After(0f, () => { if (Stands(enemy)) Bleeding.Apply(enemy.gameObject, gameObject, T.WoundDamage, T.WoundSeconds); });
-            if (Has(SiegePassiveCatalog.SharedRot) && victim.TryGetComponent(out Festering rot) && rot.Stacks >= Festering.MaxStacks) ShareRot(enemy);
+            // The rot is counted on the surgeon's own machine, so that is where it is looked at.
+            if (Has(SiegePassiveCatalog.SharedRot)) After(0f, () => Cue(SiegePassiveCatalog.SharedRot, enemy != null ? enemy.Id : -1));
             if (Has(SiegePassiveCatalog.PinningFire)) Pin(victim, enemy);
             if (Has(SiegePassiveCatalog.ThroughShot)) CarryOn(enemy, dealt);
             if (stored > 0f) Release(enemy);
         }
 
+        // The owner's machine: his basic attack has hit `from`.
         void ShareRot(SiegeEnemy from)
         {
+            if (from == null || !from.TryGetComponent(out Festering rot) || rot.Stacks < Festering.MaxStacks) return;
             SiegeEnemy next = Nearest(from.transform.position, T.SharedRotRadius, e => e != from);
-            if (next != null && Ready(SiegePassiveCatalog.SharedRot, T.SharedRotGap)) After(0f, () => Cue(SiegePassiveCatalog.SharedRot, next != null ? next.Id : -1));
+            if (next != null && Ready(SiegePassiveCatalog.SharedRot, T.SharedRotGap)) Infect(next, 1);
         }
 
         void Pin(Health victim, SiegeEnemy enemy)
@@ -428,7 +431,7 @@ namespace Anathema.Siege
         {
             if (!Has(passive) || health.IsDead) return;
             if (passive == SiegePassiveCatalog.FaithRewarded) Faith.For(gameObject).AddStacks(value);
-            else if (passive == SiegePassiveCatalog.SharedRot) Infect(SiegeEnemy.Find(value), 1);
+            else if (passive == SiegePassiveCatalog.SharedRot) ShareRot(SiegeEnemy.Find(value));
         }
 
         // As a hit of Plague Spit would.

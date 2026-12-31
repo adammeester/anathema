@@ -30,6 +30,13 @@ namespace Anathema.Abilities.SanguinaryGuard
         [SerializeField] float exMinDamage = 6f;     // with an empty one; scales linearly with Vitae in between
         [SerializeField] float exLifesteal = 0.8f;   // share of each landed hit that heals him
 
+        // Siege (SiegeRules): the blood he spills also cuts every enemy within `radius`, so the cup can be raised with only
+        // enemies near. If it healed nobody, each enemy it cuts fills Vitae, up to `MaxCutVitae` of them: he gets his health
+        // back through the Exsanguinating Arc. Not serialized, so neither the prefab nor the stats JSON carries them.
+        float cutDamage = 12f;
+        public const float VitaePerCut = 6f;
+        public const int MaxCutVitae = 4;
+
         [Header("Charges")]
         [SerializeField] float rechargeTime = 12f;   // each spent charge comes back on its own after this long
 
@@ -133,7 +140,9 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (!Input.GetKeyDown(KeyCode.E) || ReadyCharges == 0) return false;
             // Chalice of Wrath needs only the energy and a charge: cast at nobody, it is simply wasted.
             if (ExHeld && energy != null && energy.Current >= exEnergyCost) return true;
-            return SanguinaryKit.CanPay(Health, cost) && SanguinaryKit.AlliesNear(Health, transform.position, radius, includeSelf: false).Count > 0;
+            return SanguinaryKit.CanPay(Health, cost)
+                && (SanguinaryKit.AlliesNear(Health, transform.position, radius, includeSelf: false).Count > 0
+                    || (SiegeRules && SanguinaryKit.EnemiesNear(Health, transform.position, radius) > 0));
         }
 
         protected override void OnWindupStart()
@@ -198,11 +207,26 @@ namespace Anathema.Abilities.SanguinaryGuard
             int enemies = Mathf.Min(maxBonusEnemies, SanguinaryKit.EnemiesNear(Health, here, bonusRadius));
             float amount = heal * (1f + bonusPerEnemy * enemies);
             foreach (Health ally in allies) SanguinaryKit.BloodStream(here, ally.transform);
-            if (IsReplica || allies.Length == 0) return;
+            Health[] cut = SiegeRules ? Mandrake.MandrakeKit.EnemiesInCone(Health, here, transform.forward, radius, 360f).ToArray() : System.Array.Empty<Health>();
+            if (cut.Length > 0) BloodSplatter.Spawn(here, radius);
+            if (IsReplica || (allies.Length == 0 && cut.Length == 0)) return;
 
             SpendCharge();
             SanguinaryKit.Pay(Health, cost);
             foreach (Health ally in allies) SanguinaryKit.Heal(gameObject, ally, amount);
+            Cut(cut, allies.Length == 0);
+        }
+
+        void Cut(Health[] enemies, bool fillsVitae)
+        {
+            int filled = 0;
+            foreach (Health enemy in enemies)
+                enemy.Strike(Hit.Direct(cutDamage).AsAoe(), gameObject, landed =>
+                {
+                    if (!landed) return;
+                    if (filled == 0) HitMarkerSound.Play();
+                    if (++filled <= MaxCutVitae && fillsVitae && vitae != null) vitae.Add(VitaePerCut);
+                });
         }
 
         protected override void Cancel() { }

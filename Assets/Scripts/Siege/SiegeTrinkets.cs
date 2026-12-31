@@ -173,11 +173,10 @@ namespace Anathema.Siege
                 if (Best(M.Storms, out StormEffect storm) && ++attacks % storm.Every == 0 && Authority) Chime(storm);
                 return;
             }
-            if (slot == "F")
-            {
-                if (Wears(C.EndlessHour) && !health.IsReplica) pending.Add(() => Hasten(Forever));
-                return;
-            }
+            // The Bullgryn's ultimate is on R, and pressing R again only shoves the wall it raised.
+            bool shove = ability is Anathema.Abilities.Bullgryn.LivingWall wall && wall.WallShoved;
+            if (IsUltimate(slot) && !shove && Wears(C.EndlessHour) && !health.IsReplica) pending.Add(() => Hasten(Forever));
+            if (slot == "F") return;
 
             if (Wears(C.RingOfTwoPaths) && slot != "SPACE") pathsUntil = Time.time + M.PathsSeconds;
             if (slot == "SPACE") Leapt();
@@ -195,10 +194,12 @@ namespace Anathema.Siege
 
         const float Forever = 1000f; // longer than anything waits
 
+        bool IsUltimate(string slot) => slot == "F" || (hero != null && hero.IsUltimate(SiegeRanks.IndexOf(slot)));
+
         void Hasten(float seconds)
         {
             foreach (Ability a in GetComponents<Ability>())
-                if (SiegeBoons.SlotOf(a) != "F" && SiegeBoons.SlotOf(a) != "LMB") a.HastenRecharge(seconds);
+                if (!IsUltimate(SiegeBoons.SlotOf(a)) && SiegeBoons.SlotOf(a) != "LMB") a.HastenRecharge(seconds);
         }
 
         // Space was used.

@@ -37,7 +37,7 @@ namespace Anathema.Siege
             Common("Q", 2, "Long Reach", "Q reaches {0} farther.", More("HalberdSweep", "range", 0.15f));
             Common("E", 2, "Wide Arrival", "E strikes a {0} wider circle and deals {1} more damage.", More("TeleportStrike", "burstRadius", 0.25f), More("TeleportStrike", "damage", 0.4f));
             Common("R", 2, "Binding Sigil", "R roots for {0} longer and covers a {1} wider circle.", Add("Consecrate", "rootDuration", 0.4f), More("Consecrate", "radius", 0.15f));
-            Common("SPACE", 2, "Strong Riposte", "A successful counter deals {0} more damage in a {1} wider circle.", More("InterceptorCounter", "riposteDamage", 0.5f), More("InterceptorCounter", "riposteRadius", 0.4f));
+            Common("SPACE", 2, "Strong Riposte", "A successful counter deals {0} more damage, and its teleport reaches {1} farther.", More("InterceptorCounter", "riposteDamage", 0.5f), More("InterceptorCounter", "teleportRange", 0.25f));
             Common("F", 2, "Greater Release", "F deals {0} more damage.", More("Purgatus", "damage", 0.3f));
             Rare("RMB", "Broad Beam", "RMB is {0} wider, and its cooldown is {1} shorter.", More("Smite", "beamRadius", 1.2f), More("Smite", "cooldown", -0.25f));
             Rare("Q", "Decisive Sweep", "After a counter, the empowered Q deals {0} more damage and stays ready for {1} longer.", More("HalberdSweep", "empoweredDamageMultiplier", 0.4f), Add("InterceptorCounter", "empowerDuration", 2f));
@@ -120,7 +120,7 @@ namespace Anathema.Siege
             Common("LMB", 2, "Wide Spin", "The spin of LMB deals {0} more damage and reaches {1} farther.", More("Chainsword", "arcDamage", 0.25f), More("Chainsword", "arcRange", 0.15f));
             Common("RMB", 3, "Shared Blood", "RMB heals {0} more, and the barrier it gives you absorbs {1} more damage.", More("BloodTransfusion", "heal", 0.25f), More("BloodTransfusion", "selfShield", 0.4f));
             Common("Q", 3, "Hard Landing", "Q deals {0} more damage in a {1} wider circle.", More("JumpPackDescent", "damage", 0.5f), More("JumpPackDescent", "landingRadius", 0.12f));
-            Common("E", 3, "Fuller Chalice", "E heals {0} more, and EX E deals {1} more damage.", More("ChaliceOffering", "heal", 0.25f), More("ChaliceOffering", "exDamage", 0.35f));
+            Common("E", 3, "Fuller Chalice", "E heals {0} more, and E and EX E deal {1} more damage.", More("ChaliceOffering", "heal", 0.25f), More("ChaliceOffering", "cutDamage", 0.35f), More("ChaliceOffering", "exDamage", 0.35f));
             Common("E", 2, "Quick Refill", "The charges of E return {0} sooner.", More("ChaliceOffering", "rechargeTime", -0.15f));
             Common("R", 2, "Stunning Rush", "R stuns for {0} longer and deals {1} more damage.", Add("CrimsonRush", "stun", 0.3f), More("CrimsonRush", "damage", 0.4f));
             Common("SPACE", 2, "Practised Parry", "A successful counter gives {0} more energy, and the cooldown of Space is {1} shorter.", Add("SanguineParry", "energyGain", 10f), More("SanguineParry", "cooldown", -0.1f));

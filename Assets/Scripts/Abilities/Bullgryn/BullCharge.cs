@@ -131,6 +131,13 @@ namespace Anathema.Abilities.Bullgryn
             float carry = distance / duration * remaining + carryLead;
             bool slams = BullgrynKit.FindWall(target, dir, carry, out float wallDistance, out Vector3 impact);
             float caughtAt = Time.time;
+            // A Siege boss can't be carried into a wall. It is one: running into it stuns as a wall would, at once.
+            if (BullgrynKit.IsSiegeBoss(target))
+            {
+                slams = true;
+                wallDistance = 0f;
+                impact = target.transform.position;
+            }
 
             Hit hit = Hit.Direct(damage).WithKnockback(dir, carry, remaining);
             target.Strike(hit, gameObject, landed =>

@@ -58,6 +58,8 @@ namespace Anathema.Abilities.Hospitaller
         bool active;
         float until;
         float absorbed;
+        bool boundNobody;     // Siege: nobody was near enough to bind, so she burns with her own pain
+        float ownDamageSeen;  // her RoundDamageTaken when last checked
 
         public override string DisplayName => "Martyrdom";
         public override string KeyLabel => "F";
@@ -140,6 +142,8 @@ namespace Anathema.Abilities.Hospitaller
                 if (FlatDistance(h.transform.position) > linkRadius) continue;
                 Bind(h);
             }
+            boundNobody = links.Count == 0;
+            ownDamageSeen = Health.RoundDamageTaken;
         }
 
         void Bind(Health ally)
@@ -188,6 +192,7 @@ namespace Anathema.Abilities.Hospitaller
             }
 
             if (!active) return;
+            TakeOwnPain();
 
             if (Health.IsDead || Time.time >= until)
             {
@@ -197,6 +202,15 @@ namespace Anathema.Abilities.Hospitaller
 
             if (fire != null) fire.UpdateWreath(feet, 0.4f, 2f, 1f);
             UpdateThreads();
+        }
+
+        // Siege, her machine: with nobody bound to her, what she suffers herself feeds the burst, in full.
+        void TakeOwnPain()
+        {
+            if (!SiegeRules || !boundNobody || IsReplica) return;
+            float taken = Health.RoundDamageTaken;
+            absorbed += Mathf.Max(0f, taken - ownDamageSeen);
+            ownDamageSeen = taken;
         }
 
         void UpdateThreads()

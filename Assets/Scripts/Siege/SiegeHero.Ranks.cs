@@ -218,6 +218,7 @@ namespace Anathema.Siege
             Primary = table.Primary;
             foreach (Ability a in GetComponents<Ability>())
             {
+                a.SiegeRules = true;
                 int slot = SiegeRanks.IndexOf(SiegeBoons.SlotOf(a));
                 if (slot < 0) continue;
                 present[slot] = true;
@@ -268,6 +269,7 @@ namespace Anathema.Siege
             foreach (Ability a in GetComponents<Ability>())
             {
                 a.RunLocked = false;
+                a.SiegeRules = false;
                 a.RunKeyTaken = null;
             }
         }

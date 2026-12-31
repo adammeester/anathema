@@ -122,6 +122,9 @@ namespace Anathema.Abilities
         public float CooldownScale { get; set; } = 1f;
         // The same for one Siege run's upgrades, kept apart from CooldownScale so neither overwrites the other.
         public float RunCooldownScale { get; set; } = 1f;
+        // Siege: this kit plays by its Siege rules. Parts that need an ally to be worth anything get something to do without one.
+        // Set on every machine's copy for the length of a run; always false in the arena, where kits play as written.
+        public bool SiegeRules { get; set; }
         // For abilities that time a charge or a second stage themselves: both of the above together.
         protected float CooldownFactor => CooldownScale * RunCooldownScale;
         float EffectiveCooldown => cooldown * CooldownFactor;
@@ -266,6 +269,9 @@ namespace Anathema.Abilities
             return windupEnd;
         }
 
+        // Another machine's copy: something this ability holds went from one Siege enemy to another (NetPlayer.SendTargetMoved).
+        public virtual void ReceiveTargetMoved(int from, int to, bool ex, float seconds) { }
+
         // Called on a replica when the owner activated this ability.
         public void ReplayActivate(bool ex = false)
         {
@@ -400,6 +406,14 @@ namespace Anathema.Abilities
             var gos = new GameObject[targets.Count];
             for (int i = 0; i < gos.Length; i++) gos[i] = targets[i] != null ? targets[i].gameObject : null;
             Health.Net.SendTargets(abilityIndex, gos);
+        }
+
+        // Siege: tells the other machines that this ability went from one enemy to another by itself (ReceiveTargetMoved).
+        protected void SendTargetMoved(int from, int to, bool ex, float seconds)
+        {
+            if (Health.Net == null || !Health.Net.IsSpawned) return;
+            if (abilityIndex < 0) abilityIndex = System.Array.IndexOf(GetComponents<Ability>(), this);
+            Health.Net.SendTargetMoved(abilityIndex, from, to, ex, seconds);
         }
 
         protected virtual void Update()
