@@ -31,6 +31,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Build Windows Game")]
         public static void BuildWindows()
         {
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             NetSceneBuilder.BuildAll();
             Build(OutputExe, (int)StandaloneBuildSubtarget.Player);
         }
@@ -61,6 +62,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Build Dedicated Server")]
         public static void BuildServer()
         {
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             NetSceneBuilder.BuildAll();
             bool serverModule = HasDedicatedServerModule();
             if (!serverModule)

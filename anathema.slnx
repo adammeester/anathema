@@ -1,5 +1,5 @@
 ﻿<Solution>
   <Project Path="Anathema.Runtime.csproj" />
-  <Project Path="Anathema.Editor.csproj" />
   <Project Path="Anathema.Tests.PlayMode.csproj" />
+  <Project Path="Anathema.Editor.csproj" />
 </Solution>

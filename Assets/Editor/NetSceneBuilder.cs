@@ -54,9 +54,7 @@ namespace Anathema.EditorTools
             Directory.CreateDirectory(PrefabDir);
             Directory.CreateDirectory(Path.GetDirectoryName(MenuPath));
 
-            // Run from the command line, Unity starts in an untitled scene, and none can be made beside that. The training scene is the
-            // one that isn't rebuilt here.
-            if (Application.isBatchMode && File.Exists(TrainingPath)) EditorSceneManager.OpenScene(TrainingPath);
+            if (!LeaveUntitledScene()) return;
 
             // Build in additive scenes so whatever the user has open is left untouched.
             Scene previous = SceneManager.GetActiveScene();
@@ -96,13 +94,25 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Rebuild Arena Heroes")]
         public static void BuildHeroes()
         {
-            if (Application.isBatchMode && string.IsNullOrEmpty(SceneManager.GetActiveScene().path))
-                EditorSceneManager.OpenScene(MenuPath);
+            if (!LeaveUntitledScene()) return;
             Scene previous = SceneManager.GetActiveScene();
             foreach (ArenaSceneBuilder.Character hero in System.Enum.GetValues(typeof(ArenaSceneBuilder.Character)))
                 BuildPlayerPrefab(hero, $"{PrefabDir}/Player_{hero}.prefab");
             if (previous.IsValid()) SceneManager.SetActiveScene(previous);
             AssetDatabase.SaveAssets();
+        }
+
+        // Unity can't make a scene beside an untitled one, which is what it shows after a restart or from the command line.
+        // Opens the training scene instead, the one that isn't rebuilt here, once the user has had the chance to save their
+        // work. False if they cancelled.
+        internal static bool LeaveUntitledScene()
+        {
+            bool untitled = false;
+            for (int i = 0; i < SceneManager.sceneCount; i++) untitled |= string.IsNullOrEmpty(SceneManager.GetSceneAt(i).path);
+            if (!untitled) return true;
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            EditorSceneManager.OpenScene(TrainingPath);
+            return true;
         }
 
         static Scene NewScratchScene()
