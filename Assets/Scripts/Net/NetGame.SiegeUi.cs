@@ -847,8 +847,8 @@ namespace Anathema.Net
 
         // --- Main menu and lobby -------------------------------------------------------------------------------------------------------------------
 
-        enum SiegeScreen { None, Record, Account, Passives }
-        SiegeScreen siegeScreen; // what is open over the main menu; the passives also open over champion select
+        enum SiegeScreen { None, Record, Account, Passives, Settings }
+        SiegeScreen siegeScreen; // what is open over the main menu; the passives also open over champion select, the settings only there
 
         // Esc closes whichever is open.
         bool SiegeScreenClosed()
@@ -868,6 +868,7 @@ namespace Anathema.Net
                 case SiegeScreen.Record: DrawSiegeRecord(w, h); break;
                 case SiegeScreen.Account: DrawAccountScreen(w, h); break;
                 case SiegeScreen.Passives: DrawPassivesScreen(w, h); break;
+                case SiegeScreen.Settings: DrawSiegeSettings(w); break;
             }
         }
 

@@ -13,8 +13,9 @@ namespace Anathema.Siege
             if (AliveEnemies() + pack > SiegeTuning.MaxAlive) return;
             nextSpawn = Time.time + spawnGap * pack;
 
+            int tries = 0; // never more than once round: a mask without a gate that is there would hang the game
             do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
+            while ((BreachMask & (1 << nextBreach)) == 0 && ++tries < SiegeMap.Lanes);
             Vector3 gate = SiegeMap.Gate(nextBreach), across = Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach));
             for (int i = 0; i < pack; i++)
             {

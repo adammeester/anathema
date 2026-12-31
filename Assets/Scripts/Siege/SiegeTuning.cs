@@ -223,7 +223,8 @@ namespace Anathema.Siege
         public static float BountyOf(int wave, int players) =>
             EliteBounty * SiegeRewards.GoldOf(SiegeEnemyKind.Brute, false, wave, players);
 
-        // Which gates a wave comes through, a bit per lane: one, then two of them in turn, and from the first boss on all.
+        // Which gates a wave comes through, a bit per lane: one, then two of them in turn, and from the first boss on all
+        // that this run's map has. A wave is as large as ever on a map with fewer: they only decide where it comes from.
         public static int OpenGates(int wave)
         {
             int open = wave == 1 ? 1 : wave < BossEvery ? 2 : SiegeMap.Lanes, mask = 0;

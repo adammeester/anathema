@@ -122,7 +122,7 @@ namespace Anathema.Tests
     public class SiegeGateTests
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        const int Full = SiegeTuning.BossEvery, Lanes = SiegeMap.Lanes, Last = SiegeTuning.WaveCount; // Full: from here on every lane is in use
+        const int Full = SiegeTuning.BossEvery, Lanes = SiegeMap.MaxLanes, Last = SiegeTuning.WaveCount; // Full: from here on every lane is in use
 
         NetGame game;
         NetworkManager manager;

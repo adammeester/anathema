@@ -42,6 +42,8 @@ namespace Anathema.Siege
         static string VictoriesKey => Prefix + "Victories";
         static string ChampionsKey => Prefix + "Champions"; // comma-separated
         static string PartySizeKey => Prefix + "PartySize";
+        static string LanesKey => Prefix + "Lanes";
+        static string DuelsKey => Prefix + "Duels";
         static string TierWinsKey => Prefix + "TierWins";   // a bit per difficulty tier won on
         static string TierWaveKey(int tier) => Prefix + "TierWave" + tier; // the furthest wave on it, those past a victory included
 
@@ -81,6 +83,23 @@ namespace Anathema.Siege
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(PartySizeKey, 1), 1, SiegeTuning.MaxPlayers);
             set => PlayerPrefs.SetInt(PartySizeKey, Mathf.Clamp(value, 1, SiegeTuning.MaxPlayers));
+        }
+
+        // The game settings (SiegeRules) this player last chose, alone or as a lobby's leader: what the next one they open is set to.
+        public static int Lanes
+        {
+            get
+            {
+                int lanes = PlayerPrefs.GetInt(LanesKey, SiegeRules.DefaultLanes);
+                return lanes >= SiegeRules.MinLanes && lanes <= SiegeMap.MaxLanes ? lanes : SiegeRules.DefaultLanes;
+            }
+            set => PlayerPrefs.SetInt(LanesKey, Mathf.Clamp(value, SiegeRules.MinLanes, SiegeMap.MaxLanes));
+        }
+
+        public static bool Duels
+        {
+            get => PlayerPrefs.GetInt(DuelsKey, SiegeRules.DefaultDuels ? 1 : 0) != 0;
+            set => PlayerPrefs.SetInt(DuelsKey, value ? 1 : 0);
         }
 
         // --- Per difficulty tier (SiegeDifficulty) ------------------------------------------------------------------------
@@ -165,7 +184,7 @@ namespace Anathema.Siege
         // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
-            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey }) PlayerPrefs.DeleteKey(key);
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey, LanesKey, DuelsKey }) PlayerPrefs.DeleteKey(key);
             for (int tier = 0; tier <= SiegeDifficulty.Highest; tier++) PlayerPrefs.DeleteKey(TierWaveKey(tier));
             PlayerAccount.Clear();
         }

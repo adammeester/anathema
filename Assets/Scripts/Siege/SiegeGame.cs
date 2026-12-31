@@ -152,6 +152,9 @@ namespace Anathema.Siege
             FogOfWar.Enabled = false;
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, true);
 
+            // The scene did this as it loaded. Once more, should its rules have come later than it did.
+            SiegeLanes map = FindAnyObjectByType<SiegeLanes>();
+            if (map != null) map.Show();
             Shrine = SiegeShrine.Build(SiegeMap.Shrine, SiegeTuning.ShrineHealth);
             Shrine.transform.SetParent(transform, true);
             Shop = SiegeShop.Build(SiegeMap.Shop);

@@ -79,6 +79,7 @@ namespace Anathema.Tests
         public IEnumerator TearDown()
         {
             Application.logMessageReceived -= Heard;
+            SiegeRules.Reset(); // static, so the next test would be played by them
             SiegeProfile.Clear();
             SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             Application.targetFrameRate = frameRate;
@@ -112,8 +113,8 @@ namespace Anathema.Tests
             return response.Approved ? null : response.Reason;
         }
 
-        byte[] Payload(bool host, string name, Mode mode = Mode.FreeForAll, int size = 1) =>
-            (byte[])Call("ConnectionPayload", host, name, mode, size);
+        byte[] Payload(bool host, string name, Mode mode = Mode.FreeForAll, int size = 1, int lanes = SiegeRules.DefaultLanes, bool duels = SiegeRules.DefaultDuels) =>
+            (byte[])Call("ConnectionPayload", host, name, mode, size, lanes, duels);
 
         void Sit(ulong client) => Call("OnClientConnected", client);
 
@@ -141,6 +142,8 @@ namespace Anathema.Tests
         }
 
         void SetSize(ulong sender, int size) => Tell("OnPartyMessage", sender, size);
+        void SetLanes(ulong sender, int lanes) => Tell("OnSiegeLanesMessage", sender, lanes);
+        void SetDuels(ulong sender, bool duels) => Tell("OnSiegeDuelsMessage", sender, duels ? 1 : 0);
         void SetMode(ulong sender, Mode mode) => Tell("OnModeMessage", sender, (int)mode);
 
         void Ready(ulong client, bool ready = true)
@@ -493,6 +496,206 @@ namespace Anathema.Tests
             StringAssert.Contains("No game", Knock(Cato, Payload(false, "Cato")));
             Host(Cato, Mode.Siege, 2);
             Assert.AreEqual(2, Size);
+        }
+
+        // --- The game settings ----------------------------------------------------------------------------------------------
+
+        static void AssertRules(int lanes, bool duels, string message = "")
+        {
+            Assert.AreEqual(lanes, SiegeRules.Lanes, "lanes " + message);
+            Assert.AreEqual(duels, SiegeRules.Duels, "duels " + message);
+        }
+
+        [Test]
+        public void Hosting_OpensTheLobbyOnTheHostsGameSettings([Values(1, 2, 3)] int lanes, [Values(false, true)] bool duels)
+        {
+            StartServer();
+            SiegeRules.Set(lanes == 1 ? 3 : 1, !duels); // left by something else
+            Assert.IsNull(Knock(Ada, Payload(true, "Æsir 騎", Mode.Siege, 2, lanes, duels)));
+            AssertRules(lanes, duels, "before anyone is seated");
+            Sit(Ada);
+            Join(Bram);
+            AssertRules(lanes, duels, "after someone joined");
+            Assert.AreEqual(2, Size);
+            Assert.AreEqual("Æsir 騎", NameOfSeat(Ada));
+        }
+
+        // What a host might send after its name: the mode, the party size, and then the settings.
+        static IEnumerable<TestCaseData> OddSettings()
+        {
+            const byte siege = (byte)Mode.Siege;
+            yield return new TestCaseData(new byte[0], 3, true).SetName("Odd settings: nothing after the name");
+            yield return new TestCaseData(new byte[] { siege, 2 }, 3, true).SetName("Odd settings: from before there were any");
+            yield return new TestCaseData(new byte[] { siege, 2, 1 }, 1, true).SetName("Odd settings: lanes only");
+            yield return new TestCaseData(new byte[] { siege, 2, 0, 0 }, 3, false).SetName("Odd settings: no lanes");
+            yield return new TestCaseData(new byte[] { siege, 2, 200, 0 }, 3, false).SetName("Odd settings: too many lanes");
+            yield return new TestCaseData(new byte[] { siege, 2, 2, 7 }, 2, true).SetName("Odd settings: duels neither on nor off");
+        }
+
+        [TestCaseSource(nameof(OddSettings))]
+        public void SettingsThatAreMissingOrSenseless_AreTheDefaults(byte[] rules, int lanes, bool duels)
+        {
+            StartServer();
+            SiegeRules.Set(1, false); // left by the last lobby
+            Assert.IsNull(Knock(Ada, new byte[] { 1, (byte)'A', 0 }.Concat(rules).ToArray()));
+            AssertRules(lanes, duels);
+        }
+
+        [Test]
+        public void TheLeaderChangesTheSettings_AndOnlyTheLeader()
+        {
+            StartServer();
+            Host(Ada, Mode.Siege, 2);
+            Join(Bram);
+            foreach (ulong other in new[] { Bram, Dora }) // Dora isn't here
+            {
+                SetLanes(other, 1);
+                SetDuels(other, false);
+                AssertRules(3, true, "changed by someone else");
+            }
+            SetLanes(Ada, 2);
+            AssertRules(2, true);
+            SetDuels(Ada, false);
+            AssertRules(2, false, "one setting undid the other");
+            SetLanes(Ada, 99);
+            AssertRules(3, false);
+            SetLanes(Ada, -5);
+            AssertRules(1, false);
+
+            // Whoever takes over finds them as they were, and may change them.
+            Leave(Ada);
+            AssertRules(1, false);
+            SetLanes(Bram, 2);
+            SetDuels(Bram, true);
+            AssertRules(2, true);
+        }
+
+        [Test]
+        public void ChangingASetting_UnreadiesEveryone_AndChoosingTheSameDoesNot([Values(false, true)] bool lanes)
+        {
+            StartServer();
+            Host(Ada, Mode.Siege, 3);
+            Join(Bram);
+            Ready(Ada);
+            Ready(Bram);
+            SetLanes(Ada, 3);
+            SetDuels(Ada, true);
+            Assert.IsTrue(IsReady(Ada) && IsReady(Bram));
+            if (lanes) SetLanes(Ada, 2);
+            else SetDuels(Ada, false);
+            Assert.IsFalse(IsReady(Ada) || IsReady(Bram));
+        }
+
+        [Test]
+        public void TheSettings_CannotBeChangedDuringARunOrInAnArenaMode()
+        {
+            StartServer();
+            Host(Ada, Mode.Siege, 1);
+            SetLanes(Ada, 2);
+            foreach (string during in new[] { "Loading", "Playing", "Over" })
+            {
+                SetField("phase", during);
+                SetLanes(Ada, 1);
+                SetDuels(Ada, false);
+                AssertRules(2, true, during);
+            }
+            SetField("phase", "Lobby");
+            SetMode(Ada, Mode.Teams);
+            SetLanes(Ada, 1);
+            SetDuels(Ada, false);
+            AssertRules(2, true, "in Teams");
+        }
+
+        [Test]
+        public void AfterARun_TheLobbyKeepsItsSettings_AndANewLobbyDoesNot()
+        {
+            StartServer();
+            Host(Ada, Mode.Siege, 1);
+            SetLanes(Ada, 1);
+            SetDuels(Ada, false);
+            BackInTheMenu();
+            AssertRules(1, false);
+
+            SetField("phase", "Playing");
+            Leave(Ada); // the last one, so the server starts afresh
+            Assert.AreEqual("Lobby", Phase);
+            AssertRules(3, true);
+            SiegeRules.Set(1, false);
+            BackInTheMenu(); // as when the run's scene had to be left first
+            AssertRules(3, true, "from the abandoned run");
+
+            Host(Bram, Mode.Siege, 1);
+            SetLanes(Bram, 1);
+            Leave(Bram); // from the lobby
+            Host(Cato, Mode.Siege, 1);
+            AssertRules(3, true, "from the last lobby");
+
+            void BackInTheMenu()
+            {
+                SetField("phase", "Loading");
+                Call("OnLoadEventCompleted", NetGame.MenuScene, LoadSceneMode.Single, new List<ulong>(), new List<ulong>());
+                Assert.AreEqual("Lobby", Phase);
+            }
+        }
+
+        // On a player's machine: the settings of a lobby someone else leads are neither saved nor there in the next session.
+        [UnityTest]
+        public IEnumerator SomeoneElsesSettings_AreGoneWithTheSession()
+        {
+            SiegeProfile.Lanes = 2;
+            SiegeRules.Set(1, false);
+            Call("SetSiegeLanes", 1); // leads nothing
+            Call("SetSiegeDuels", false);
+            Assert.AreEqual(2, SiegeProfile.Lanes);
+            Assert.IsTrue(SiegeProfile.Duels);
+            Object.Destroy(game.gameObject);
+            yield return null;
+            yield return OpenMenu();
+            AssertRules(3, true);
+            Call("StartSolo");
+            AssertRules(2, true, "their own");
+        }
+
+        [Test]
+        public void ASoloPlayersSettings_AreRemembered()
+        {
+            Call("StartSolo");
+            Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
+            AssertRules(3, true);
+            Call("SetSiegeLanes", 1);
+            Call("SetSiegeDuels", false);
+            AssertRules(1, false);
+            Assert.AreEqual(1, SiegeProfile.Lanes);
+            Assert.IsFalse(SiegeProfile.Duels);
+            foreach (int senseless in new[] { 50, 0, -50 })
+            {
+                PlayerPrefs.SetInt(SiegeProfile.Prefix + "Lanes", senseless);
+                Assert.AreEqual(3, SiegeProfile.Lanes);
+            }
+            SiegeProfile.Clear();
+            Assert.IsFalse(PlayerPrefs.HasKey(SiegeProfile.Prefix + "Lanes") || PlayerPrefs.HasKey(SiegeProfile.Prefix + "Duels"));
+            Assert.IsTrue(SiegeProfile.Duels);
+        }
+
+        // The button has a corner of champion select to itself, and what is on the panel doesn't touch.
+        [Test]
+        public void TheSettings_HaveRoom([Values(1920f, 1728f, 1440f)] float width)
+        {
+            var button = (Rect)Call("SiegeSettingsButton", width);
+            Assert.GreaterOrEqual(button.xMin, width * 0.5f + 300f, "the line under the title");
+            Assert.LessOrEqual(button.xMax, width - 30f);
+            Assert.Less(button.yMax, 120f, "the filters");
+
+            var panel = (Rect)Call("SiegeSettingsPanel", width);
+            Assert.GreaterOrEqual(panel.xMin, 30f);
+            var pieces = new List<Rect> { (Rect)Call("SiegeSettingsClose", width) };
+            for (int i = 0; i < 3; i++) pieces.Add((Rect)Call("SiegeSettingOption", width, 0, i, 3));
+            for (int i = 0; i < 2; i++) pieces.Add((Rect)Call("SiegeSettingOption", width, 1, i, 2));
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                Assert.IsTrue(panel.Contains(pieces[i].min) && panel.Contains(pieces[i].max), pieces[i].ToString());
+                for (int j = 0; j < i; j++) Assert.IsFalse(pieces[i].Overlaps(pieces[j]), pieces[i] + " and " + pieces[j]);
+            }
         }
 
         // --- Alone, and the page --------------------------------------------------------------------------------------------

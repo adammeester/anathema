@@ -250,7 +250,7 @@ namespace Anathema.Net
             : item.Tier == 1 ? new Color(0.87f, 0.64f, 0.44f) : item.Tier == 2 ? new Color(0.75f, 0.85f, 0.97f) : new Color(1f, 0.82f, 0.4f);
 
         // "WEAPON · TIER 2", or only the slot when that says it all.
-        static string KindOf(SiegeItemSlot slot, SiegeItem item) => slot == SiegeItemSlot.Artefact ? "ARTEFACT, WON IN A DUEL" :
+        static string KindOf(SiegeItemSlot slot, SiegeItem item) => slot == SiegeItemSlot.Artefact ? SiegeRules.Duels ? "ARTEFACT, WON IN A DUEL" : "ARTEFACT, NONE WITHOUT DUELS" :
             SlotNames[(int)slot] + (item == null || (slot == SiegeItemSlot.Trinket && !item.Forged) ? "" : "   ·   " + TierName(item).ToUpperInvariant());
 
         static string TierName(SiegeItem item) => item.Artefact ? "Artefact" : item.Unique ? "Unique" : item.Forged ? "Forged tier " + item.Tier : item.Slot == SiegeItemSlot.Trinket ? "Trinket" : "Tier " + item.Tier;
@@ -785,7 +785,9 @@ namespace Anathema.Net
             var body = new Rect(r.x + 16f, icon.yMax + 12f, r.width - 32f, r.yMax - 62f - (icon.yMax + 12f));
             if (item == null)
             {
-                SiegeParagraph(body, slot == SiegeItemSlot.Artefact
+                SiegeParagraph(body, slot == SiegeItemSlot.Artefact && !SiegeRules.Duels
+                    ? "Artefacts are only won in duels, and duels are off in this run."
+                    : slot == SiegeItemSlot.Artefact
                     ? $"Won in a duel. Never sold. Each of the {SiegeEventTuning.Duels} duels of a run lets you choose one of three artefacts to fight for."
                     : "The merchant beside the shrine sells equipment for this place.", 18, 14, SiegeMuted);
                 return;

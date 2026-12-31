@@ -58,9 +58,10 @@ namespace Anathema.Siege
             players > 1 ? (duel == 0 ? SiegeEventKind.Versus : SiegeEventKind.FinalVersus) : duel == 0 ? SiegeEventKind.Duel : SiegeEventKind.Mirror;
 
         // Can the vote before this wave offer the duel that comes after `held` others? Not right after another event: two in one
-        // break would keep the players from the shop for minutes. A boss wave has no vote.
+        // break would keep the players from the shop for minutes. A boss wave has no vote. Never when the leader has switched duels off:
+        // a duel that is not offered is not held, and the HUD's list asks here as well.
         public static bool CanOffer(int held, int wave) =>
-            held < Duels && wave >= duelFrom[held] && wave <= SiegeTuning.WaveCount && !SiegeTuning.IsBossWave(wave) && After(wave - 1) == SiegeEventKind.None;
+            SiegeRules.Duels && held < Duels && wave >= duelFrom[held] && wave <= SiegeTuning.WaveCount && !SiegeTuning.IsBossWave(wave) && After(wave - 1) == SiegeEventKind.None;
 
         // The event that always follows this wave.
         public static SiegeEventKind After(int wave) =>
