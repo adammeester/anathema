@@ -84,11 +84,12 @@ namespace Anathema.Siege
             Vector3 target = player != null ? player.transform.position : Game.Shrine.transform.position;
             float reach = player != null ? Reach : SiegeShrine.Radius + 0.9f;
             if (!Me.WalkTo(target, reach) || !Me.Ready) return;
+            float blow = 4f * SiegeTuning.SwarmerStrength(Game.StrengthWave);
             Me.Begin(new SiegeAttack
             {
                 Spec = HazardSpec.Cone(At, Toward(target), 2.1f, 80f, 0.45f),
-                Damage = 4f,
-                ShrineDamage = 4f / SiegeTuning.SwarmersPerPoint,
+                Damage = blow,
+                ShrineDamage = blow / SiegeTuning.SwarmersPerPoint,
                 Recovery = 0.75f,
             });
         }

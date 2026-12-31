@@ -48,7 +48,7 @@ namespace Anathema.Tests
             static float Growth(int wave) => 1f + 0.14f * (wave - 1);
 
             public static float Health(SiegeEnemyKind kind, int wave, int players) =>
-                SiegeTuning.IsBoss(kind) ? health[(int)kind] * Players(players) : health[(int)kind] * Growth(wave);
+                SiegeTuning.IsBoss(kind) ? health[(int)kind] * Players(players) : health[(int)kind] * Growth(wave) * (kind == SiegeEnemyKind.Swarmer ? Mathf.Max(0.55f, 1f - 0.1f * (wave - 1)) : 1f);
 
             public static float Damage(int wave) => 1f + 0.2f * (wave - 1);
             public static float Shrine(int wave, bool boss) => (1f + 0.02f * (wave - 1)) * (boss ? 1f : 0.16f);
@@ -61,9 +61,9 @@ namespace Anathema.Tests
             public static List<SiegeSpawn> Plan(int wave, int players, float countScale, System.Random random)
             {
                 bool boss = wave % Every == 0;
-                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * countScale * (boss ? 0.6f : 1f);
+                float scale = (1f + 0.6f * (players - 1)) * countScale * (boss ? 0.6f : 1f), budget = (14f + 3.2f * (wave - 1)) * scale;
                 int brutes = Bought(budget, 0.32f, 3, 5, wave), marksmen = Bought(budget, 0.22f, 2, 2, wave);
-                int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * 5 - marksmen * 2) * 3));
+                int swarmers = Mathf.RoundToInt((42 + 10 * (wave - 1)) * scale) - brutes - marksmen;
                 var plan = new List<SiegeSpawn>();
                 for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });
                 for (int i = 0; i < marksmen; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Marksman });

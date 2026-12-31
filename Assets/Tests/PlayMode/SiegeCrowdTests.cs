@@ -148,12 +148,12 @@ namespace Anathema.Tests
             float slowest = 0f;
             for (int i = 0; i < 60;)
             {
-                int lane = i / SiegeTuning.PackSize % SiegeMap.Lanes;
+                int lane = i / SiegeTuning.PackRow % SiegeMap.Lanes;
                 Vector3 across = Vector3.Cross(Vector3.up, SiegeMap.GateFacing(lane));
                 float length = SiegeMap.Path(lane)[1].magnitude + Vector3.Distance(SiegeMap.Path(lane)[1], SiegeMap.Gate(lane)) - SiegeMap.PlazaRadius;
-                for (int k = 0; k < SiegeTuning.PackSize; k++, i++)
+                for (int k = 0; k < SiegeTuning.PackRow; k++, i++)
                 {
-                    Bring(KindAt(i), SiegeMap.Gate(lane) + across * ((k - (SiegeTuning.PackSize - 1) * 0.5f) * SiegeTuning.PackSpacing));
+                    Bring(KindAt(i), SiegeMap.Gate(lane) + across * ((k - (SiegeTuning.PackRow - 1) * 0.5f) * SiegeTuning.PackSpacing));
                     due[crowd[i]] = Time.time + length / SiegeTuning.SpeedOf(KindAt(i)) * 1.35f; // against walking there alone and straight
                 }
                 yield return Watch(1f);
