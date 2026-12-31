@@ -117,29 +117,36 @@ than the one before (`SiegeTuning.CountScale`, `BossHealthScale`). Ordinary enem
 
 ### The crowd
 
-A wave is mostly swarmers: weak melee enemies that fall to one or two hits. Every ordinary wave brings ten more enemies than the one
-before for each player's share (`CrowdFirst`, `CrowdPerWave`), four times as many on wave 14 as on wave 1. Marksmen and brutes stay
+A wave is mostly swarmers: weak melee enemies that fall to one or two hits. Every ordinary wave adds more enemies than the one before
+did (`CrowdFirst`, `CrowdPerWave`, `CrowdFaster`): about 9 on wave 2 and 31 on wave 14, which brings 300 for a lone player, seven times
+as many as wave 1. Past wave 15 each wave adds about 33 more, without an end. Marksmen and brutes stay
 few, so that their marks can still be read. Enemies come in packs, side by side through one gate at a time, spread evenly over the
-time the wave takes to arrive. A pack is 6 on wave 1 and one more each wave up to 18 (`PackSize`), in rows of six at most. No more than
-108* are alive at once (`MaxAlive`), whatever the size of the party; the rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd
+time the wave takes to arrive, which grows by a second a wave up to wave 15. A pack is 6 on wave 1, 16 on wave 8, 30 on wave 14 and never
+more than 36 (`PackSize`), in rows of six at most. How many may
+be alive at once (`MaxAlive`) grows with every wave, without an end, and by 35% of a lone player's share for each further player: alone 60 on
+wave 1, 164 on wave 14 and 212 on wave 20, for five players 144, 394 and 509. The rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd
 follows over a minute (`EscortSeconds`).
 
 | Ordinary enemies* | Wave 1 | Wave 14 | With the bosses | Whole run | For each player |
 | --- | --- | --- | --- | --- | --- |
-| Alone | 42 | 172 | 49, 79, 109 | 1,521 | 1,521 |
-| Two players | 67 | 275 | 79, 127, 175 | 2,433 | 1,217 |
-| Three players | 101 | 413 | 118, 190, 262 | 3,654 | 1,218 |
-| Four players | 143 | 585 | 167, 269, 371 | 5,175 | 1,294 |
-| Five players | 193 | 791 | 226, 364, 502 | 6,996 | 1,399 |
+| Alone | 42 | 300 | 53, 113, 199 | 2,151 | 2,151 |
+| Two players | 67 | 480 | 85, 180, 319 | 3,440 | 1,720 |
+| Three players | 101 | 719 | 128, 270, 479 | 5,160 | 1,720 |
+| Four players | 143 | 1,019 | 181, 383, 678 | 7,310 | 1,828 |
+| Five players | 193 | 1,379 | 244, 518, 917 | 9,892 | 1,978 |
+
+Past wave 15, alone: 365 on wave 16, 430 on wave 18, 297 with the boss of wave 20, 493 with that of wave 30.
 
 The size of a crowd is set apart from what a wave is worth. The budget (`BudgetFirst`, `BudgetPerWave`) decides the marksmen, the brutes
 and the pay, and the swarmers share what is left of it (`ShareOf`), so more of them pay the same together. They also share their strength:
-each wave they have 10% less health and damage than their growth would give them, down to 55% from wave 6 on (`SwarmerStrength`). A
-swarmer has 11 health on wave 1 and about 17 on wave 14, and hits for 4 and about 8. A wave takes 0 to 16% more killing for a lone
-player, and up to 21% more for a party, than it did with 42 to 85 enemies.
+their health and damage are held back from what growth would give them, to 55% on wave 5, 43% on wave 14 and 41% from wave 15 on
+(`SwarmerStrength`). A swarmer has 11 health on wave 1 and about 13 on wave 14, and hits for 4 and about 6.
 
-What stands on the field at once, measured with a stand-in that hits up to three enemies every 0.45 s, for one player on three lanes,
-the average of five seeds (`SiegeHordeWaveTests` plays the same waves):
+**Their blows at the shrine don't get lighter; they grow** (`SwarmerShrineDamage`), to 2.6 times the first wave's on wave 14. A late
+horde asks a hero to hit many at once. Whoever can't lets some through, and that shows on the shrine (Balance so far).
+
+What stood on the field at once when a late wave was 172 enemies, measured with a stand-in that hits up to three enemies every 0.45 s, for
+one player on three lanes, the average of five seeds (`SiegeHordeWaveTests` plays the same waves):
 
 | Wave | 1 | 4 | 6 | 8 | 9 | 11 | 12 | 13 | 14 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -211,7 +218,7 @@ Before it marks anything it works out whether every player can still walk to saf
 noticing, whatever else is on the ground (`WayOut`). If somebody can't, it does something else.
 
 **The stragglers** of Gold Rush have at most 60% of a swarmer's health, run at the nearest player from every side and step back after
-a blow. There are 60 for one player, or a tenth more than in the wave before if that is more (`FarmingCount`), and more for a larger
+a blow. There are 134 for one player, whatever the waves around it bring (`FarmingCount`), and more for a larger
 party. They arrive over 36 s, and at most 60 stand at once (`FarmingAlive`). Somebody who hits one at a time gets about three quarters
 of them, somebody who hits two gets all.
 
@@ -387,7 +394,7 @@ won run, and the result screen shows the wave it reached.
   double every nine waves, whether or not the run is won yet. Heroes go on gaining levels, but each adds the same amount, so this
   overtakes every build.
 - The count beside the wave's number starts at the wave of the victory.
-- The number of enemies and the time they arrive over stay those of wave 15, or late waves would only take longer.
+- The horde goes on growing (The crowd), but the time it arrives over stays that of wave 15, or late waves would only take longer.
 - The tier's rules still hold, and each further wave pays the account 6 Sigils times the tier.
 
 ### Balance so far
@@ -431,6 +438,22 @@ Tier 0 again with six seeds and two more champions, averages of 30 runs:
   The Hospitaller, whose basic attack does the least damage, needs 89 s for an ordinary wave instead of 71 s, and falls earlier on tiers 4 and 5.
 - Three runs a champion can't tell neighbouring tiers apart, but tiers 4 and 5 are clearly harder than tier 0.
 - Six endless runs on tier 0 ended on waves 15 to 30 (15 to 29 before).
+
+**Late hordes, a strong and a weak hero.** A bot alone on tier 0, started on the wave with the level and gold a run gives by then; averages
+of two runs. Strong is a Haldren with all of that gold and upgrades that hit many. Weak is the same hero with a third of the gold and upgrades for one
+target, and a Rook who only uses basic attacks. 
+
+| Solo wave | Hero | Enemies that reached the shrine | Shrine lost | Before: reached, lost |
+| --- | --- | --- | --- | --- |
+| 11 | Strong | 23% | 2.1% | 37%, 1.1% |
+| 14 | Strong | 11% | 1.7% | 27%, 1.2% |
+| 14 | Weak, upgrades for one target | 43% | 12.1% | 45%, 2.8% |
+| 14 | Weak, basic attacks only | 55% | 16.3% | 31%, 1.8% |
+| 18 | Strong | 18% | 5.4% | 44%, 2.2% |
+| 18 | Weak, upgrades for one target | 48% | 16.8% | not measured |
+| 18 | Weak, basic attacks only | 56% | 50.3% | not measured |
+
+Nobody died in these runs. "Before" is the same waves at the size and strength they had then. The full balance check is still to come.
 
 **Gates and final bosses**, measured with hordes, events and gates together: one hero alone, tier 0, one seed each for the Hospitaller, Khorne
 Berserker, Psyker and Skitarii Ranger, before attributes and critical hits came in. The difficulty is intended and still has to be judged in a playtest. In the first table the bot
@@ -741,7 +764,7 @@ with the best of tier 3.
 | Emberweave Gloves | Gloves | I | Runed Wraps, Cinder Vial | 370 | 1,080 | Ability damage sets enemies on fire |
 | Ember Locket | Necklace | I | Twin Locket, Ember Feather | 370 | 1,110 | Restores more health, sooner again |
 | Pilgrim's Chain | Necklace | S I | Twin Locket, Prayer Beads | 380 | 940 | Q, E and R heal the wearer and nearby allies |
-| Raven Talisman | Necklace | A | Hunter's Talisman, Silver Pendant | 390 | 940 | Every 12 kills shorten cooldowns |
+| Raven Talisman | Necklace | A | Hunter's Talisman, Silver Pendant | 390 | 940 | Every 18 kills shorten cooldowns |
 | Lionheart Gorget | Necklace | S | Soldier's Gorget, Ember Feather | 370 | 1,100 | The same, for Strength |
 | Gilded Ring | Ring | S | Braided Ring, Lucky Coin | 350 | 970 | More gold from enemies |
 | Conduit Ring | Ring | I | Amethyst Ring, Sparkstone | 360 | 1,030 | Ability uses restore more energy |
@@ -774,7 +797,7 @@ with the best of tier 3.
 | Bloodletter Claws | Gloves | S A | Butcher's Grips, Whetstone | 640 | 1,830 | The most damage to enemies below 35% health, and bleeding |
 | Phoenix Heart | Necklace | I | Ember Locket, Quartz Ring | 640 | 1,850 | Restores more, and burns enemies nearby |
 | Rosary of Mercy | Necklace | S I | Pilgrim's Chain, Keeper's Candle | 640 | 1,840 | The strongest healing with Q, E and R; the candle's healing |
-| Talon of the Pack | Necklace | A | Raven Talisman, Swift Anklet | 640 | 1,820 | Every 10 kills shorten cooldowns more; speed after Space |
+| Talon of the Pack | Necklace | A | Raven Talisman, Swift Anklet | 640 | 1,820 | Every 15 kills shorten cooldowns more; speed after Space |
 | Ring of Two Paths | Ring | A I | Duelist's Band, Amethyst Ring | 610 | 1,410 | RMB, Q, E and R raise LMB damage for a moment |
 | Miser's Signet | Ring | S | Gilded Ring, Stone Ring | 610 | 1,680 | More gold, and damage reduction for gold that is carried |
 | Deepwell Ring | Ring | I | Conduit Ring, Jade Ring | 610 | 1,740 | Energy more often |
@@ -788,7 +811,7 @@ with the best of tier 3.
 | --- | --- | --- | --- | --- | --- | --- |
 | Worldsplitter | Weapon | S A | Tempest Blade, Thunderstep Anklet | 900 | 3,670 | The strongest lightning, also with Space, which gives speed |
 | Endless Hour | Weapon | I | Staff of Hours, Amethyst Ring | 950 | 3,280 | The ultimate makes the other abilities ready at once |
-| Bone King's Crown | Helmet | S A | Crown of Bone, Hawk Cap | 950 | 3,200 | Every 50 kills send out a wave of bone |
+| Bone King's Crown | Helmet | S A | Crown of Bone, Hawk Cap | 950 | 3,200 | Every 80 kills send out a wave of bone |
 | Sanctuary Plate | Armour | S | Shrinewarden's Plate, Lined Helm | 950 | 3,210 | Heals further and more; the shrine takes less damage while the wearer is near |
 | Astral Vestments | Armour | I | Mantle of Nine Wards, Frostweave Robe | 950 | 3,780 | The strongest barrier, for allies too, and Space slows further |
 | Cometfall Wraps | Gloves | I | Starweaver's Wraps, Emberweave Gloves | 950 | 3,600 | Three stars, each on an enemy of its own, and fire |
@@ -908,8 +931,8 @@ Some general cards answer an enemy's death. The kill belongs to whoever lands th
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
 boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain, within 14 m* of the player (How far effects strike).
 
-A lone hero kills about 40 enemies on the first wave and 170 near the end, so what one kill gives is small. A Volatile Remains
-explosion takes a sixth to a third of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
+A lone hero kills about 40 enemies on the first wave and 300 near the end, so what one kill gives is small. A Volatile Remains
+explosion takes about a fifth of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
 down goes up together.
 
 ## Account
@@ -1073,12 +1096,18 @@ needs one first.
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
 - **Snapshots are split.** An unreliable message can't be larger than about 1,260 bytes, and a crowd is. `SiegeSnapshot` takes 9
   bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
-  lost one only delays the enemies in it. A full field of 108 fits in one, everybody hurt included: 15 to 18 kB a second for each player. Health travels as a share of the maximum that the spawn message gave.
+  lost one only delays the enemies in it. One holds 108 enemies, everybody hurt included: 15 to 18 kB a second for each player. The largest field
+  is sent in several (`SiegeHordeGrowthTests`). Health travels as a share of the maximum that the spawn message gave.
 - **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
   through `SiegeMonsterVisuals`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
   `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
   than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. A full field of 108 takes 1.2 to 1.4 times as long as sixty (tests in batch mode, both in the same run: 3.3 to 3.8 ms against 2.8 to 3.2, drawing included). Measured in a development build without a window, drawing 1920 x 1080
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
+- **The living limit is set by feel, not by frame rate**, a decision of the designer's. With skinned monsters (`SiegeMonsterVisuals`) a built
+  player at 1920 x 1080, Ultra, on a PC busy with other Unity runs took about 13 ms a frame with 60 enemies in view round the shrine, 25 ms
+  with 108 and 48 ms with 212; 108 mostly out of view took 8 ms. Holding 60 fps would have meant a flat limit of about 65 to 80, fewer than
+  before. Most of the time went into drawing, so it has to be measured again when enemies are drawn differently. To lower the limit,
+  change `AliveFirst`, `AlivePerWave` and `AlivePerPlayer` in `SiegeTuning`.
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids, ability and attribute ranks; every machine works out the
@@ -1097,7 +1126,7 @@ needs one first.
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
-  `SiegeBoons.Killed`, or in a trinket. Size them for three or four kills a second.
+  `SiegeBoons.Killed`, or in a trinket. Size them for six kills a second alone, and more in a party.
 - **A killed enemy is gone in the same frame.** Whatever counts the enemies an attack has hit must count those it killed too.
 - **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
   from it.
@@ -1170,7 +1199,7 @@ needs one first.
 ## Known limits
 
 - Events have been fought by test scripts and never by people. How hard the giant and the duels feel needs a playtest.
-- The results under Balance so far are from before crowds grew with the waves (`CrowdPerWave`), and nobody has played those yet.
+- Nobody has played the larger hordes yet. The tables of whole runs under Balance so far are from before them.
 - Items, upgrades and passives of Siege were never balanced against each other for a fight between players.
 - Two opponents start a duel with the energy they came with, which can be more for one of them.
 - Runs on one or two lanes and runs without duels are neither balanced nor playtested. All numbers were set with three lanes and duels.

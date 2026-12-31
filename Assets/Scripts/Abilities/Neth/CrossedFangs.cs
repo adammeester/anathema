@@ -179,7 +179,7 @@ namespace Anathema.Abilities.Neth
             Physics.SyncTransforms();
         }
 
-        static readonly Collider[] hitBuffer = new Collider[64];
+        static readonly Collider[] hitBuffer = new Collider[256];
 
         void SlashLine(Vector3 a, Vector3 b)
         {

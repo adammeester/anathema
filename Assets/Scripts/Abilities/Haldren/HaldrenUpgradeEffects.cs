@@ -157,7 +157,7 @@ namespace Anathema.Abilities.Haldren
         // Every living enemy whose body lies within `reach` of `origin` and inside the `arc` around `aim`.
         // The returned list and the collider buffer are reused between calls (no allocation per swing), so enumerate
         // the result straight away and do not keep it.
-        static readonly Collider[] hitBuffer = new Collider[64];
+        static readonly Collider[] hitBuffer = new Collider[256];
         static readonly List<Health> foundBuffer = new List<Health>();
 
         public static List<Health> EnemiesInCone(GameObject attacker, Health self, Vector3 origin, Vector3 aim, float reach, float arc)

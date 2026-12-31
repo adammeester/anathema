@@ -138,7 +138,7 @@ namespace Anathema.Tests
                 {
                     // The stand-in never walks or waits: against people a wave takes longer, so its short waves may be a little below 50.
                     Assert.That(f.Seconds, Is.InRange(35f, 80f), "wave " + wave);
-                    Assert.LessOrEqual(f.Peak, SiegeTuning.MaxAlive);
+                    Assert.LessOrEqual(f.Peak, SiegeTuning.MaxAlive(f.Wave, 1));
                     // Every fraction of a small award arrives in the end.
                     Assert.AreEqual(SiegeHordeRuleTests.PaidBefore(wave), f.Paid, 2f, "gold for wave " + wave);
                 }
@@ -161,7 +161,7 @@ namespace Anathema.Tests
             foreach (Fought f in fought)
             {
                 Assert.That(f.Seconds, Is.InRange(30f, 80f), $"{f.Enemies} enemies");
-                Assert.LessOrEqual(f.Peak, SiegeTuning.MaxAlive);
+                Assert.LessOrEqual(f.Peak, SiegeTuning.MaxAlive(f.Wave, 1));
             }
         }
     }

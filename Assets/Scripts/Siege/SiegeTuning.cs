@@ -113,16 +113,22 @@ namespace Anathema.Siege
         // A wave has a budget: what it pays follows from that, and how many marksmen and brutes it has.
         public const float BudgetFirst = 14f, BudgetPerWave = 3.2f;
         public const float BossBudget = 0.6f;        // a boss's escort, as a share of an ordinary wave: of its budget and of its crowd
-        // How many come is set apart from it, because it is what players see of a wave's growth: ordinary enemies for one player,
-        // and always the same number more than the wave before. Whatever isn't a marksman or a brute is a swarmer, and they share
+        // How many come is set apart from it, because it is what players see of a wave's growth: ordinary enemies for one player.
+        // Each wave adds more than the one before did, about 9 on wave 2 and 31 on wave 14, which brings 300. From wave 15 on every
+        // wave adds as many as that one, without an end (Crowd). Whatever isn't a marksman or a brute is a swarmer, and they share
         // what those leave of the budget.
-        public const int CrowdFirst = 42, CrowdPerWave = 10;
+        public const int CrowdFirst = 42;
+        const float CrowdPerWave = 8f, CrowdFaster = 0.91f;
         // So that a larger crowd isn't a harder wave by as much, each swarmer has less health and lighter blows the more of them
-        // come: this much less each wave, until about half is left. A wave takes 0 to 16% more killing for one player than it did
-        // when the budget bought three swarmers for a point.
-        const float LighterPerWave = 0.1f, Lightest = 0.55f;
+        // come: a tenth less each wave until about half is left, and a little less each wave after that. What a late horde asks of
+        // a hero is to hit many at once, not to hit harder: whoever fells one at a time can't keep up with their number.
+        const float LighterPerWave = 0.1f, LaterStrength = 0.62f, LaterLighterPerWave = 0.015f;
         public const int SwarmersPerPoint = 3;       // on the first wave: what a swarmer does to the shrine is a third of what one of the others would
         const int MarksmanCost = 2, BruteCost = 5;
+        // What one of its blows does to the shrine, before what ordinary enemies share (GruntShrineDamage). It doesn't get lighter with
+        // the rest: those a hero lets through are what a late wave is lost to. On wave 14 it is two and a half times the first
+        // wave's. About fifteen find a place round the shrine, however many got there, so it never falls at once.
+        const float SwarmerShrine = 4f / SwarmersPerPoint, SwarmerShrinePerWave = 0.12f;
         // The share of the budget each kind takes once it is common, the first wave it is seen on, and how many waves it
         // takes to get from one to the other. Swarmers fill the rest. These two stay few, ten in a late wave alone and twenty
         // for three players, or nobody could read their marks among so many others.
@@ -131,14 +137,21 @@ namespace Anathema.Siege
         public const int BruteFrom = 3;
 
         // An ordinary wave comes in evenly over this long however many there are, so it can't be over sooner; a boss's escort
-        // is spread over most of the fight.
+        // is spread over most of the fight. Past wave 15 it stays as it is there: more come in the same time.
         public const float SpawnSeconds = 35f, SpawnSecondsPerWave = 1f, EscortSeconds = 60f;
         // They come in packs, each through one gate: something to cut through, and a moment to breathe before the next. Packs grow
-        // with the waves, or a larger wave would only be a denser trickle of the same small groups.
-        const int PackFirst = 6, PackPerWave = 1, PackMost = 18;
+        // with the waves, or a larger wave would only be a denser trickle of the same small groups: a wave is seven of them for
+        // one player at first, ten near wave 14. Six full rows are the most: one
+        // column nearly seven metres long, behind which the next pack is still a pack of its own.
+        const int PackFirst = 6, PackMost = 36;
+        const float PackPerWave = 1f, PackFaster = 0.065f;
         public const int PackRow = 6;                // side by side; a larger pack comes in rows, one behind the other
         public const float PackSpacing = 1.3f;       // between neighbours and between rows: a full row fills a lane but for its edges
-        public const int MaxAlive = 108;             // the rest wait at the gates. As many as one message holds (SiegeSnapshot), all of them hurt
+        // How many may be alive at once before the rest wait at the gates (MaxAlive). It rises with every wave, also past the last,
+        // and each player after the first adds a share of it. A hero who clears packs as they come never sees it; for one who
+        // doesn't it is how deep the horde gets.
+        const int AliveFirst = 60, AlivePerWave = 8;
+        const float AlivePerPlayer = 0.35f;
 
         public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
         public const float DamagePerWave = 0.2f;     // added to every enemy's damage each wave: faster than heroes' health grows,
@@ -152,8 +165,8 @@ namespace Anathema.Siege
         // Players who leave a gate standing get there, and so do those who play on after a victory, until the shrine falls. Every
         // wave past it multiplies what has grown by then: enemies' health, their damage, and what they do to the shrine. Heroes
         // go on gaining levels, but each adds the same amount, so growth that compounds overtakes any build in the end: it
-        // doubles every nine waves. The number of enemies and the time they arrive over stay as they are on wave 15, or late
-        // waves would take minutes each and a run would drag on rather than end.
+        // doubles every nine waves. The horde goes on growing as well, by as many each wave as wave 15 added, but the time it
+        // arrives over stays as it is there, or late waves would take minutes each and a run would drag on rather than end.
         public const float EndlessPerWave = 0.08f;
 
         // Turning a boss's heavy blow aside (a counter, i-frames) or interrupting its channel leaves it open this long.
@@ -187,7 +200,8 @@ namespace Anathema.Siege
         // What waves past the last multiply health and damage by; 1 up to there.
         public static float EndlessGrowth(int wave) => wave <= WaveCount ? 1f : Mathf.Pow(1f + EndlessPerWave, wave - WaveCount);
 
-        // The wave whose size and even growth count: past the last, it stays the last.
+        // The wave whose even growth counts: past the last, it stays the last. The size of the crowd, its packs and how many may be
+        // alive don't ask for it, because those never stop growing.
         static int Sized(int wave) => Mathf.Min(wave, WaveCount);
 
         // --- The party --------------------------------------------------------------------------------------------------
@@ -229,15 +243,25 @@ namespace Anathema.Siege
         }
 
         // Ordinary enemies of a wave without a boss, for one player.
-        static int Crowd(int wave) => CrowdFirst + CrowdPerWave * (Sized(wave) - 1);
+        static float Crowd(int wave)
+        {
+            int even = Sized(wave) - 1;
+            return CrowdFirst + CrowdPerWave * even + CrowdFaster * even * even
+                + (wave - 1 - even) * (CrowdPerWave + CrowdFaster * (2 * even - 1)); // each as many as the last of those before
+        }
 
         // What a swarmer has of the health and damage it would have if as few of them came as on the first wave.
-        public static float SwarmerStrength(int wave) => Mathf.Max(Lightest, 1f - LighterPerWave * (Sized(wave) - 1));
+        public static float SwarmerStrength(int wave) => Mathf.Max(1f - LighterPerWave * (wave - 1), LaterStrength - LaterLighterPerWave * (Sized(wave) - 1));
+
+        public static float SwarmerShrineDamage(int wave) => SwarmerShrine * (1f + SwarmerShrinePerWave * (Sized(wave) - 1));
 
         // How many a boss calls at a time, where three of the first wave's would do.
         public static int SwarmersCalled(int wave) => Mathf.RoundToInt(SwarmersPerPoint / SwarmerStrength(wave));
 
-        public static int PackSize(int wave) => Mathf.Min(PackMost, PackFirst + PackPerWave * (Sized(wave) - 1));
+        public static int PackSize(int wave) => Mathf.Min(PackMost, Mathf.RoundToInt(PackFirst + PackPerWave * (wave - 1) + PackFaster * (wave - 1) * (wave - 1)));
+
+        public static int MaxAlive(int wave, int players) =>
+            Mathf.RoundToInt((AliveFirst + AlivePerWave * (Mathf.Max(1, wave) - 1)) * (1f + AlivePerPlayer * (Mathf.Max(1, players) - 1)));
 
         public static float DamageGrowth(int wave) => (1f + DamagePerWave * (Sized(wave) - 1)) * EndlessGrowth(wave);
 

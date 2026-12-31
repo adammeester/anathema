@@ -1,3 +1,4 @@
+using Anathema.Net;
 using UnityEngine;
 
 namespace Anathema.Siege
@@ -11,7 +12,7 @@ namespace Anathema.Siege
             if (InFinale) TickFinale();
             if (queue.Count == 0 || BreachMask == 0 || Time.time < nextSpawn) return;
             int pack = PackLength();
-            if (AliveEnemies() + pack > SiegeTuning.MaxAlive) return;
+            if (AliveEnemies() + pack > SiegeTuning.MaxAlive(Wave, NetPlayer.All.Count)) return;
             nextSpawn = Time.time + spawnGap * pack;
 
             int tries = 0; // never more than once round: a mask without a gate that is there would hang the game

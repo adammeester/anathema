@@ -69,7 +69,7 @@ namespace Anathema.Tests
             float heroDamage = Mathf.Max(15f, 40f + 5f * (wave - 7)); // a second, on one target, as measured with a bot
             Assert.Less(SiegeStraggler.HealthOn(wave), heroDamage * 1.1f);
             Assert.Less(SiegeStraggler.HealthOn(wave), SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1) * 0.61f);
-            Assert.GreaterOrEqual(SiegeEventTuning.FarmingCount(1), SiegeTuning.Plan(SiegeEventTuning.FarmingAfter, 1, 1f, new System.Random(1)).Count * 1.08f, "more than a wave");
+            Assert.AreEqual(134, SiegeEventTuning.FarmingCount(1), "as many as somebody who fells one at a time gets most of, however large the waves are");
             Assert.Less(StragglerBrain.Damage, 10f * 0.4f);
             Assert.GreaterOrEqual(StragglerBrain.Windup, 0.8f);
             Assert.Less(Height(SiegeEnemyKind.Straggler, out float radius, out _), 1.6f);

@@ -211,11 +211,11 @@ namespace Anathema.Siege
 
         public static readonly BonesEffect[] Bones =
         {
-            new BonesEffect(C.BoneKingsCrown, 3f, 8f, 0.9f),
-            new BonesEffect(C.CrownOfBone, 2.1f, 8f, 0.6f),
-            new BonesEffect(C.BonesetHelm, 1.8f, 7f, 0f),
-            new BonesEffect(C.ColossusHeart, 1.8f, 7f, 0f),
-            new BonesEffect(C.GravediggersPurse, 1.5f, 7f, 0f),
+            new BonesEffect(C.BoneKingsCrown, 2f, 8f, 0.6f),
+            new BonesEffect(C.CrownOfBone, 1.4f, 8f, 0.4f),
+            new BonesEffect(C.BonesetHelm, 1.2f, 7f, 0f),
+            new BonesEffect(C.ColossusHeart, 1.2f, 7f, 0f),
+            new BonesEffect(C.GravediggersPurse, 1f, 7f, 0f),
             new BonesEffect(C.BoneCharm, T.CharmBarrier, T.CharmSeconds, 0f),
         };
 
@@ -341,8 +341,8 @@ namespace Anathema.Siege
         public const float ReapRest = 2f;
         public static readonly ReapEffect[] Reaps =
         {
-            new ReapEffect(C.TalonOfThePack, 10, 1.2f),
-            new ReapEffect(C.RavenTalisman, 12, 1f),
+            new ReapEffect(C.TalonOfThePack, 15, 1.2f),
+            new ReapEffect(C.RavenTalisman, 18, 1f),
         };
 
         public static readonly FrostEffect[] Frosts =
@@ -370,7 +370,7 @@ namespace Anathema.Siege
 
         // Bone King's Crown: every so many kills, a wave of bone around the hero. What it kills falls within the rest and doesn't
         // count, or a dense horde would call the next wave by itself.
-        public const int BoneKills = 50;
+        public const int BoneKills = 80;
         public const float BoneRest = 1f;
         public const float BoneDamage = 80f, BoneRadius = 6f;
 
