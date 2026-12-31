@@ -29,6 +29,7 @@ namespace Anathema.Siege
     {
         public const float BasicTell = 0.4f;     // seconds of warning
         const float BasicRest = 0.1f;            // seconds it stands after it: hardly an opening
+        public const float BasicGrace = 2f;      // seconds after it has appeared before the first, as final bosses do so in the middle of the plaza
         const float BodyReach = 0.3f;            // of a hero, as marked ground judges it
         const float BoltSpeedOfBasic = 14f, BoltTurn = 200f, BoltSight = 4f; // m/s, degrees a second, metres either side of its way
 
@@ -55,14 +56,21 @@ namespace Anathema.Siege
         bool thrown;    // the basic on its way is
 
         // Called by each boss with whoever it fights, before it chooses another attack. Begins a basic if one is due, and holds the next
-        // marked blow back as long as some are. Nobody within its reach: nothing is held back.
+        // marked blow back as long as some are. Nobody within its reach: nothing is held back. What it throws holds one back once only:
+        // most of what a boss does from a distance is marked, and has to keep coming.
         protected void BasicTurn(NetPlayer player, bool hold = true)
         {
             fighting = player;
             if (hold && owed <= 0 || !Within(player, out bool throws)) return;
+            if (hold && throws && owed < Basic.Between) return;
             holding = hold;
-            if (Me.Ready && Time.time >= nextBasic && !StillToStrike) BeginBasic(player, throws);
+            if (!Me.Ready || Time.time < nextBasic || StillToStrike) return;
+            BeginBasic(player, throws);
+            if (hold) HeldBack(Paced(Basic.Every));
         }
+
+        // Its other attacks have to wait this much longer for a basic.
+        protected virtual void HeldBack(float seconds) { }
 
         // Once it has chosen what else to do, and that was nothing: it is on its way to somebody and none of its marked blows is ready.
         void BasicIfIdle()

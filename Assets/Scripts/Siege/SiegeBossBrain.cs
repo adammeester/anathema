@@ -40,6 +40,7 @@ namespace Anathema.Siege
         protected override void Started()
         {
             shrineAt = Time.time + ShrineEvery;
+            nextBasic = Time.time + BasicGrace;
             // The framework only calls off the blow the boss itself was winding up.
             Me.Health.Died += (_, __) =>
             {

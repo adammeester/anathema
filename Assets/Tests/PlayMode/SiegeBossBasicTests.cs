@@ -90,7 +90,7 @@ namespace Anathema.Tests
             me = NetPlayer.Local.Health;
             Assert.AreEqual(Frailest, me.Max, 0.1f, "the Psyker is the frailest champion");
             Time.captureDeltaTime = Frame;
-            byBasics = byMarks = 0f;
+            byBasics = byMarks = byShrine = 0f;
             marksThatHit = "";
             Health.DamageResolved += Count;
         }
@@ -115,7 +115,7 @@ namespace Anathema.Tests
 
         // --- What hurt the hero ---------------------------------------------------------------------------------------------
 
-        float byBasics, byMarks;
+        float byBasics, byMarks, byShrine; // what the shrine lost, as a share of its health
         string marksThatHit;
 
         void Count(Health victim, float dealt, GameObject source)
@@ -125,7 +125,7 @@ namespace Anathema.Tests
             else
             {
                 byMarks += dealt;
-                marksThatHit += $" {dealt:0} at {Time.time - began:0.0} s, {Flat(me.transform.position, boss.transform.position):0.00} m away with {string.Join("/", dangers.Select(d => $"{d.Spec.Shape} {d.Spec.Length:0.0} {d.Spec.Width:0.0} {d.From - Time.time:0.00}..{d.Until - Time.time:0.00} hero at {Flat(me.transform.position, d.Spec.Origin):0.00} in {d.Spec.Contains(me.transform.position)} boss {boss.transform.position} hero {me.transform.position}"))};";
+                marksThatHit += $" {dealt:0} at {Time.time - began:0.0} s;";
             }
         }
 
@@ -162,15 +162,31 @@ namespace Anathema.Tests
             }
         }
 
-        // For how long somebody who walks straight to `to` and stays there is in danger; 0 if never.
-        float HurtFor(Vector3 from, Vector3 to)
+        // A way out: straight to one spot, and from `Turn` (game time) on to another. In under a red ring first, say, and then out of
+        // the circle inside it.
+        struct Way
+        {
+            public Vector3 To, Then;
+            public float Turn;
+
+            public Vector3 At(Vector3 from, float t)
+            {
+                Vector3 p = Vector3.MoveTowards(from, To, WalkSpeed * (Mathf.Min(t, Mathf.Max(Turn, Time.time)) - Time.time));
+                return t <= Turn ? p : Vector3.MoveTowards(p, Then, WalkSpeed * (t - Mathf.Max(Turn, Time.time)));
+            }
+        }
+
+        static Way Straight(Vector3 to) => new Way { To = to, Then = to, Turn = float.MaxValue };
+
+        // For how long somebody who goes this way and stays at its end is in danger; 0 if never.
+        float HurtFor(Vector3 from, Way way)
         {
             const float Step = 0.05f;
             float hurt = 0f;
             foreach (Danger d in dangers)
                 for (float t = Mathf.Max(d.From, Time.time); t <= d.Until; t += Step)
                 {
-                    Vector3 p = Vector3.MoveTowards(from, to, WalkSpeed * (t - Time.time));
+                    Vector3 p = way.At(from, t);
                     float off = Flat(p, d.Spec.Origin);
                     bool inside = d.Spec.Shape == HazardShape.Ring && off < d.Spec.Width + 0.35f ? off > d.Spec.Width - 0.2f : d.Spec.Contains(p, 0.5f);
                     if (inside) hurt += Step;
@@ -178,35 +194,57 @@ namespace Anathema.Tests
             return hurt;
         }
 
-        Vector3? plan;
+        Way? plan;
 
-        // One frame of walking: to the spot nearest to where it wants to be where it is out of danger, or soonest is.
+        // One frame of walking: to the spot nearest to where it wants to be where it is out of danger, or is for the shortest time.
         void Walk(Vector3 want)
         {
             Vector3 from = me.transform.position;
             from.y = want.y = 0f;
             from = SiegeMap.Keep(from, 0.5f); // squeezed against the edge, no way would count as open
-            Vector3 best = from;
+            Way best = Straight(from);
             float bestHurt = float.MaxValue, bestAway = float.MaxValue;
-            void Try(Vector3 to)
+            void Try(Way way)
             {
-                if (!Fighting(to) || !SiegeMap.Open(from, to)) return;
-                float hurt = HurtFor(from, to), away = Flat(to, want);
+                float hurt = HurtFor(from, way), away = Flat(way.Then, want);
                 if (hurt > bestHurt || hurt == bestHurt && away >= bestAway) return;
                 bestHurt = hurt;
                 bestAway = away;
-                best = to;
+                best = way;
             }
-            Try(want);
-            Try(from);
-            for (int turn = 0; turn < 24; turn++)
-                for (float r = 0.5f; r <= 8f; r += 0.75f) Try(from + Quaternion.Euler(0f, turn * 15f, 0f) * Vector3.forward * r);
-            // Once on its way out it sticks to it, unless somewhere else has become better.
-            if (dangers.Count > 0 && plan.HasValue && HurtFor(from, plan.Value) <= bestHurt + 0.01f) best = plan.Value;
-            plan = dangers.Count > 0 ? best : (Vector3?)null;
-            Vector3 next = Vector3.MoveTowards(from, best, WalkSpeed * Time.deltaTime);
-            next.y = me.transform.position.y;
-            MovementSim.Place(me.GetComponent<CharacterController>(), me.transform, next);
+            bool Free(Vector3 a, Vector3 b) => Fighting(b) && SiegeMap.Open(a, b);
+            // Once on its way out it sticks to it for as long as that leads out.
+            if (dangers.Count > 0 && plan.HasValue && HurtFor(from, plan.Value) <= 0f) best = plan.Value;
+            else
+            {
+                if (Free(from, want)) Try(Straight(want));
+                Try(Straight(from));
+                for (int turn = 0; turn < 24; turn++)
+                    for (float r = 0.5f; r <= 8f; r += 0.75f)
+                    {
+                        Vector3 to = from + Quaternion.Euler(0f, turn * 15f, 0f) * Vector3.forward * r;
+                        if (Free(from, to)) Try(Straight(to));
+                    }
+                // No one spot is out of all of it: two after another, turning as one of the dangers is over.
+                if (bestHurt > 0f)
+                    foreach (Danger d in dangers.ToArray())
+                        for (int turn = 0; turn < 12; turn++)
+                            for (float r = 0f; r <= 7f; r += 1.75f)
+                            {
+                                Vector3 to = from + Quaternion.Euler(0f, turn * 30f, 0f) * Vector3.forward * r;
+                                if (!Free(from, to)) continue;
+                                for (int next = 0; next < 12; next++)
+                                    for (float r2 = 2f; r2 <= 6f; r2 += 2f)
+                                    {
+                                        Vector3 then = to + Quaternion.Euler(0f, next * 30f, 0f) * Vector3.forward * r2;
+                                        if (bestHurt > 0f && Free(to, then)) Try(new Way { To = to, Then = then, Turn = d.Until + 0.02f });
+                                    }
+                            }
+            }
+            plan = dangers.Count > 0 ? best : (Way?)null;
+            Vector3 step = best.At(from, Time.time + Time.deltaTime);
+            step.y = me.transform.position.y;
+            MovementSim.Place(me.GetComponent<CharacterController>(), me.transform, step);
         }
 
         // Nobody backs into a lane or the shop, dead ends to be cornered in, unless the boss is there itself.
@@ -266,6 +304,7 @@ namespace Anathema.Tests
             for (float end = Time.time + seconds; Time.time < end;)
             {
                 KillTheCalled();
+                byShrine += 1f - run.Shrine.Normalized;
                 run.Shrine.Set(run.Shrine.Max);
                 WatchTheBoss();
                 LookAtTheMarks();
@@ -301,9 +340,9 @@ namespace Anathema.Tests
             string report = $"{kind} on wave {wave}: {basics} basics of {all} attacks a minute ({string.Join(", ", begun.Select(b => b.Value + "x " + b.Key))}); "
                             + $"{byBasics:0} damage ({byBasics / seconds:0.0} a second, {share:P0} of {health:0} health a minute) from basics, {byMarks:0} from marked blows:{marksThatHit}";
             Debug.Log("[report] " + report);
-            Assert.That(basics * 60f / seconds, Is.InRange(18f, 40f), report);
+            Assert.That(basics * 60f / seconds, Is.InRange(15f, 40f), report);
             Assert.Greater(basics, next * 2, "not clearly the most frequent; " + report);
-            Assert.GreaterOrEqual(basics, all * 0.5f, report);
+            Assert.GreaterOrEqual(basics, all * 0.45f, report); // the Gatemaster has the most other attacks, the others are above a half
             Assert.AreEqual(0f, byMarks, 0.01f, "the marked blows can no longer be avoided; " + report);
             Assert.That(share, Is.InRange(0.5f, 1.05f), report);
         }
@@ -316,12 +355,12 @@ namespace Anathema.Tests
             me.SetRunMaxHealth(10000f);
             Face(kind, WaveOf(kind), Field(kind));
             yield return Fight(60f, () => Beside(9f), () => me.ResetHealth());
-            string report = $"{kind} from 9 m: {begun["basic"]} basics of {begun.Values.Sum()} attacks a minute ({string.Join(", ", begun.Select(b => b.Value + "x " + b.Key))}); {byBasics:0} damage from basics;{marksThatHit}";
+            string report = $"{kind} from 9 m: {(begun.TryGetValue("basic", out int basics) ? basics : 0)} basics of {begun.Values.Sum()} attacks a minute ({string.Join(", ", begun.Select(b => b.Value + "x " + b.Key))}); {byBasics:0} damage from basics;{marksThatHit}";
             Debug.Log("[report] " + report);
             Assert.AreEqual(0f, byMarks, 0.01f, report);
-            Assert.That(begun["basic"], Is.InRange(12, 40), report);
-            Assert.Greater(begun["basic"], begun.Where(b => b.Key != "basic").Max(b => b.Value) * 2, report);
-            Assert.Greater(byBasics, begun["basic"] * 0.5f, report);
+            Assert.That(basics, Is.InRange(12, 40), report);
+            Assert.Greater(basics, begun.Where(b => b.Key != "basic").Max(b => b.Value) * 2, report);
+            Assert.Greater(byBasics, basics * 0.5f, report);
         }
 
         IEnumerator UntilABasic()
@@ -418,12 +457,42 @@ namespace Anathema.Tests
         {
             yield return StartRun();
             me.SetRunMaxHealth(10000f);
-            Face(kind, 2, Field(kind), true);
+            Face(kind, 2, SiegeMap.FinalePlace(0), true);
             FieldInfo landed = typeof(SiegeBossBrain).GetField("landed", Any);
             yield return Fight(30f, () => Beside(kind == SiegeEnemyKind.BossHerald ? 8f : 3f), () => Assert.IsFalse((bool)landed.GetValue(boss.Brain), "after" + marksThatHit));
             Assert.Greater(byBasics, 0f);
+            Assert.AreEqual(0f, byShrine, 0.0001f, "a basic or a blow at the hero hurt the shrine");
             me.Strike(Hit.Direct(50f), boss.gameObject, null, true);
             Assert.IsTrue((bool)landed.GetValue(boss.Brain), "a marked blow still does");
+        }
+
+        // They appear on the plaza, where somebody may be standing next to them. Nobody is hurt by a basic before they have seen who has come.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AFinalBoss_UsesNoBasic_AsItAppears([ValueSource(nameof(FinalBosses))] SiegeEnemyKind kind, [Values(2.5f, 8f)] float distance)
+        {
+            yield return StartRun();
+            me.SetRunMaxHealth(10000f);
+            for (int place = 0; place < SiegeMap.FinalePlaces; place++)
+            {
+                Vector3 at = SiegeMap.FinalePlace(place), across = Vector3.Cross(Vector3.up, at.normalized);
+                MovementSim.Place(me.GetComponent<CharacterController>(), me.transform, SiegeMap.Keep(at + across * distance, 0.6f) + Vector3.up * me.transform.position.y);
+                run.Shrine.Set(run.Shrine.Max);
+                Face(kind, 4, at, true);
+                byBasics = 0f;
+                for (float end = Time.time + SiegeBossBrain.BasicGrace; Time.time < end;)
+                {
+                    Assert.IsFalse(Hazards.Any(h => h.Spec.OfBasic), $"place {place}");
+                    yield return null;
+                }
+                Assert.AreEqual(0f, byBasics, 0.01f);
+                Assert.AreEqual(1f, run.Shrine.Normalized, 0.0001f);
+                yield return UntilABasic(); // but it has one
+                Object.DestroyImmediate(boss.gameObject);
+                SiegeHazard.ClearAll();
+                dangers.Clear();
+                met.Clear();
+                yield return null;
+            }
         }
 
         // The finale begun as early as it is worth trying, by the frailest champion on level 7 without equipment, who makes no mistake
@@ -438,7 +507,7 @@ namespace Anathema.Tests
             yield return StartRun();
             float health = Frailest + SiegeLevels.Stats(7, SiegeAttribute.Intelligence).Health;
             me.SetRunMaxHealth(health - Frailest);
-            Face(kind, 4, Field(kind), true);
+            Face(kind, 4, SiegeMap.FinalePlace(0), true);
             float worst = 0f;
             me.DamageTaken += (dealt, _) => worst = Mathf.Max(worst, dealt);
             float shield = 0f, shieldAt = 0f, shieldEnds = 0f, blinkAt = 0f, blinkEnds = 0f;
@@ -474,9 +543,10 @@ namespace Anathema.Tests
             });
             float length = SiegeGateTuning.FinaleHealthOf(kind, 1) / damagePerSecond, cost = byBasics / seconds * length / health;
             float back = SiegeTuning.WaveHeal + SiegeTuning.BossOrbs * SiegeTuning.OrbHeal;
-            string report = $"{kind} from {distance} m: {byBasics / seconds:0.00} damage a second, at most {worst:0.0} at once; over a fight of {length:0} s {cost:P0} of {health:0} health; {back:P0} come back before the next;{marksThatHit}";
+            string report = $"{kind} from {distance} m: {byBasics / seconds:0.00} damage a second, at most {worst:0.0} at once; over a fight of {length:0} s {cost:P0} of {health:0} health; {back:P0} come back before the next; the shrine lost {byShrine:P1};{marksThatHit}";
             Debug.Log("[report] " + report);
             Assert.AreEqual(0f, byMarks, 0.01f, report);
+            Assert.AreEqual(0f, byShrine, 0.0001f, report);
             Assert.LessOrEqual(worst, health * SiegeBossBrain.FinaleBasicShare + 0.01f, report);
             Assert.Less(cost, kind == SiegeEnemyKind.BossGatemaster ? 0.9f : back, report); // nothing follows the last one
         }

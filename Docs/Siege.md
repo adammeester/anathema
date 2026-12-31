@@ -686,16 +686,16 @@ feet and a pale streak runs to whoever it is for. Then it lands on them, if they
 | --- | --- | --- | --- | --- |
 | Breaker | Steps in and strikes, 4.2 m; throws a stone from 6 to 12 m | 3.5 | 6 | 28, 16 (27 before) |
 | Herald | A bolt that turns after its target, from up to 13 m | 4 | 11 | 20, 13 (14 before) |
-| Tyrant | Steps in and cuts, 4.6 m; throws an ember from 6.5 to 13 m | 3 | 11 | 24, 14 (23 before) |
+| Tyrant | Steps in and cuts, 4.6 m; throws an ember from 6.5 to 13 m | 3 | 11 | 23, 14 (23 before) |
 | Gate warden | Strikes in passing, 4.4 m on any side; nothing from a distance | 3.5 | 8 on wave 8 | 27, 12 (14 before) |
-| Gatemaster | A lash with a chain, 6.5 m; throws a link from 7 to 14 m | 3 | 2% of maximum health, as all of them in the finale | 18, 13 (22 before) |
+| Gatemaster | A lash with a chain, 6.5 m; throws a link from 7 to 14 m | 3 | 2% of maximum health, as all of them in the finale | 16, 17 (22 before) |
 
 - **What answers it:** i-frames, a counter, a shield or a block, being out of its reach as it lands, something solid in a bolt's way, and a stun or
   silence on the boss. Walking doesn't. Turning one aside doesn't stagger the boss.
-- **What it costs:** the frailest champion, without equipment, who stands in fighting range, leaves every mark and answers no basic loses 85 to 95% of maximum
+- **What it costs:** the frailest champion, without equipment, who stands in fighting range, leaves every mark and answers no basic loses 78 to 95% of maximum
   health a minute, and to the final bosses 35 to 55%. What is thrown deals 60%* (`ThrownDamage`) of a swing.
 - **It never blurs the marked blows.** None begins while the boss recovers or is staggered, nor while anything it has marked is still to strike,
-  and it neither slows nor shoves. A boss steps in no closer than it would for a marked blow.
+  and it neither slows nor shoves. None comes in the first 2 s (`BasicGrace`) after a boss has appeared. A boss steps in no closer than it would for a marked blow.
 - **In the finale** one takes at most 2%* of its target's maximum health (`FinaleBasicShare`), or an early finale would be lost to hits that are hard to
   avoid. It doesn't turn the boss on the shrine either.
 

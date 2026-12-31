@@ -273,6 +273,18 @@ namespace Anathema.Siege
             channelAt = Time.time + 24f;
         }
 
+        // Its clocks stand still for the basics it puts first. It has so many attacks that one or other would always be ready by the
+        // time those are done, and the last in line, its sweeps up close, would hardly ever come.
+        protected override void HeldBack(float seconds)
+        {
+            hookAt += seconds;
+            lanesAt += seconds;
+            blastsAt += seconds;
+            ringsAt += seconds;
+            callAt += seconds;
+            channelAt += seconds;
+        }
+
         // --- Up close --------------------------------------------------------------------------------------------------------
 
         // Two sweeps and a slam, each aimed anew, so stepping behind it once is not enough. The slam leaves it open. Nobody within
