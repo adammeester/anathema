@@ -91,7 +91,7 @@ namespace Anathema.Net
             string[] facts =
             {
                 $"Waves grow stronger until you win or lose. Every {SiegeTuning.BossEvery}th brings a boss.",
-                $"Each gate you destroy makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. With all {SiegeMap.Lanes} down the final bosses come, always at full strength. Only beating them wins the run.",
+                $"Destroying a gate closes its lane but makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. Once every lane is closed the final bosses come, always at full strength. Only beating them wins the run.",
                 "Kills give experience and gold. The merchant on the map sells equipment.",
                 $"If you fall, you return after {SiegeTuning.RespawnSeconds:0} seconds. The run is lost when the shrine's health reaches 0."
             };

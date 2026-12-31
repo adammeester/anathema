@@ -95,7 +95,7 @@ namespace Anathema.Siege
             for (int i = -2; i <= 2; i++)
                 SiegeBody.Part(root, PrimitiveType.Cube, iron, new Vector3(0.48f * i, 2.75f, -0.8f), new Vector3(0.12f, 1.4f, 0.12f));
             for (int lane = 0; lane < SiegeMap.Lanes; lane++)
-                SiegeBody.Part(root, PrimitiveType.Sphere, SiegeMap.LaneColor(lane), new Vector3(1.35f * (lane - 1), 3.98f, -0.75f), Vector3.one * 0.5f);
+                SiegeBody.Part(root, PrimitiveType.Sphere, SiegeMap.LaneColor(lane), new Vector3(1.35f * (lane - (SiegeMap.Lanes - 1) * 0.5f), 3.98f, -0.75f), Vector3.one * 0.5f);
 
             SiegeBody.Part(root, PrimitiveType.Cube, bronze, new Vector3(0f, 2f, 0.05f), new Vector3(1.7f, 1.6f, 1.1f));
             SiegeBody.Part(root, PrimitiveType.Cube, gold * 0.8f, new Vector3(0f, 1.3f, 0.08f), new Vector3(1.8f, 0.25f, 1.2f));

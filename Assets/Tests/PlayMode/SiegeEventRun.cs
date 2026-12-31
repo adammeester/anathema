@@ -23,7 +23,7 @@ namespace Anathema.Tests
 
         protected object Field(string name) => typeof(NetGame).GetField(name, Any).GetValue(game);
         protected void SetField(string name, object value) => typeof(NetGame).GetField(name, Any).SetValue(game, value);
-        protected void Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
+        protected object Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
         protected string Phase => Field("phase").ToString();
         protected static void SetSiege(string property, object value) => typeof(SiegeGame).GetProperty(property, Any).SetValue(Run, value);
         protected static T Siege<T>(string field) => (T)typeof(SiegeGame).GetField(field, Any).GetValue(Run);
