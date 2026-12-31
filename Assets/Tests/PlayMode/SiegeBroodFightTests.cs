@@ -69,6 +69,9 @@ namespace Anathema.Tests
             Assert.IsTrue(done(), what);
         }
 
+        // What a swarmer's blow has left on this wave, as more of them come.
+        protected static float Lighter => SiegeTuning.SwarmerStrength(Run.Wave);
+
         // What reaches the hero from this enemy's blow of `damage`.
         protected static float Reaching(SiegeEnemy e, float damage) =>
             damage * Run.DamageScaleOf(e) * (e.Elite ? SiegeTuning.EliteDamage : 1f) * (1f - Me.Health.EffectiveArmor);
@@ -111,8 +114,9 @@ namespace Anathema.Tests
                 yield return Measure(SiegeTheme.Choir, kind, elite, 1, d => choir = d);
                 yield return Measure(SiegeTheme.Brood, kind, elite, elite ? 2 : 1, d => brood = d);
                 Debug.Log($"[report] {kind}, elite {elite}: Choir {choir:0.00}, Brood {brood:0.00} a second");
-                Assert.AreEqual(nominal, choir, nominal * 0.05f, "the measure itself");
-                Assert.AreEqual(intended, brood, intended * 0.05f, $"{kind}, elite {elite}");
+                float share = kind == SiegeEnemyKind.Swarmer ? Lighter : 1f;
+                Assert.AreEqual(nominal * share, choir, nominal * share * 0.05f, "the measure itself");
+                Assert.AreEqual(intended * share, brood, intended * share * 0.05f, $"{kind}, elite {elite}");
             }
         }
 
@@ -168,7 +172,7 @@ namespace Anathema.Tests
                 yield return null;
             }
             Assert.AreEqual(walk ? 0 : 1, blows.Count);
-            if (!walk) Assert.AreEqual(Reaching(e, kind == SiegeEnemyKind.Swarmer ? 5f : kind == SiegeEnemyKind.Marksman ? 7f : 30f), blows[0].Damage, 0.1f);
+            if (!walk) Assert.AreEqual(Reaching(e, kind == SiegeEnemyKind.Swarmer ? 5f * Lighter : kind == SiegeEnemyKind.Marksman ? 7f : 30f), blows[0].Damage, 0.1f);
             Assert.IsFalse(Stunned.IsStunned(Me.gameObject) || Rooted.IsRooted(Me.gameObject));
         }
 

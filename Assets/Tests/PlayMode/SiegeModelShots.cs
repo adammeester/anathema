@@ -35,21 +35,27 @@ namespace Anathema.Tests
 
         static void Shoot(string name, float zoom = 1f)
         {
-            Directory.CreateDirectory(Folder);
             Camera camera = Camera.main;
             RenderTexture target = RenderTexture.GetTemporary(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
-            RenderTexture before = camera.targetTexture, active = RenderTexture.active;
+            RenderTexture before = camera.targetTexture;
             float view = camera.fieldOfView;
             camera.targetTexture = target;
             camera.fieldOfView = view / zoom;
             camera.Render();
             camera.fieldOfView = view;
             camera.targetTexture = before;
+            Save(target, name);
+            RenderTexture.ReleaseTemporary(target);
+        }
+
+        static void Save(RenderTexture target, string name)
+        {
+            Directory.CreateDirectory(Folder);
+            RenderTexture active = RenderTexture.active;
             RenderTexture.active = target;
             var picture = new Texture2D(Wide, High, TextureFormat.RGB24, false);
             picture.ReadPixels(new Rect(0f, 0f, Wide, High), 0, 0);
             RenderTexture.active = active;
-            RenderTexture.ReleaseTemporary(target);
             string path = Path.Combine(Folder, name + ".png");
             File.WriteAllBytes(path, picture.EncodeToPNG());
             UnityEngine.Object.Destroy(picture);
@@ -244,6 +250,10 @@ namespace Anathema.Tests
             Application.targetFrameRate = -1;
             var target = new RenderTexture(Wide, High, 24) { antiAliasing = 4 };
             Camera.main.targetTexture = target;
+            int drawn = 0;
+            Camera seen = Camera.main;
+            void Count(Camera camera) { if (camera == seen) drawn++; }
+            Camera.onPostRender += Count;
             var results = new Dictionary<string, List<float>>();
             var cases = new List<(int count, SiegeDrawing drawing)> { (0, SiegeDrawing.Baked), (60, SiegeDrawing.Baked), (60, SiegeDrawing.Skeletal), (108, SiegeDrawing.Baked), (108, SiegeDrawing.Skeletal) };
             for (int round = 0; round < 2; round++)
@@ -266,10 +276,14 @@ namespace Anathema.Tests
                         var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
                         var watch = Stopwatch.StartNew();
                         var times = new List<float>();
+                        drawn = 0;
                         for (int frame = 0; frame < 300; frame++)
                         {
                             watch.Restart();
+                            int before = drawn;
                             yield return null;
+                            // Without a window nothing is drawn by itself, and a frame that isn't drawn costs next to nothing.
+                            if (drawn == before) seen.Render();
                             // Waits for the graphics card, or only the work of handing it the frame would be counted.
                             RenderTexture.active = target;
                             pixel.ReadPixels(new Rect(0f, 0f, 1f, 1f), 0, 0);
@@ -277,6 +291,8 @@ namespace Anathema.Tests
                             times.Add((float)watch.Elapsed.TotalMilliseconds);
                         }
                         UnityEngine.Object.Destroy(pixel);
+                        Assert.AreEqual(300, drawn, "once a frame");
+                        if (round == 0) Save(target, $"measured-{count}-{drawing}-{theme}");
                         foreach (string name in new[] { $"{count} {(count == 0 ? "" : drawing.ToString())}", $"{count} {(count == 0 ? "" : drawing.ToString())} {theme}" })
                         {
                             if (!results.TryGetValue(name, out List<float> list)) results[name] = list = new List<float>();
@@ -285,8 +301,9 @@ namespace Anathema.Tests
                     }
                 cases.Reverse();
             }
+            Camera.onPostRender -= Count;
             Camera.main.targetTexture = null;
-            Debug.Log($"[report] {SystemInfo.graphicsDeviceName}, {SystemInfo.processorType}, editor {Application.isEditor}, {Wide} x {High}");
+            Debug.Log($"[report] {SystemInfo.graphicsDeviceName}, {SystemInfo.processorType}, editor {Application.isEditor}, {Wide} x {High}, 4x anti-aliasing");
             foreach (var r in results.OrderBy(r => r.Key.Length).ThenBy(r => r.Key))
             {
                 List<float> sorted = r.Value.OrderBy(x => x).ToList();

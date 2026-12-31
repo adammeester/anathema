@@ -54,6 +54,17 @@ The common enemies are the same monsters at the same size in both; one of the tw
 - It is `SiegeFigure.Drawing` in the code, changes only what this machine shows, and touches no hit, size or timing.
 - The Breaker, the Herald and the Tyrant have their skeletons in both.
 
+What a frame takes with everybody in sight, the median over the four themes (in brackets: nine frames in ten are quicker than this):
+
+| Enemies alive | `Baked` | `Skeletal` |
+| --- | --- | --- |
+| None | 2.2 ms (2.5) | the same |
+| 60 | 3.0 ms (3.3) | 14.1 ms (15.8) |
+| 108 | 3.6 ms (4.0) | 22.5 ms (26.4) |
+
+Measured by `SiegeModelShots` in a development build without a window, every frame drawn at 1920 x 1080 with 4x anti-aliasing, on an
+i7-14700KF with an RTX 4080 and no other Unity running. The Hunt is the dearest theme with skeletons: 26.3 ms with 108.
+
 ### Game settings
 
 Two choices about the coming run, made by the leader (alone, that is the player). Without a change a run has three lanes and duels.
