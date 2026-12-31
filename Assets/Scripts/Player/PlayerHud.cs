@@ -9,7 +9,7 @@ namespace Anathema.Player
     // Bottom-centre HUD drawn with OnGUI. Health on the left, ability bar (cooldowns) centred, energy on the right.
     // Everything is laid out for a 1080p screen and scaled by screen height.
     [RequireComponent(typeof(Health))]
-    public class PlayerHud : MonoBehaviour
+    public partial class PlayerHud : MonoBehaviour
     {
         // Layout, in 1080p pixels.
         const float SlotSize = 92f;
@@ -22,7 +22,6 @@ namespace Anathema.Player
         const float BottomMargin = 30f;
         const float Frame = 4f;
         const float TooltipScale = 1.2f; // the Alt-hover ability tooltip, relative to the rest of the HUD
-        const float HealthSegmentSize = Health.ChunkSize; // health per chunk on the health bar
 
         static readonly Color Gold = new Color(0.86f, 0.70f, 0.30f);
         static readonly Color DarkGold = new Color(0.45f, 0.34f, 0.12f);
@@ -77,39 +76,28 @@ namespace Anathema.Player
             EnsureArt();
 
             int count = abilities.Length;
-            float slot = SlotSize * scale, gap = SlotGap * scale, ultGap = UltGap * scale;
-            int ults = System.Array.FindAll(abilities, a => a.IsUltimate).Length;
-            float abilityWidth = count > 0 ? count * slot + (count - 1) * gap + ults * 2f * ultGap : 0f;
             float centerX = Screen.width * 0.5f;
-            float bottom = Screen.height - BottomMargin * scale;
-            float barW = BarWidth * scale, barH = BarHeight * scale, barGap = BarGap * scale;
-            float barY = bottom - barH - Frame * scale; // bars sit on the slots' baseline
+            // Slot positions first, so the ultimate's halo can go down before any frame (it spills past its neighbour's).
+            Rect[] rects = SlotRects(Screen.width, Screen.height, InSiege, Ultimates);
+            float abilityWidth = AbilityWidth(Ultimates) * scale;
+            Rect healthBar = HealthBarRect(Screen.width, Screen.height, InSiege, Ultimates);
 
-            DrawBar(new Rect(centerX - abilityWidth * 0.5f - barGap - barW, barY, barW, barH),
+            DrawBar(healthBar,
                 health.Normalized, HealthColor,
                 $"{Mathf.FloorToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}", true,
-                health.Max, HealthSegmentSize, health.RecoverableNormalized);
+                health.Max, Health.ChunkFor(health.Max), health.RecoverableNormalized);
 
             if (energy != null)
             {
-                DrawBar(new Rect(centerX + abilityWidth * 0.5f + barGap, barY, barW, barH),
+                DrawBar(new Rect(Screen.width - healthBar.xMax, healthBar.y, healthBar.width, healthBar.height),
                     energy.Normalized, EnergyColor,
                     $"{Mathf.FloorToInt(energy.Current)} / {Mathf.CeilToInt(energy.Max)}", false, energy.Max, 0f);
             }
 
-            float x = centerX - abilityWidth * 0.5f;
-            float slotY = bottom - slot - Frame * scale;
+            float slotY = SlotTop(Screen.height, InSiege);
             Ability hovered = null;
             Rect hoveredSlot = default;
             bool canHover = MouseAim.AltHeld && Cursor.visible;
-            // Slot positions first, so the ultimate's halo can go down before any frame (it spills past its neighbour's).
-            var rects = new Rect[count];
-            for (int i = 0; i < count; i++)
-            {
-                if (abilities[i].IsUltimate) x += ultGap;
-                rects[i] = new Rect(x, slotY, slot, slot);
-                x += slot + gap + (abilities[i].IsUltimate ? ultGap : 0f);
-            }
             for (int i = 0; i < count; i++)
                 if (abilities[i].IsUltimate) DrawUltGlow(rects[i], abilities[i]);
             for (int i = 0; i < count; i++)
@@ -118,8 +106,11 @@ namespace Anathema.Player
                 if (canHover && rects[i].Contains(Event.current.mousePosition)) { hovered = abilities[i]; hoveredSlot = rects[i]; }
             }
 
-            DrawTalentButton(new Rect(centerX - abilityWidth * 0.5f - barGap - barW, barY, barW, barH));
+            DrawTalentButton(healthBar);
             DrawPassiveStacks(centerX, slotY);
+            DrawXpBar(abilityWidth);
+            int learn = DrawRanks(rects);
+            if (learn >= 0) { hovered = abilities[learn]; hoveredSlot = rects[learn]; }
             DrawAllies();
             if (hovered != null) DrawAbilityTooltip(hovered, hoveredSlot);
             DrawInspect();
@@ -142,26 +133,91 @@ namespace Anathema.Player
             GUI.matrix = saved;
         }
 
+        // The slots left to right, in design pixels: which of them are ultimates decides the room between them.
+        bool[] ultimates;
+        bool[] Ultimates => ultimates ??= System.Array.ConvertAll(abilities, a => a.IsUltimate);
+
+        static float AbilityWidth(bool[] ultimates)
+        {
+            int ults = System.Array.FindAll(ultimates, u => u).Length;
+            return ultimates.Length > 0 ? ultimates.Length * SlotSize + (ultimates.Length - 1) * SlotGap + ults * 2f * UltGap : 0f;
+        }
+
+        static float SlotTop(float height, bool siege) => height - (BottomMargin + (siege ? XpLift : 0f) + Frame + SlotSize) * height / 1080f;
+
+        // Left of the slots, on their baseline; the energy bar mirrors it.
+        public static Rect HealthBarRect(float width, float height, bool siege, bool[] ultimates)
+        {
+            float s = height / 1080f;
+            float right = width * 0.5f - (AbilityWidth(ultimates) * 0.5f + BarGap) * s;
+            return new Rect(right - BarWidth * s, SlotTop(height, siege) + (SlotSize - BarHeight) * s, BarWidth * s, BarHeight * s);
+        }
+
+        // Where the ability slots are on a screen of this size. A function of nothing else, so whatever has to know (the
+        // buttons that spend ability points, and the tests) finds them where they are drawn.
+        public static Rect[] SlotRects(float width, float height, bool siege, bool[] ultimates)
+        {
+            float s = height / 1080f;
+            float x = width * 0.5f - AbilityWidth(ultimates) * 0.5f * s;
+            float y = SlotTop(height, siege);
+            var rects = new Rect[ultimates.Length];
+            for (int i = 0; i < rects.Length; i++)
+            {
+                if (ultimates[i]) x += UltGap * s;
+                rects[i] = new Rect(x, y, SlotSize * s, SlotSize * s);
+                x += (SlotSize + SlotGap + (ultimates[i] ? UltGap : 0f)) * s;
+            }
+            return rects;
+        }
+
         // ---------- Ability tooltip (hold Alt and hover a slot) ----------
 
         Net.CharacterSelectView.CharacterInfo rosterEntry;
         bool rosterLooked;
 
-        // Same text as the champion-select tooltip, found in the roster by the slot's name (or key, if an upgrade renamed it).
+        // Same text as the champion-select tooltip, found in the roster by the slot's name (or key, if an upgrade renamed it),
+        // but in a Siege run with the numbers the hero has at the moment.
         void DrawAbilityTooltip(Ability ability, Rect slotRect)
         {
             bool ex = Input.GetKey(KeyCode.LeftShift) && (ability.ExSibling != null || ability.ExCost > 0f);
+            DrawTooltip(TipFor(ability, ex), slotRect, Screen.width, Screen.height);
+        }
+
+        public struct AbilityTip
+        {
+            public string Title, Tag, Description, Stats, Ranks;
+            public Color Accent;
+            public Texture2D Icon;
+        }
+
+        // What the tooltip of a slot says, its EX version with `ex`.
+        public AbilityTip TipFor(Ability ability, bool ex)
+        {
             Ability shown = ex && ability.ExSibling != null ? ability.ExSibling : ability;
             string name = ex ? shown.ExName : shown.DisplayName;
             string key = ex ? "Shift+" + shown.KeyLabel : shown.KeyLabel;
             Net.CharacterSelectView.AbilityInfo info = FindAbilityInfo(name, key, ex);
 
             Color accent = ex ? new Color(0.8f, 0.6f, 1f) : (rosterEntry != null ? rosterEntry.accent : Gold);
-            string tag = ex ? "EX ABILITY" : info != null && info.ultimate ? "ULTIMATE" : "ABILITY";
-            string description = info != null ? info.description : "";
-            string stats = info != null ? info.stats : "";
+            _ = InSiege; // finds the hero of the run, if there is one
+            string tag = (ex ? "EX ABILITY" : info != null && info.ultimate ? "ULTIMATE" : "ABILITY") + RankTag(ability);
+            string ranks = RankText(ability);
+            AbilityTexts(info, out string description, out string stats);
+            string siege = shown.SiegeRules ? Siege.SiegeKitText.For(shown.GetType().Name, ex) : "";
+            if (siege.Length > 0) description += (description.Length > 0 ? "\n\n" : "") + siege;
+            return new AbilityTip
+            {
+                Title = string.IsNullOrEmpty(key) ? name : $"{name}  [{key}]", Tag = tag, Description = description, Stats = stats, Ranks = ranks,
+                Accent = accent, Icon = IconFor(shown, ex)
+            };
+        }
 
-            float ts = scale * TooltipScale;
+        // On a screen of `width` by `height`, only measured unless `draw`. Returns where it is.
+        public Rect DrawTooltip(in AbilityTip info, Rect slotRect, float width, float height, bool draw = true)
+        {
+            Color accent = info.Accent;
+            string description = info.Description, stats = info.Stats, ranks = info.Ranks;
+            float ts = height / 1080f * TooltipScale;
             float tipW = 460f * ts, pad = 14f * ts, textW = tipW - pad * 2f;
             var nameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(24f * ts), fontStyle = FontStyle.Bold, wordWrap = false };
             nameStyle.normal.textColor = accent;
@@ -174,19 +230,22 @@ namespace Anathema.Player
 
             float descH = string.IsNullOrEmpty(description) ? 0f : descStyle.CalcHeight(new GUIContent(description), textW);
             float statH = string.IsNullOrEmpty(stats) ? 0f : statStyle.CalcHeight(new GUIContent(stats), textW);
-            float tipH = 66f * ts + descH + (statH > 0f ? 14f * ts + statH : 0f) + 12f * ts;
+            var rankStyle = new GUIStyle(statStyle);
+            rankStyle.normal.textColor = XpNewColor;
+            float rankH = string.IsNullOrEmpty(ranks) ? 0f : rankStyle.CalcHeight(new GUIContent(ranks), textW);
+            float tipH = 66f * ts + descH + (statH > 0f ? 14f * ts + statH : 0f) + (rankH > 0f ? 14f * ts + rankH : 0f) + 12f * ts;
 
             // Above the slot, centred on it, kept on screen.
             var tip = new Rect(slotRect.center.x - tipW * 0.5f, slotRect.y - tipH - 36f * ts, tipW, tipH); // clears the frame's top spike
-            tip.x = Mathf.Clamp(tip.x, 10f * ts, Screen.width - tipW - 10f * ts);
+            tip.x = Mathf.Clamp(tip.x, 10f * ts, width - tipW - 10f * ts);
             tip.y = Mathf.Max(10f * ts, tip.y);
+            if (!draw) return tip;
 
             DrawRect(new Rect(tip.x - 2f * ts, tip.y - 2f * ts, tip.width + 4f * ts, tip.height + 4f * ts), accent);
             DrawRect(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f));
-            string title = string.IsNullOrEmpty(key) ? name : $"{name}  [{key}]";
 
             // The ability's icon beside the name, in a ring of the tooltip's colour.
-            Texture2D icon = IconFor(shown, ex);
+            Texture2D icon = info.Icon;
             float iconW = 0f;
             if (icon != null)
             {
@@ -200,8 +259,8 @@ namespace Anathema.Player
                 GUI.color = previous;
                 iconW = d + 12f * ts;
             }
-            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 8f * ts, textW - iconW, 32f * ts), title, nameStyle);
-            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 38f * ts, textW - iconW, 24f * ts), tag, tagStyle);
+            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 8f * ts, textW - iconW, 32f * ts), info.Title, nameStyle);
+            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 38f * ts, textW - iconW, 24f * ts), info.Tag, tagStyle);
             float y = tip.y + 66f * ts;
             if (descH > 0f) GUI.Label(new Rect(tip.x + pad, y, textW, descH), description, descStyle);
             if (statH > 0f)
@@ -209,7 +268,16 @@ namespace Anathema.Player
                 y += descH + 4f * ts;
                 DrawRect(new Rect(tip.x + pad, y, textW, Mathf.Max(1f, ts)), DarkGold);
                 GUI.Label(new Rect(tip.x + pad, y + 6f * ts, textW, statH), stats, statStyle);
+                y += 6f * ts + statH;
             }
+            else y += descH;
+            if (rankH > 0f)
+            {
+                y += 4f * ts;
+                DrawRect(new Rect(tip.x + pad, y, textW, Mathf.Max(1f, ts)), DarkGold);
+                GUI.Label(new Rect(tip.x + pad, y + 6f * ts, textW, rankH), ranks, rankStyle);
+            }
+            return tip;
         }
 
         // Which character a player is ("Torvald", ...). Judged from its abilities, not its UpgradeState: a character
@@ -246,6 +314,8 @@ namespace Anathema.Player
 
         // ---------- Passive stacks (e.g. Ilyra's Faith) ----------
 
+        const float StackPip = 20f, StackGap = 9f, StackRise = 44f; // in 1080p pixels; the row's lower edge is StackRise above the slots
+
         IPassiveStacks passiveStacks;
 
         // A row of pips centred just above the action bar: filled for each stack, dark sockets for the rest, a thin bar
@@ -258,9 +328,9 @@ namespace Anathema.Player
             int max = passiveStacks.MaxStacks;
             int stacks = Mathf.Clamp(passiveStacks.Stacks, 0, max);
             Color color = passiveStacks.StackColor;
-            float pip = 20f * scale, gap = 9f * scale;
+            float pip = StackPip * scale, gap = StackGap * scale;
             float rowW = max * pip + (max - 1) * gap;
-            float y = slotY - 44f * scale - pip; // above the slot frames' top spikes
+            float y = slotY - StackRise * scale - pip; // above the slot frames' top spikes
             float x = centerX - rowW * 0.5f;
             bool full = stacks >= max;
             float pulse = full ? 0.75f + 0.25f * Mathf.Sin(Time.time * 6f) : 1f;
@@ -294,20 +364,31 @@ namespace Anathema.Player
         // health; their energy stays hidden), each with a button that opens that player's talents. Eliminated fighters are greyed and crossed out.
         void DrawAllies()
         {
-            float y = 180f * scale;
-            float enemyY = 180f * scale;
+            float y = AllyTop * scale;
+            float enemyY = AllyTop * scale;
+            if (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Finished) return; // the result screen lists everyone
+
+            int allies = 0;
+            foreach (Net.NetPlayer p in Net.NetPlayer.All)
+                if (p != null && p.Health != null && p.Health != health && p.Health.Team == health.Team) allies++;
+            (float portrait, float gap) = AllyLayout(allies, InSiege);
 
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {
                 if (p == null || p.Health == null || p.Health == health) continue;
-                bool ally = p.Health.Team == health.Team;
+                bool ally = p.Health.Team == health.Team || Siege.SiegeGame.FriendHere(p.Health);
 
                 string name = Net.NetGame.Online ? Net.NetGame.NameOf(p.OwnerClientId)
                     : CharacterKey(p.gameObject) ?? p.name;
                 string key = CharacterKey(p.gameObject);
                 bool dead = p.Health.IsDead || p.Health.Current <= 0f;
                 if (ally)
-                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, p.gameObject, dead, false);
+                {
+                    float top = y;
+                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, p.gameObject, dead, false, portrait, gap);
+                    // Siege: their level, on the portrait's upper left corner.
+                    if (p.TryGetComponent(out Siege.SiegeHero hero)) DrawKeyPlate(new Vector2(30f * scale, top + 4f * scale), hero.Level.ToString(), !dead);
+                }
                 else
                     DrawAllyFrame(ref enemyY, name, key, p.Health.Current, p.Health.Max, 0f, 0f, p.gameObject, dead, true);
             }
@@ -347,6 +428,25 @@ namespace Anathema.Player
         }
 #endif
 
+        const float AllyTop = 180f, AllyPortrait = 84f, AllyGap = 22f, AllyBars = 40f; // design pixels; the bars under a portrait
+
+        // How large the allies' portraits are and how far apart their frames stand. In Siege the hero panel is below them, so a
+        // large party's are made smaller until they all fit above it.
+        public static (float portrait, float gap) AllyLayout(int allies, bool siege)
+        {
+            if (!siege || allies < 3) return (AllyPortrait, AllyGap);
+            const float gap = 12f;
+            float room = Net.NetGame.SiegeHeroTop - 8f - AllyTop;
+            return (Mathf.Min(AllyPortrait, (room - gap * (allies - 1)) / allies - AllyBars), gap);
+        }
+
+        // Where the last of them ends, in design pixels.
+        public static float AlliesEnd(int allies, bool siege)
+        {
+            (float portrait, float gap) = AllyLayout(allies, siege);
+            return AllyTop + allies * (portrait + AllyBars) + (allies - 1) * gap;
+        }
+
         static readonly Color EnemyHealthColor = new Color(0.62f, 0.10f, 0.12f);
         static readonly Color AllyHealthColor = new Color(0.22f, 0.72f, 0.30f);
         static readonly Color DeadGrey = new Color(0.32f, 0.32f, 0.34f);
@@ -354,9 +454,9 @@ namespace Anathema.Player
         // Battlerite-style frame: a head-shot portrait with the health bar (and, for allies, energy) under it, and the
         // fighter's name with an Inspect button beside the portrait. Enemy frames are mirrored on the right edge. An eliminated fighter's frame is greyed out with a big cross over it.
         void DrawAllyFrame(ref float y, string name, string key, float current, float max, float energyNow, float energyMax,
-            GameObject player, bool dead, bool enemy)
+            GameObject player, bool dead, bool enemy, float portraitSize = AllyPortrait, float below = AllyGap)
         {
-            float portrait = 84f * scale, barH = 18f * scale, gap = 8f * scale;
+            float portrait = portraitSize * scale, barH = 18f * scale, gap = 8f * scale;
             float nameH = 20f * scale;
             float edge = 26f * scale;
             float x = enemy ? Screen.width - edge - portrait : edge;
@@ -414,15 +514,18 @@ namespace Anathema.Player
             GUI.Label(nameRect, name, nameStyle);
 
             // Inspect: opens this player's talent tree. Only clickable while the cursor is out (hold Alt mid-fight).
-            float inspectW = 78f * scale;
-            var inspect = new Rect(enemy ? nameRect.xMax - inspectW : nameRect.x, nameRect.yMax + 7f * scale, inspectW, 24f * scale);
-            bool over = Cursor.visible && !TalentInspect.IsOpen && inspect.Contains(Event.current.mousePosition);
-            DrawRect(inspect, over ? Gold : DarkGold);
-            DrawRect(new Rect(inspect.x + 1.5f * scale, inspect.y + 1.5f * scale, inspect.width - 3f * scale, inspect.height - 3f * scale),
-                over ? new Color(0.30f, 0.24f, 0.12f, 0.98f) : Panel);
-            DrawText(inspect, "INSPECT", Mathf.RoundToInt(13f * scale), FontStyle.Bold, over ? Color.white : Gold);
-            if (over) TalentInspect.PointerOverButton();
-            if (over && GUI.Button(inspect, GUIContent.none, GUIStyle.none)) TalentInspect.Open(player, name, key);
+            if (Net.NetGame.TalentsInPlay)
+            {
+                float inspectW = 78f * scale;
+                var inspect = new Rect(enemy ? nameRect.xMax - inspectW : nameRect.x, nameRect.yMax + 7f * scale, inspectW, 24f * scale);
+                bool over = Cursor.visible && !TalentInspect.IsOpen && inspect.Contains(Event.current.mousePosition);
+                DrawRect(inspect, over ? Gold : DarkGold);
+                DrawRect(new Rect(inspect.x + 1.5f * scale, inspect.y + 1.5f * scale, inspect.width - 3f * scale, inspect.height - 3f * scale),
+                    over ? new Color(0.30f, 0.24f, 0.12f, 0.98f) : Panel);
+                DrawText(inspect, "INSPECT", Mathf.RoundToInt(13f * scale), FontStyle.Bold, over ? Color.white : Gold);
+                if (over) TalentInspect.PointerOverButton();
+                if (over && GUI.Button(inspect, GUIContent.none, GUIStyle.none)) TalentInspect.Open(player, name, key);
+            }
 
             float frameH = barsBottom - pr.y;
 
@@ -433,7 +536,7 @@ namespace Anathema.Player
                 DrawCross(cross, 9f * scale, new Color(0.85f, 0.12f, 0.12f, 0.92f));
             }
 
-            y += frameH + 22f * scale;
+            y += frameH + below * scale;
         }
 
         // Two thick diagonal strokes corner to corner (with a dark outline so it reads on any portrait).
@@ -462,7 +565,7 @@ namespace Anathema.Player
         void DrawTalentButton(Rect healthBar)
         {
             if (upgrades == null) upgrades = GetComponent<UpgradeState>();
-            if (upgrades == null || TalentTrees.For(upgrades.Character) == null) return;
+            if (upgrades == null || TalentTrees.For(upgrades.Character) == null || !Net.NetGame.TalentsInPlay) return;
             if (talentIcon == null) talentIcon = Resources.Load<Texture2D>("TalentIcons/tree");
 
             float size = 48f * scale, edge = 2f * scale, inset = 9f * scale;
@@ -559,11 +662,12 @@ namespace Anathema.Player
             // An EX kept in its own component takes over its base ability's slot while Shift is held.
             if (Input.GetKey(KeyCode.LeftShift) && ability.ExSibling != null) ability = ability.ExSibling;
             float cd = ability.CooldownNormalized;
-            bool ready = cd <= 0f && !ability.IsCasting && ability.Available; // mid wind-up: dim, but no cooldown curtain yet
+            bool locked = ability.RunLocked; // Siege: not learned yet, so nothing about using it is shown
+            bool ready = !locked && cd <= 0f && !ability.IsCasting && ability.Available; // mid wind-up: dim, but no cooldown curtain yet
 
             // While Shift is held (EX mode) abilities without an EX version are greyed out and the EX ones are highlighted.
             bool exMode = Input.GetKey(KeyCode.LeftShift);
-            bool hasEx = ability.ExCost > 0f;
+            bool hasEx = ability.ExCost > 0f && !locked;
             bool exShow = exMode && hasEx;                 // EX version always visible while EX is open
             bool exLit = exShow && !ability.ExBlocked;     // ...but only lit when affordable
             bool exDim = exMode && !hasEx;
@@ -588,7 +692,7 @@ namespace Anathema.Player
 
             // Partial recharge (e.g. one of two axes spent): a faint curtain with a thin leading edge, behind the name.
             float recharge = ability.ChargeRechargeNormalized;
-            if (recharge > 0f && !exDim)
+            if (recharge > 0f && !exDim && !locked)
             {
                 float rh = r.height * recharge;
                 DrawArtPart(art.SlotMask.Tex, disc, new Rect(r.x, r.y, r.width, rh), new Color(0f, 0f, 0f, 0.38f));
@@ -597,7 +701,7 @@ namespace Anathema.Player
 
             // No name in the slot, icon or not: ability names only show in the tooltip when the slot is hovered.
 
-            if (!ready && cd <= 0f && !ability.IsCasting)
+            if (locked || (!ready && cd <= 0f && !ability.IsCasting))
             {
                 // Not on cooldown, just unavailable (e.g. ultimate without enough energy): plain grey-out, no timer.
                 DrawArt(art.SlotMask, c, k, new Color(0f, 0f, 0f, 0.55f));
@@ -620,7 +724,7 @@ namespace Anathema.Player
             DrawArt(art.SlotRing, c, k, new Color(ring.r, ring.g, ring.b, bright ? 0.9f : 0.4f));
 
             // Charge gems set into the top of the brass band: gold for each ready charge, dark for spent ones.
-            if (ability.ChargeCapacity > 1 && !exShow)
+            if (ability.ChargeCapacity > 1 && !exShow && !locked)
                 DrawChargeGems(c, ability.ChargeCapacity, ability.ChargesReady);
             else if (exShow && ability.ExChargeCapacity > 1)
                 DrawChargeGems(c, ability.ExChargeCapacity, ability.ExChargesReady);
@@ -653,7 +757,7 @@ namespace Anathema.Player
         void DrawUltGlow(Rect r, Ability ability)
         {
             bool exDim = Input.GetKey(KeyCode.LeftShift) && ability.ExCost <= 0f && ability.ExSibling == null;
-            bool ready = ability.CooldownNormalized <= 0f && !ability.IsCasting && ability.Available;
+            bool ready = !ability.RunLocked && ability.CooldownNormalized <= 0f && !ability.IsCasting && ability.Available;
             if (ready && !ultWasReady) ultReadyAt = Time.time;
             ultWasReady = ready;
             if (!ready || exDim) return;
@@ -689,20 +793,26 @@ namespace Anathema.Player
         // as they are and its straight middle is stretched.
         void DrawKeyPlate(Vector2 center, string label, bool lit)
         {
-            Texture2D pill = art.Pill;
-            float h = pill.height, cap = h * 0.5f;
+            float h = art.Pill.height;
             int fontSize = Mathf.RoundToInt(15f * scale);
             var measure = new GUIStyle(GUI.skin.label) { fontSize = fontSize, fontStyle = FontStyle.Bold };
             float w = Mathf.Max(h * 1.3f, measure.CalcSize(new GUIContent(label)).x + h * 0.7f);
             var plate = new Rect(center.x - w * 0.5f, center.y - h * 0.5f, w, h);
 
-            Color previous = GUI.color;
-            GUI.color = lit ? Gold : DarkGold;
-            GUI.DrawTextureWithTexCoords(new Rect(plate.x, plate.y, cap, h), pill, new Rect(0f, 0f, 0.25f, 1f));
-            GUI.DrawTextureWithTexCoords(new Rect(plate.x + cap, plate.y, w - 2f * cap, h), pill, new Rect(0.25f, 0f, 0.5f, 1f));
-            GUI.DrawTextureWithTexCoords(new Rect(plate.xMax - cap, plate.y, cap, h), pill, new Rect(0.75f, 0f, 0.25f, 1f));
-            GUI.color = previous;
+            DrawPill(plate, lit ? Gold : DarkGold);
             DrawText(plate, label, fontSize, FontStyle.Bold, lit ? Gold : new Color(0.7f, 0.7f, 0.7f));
+        }
+
+        void DrawPill(Rect plate, Color tint)
+        {
+            Texture2D pill = art.Pill;
+            float cap = plate.height * 0.5f;
+            Color previous = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTextureWithTexCoords(new Rect(plate.x, plate.y, cap, plate.height), pill, new Rect(0f, 0f, 0.25f, 1f));
+            GUI.DrawTextureWithTexCoords(new Rect(plate.x + cap, plate.y, plate.width - 2f * cap, plate.height), pill, new Rect(0.25f, 0f, 0.5f, 1f));
+            GUI.DrawTextureWithTexCoords(new Rect(plate.xMax - cap, plate.y, cap, plate.height), pill, new Rect(0.75f, 0f, 0.25f, 1f));
+            GUI.color = previous;
         }
 
         // ---------- Painted art ----------

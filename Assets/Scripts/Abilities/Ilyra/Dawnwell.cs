@@ -11,7 +11,7 @@ namespace Anathema.Abilities.Ilyra
     // between two casts; `rechargeTime` is how long a spent charge takes to come back.
     public class Dawnwell : Ability
     {
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
 
         [SerializeField] float range = 10f;
         [SerializeField] float radius = 2.2f;
@@ -22,13 +22,14 @@ namespace Anathema.Abilities.Ilyra
 
         Energy energy;
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         public override string DisplayName => "Dawnwell";
         public override int ChargeCapacity => MaxCharges;
         public override int ChargesReady => ReadyCharges;
         public override string KeyLabel => "RMB";
 
-        float Recharge => rechargeTime * CooldownScale
+        float Recharge => rechargeTime * CooldownFactor
                           * (IlyraUpgrade.Has(gameObject, IlyraUpgrade.SwiftPrayers) ? IlyraUpgrade.SwiftPrayersScale : 1f);
 
         // Rapture: every spent charge is back at once. Her machine.

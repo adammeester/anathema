@@ -41,7 +41,7 @@ namespace Anathema.Abilities.Morcant
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.MorcantUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.MorcantUltimateReady, () => ReadyCost(energyCost));
         }
 
         protected override bool IsTriggered()

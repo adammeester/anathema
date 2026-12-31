@@ -20,6 +20,7 @@ Use the `add-character` skill for a new champion and the `change-ability` skill 
 | `Assets/Tests/PlayMode/` | Tests |
 | `Art/*.py`, `Tools/IconRender/` | Blender model scripts; ability icon generator and renderer |
 | `Docs/`, `README.md` | Character designs, movement netcode, detailed kit and arena notes |
+| `Assets/Scripts/Siege/`, `Net/NetGame.Siege*.cs` | The co-op wave mode, solo or up to five players: `Docs/Siege.md` |
 
 The README is detailed but partly out of date (controls, layout, some ability keys and numbers, and who owns health
 online). When it disagrees with the code, trust the code.
@@ -58,7 +59,8 @@ online). When it disagrees with the code, trust the code.
 
 These are the designer's decisions. Follow them, and raise it if a request seems to conflict.
 
-- **No on-kill triggers.** Rounds are usually decided by the first kill, so payoffs must land during the fight.
+- **No on-kill triggers in PvP.** Rounds are usually decided by the first kill, so payoffs must land during the fight. This
+  covers every champion's kit and their arena upgrades. Siege is exempt: its run upgrades (`SiegeBoons`) may trigger on kills.
 - **No always-on riders on basic attacks**, such as a slow or an ally barrier on every hit. Tie utility to a combo
   step, an empowered hit, a resource or a cooldown.
 - **Leaps are invulnerable while airborne.** Call `SetAirborne(true)` on take-off and `SetAirborne(false)` on landing and

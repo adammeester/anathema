@@ -83,7 +83,7 @@ namespace Anathema.Abilities.Sahar
             else
             {
                 lastMainThrow = Time.time;
-                mainCooldownEnd = Time.time + cooldown * CooldownScale;
+                mainCooldownEnd = Time.time + cooldown * CooldownFactor;
                 if (!IsReplica && SaharUpgrade.Has(gameObject, SaharUpgrade.EchoingHourglass))
                 {
                     // A short pause before the second throw is ready.

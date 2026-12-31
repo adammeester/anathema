@@ -25,7 +25,7 @@ namespace Anathema.Combat
         {
             if (target.TryGetComponent(out Health targetHealth) && !targetHealth.IsAuthority)
             {
-                targetHealth.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.Bleed, damagePerSecond, duration, Vector3.zero, damageSource);
+                Anathema.Net.NetPlayer.SendStatusTo(targetHealth, Anathema.Net.NetPlayer.StatusKind.Bleed, damagePerSecond, duration, Vector3.zero, damageSource);
                 return null;
             }
 

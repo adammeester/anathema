@@ -80,7 +80,7 @@ namespace Anathema.Abilities.Neth
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
             ClearTelegraph();
         }
 
@@ -179,7 +179,7 @@ namespace Anathema.Abilities.Neth
             Physics.SyncTransforms();
         }
 
-        static readonly Collider[] hitBuffer = new Collider[64];
+        static readonly Collider[] hitBuffer = new Collider[256];
 
         void SlashLine(Vector3 a, Vector3 b)
         {

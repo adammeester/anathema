@@ -78,7 +78,7 @@ namespace Anathema.Abilities.Varkesh
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
         }
 
         protected override void Activate()

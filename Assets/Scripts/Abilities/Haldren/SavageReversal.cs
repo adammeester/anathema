@@ -25,7 +25,7 @@ namespace Anathema.Abilities.Haldren
         protected override void OnCounterSuccess(GameObject attacker)
         {
             SlashEffect.Spawn(transform.position, Aim.AimDirection, burstRadius, 360f, 0.4f, burstColor);
-            Health.Heal(Health.Max * healFraction);
+            Health.Heal(Health.Max * healFraction, share: true);
             Enraged.Apply(gameObject, enrageDuration);
 
             // Blood rage: the rush is ready again and the next axe chop hits harder.

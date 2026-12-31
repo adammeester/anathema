@@ -27,8 +27,8 @@ full build from the start lets every match use them, and choosing it against kno
 **Presets**<a id="presets"></a>
 
 - Up to six named builds per champion, kept on the player's machine.
-- **Talents**, on the main menu and in champion select, opens every champion's tree. Presets are created, renamed, edited
-  and deleted there. Leaving unsaved changes asks first.
+- **Talents**, on the menus' Arena page and in champion select, opens every champion's tree. Presets are created, renamed,
+  edited and deleted there. Leaving unsaved changes asks first. The Arena page also says how many are saved.
 - **Load preset** and **Save preset** on the talent screen do the same during a match. Between rounds a preset can only be
   loaded if it is one row away from the build being played; the list says how many rows the others would change.
 
@@ -41,6 +41,9 @@ full build from the start lets every match use them, and choosing it against kno
 - Changes stay hidden until the round starts, then each gets a short callout ("Berserker: Eviscerator").
 - The prep ends early once everyone has locked in. The 20s limit stays.
 - A rematch goes back to the full screen, with the last build filled in.
+
+**Siege** has no talents. A run is played with the base kit and its own upgrades (`Docs/Siege.md`), so it goes straight from
+the title card to the countdown, and champion select shows passives where the arena modes show Talents.
 
 ## What makes a good talent
 

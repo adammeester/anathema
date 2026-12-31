@@ -11,14 +11,14 @@ using UnityEngine.SceneManagement;
 
 namespace Anathema.EditorTools
 {
-    // Builds everything the online game needs: the two networked player prefabs (Resources/Net), the Menu scene and
-    // the Versus scene (the online arena), then registers the scenes in the build settings.
+    // Builds everything the online game needs: the networked player prefabs (Resources/Net), the Menu scene (MenuSceneBuilder),
+    // the Versus scenes (the online arenas) and Siege's map (SiegeSceneBuilder), then registers the scenes in the build settings.
     // Runs once automatically if any of it is missing; re-run from Anathema > Rebuild Online Setup.
     // The offline training scene (Arena.unity) is left alone.
     [InitializeOnLoad]
     public static class NetSceneBuilder
     {
-        const string MenuPath = "Assets/Scenes/Menu.unity";
+        const string MenuPath = MenuSceneBuilder.ScenePath;
         const string VersusPath = "Assets/Scenes/Versus.unity";
         const string ShrinePath = "Assets/Scenes/Versus_Shrine.unity";
         const string CruciblePath = "Assets/Scenes/Versus_Crucible.unity";
@@ -44,6 +44,7 @@ namespace Anathema.EditorTools
                 if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
                 bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(VesperPrefab) || !File.Exists(HaldrenPrefab) || !File.Exists(MorcantPrefab) || !File.Exists(VaelPrefab) || !File.Exists(RookPrefab) || !File.Exists(IlyraPrefab) || !File.Exists(NethPrefab) || !File.Exists(TorvaldPrefab) || !File.Exists(SaharPrefab) || !File.Exists(CaelithPrefab) || !File.Exists(VarkeshPrefab);
                 if (missing && File.Exists("Assets/Models/Heroes/VesperClassic.fbx")) BuildAll();
+                else if (!File.Exists(SiegeSceneBuilder.ScenePath)) SiegeSceneBuilder.Build();
             };
         }
 
@@ -53,6 +54,8 @@ namespace Anathema.EditorTools
             Directory.CreateDirectory(PrefabDir);
             Directory.CreateDirectory(Path.GetDirectoryName(MenuPath));
 
+            if (!LeaveUntitledScene()) return;
+
             // Build in additive scenes so whatever the user has open is left untouched.
             Scene previous = SceneManager.GetActiveScene();
 
@@ -61,10 +64,21 @@ namespace Anathema.EditorTools
             BuildVersusScene(ShrinePath, ArenaSceneBuilder.MapShrine);
             BuildVersusScene(CruciblePath, ArenaSceneBuilder.MapCrucible);
             BuildVersusScene(HoarfrostPath, ArenaSceneBuilder.MapHoarfrost);
-            BuildMenuScene();
+            SiegeSceneBuilder.BuildScene();
+            MenuSceneBuilder.BuildScene();
 
-            if (previous.IsValid()) SceneManager.SetActiveScene(previous);
+            if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
 
+            RegisterScenes();
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("Online setup built: Menu, Versus and Siege scenes and player prefabs. Open Assets/Scenes/Menu.unity and press Play.");
+        }
+
+        // Puts every scene of the game in the build settings.
+        internal static void RegisterScenes()
+        {
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(MenuPath, true),
@@ -72,24 +86,33 @@ namespace Anathema.EditorTools
                 new EditorBuildSettingsScene(ShrinePath, true),
                 new EditorBuildSettingsScene(CruciblePath, true),
                 new EditorBuildSettingsScene(HoarfrostPath, true),
+                new EditorBuildSettingsScene(SiegeSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(TrainingPath, true)
             };
-
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("Online setup built: Menu + Versus scenes and player prefabs. Open Assets/Scenes/Menu.unity and press Play.");
         }
 
         [MenuItem("Anathema/Rebuild Arena Heroes")]
         public static void BuildHeroes()
         {
-            if (Application.isBatchMode && string.IsNullOrEmpty(SceneManager.GetActiveScene().path))
-                EditorSceneManager.OpenScene(MenuPath);
+            if (!LeaveUntitledScene()) return;
             Scene previous = SceneManager.GetActiveScene();
             foreach (ArenaSceneBuilder.Character hero in System.Enum.GetValues(typeof(ArenaSceneBuilder.Character)))
                 BuildPlayerPrefab(hero, $"{PrefabDir}/Player_{hero}.prefab");
             if (previous.IsValid()) SceneManager.SetActiveScene(previous);
             AssetDatabase.SaveAssets();
+        }
+
+        // Unity can't make a scene beside an untitled one, which is what it shows after a restart or from the command line.
+        // Opens the training scene instead, the one that isn't rebuilt here, once the user has had the chance to save their
+        // work. False if they cancelled.
+        internal static bool LeaveUntitledScene()
+        {
+            bool untitled = false;
+            for (int i = 0; i < SceneManager.sceneCount; i++) untitled |= string.IsNullOrEmpty(SceneManager.GetSceneAt(i).path);
+            if (!untitled) return true;
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            EditorSceneManager.OpenScene(TrainingPath);
+            return true;
         }
 
         static Scene NewScratchScene()
@@ -151,22 +174,6 @@ namespace Anathema.EditorTools
         {
             var go = new GameObject("SpawnPoint_" + index);
             go.transform.position = position;
-        }
-
-        static void BuildMenuScene()
-        {
-            Scene scene = NewScratchScene();
-
-            var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.06f, 0.03f, 0.03f);
-            cameraObject.AddComponent<AudioListener>();
-
-            new GameObject("Menu").AddComponent<MenuBootstrap>();
-
-            EditorSceneManager.SaveScene(scene, MenuPath);
-            EditorSceneManager.CloseScene(scene, true);
         }
     }
 }

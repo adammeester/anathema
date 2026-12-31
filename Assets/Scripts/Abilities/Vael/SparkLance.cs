@@ -42,7 +42,7 @@ namespace Anathema.Abilities.Vael
 
         bool Stave => VaelUpgrade.HoldsStave(gameObject);
 
-        protected override float WindupDuration => Stave ? staveWindup : 0.15f;
+        protected override float WindupDuration => (Stave ? staveWindup : 0.15f) / AttackSpeed;
         protected override Color WindupColor => boltColor;
 
         public override string DisplayName => Stave ? "Gale Sweep" : "Spark Lance";
@@ -110,7 +110,7 @@ namespace Anathema.Abilities.Vael
                 if (distance > staveRange + 0.4f) continue; // a little allowance for the target's body
                 if (distance > 0.05f && Vector3.Angle(dir, to) > staveArc * 0.5f) continue;
 
-                Hit swing = Hit.Direct(staveDamage * swingScale * ChargedScale(h));
+                Hit swing = Hit.Direct(staveDamage * swingScale * ChargedScale(h)).AsBasic();
                 if (finisher) swing = swing.WithKnockback(to,
                     VaelUpgrade.Has(gameObject, VaelUpgrade.HeavyThird) ? VaelUpgrade.HeavyThirdKnockback : staveKnockback, staveKnockbackDuration);
                 Health struckTarget = h;
@@ -163,7 +163,8 @@ namespace Anathema.Abilities.Vael
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.35f, 0.3f);
-            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit, ChargedScale);
+            go.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit, ChargedScale)
+                .WithRiders(Hit.Direct(0f).AsBasic());
         }
 
         // Passive: Spark Lances hit Stormmarked enemies harder.

@@ -180,7 +180,10 @@ namespace Anathema.Upgrades
         {
             string current = prefix + character;
             if (PlayerPrefs.HasKey(current)) return current;
-            string previous = character switch
+            return prefix + PreviousName(character);
+        }
+
+        internal static string PreviousName(string character) => character switch
             {
                 "Vesper" => "GreyKnight",
                 "Haldren" => "KhorneBerserker",
@@ -195,7 +198,16 @@ namespace Anathema.Upgrades
                 "Varkesh" => "OrkNob",
                 _ => character
             };
-            return prefix + previous;
+
+        // Siege stores champions together in a single account, keyed by their old roster names.
+        internal static string CurrentName(string key)
+        {
+            foreach (var hero in Net.CharacterSelectView.Roster)
+            {
+                string current = Net.CharacterSelectView.KeyOf(hero);
+                if (key == PreviousName(current)) return current;
+            }
+            return key;
         }
 
         public static int Load(string character)

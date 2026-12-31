@@ -25,6 +25,9 @@ namespace Anathema.Combat
 
         public static readonly List<HealingOrb> All = new List<HealingOrb>();
 
+        // Siege: a health orb's amount is a share of its taker's maximum health, which grows during a run. Set on every machine.
+        public static bool AmountIsShare { get; set; }
+
         static readonly Material[] coreMaterials = new Material[2];
         static readonly Material[] haloMaterials = new Material[2];
         static readonly Color[] kindColors = { new Color(0.35f, 1f, 0.55f), new Color(0.3f, 0.7f, 1f) };
@@ -105,7 +108,7 @@ namespace Anathema.Combat
                 Health h = orb.LocalPlayerHealth();
                 if (h != null)
                 {
-                    if (orb.Kind == OrbKind.Health) h.HealPermanent(orb.amount);
+                    if (orb.Kind == OrbKind.Health) h.HealPermanent(AmountIsShare ? h.Max * orb.amount : orb.amount);
                     else if (h.TryGetComponent(out Energy energy)) energy.Gain(orb.amount);
                 }
             }

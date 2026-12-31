@@ -119,6 +119,7 @@ namespace Anathema.Player
                 offset.y = 0f;
                 if (offset.magnitude > ctx.LeashRadius) controller.Move(-offset.normalized * (offset.magnitude - ctx.LeashRadius));
             }
+            Anathema.Siege.SiegeMap.HoldInside(controller); // does nothing outside a Siege run
         }
 
         // Puts the character somewhere without the controller fighting it.

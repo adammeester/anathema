@@ -58,7 +58,7 @@ namespace Anathema.Abilities.Torvald
         bool active;
         bool empowered;
         bool firingGauntlet;
-        float strikeAt, swingEnd, recoverEnd, curWindup;
+        float strikeAt, swingEnd, recoverEnd, curWindup, curRecover;
         Vector3 target;
         int connectStreak;
         float lastConnect = float.NegativeInfinity;
@@ -118,10 +118,12 @@ namespace Anathema.Abilities.Torvald
             empowered = ExActivation;
             if (empowered && grit != null) grit.Spend();
 
-            curWindup = firingGauntlet ? gauntletWindup : windupDuration;
+            float speed = AttackSpeed;
+            curWindup = (firingGauntlet ? gauntletWindup : windupDuration) / speed;
+            curRecover = recoverDuration / speed;
             strikeAt = BeginWindup(curWindup, Strike);
-            swingEnd = strikeAt + swingDuration;
-            recoverEnd = swingEnd + recoverDuration;
+            swingEnd = strikeAt + swingDuration / speed;
+            recoverEnd = swingEnd + curRecover;
             active = true;
 
             if (firingGauntlet)
@@ -148,7 +150,7 @@ namespace Anathema.Abilities.Torvald
         {
             if (!active) return;
             active = false;
-            recoverEnd = Time.time + recoverDuration;
+            recoverEnd = Time.time + curRecover;
         }
 
         protected override void Update()
@@ -190,7 +192,7 @@ namespace Anathema.Abilities.Torvald
                 foreach (Health enemy in TorvaldKit.EnemiesInCone(Health, transform.position, dir, reach, arc).ToArray())
                 {
                     float dealt = damage * (empowered ? slamDamageScale : haymaker ? TorvaldUpgrade.HaymakerDamageScale : 1f);
-                    Hit hit = Hit.Direct(dealt);
+                    Hit hit = Hit.Direct(dealt).AsBasic();
                     if (empowered) hit = hit.WithStun(stun);
                     bool pinned = false;
                     float shoveSeconds = 0f, wallDistance = 0f;
@@ -296,7 +298,7 @@ namespace Anathema.Abilities.Torvald
                 if (to.magnitude > radius) continue;
                 struck.Add(enemy);
 
-                Hit blast = Hit.Direct(cluster ? TorvaldUpgrade.ClusterDamage : grenadeDamage).AsAoe();
+                Hit blast = Hit.Direct(cluster ? TorvaldUpgrade.ClusterDamage : grenadeDamage).AsBasic().AsAoe();
                 if (cinder && !cluster)
                     blast = blast.WithSlow(TorvaldUpgrade.Has(gameObject, TorvaldUpgrade.Suppression) ? TorvaldUpgrade.SuppressionSlowSeconds : cinderSlowDuration, cinderSlow);
                 enemy.Strike(blast, gameObject, landed =>
@@ -350,7 +352,7 @@ namespace Anathema.Abilities.Torvald
             else if (now < recoverEnd)
             {
                 active = false;
-                float t = Mathf.SmoothStep(0f, 1f, 1f - (recoverEnd - now) / Mathf.Max(0.01f, recoverDuration));
+                float t = Mathf.SmoothStep(0f, 1f, 1f - (recoverEnd - now) / Mathf.Max(0.01f, curRecover));
                 twist = Mathf.Lerp(-spineTwist, 0f, t);
                 arm = Mathf.Lerp(20f, 0f, t);
             }

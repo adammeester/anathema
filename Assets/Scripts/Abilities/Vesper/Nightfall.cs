@@ -55,7 +55,7 @@ namespace Anathema.Abilities.Vesper
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.VesperUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.VesperUltimateReady, () => ReadyCost(energyCost));
 
             telegraphDisc = CreateDisc("Nightfall Telegraph", telegraphColor);
             chargeDisc = CreateDisc("Nightfall Charge", chargeColor);
@@ -144,7 +144,7 @@ namespace Anathema.Abilities.Vesper
             telegraphDisc.gameObject.SetActive(false);
             chargeDisc.gameObject.SetActive(false);
             EndChannelFire();
-            if (energy != null) energy.Gain(energyCost); // the wind-up refunded the cooldown
+            if (energy != null) energy.Restore(energyCost); // the wind-up refunded the cooldown
         }
 
         void Release()

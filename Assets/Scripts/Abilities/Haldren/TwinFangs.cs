@@ -84,8 +84,6 @@ namespace Anathema.Abilities.Haldren
         float curDamage, curRange, curArc, curWindup, curSwing, curRecover, curTwist, curRaise, curFollow;
         HuntingAxe toss;
 
-        protected override bool ScalesWithAttackSpeed => true;
-
         public override string DisplayName
         {
             get
@@ -224,7 +222,7 @@ namespace Anathema.Abilities.Haldren
             strikePending = true;
             active = true;
             // Enraged swings faster: every phase of the chop shrinks with attack speed.
-            chopSpeed = Enraged.AttackSpeedMultiplier(gameObject);
+            chopSpeed = AttackSpeed;
             windupEndTime = BeginWindup(curWindup / chopSpeed, Strike);
             swingEndTime = windupEndTime + curSwing / chopSpeed;
             recoverEndTime = swingEndTime + curRecover / chopSpeed;
@@ -292,7 +290,7 @@ namespace Anathema.Abilities.Haldren
             foreach (Health target in HaldrenWeapons.EnemiesInCone(gameObject, Health, origin, Aim.AimDirection, reach, curArc))
             {
                 float dealt = baseDamage * HaldrenUpgradeEffects.DamageScale(gameObject, target);
-                Hit chop = Hit.Direct(dealt).WithPierce(pierce).WithShieldBreak(shieldBreak);
+                Hit chop = Hit.Direct(dealt).AsBasic().WithPierce(pierce).WithShieldBreak(shieldBreak);
                 // The Reaver's passive: heavy hits inflict Bleed.
                 if (weapon == HaldrenWeapon.Greataxe)
                     chop = chop.WithBleed(

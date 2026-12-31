@@ -142,6 +142,24 @@ namespace Anathema.Tests
             Assert.AreEqual(changed, vael.UpgradeMask);
         }
 
+        // Siege is played with the base kit: its run goes straight to the countdown, and no build is taken.
+        [UnityTest]
+        public IEnumerator Siege_OffersNoTalents()
+        {
+            SetField("mode", NetGame.GameMode.Siege);
+            Call("StartPrep", true);
+            yield return null;
+            yield return null;
+            Assert.AreEqual("Prep", Phase);
+            Assert.IsTrue((bool)Field("prepLocked"));
+            Assert.IsFalse(((TalentScreen)Field("talents")).IsOpen);
+            Assert.IsFalse(NetGame.TalentsInPlay);
+            nob.SubmitTalents(TalentTrees.For("Varkesh").DefaultMask);
+            yield return null;
+            Assert.IsFalse(nob.TalentsLocked);
+            Assert.AreEqual(0, nob.UpgradeMask);
+        }
+
         [UnityTest]
         public IEnumerator Rematch_StartsFromAWholeBuildAgain()
         {

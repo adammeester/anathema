@@ -71,7 +71,6 @@ namespace Anathema.Abilities.Varkesh
 
         public override string DisplayName => "Fang Rake";
         public override string KeyLabel => "LMB";
-        protected override bool ScalesWithAttackSpeed => true;
 
         // The next swing is the charged Rend.
         public bool Charged => IsReplica ? replicaCharged : charge >= 1f;
@@ -153,7 +152,7 @@ namespace Anathema.Abilities.Varkesh
             rend = ExActivation;
             if (!rend) backhand = !backhand;
 
-            speed = Enraged.AttackSpeedMultiplier(gameObject);
+            speed = AttackSpeed;
             curWindup = (rend ? rendWindup : windupDuration) / speed;
             strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + swingDuration / speed;
@@ -192,7 +191,7 @@ namespace Anathema.Abilities.Varkesh
             foreach (Health enemy in VarkeshKit.EnemiesInCone(Health, transform.position, dir, reach, arc).ToArray())
             {
                 bool marked = !enemy.Structure && Riven.IsMarked(enemy.gameObject, gameObject);
-                Hit hit = Hit.Direct(marked ? dealt + rivenBonusDamage : dealt);
+                Hit hit = Hit.Direct(marked ? dealt + rivenBonusDamage : dealt).AsBasic();
                 if (charged) hit = hit.WithSilence(rendSilence);
                 bool marks = charged && !enemy.Structure;
                 float heal = marked ? rivenHeal : 0f;

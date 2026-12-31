@@ -41,7 +41,7 @@ namespace Anathema.Abilities.Sahar
         public override string ExDescription => "Sunset Lance";
         protected override bool ExReady => Time.time >= exReadyAt;
 
-        protected override float WindupDuration => windup;
+        protected override float WindupDuration => windup / AttackSpeed;
         protected override Color WindupColor => SaharFx.Sand;
 
         void Reset()
@@ -60,17 +60,17 @@ namespace Anathema.Abilities.Sahar
         protected override void OnWindupStart()
         {
             // The free (non-staff) hand draws back for the throw, on the owner and replicas alike.
-            SaharPose.For(gameObject).Raise(SaharPose.Hand.Free, windup, WindupProgress);
+            SaharPose.For(gameObject).Raise(SaharPose.Hand.Free, WindupDuration, WindupProgress);
             if (IsReplica) return;
             ExActivation = Time.time >= exReadyAt && TrySpendEx(energy, exEnergyCost);
-            if (ExActivation) exReadyAt = Time.time + exCooldown;
+            if (ExActivation) exReadyAt = Time.time + exCooldown / AttackSpeed;
         }
 
         protected override void OnWindupCancel()
         {
             SaharPose.For(gameObject).Drop(SaharPose.Hand.Free);
             if (IsReplica || !ExActivation) return;
-            if (energy != null) energy.Gain(exEnergyCost);
+            if (energy != null) energy.Restore(exEnergyCost);
             exReadyAt = 0f;
         }
 
@@ -92,7 +92,7 @@ namespace Anathema.Abilities.Sahar
             {
                 GameObject bolt = SaharFx.Bolt("Sunset Lance", origin, projectileRadius * 1.25f, SaharFx.Warp, SaharFx.Sand);
                 Sfx.PlayAt(Sfx.BattlestaffShot, transform.position, 0.4f, 1.2f, 1.35f, 0.5f);
-                Hit riders = Hit.Direct(0f).With(HitRider.HourglassBurst()).WithKnockback(dir, exKnockback, exKnockbackDuration);
+                Hit riders = Hit.Direct(0f).AsBasic().With(HitRider.HourglassBurst()).WithKnockback(dir, exKnockback, exKnockbackDuration);
                 bolt.AddComponent<Projectile>().Init(gameObject, Health.Team, exDamage, exProjectileSpeed, exRange, projectileRadius, dir, OnExHit)
                     .WithRiders(riders);
                 return;
@@ -101,7 +101,7 @@ namespace Anathema.Abilities.Sahar
             GameObject sand = SaharFx.Bolt("Duskbolt", origin, projectileRadius, SaharFx.Sand, SaharFx.Warp);
             Sfx.PlayAt(Sfx.Any(Sfx.MagicAttack1, Sfx.MagicAttack3), transform.position, 0.32f, 0.85f, 0.95f, 0.3f);
             sand.AddComponent<Projectile>().Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
-                .WithRiders(Hit.Direct(0f).With(HitRider.HourglassCurse(markDamage, markSeconds)));
+                .WithRiders(Hit.Direct(0f).AsBasic().With(HitRider.HourglassCurse(markDamage, markSeconds)));
         }
 
         void OnHit(Health target)

@@ -100,6 +100,11 @@ namespace Anathema.Abilities.Torvald
         }
         protected override bool ExReady => ExChargesReady > 0;
 
+        public override void RefillCharges()
+        {
+            for (int i = 0; i < RationSlots.Length; i++) RationSlots[i] = 0f;
+        }
+
         float[] RationSlots
         {
             get
@@ -187,7 +192,7 @@ namespace Anathema.Abilities.Torvald
             for (int i = 0; i < slots.Length; i++)
                 if (Time.time >= slots[i]) { spentSlot = i; break; }
             if (spentSlot < 0) return false;
-            slots[spentSlot] = Time.time + rationCooldown;
+            slots[spentSlot] = Time.time + rationCooldown * RunCooldownScale;
             return true;
         }
 
@@ -202,7 +207,7 @@ namespace Anathema.Abilities.Torvald
             eatPoseUntil = Time.time + eatDuration;
             Sfx.PlayAt(Sfx.MeleeImpact, transform.position, 0.25f, 0.55f, 0.65f, 0.3f); // tearing into the ration
             // The heal is sent once, by the owner (it goes to the server when that is not this machine).
-            if (!IsReplica) Health.Heal(Health.Max * healFraction, gameObject);
+            if (!IsReplica) Health.Heal(Health.Max * healFraction, gameObject, share: true);
             Anathema.Abilities.Vael.VaelFx.Ring(transform.position + Vector3.up * 0.1f, 0.4f, 2.2f, 0.45f, TorvaldKit.Ration, 0.2f);
             Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 0.8f, 0.9f);
         }
@@ -299,7 +304,7 @@ namespace Anathema.Abilities.Torvald
 
         void ResolveGuardBreakOnAuthority(float blocked)
         {
-            bool breaks = stamina - blocked <= 0f;
+            bool breaks = stamina - blocked / Health.ShieldScale <= 0f;
             Blocked(blocked, breaks);
             if (breaks && guardBreakStagger > 0f) Stunned.Apply(gameObject, guardBreakStagger); // held by the server, forwarded to the owner
             if (Health.Net != null && Health.Net.IsSpawned) Health.Net.ServerShieldBlocked(blocked, breaks);
@@ -311,11 +316,15 @@ namespace Anathema.Abilities.Torvald
             Blocked(amount, guardBreak);
         }
 
+        // Raised on every machine for each hit the shield stops: (the shield, how much it blocked). For Siege's passives.
+        public static event Action<OxGuard, float> HitBlocked;
+
         void Blocked(float amount, bool guardBreak)
         {
             if (amount > 0f)
             {
-                stamina = Mathf.Max(0f, stamina - amount);
+                HitBlocked?.Invoke(this, amount);
+                stamina = Mathf.Max(0f, stamina - amount / Health.ShieldScale);
                 if (grit != null) grit.AddBlocked(amount);
                 if (!IsReplica && energy != null) energy.Gain(amount * energyPerBlockedDamage);
                 arc.Flash();

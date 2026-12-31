@@ -97,6 +97,7 @@ namespace Anathema.Abilities.Haldren
 
         // Twin Axes: the toss holds two charges that each recharge on their own.
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
         int usedCharge = -1;
 
         bool TwoCharges => HaldrenWeapons.Of(gameObject) == HaldrenWeapon.TwinAxes && UpgradeState.Has(gameObject, HaldrenUpgrade.TwinAxes);
@@ -121,7 +122,7 @@ namespace Anathema.Abilities.Haldren
             get
             {
                 if (!TwoCharges) return base.CooldownNormalized;
-                float full = cooldown * CooldownScale;
+                float full = cooldown * CooldownFactor;
                 return full > 0f ? Mathf.Clamp01(CooldownRemaining / full) : 0f;
             }
         }
@@ -131,7 +132,7 @@ namespace Anathema.Abilities.Haldren
             get
             {
                 if (!TwoCharges || ReadyCharges != 1) return 0f;
-                float full = cooldown * CooldownScale;
+                float full = cooldown * CooldownFactor;
                 if (full <= 0f) return 0f;
                 float pending = Time.time >= chargeReady[0] ? chargeReady[1] : chargeReady[0];
                 return Mathf.Clamp01((pending - Time.time) / full);
@@ -222,7 +223,7 @@ namespace Anathema.Abilities.Haldren
             {
                 // Spend a ready charge (else the one closest to ready); only that charge starts recharging.
                 usedCharge = Time.time >= chargeReady[0] ? 0 : Time.time >= chargeReady[1] ? 1 : (chargeReady[0] <= chargeReady[1] ? 0 : 1);
-                chargeReady[usedCharge] = Time.time + cooldown * CooldownScale;
+                chargeReady[usedCharge] = Time.time + cooldown * CooldownFactor;
             }
         }
 

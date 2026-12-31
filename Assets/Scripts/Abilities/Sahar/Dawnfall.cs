@@ -11,7 +11,7 @@ namespace Anathema.Abilities.Sahar
     // Form sets it off at once). Shifting Dunes (talent): Hourglass Fall hits add bonus charges that don't recharge.
     public class Dawnfall : Ability
     {
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
 
         [SerializeField] float heal = 12f;
         [SerializeField] float mendHeal = 6f;
@@ -23,6 +23,7 @@ namespace Anathema.Abilities.Sahar
         [SerializeField] float energyPerHeal = 6f;
 
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
         int bonusCharges; // Shifting Dunes: spent first, never recharge
         Energy energy;
 
@@ -34,7 +35,7 @@ namespace Anathema.Abilities.Sahar
         protected override float WindupDuration => windup;
         protected override Color WindupColor => Mending.Glow;
 
-        float Recharge => rechargeTime * CooldownScale;
+        float Recharge => rechargeTime * CooldownFactor;
 
         int ReadyCharges
         {

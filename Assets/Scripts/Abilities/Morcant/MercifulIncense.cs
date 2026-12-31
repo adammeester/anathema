@@ -36,7 +36,7 @@ namespace Anathema.Abilities.Morcant
         protected override void OnWindupCancel()
         {
             MorcantPose.For(gameObject).Release();
-            if (ExActivation && !IsReplica && energy != null) energy.Gain(exEnergyCost);
+            if (ExActivation && !IsReplica && energy != null) energy.Restore(exEnergyCost);
         }
 
         public override string DisplayName => "Merciful Incense";

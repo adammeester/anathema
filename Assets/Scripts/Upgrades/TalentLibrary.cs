@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Anathema.Upgrades
 {
-    // Every champion's talent tree outside a match, and the player's presets for it. Opened from the main menu, and from
-    // champion select on the champion chosen there.
+    // Every champion's talent tree outside a match, and the player's presets for it. Opened from the menus' Arena page, and
+    // from champion select on the champion chosen there.
     //
     // It edits a draft. With a preset selected the draft is that preset's, and nothing is written until Save; moving away
     // from unsaved changes asks first. With none selected the tree can be tried out freely and saved as a new preset.

@@ -26,6 +26,7 @@ namespace Anathema.Abilities.Vesper
         float remaining;
         bool deals;
         bool fire;
+        bool basic; // fired by the left mouse button, not as the Falling Star
         float groundY;
         Action<int> onHits;
         float damageScale = 1f, radiusScale = 1f, panicSeconds, knockback;
@@ -35,7 +36,7 @@ namespace Anathema.Abilities.Vesper
         Material coreMaterial, glowMaterial;
 
         // `fire`: the Oath of Embers. The blast ignites what it hits and leaves burning ground.
-        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f)
+        public static void Fire(GameObject owner, int team, Vector3 origin, Vector3 direction, bool deals, bool fire, Action<int> onHits, float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f, bool basic = false)
         {
             var go = new GameObject("Psychic Shell");
             go.transform.position = origin;
@@ -52,6 +53,7 @@ namespace Anathema.Abilities.Vesper
             shell.radiusScale = radiusScale;
             shell.panicSeconds = panicSeconds;
             shell.knockback = knockback;
+            shell.basic = basic;
             shell.catchUp = Anathema.Net.NetPlayer.ReplayLagOf(owner);
             shell.Build();
         }
@@ -153,6 +155,7 @@ namespace Anathema.Abilities.Vesper
                     struck.Add(target);
                     float falloff = Mathf.Lerp(1f, MinFalloff, distance / BlastSize);
                     Hit blast = VesperUpgrade.Ignited(owner, Hit.Direct(Damage * damageScale * falloff).AsAoe());
+                    if (basic) blast = blast.AsBasic();
                     if (panicSeconds > 0f) blast = blast.WithPanic(panicSeconds);
                     if (knockback > 0f)
                     {

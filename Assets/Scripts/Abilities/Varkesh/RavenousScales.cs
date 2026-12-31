@@ -49,6 +49,9 @@ namespace Anathema.Abilities.Varkesh
             Health.DamageResolved -= OnDamageResolved;
         }
 
+        // What is still owed is forgotten.
+        public void Clear() => pool = pendingTick = 0f;
+
         // Online: the server's pool, copied onto every other machine.
         public void FollowPool(float value)
         {
@@ -98,9 +101,10 @@ namespace Anathema.Abilities.Varkesh
             float amount = pendingTick;
             pendingTick = 0f;
             ticking = true;
+            health.DamageAlreadyScaled = true; // Siege's modifiers were in the hit this came from
             // Armour already cut this damage when the hit landed: the tick ignores it (pierce 1).
             try { health.TakeDamage(amount, lastSource, pierce: 1f, dot: true); }
-            finally { ticking = false; }
+            finally { ticking = false; health.DamageAlreadyScaled = false; }
         }
     }
 }

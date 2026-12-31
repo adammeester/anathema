@@ -25,6 +25,7 @@ namespace Anathema.Abilities.Sahar
         float start, duration;
         bool madeInvulnerable;
         readonly HashSet<Health> touched = new HashSet<Health>();
+        bool healedAlly;
         readonly List<Renderer> hidden = new List<Renderer>();
         SandStream stream;
 
@@ -68,6 +69,7 @@ namespace Anathema.Abilities.Sahar
             travelling = true;
             touched.Clear();
             touched.Add(Health);
+            healedAlly = false;
 
             if (Health.IsAuthority && !Health.Invulnerable)
             {
@@ -119,6 +121,7 @@ namespace Anathema.Abilities.Sahar
                 touched.Add(h);
                 if (h.Team == Health.Team)
                 {
+                    healedAlly = true;
                     h.Heal(SaharUpgrade.Has(gameObject, SaharUpgrade.PathOfDawn) ? SaharUpgrade.DawnDustHeal : allyHeal, gameObject);
                     Mending.Bloom(h.gameObject, gameObject);
                     // Sandshell (talent): the sand hardens around both of them.
@@ -144,6 +147,8 @@ namespace Anathema.Abilities.Sahar
             {
                 if (controller != null) controller.enabled = true;
                 MovementSim.Place(controller, transform, to);
+                // Siege: sand that found no ally on its way mends him instead.
+                if (SiegeRules && !healedAlly && !Health.IsDead) Healing.Apply(Health, allyHeal, gameObject);
             }
             if (madeInvulnerable) Health.Invulnerable = false;
             madeInvulnerable = false;
@@ -159,6 +164,14 @@ namespace Anathema.Abilities.Sahar
         {
             // A stun or C can't stop sand mid-pour, but death can: put everything back.
             if (travelling && Health.IsDead) Finish();
+        }
+
+        // Siege has put him somewhere else in the middle of it: he reforms there, not where he was pouring to.
+        public void EndHere()
+        {
+            if (!travelling) return;
+            to = transform.position;
+            Finish();
         }
 
         void OnDisable()

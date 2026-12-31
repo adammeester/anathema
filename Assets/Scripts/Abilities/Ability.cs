@@ -92,10 +92,17 @@ namespace Anathema.Abilities
                 Health.Invulnerable = true;
                 airborneInvulnerable = true;
             }
-            else if (airborneInvulnerable)
+            else
             {
-                airborneInvulnerable = false;
-                Health.Invulnerable = false;
+                if (airborneInvulnerable)
+                {
+                    airborneInvulnerable = false;
+                    Health.Invulnerable = false;
+                }
+                // Siege: a long frame can carry a leap past the landing it picked and off the floor, and a leap cut short may be
+                // over the drop. The movement step that puts a hero back comes after the slam, and not at all once the run is
+                // over, so it is done here as well.
+                if (!IsReplica && TryGetComponent(out CharacterController body)) Anathema.Siege.SiegeMap.HoldInside(body);
             }
         }
 
@@ -113,7 +120,44 @@ namespace Anathema.Abilities
 
         // Upgrades shorten (or lengthen) this ability's cooldown by setting this; 1 = as authored.
         public float CooldownScale { get; set; } = 1f;
-        float EffectiveCooldown => cooldown * CooldownScale;
+        // The same for one Siege run's upgrades, kept apart from CooldownScale so neither overwrites the other.
+        public float RunCooldownScale { get; set; } = 1f;
+        // Siege: this kit plays by its Siege rules. Parts that need an ally to be worth anything get something to do without one.
+        // Set on every machine's copy for the length of a run; always false in the arena, where kits play as written.
+        public bool SiegeRules { get; set; }
+        // For abilities that time a charge or a second stage themselves: both of the above together.
+        protected float CooldownFactor => CooldownScale * RunCooldownScale;
+        // Siege: the cooldown an ultimate has during a run, in place of its own (0 = none, always so in the arena). While it is
+        // set, no refund or upgrade takes seconds off it; only what shortens cooldowns as a share does.
+        public float RunCooldown { get; set; }
+        float EffectiveCooldown => (RunCooldown > 0f ? RunCooldown : cooldown) * CooldownFactor;
+        bool runCooling;
+
+        // An ultimate in a run can finish its cooldown with the bar already full: its ready line has to be asked for again.
+        void WatchRunCooldown()
+        {
+            bool cooling = RunCooldown > 0f && (IsCasting || CooldownRemaining > 0f);
+            if (runCooling && !cooling && TryGetComponent(out Energy energy)) energy.Announce();
+            runCooling = cooling;
+        }
+
+        // Siege: not learned yet, so it can't be used in any form. Anything else in the kit that would set it off has to ask
+        // as well. Always false in the arena.
+        public bool RunLocked { get; set; }
+        // Siege: whether a key ("Q", "LMB") is being used to spend an ability point, in which case it doesn't use the ability.
+        public System.Func<string, bool> RunKeyTaken { get; set; }
+        protected bool KeyTaken(string key) => RunKeyTaken != null && RunKeyTaken(key);
+        string runKey;
+        bool OwnKeyTaken => RunKeyTaken != null && RunKeyTaken(runKey ??= KeyLabel.ToUpperInvariant());
+
+        // For Voice.AnnounceUltimateReady: no energy is enough for an ultimate that isn't learned, or is on a run's cooldown.
+        protected float ReadyCost(float cost) => RunLocked || (RunCooldown > 0f && CooldownRemaining > 0f) ? float.PositiveInfinity : cost;
+
+        // How much faster this basic attack goes: its cooldown, wind-up and swing are all divided by it. 1 for everything else.
+        protected float AttackSpeed => ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
+        // The part of AttackSpeed that comes from a Siege run (levels and equipment); 1 in the arena. For what the arena's
+        // own bonuses leave alone: the Caelith's swing timings, and the HUD's cooldown sweep.
+        public float RunAttackSpeed { get; set; } = 1f;
 
         // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
         // counts. Raised on the owner and on every replica (the server's copy included). Receives (ability, EX version).
@@ -139,7 +183,7 @@ namespace Anathema.Abilities
         // pip per charge along the top of the slot when ChargeCapacity > 1.
         public virtual int ChargeCapacity => 1;
         public virtual int ChargesReady => 0;
-        public virtual float CooldownNormalized => EffectiveCooldown > 0f ? Mathf.Clamp01(CooldownRemaining / EffectiveCooldown) : 0f;
+        public virtual float CooldownNormalized => EffectiveCooldown > 0f ? Mathf.Clamp01(CooldownRemaining * RunAttackSpeed / EffectiveCooldown) : 0f;
 
         protected virtual void Awake()
         {
@@ -237,9 +281,14 @@ namespace Anathema.Abilities
             return windupEnd;
         }
 
+        // Another machine's copy: something this ability holds went from one Siege enemy to another (NetPlayer.SendTargetMoved).
+        public virtual void ReceiveTargetMoved(int from, int to, bool ex, float seconds) { }
+
         // Called on a replica when the owner activated this ability.
         public void ReplayActivate(bool ex = false)
         {
+            // The server's copy deals the damage, so it is the one to refuse an ability this player hasn't learned.
+            if (RunLocked && Health.IsAuthority) return;
             ExActivation = ex;
             if (!Health.IsDead) BeginCast();
         }
@@ -332,6 +381,7 @@ namespace Anathema.Abilities
         }
 
         Energy exEnergy;
+        static System.Func<bool> exKey = () => Input.GetKey(KeyCode.LeftShift); // the tests hold it themselves
 
         // True when the EX menu (Shift) is held and this ability has an EX version the character can't afford:
         // pressing the key then does nothing at all (no normal-version fallback).
@@ -339,7 +389,7 @@ namespace Anathema.Abilities
         {
             get
             {
-                if (ExCost <= 0f || !Input.GetKey(KeyCode.LeftShift)) return false;
+                if (ExCost <= 0f || !exKey()) return false;
                 if (!ExReady) return true;
                 if (exEnergy == null) exEnergy = GetComponent<Energy>();
                 return exEnergy == null || exEnergy.Current < ExCost;
@@ -349,7 +399,7 @@ namespace Anathema.Abilities
         // True when the EX modifier is held and enough energy was spent. Owner only; replicas read ExActivation.
         protected bool TrySpendEx(Energy energy, float cost)
         {
-            if (!Input.GetKey(KeyCode.LeftShift) || energy == null) return false;
+            if (!exKey() || energy == null) return false;
             return energy.TrySpend(cost);
         }
 
@@ -371,6 +421,14 @@ namespace Anathema.Abilities
             Health.Net.SendTargets(abilityIndex, gos);
         }
 
+        // Siege: tells the other machines that this ability went from one enemy to another by itself (ReceiveTargetMoved).
+        protected void SendTargetMoved(int from, int to, bool ex, float seconds)
+        {
+            if (Health.Net == null || !Health.Net.IsSpawned) return;
+            if (abilityIndex < 0) abilityIndex = System.Array.IndexOf(GetComponents<Ability>(), this);
+            Health.Net.SendTargetMoved(abilityIndex, from, to, ex, seconds);
+        }
+
         protected virtual void Update()
         {
             // A wind-up still running when the round ends is cancelled as if C were pressed (refunded, nothing fires),
@@ -386,6 +444,7 @@ namespace Anathema.Abilities
             }
 
             if (roundOver && !Health.IsDead) InterruptSelf();
+            WatchRunCooldown();
 
             bool cancelPressed = Input.GetKeyDown(CancelKey);
             if (Health.IsDead || cancelPressed) CancelCast();
@@ -398,7 +457,7 @@ namespace Anathema.Abilities
 
             // The in-game menu (or a click on the surrender vote) owns the mouse and keys: nothing fires underneath it.
             bool triggered = !Anathema.Net.NetGame.BlocksInput && !Anathema.Upgrades.TalentInspect.BlocksInput
-                && !Anathema.Upgrades.TalentScreen.Typing && IsTriggered();
+                && !Anathema.Upgrades.TalentScreen.Typing && !RunLocked && !OwnKeyTaken && IsTriggered();
             // After a refunded cancel, a held key must be released before it can fire again, otherwise
             // cancelling a hold-to-use ability would instantly restart it.
             if (awaitRelease)
@@ -413,8 +472,7 @@ namespace Anathema.Abilities
             if (ExBlocked) return;
 
             // Wind-up abilities hold the cooldown back until their effect lands (they call StartCooldown()).
-            float cooldownScale = ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
-            nextUseTime = CooldownStartsOnStrike ? float.PositiveInfinity : Time.time + EffectiveCooldown / cooldownScale;
+            nextUseTime = CooldownStartsOnStrike ? float.PositiveInfinity : Time.time + EffectiveCooldown / AttackSpeed;
             ExActivation = false;
             // Pinned to a sliding casket: a movement ability breaks free before it runs (the server is told first, so
             // the escape reaches it ahead of this ability's cue).
@@ -433,8 +491,10 @@ namespace Anathema.Abilities
             TickWindup();
         }
 
-        // True for basic attacks: their cooldown (and swing timings) speed up with attack speed bonuses such as Enraged.
-        protected virtual bool ScalesWithAttackSpeed => false;
+        // True for basic attacks: their cooldown speeds up with attack speed bonuses such as Enraged. The wind-up and swing
+        // are the ability's own to divide by AttackSpeed. In the arena only the Haldren, the Caelith and the Ork
+        // Varkesh ever have such a bonus; in Siege everyone does.
+        protected virtual bool ScalesWithAttackSpeed => KeyLabel == "LMB";
 
         // True for abilities with a wind-up: the cooldown only begins when the ability calls StartCooldown().
         protected virtual bool CooldownStartsOnStrike => false;
@@ -451,7 +511,18 @@ namespace Anathema.Abilities
         // Takes `seconds` off the cooldown still running (e.g. a passive refunding it). Does nothing during a cast.
         public virtual void ReduceCooldown(float seconds)
         {
-            if (!IsCasting && seconds > 0f) nextUseTime -= seconds;
+            if (!IsCasting && seconds > 0f && RunCooldown <= 0f) nextUseTime -= seconds;
+        }
+
+        // When each spent charge is ready again, for abilities with charges that recharge on their own.
+        protected virtual float[] ChargeTimers => null;
+
+        // A Siege upgrade: takes `seconds` off everything this ability is waiting for, spent charges included. Owner only.
+        public void HastenRecharge(float seconds)
+        {
+            ReduceCooldown(seconds);
+            if (ChargeTimers == null || seconds <= 0f) return;
+            for (int i = 0; i < ChargeTimers.Length; i++) ChargeTimers[i] -= seconds;
         }
 
         // For abilities that hold charges: takes `seconds` off the one charge that is closest to coming back.
@@ -477,9 +548,15 @@ namespace Anathema.Abilities
                 System.Array.IndexOf(GetComponents<Ability>(), this), Vector3.zero, null);
         }
 
+        // Every spent charge is there again at once. Owner only.
+        public virtual void RefillCharges()
+        {
+            for (int i = 0; ChargeTimers != null && i < ChargeTimers.Length; i++) ChargeTimers[i] = 0f;
+        }
+
         protected void StartCooldown()
         {
-            nextUseTime = Time.time + EffectiveCooldown;
+            nextUseTime = Time.time + EffectiveCooldown / AttackSpeed;
         }
 
         // Puts the cooldown back to `seconds` from now, e.g. when a use that bypassed it (an add-on to something already

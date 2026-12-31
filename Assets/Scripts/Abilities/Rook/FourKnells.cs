@@ -57,7 +57,7 @@ namespace Anathema.Abilities.Rook
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.RookUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.RookUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.RookUltimate);
         }
 
@@ -203,7 +203,7 @@ namespace Anathema.Abilities.Rook
             // Cancelled before the first shot: refund. Once it has started the energy stays spent.
             if (gathering && !Health.IsDead && !IsInterrupted() && energy != null)
             {
-                energy.Gain(energyCost);
+                energy.Restore(energyCost);
                 RefundCooldown();
             }
             else

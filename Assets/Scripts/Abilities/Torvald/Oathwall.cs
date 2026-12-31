@@ -46,7 +46,14 @@ namespace Anathema.Abilities.Torvald
         GameObject outline;
 
         public bool WallStanding => wall != null;
+        public bool WallShoved => wall != null && wall.Shoved;
         bool CanShove => wall != null && !wall.Shoved;
+
+        // Siege: the shove belongs to the wall already paid for, so the ultimate's long cooldown neither blocks it nor starts over.
+        float wallReadyAt;
+        bool FreeShove => RunCooldown > 0f && CanShove;
+        protected override bool HasSpareCharge => FreeShove;
+        public override float CooldownRemaining => FreeShove ? 0f : base.CooldownRemaining;
 
         public override string DisplayName => CanShove ? "Drive the Wall" : "Oathwall";
         public override string KeyLabel => "R";
@@ -71,7 +78,7 @@ namespace Anathema.Abilities.Torvald
 
         protected override bool IsTriggered()
         {
-            if (CanShove) return Input.GetKeyDown(KeyCode.R) || Input.GetMouseButtonDown(1);
+            if (CanShove) return Input.GetKeyDown(KeyCode.R) || (Input.GetMouseButtonDown(1) && !KeyTaken("RMB"));
             if (wall != null || TorvaldKit.Busy(gameObject)) return false;
             if (TryGetComponent(out Stampede charge) && charge.IsCharging) return false;
             return Input.GetKeyDown(KeyCode.R) && energy != null && energy.Current >= energyCost;
@@ -92,7 +99,7 @@ namespace Anathema.Abilities.Torvald
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
             ClearOutline();
         }
 
@@ -112,11 +119,13 @@ namespace Anathema.Abilities.Torvald
         {
             if (CanShove)
             {
+                if (FreeShove && !IsReplica) SetCooldownRemaining(wallReadyAt - Time.time);
                 wall.BeginShove(this);
                 return;
             }
 
             ClearOutline();
+            wallReadyAt = Time.time + base.CooldownRemaining;
             wall = WallBarrier.Spawn(this, plannedCentre, plannedFacing, width, arcDegrees, height, thickness, lifetime, shieldModel);
             Anathema.Abilities.Vael.VaelFx.Ring(plannedCentre + Vector3.up * 0.1f, 0.3f, 1.6f, 0.35f, TorvaldKit.Hazard, 0.25f);
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.6f, 0.7f, 0.8f, 0.8f);

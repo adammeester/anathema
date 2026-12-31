@@ -102,7 +102,7 @@ namespace Anathema.Abilities.Vael
         protected override void OnWindupCancel()
         {
             ClearTelegraph();
-            if (ExActivation && !IsReplica && energy != null) energy.Gain(exEnergyCost);
+            if (ExActivation && !IsReplica && energy != null) energy.Restore(exEnergyCost);
         }
 
         void ClearTelegraph()
@@ -130,7 +130,7 @@ namespace Anathema.Abilities.Vael
                     // EX: Siphon Current on the enemy nearest the cursor. If there is nobody in range the energy is given back.
                     bool started = SiphonCurrent.Begin(gameObject, Health, energy, Aim.AimPoint, !IsReplica, leechRange, leechDuration,
                         silenceDuration, leechDamagePerSecond, leechHealPerSecond, leechEnergyPerSecond);
-                    if (!started && !IsReplica && energy != null) energy.Gain(exEnergyCost);
+                    if (!started && !IsReplica && energy != null) energy.Restore(exEnergyCost);
                 }
                 else
                 {

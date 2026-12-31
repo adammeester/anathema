@@ -33,7 +33,7 @@ namespace Anathema.Abilities.Sahar
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.SaharUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.SaharUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.SaharUltimateSelf);
             Voice.Preload(Voice.SaharUltimateTarget);
         }

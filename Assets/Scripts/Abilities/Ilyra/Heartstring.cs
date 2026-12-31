@@ -27,7 +27,7 @@ namespace Anathema.Abilities.Ilyra
     // The server's copy holds the links, so the damage share happens where damage is resolved.
     public class Heartstring : Ability
     {
-        const int MaxCharges = 2;
+        public const int MaxCharges = 2;
 
         [SerializeField] float duration = 4f;
         [SerializeField] float range = 9f;
@@ -45,10 +45,17 @@ namespace Anathema.Abilities.Ilyra
 
         const float RubyVerdictRefresh = 0.3f; // how long each refresh of Ruby Verdict's effects lasts on the enemy
 
+        // Siege: when a beam's enemy dies, the beam goes on to another one within `MoveReach` metres of where it fell, for the
+        // time it has left. With less than `LeastToMove` seconds it simply ends.
+        public const float MoveReach = 7f, LeastToMove = 0.4f;
+
         static readonly RaycastHit[] Hits = new RaycastHit[16];
         static readonly Color EnemyColor = new Color(1f, 0.45f, 0.15f, 0.9f);
         static readonly Color AllyColor = new Color(1f, 0.9f, 0.5f, 0.9f);
         static readonly Color RubyVerdictColor = new Color(0.75f, 0.08f, 0.1f, 0.95f);
+
+        // Attack speed makes the beam burn an enemy more often. The two charges and how long a beam holds stay as they are.
+        float TickEvery => tickInterval / AttackSpeed;
 
         class Link
         {
@@ -60,6 +67,8 @@ namespace Anathema.Abilities.Ilyra
             public float TakenAtStart; // the enemy's RoundDamageTaken when Ruby Verdict latched (Damnation)
             public float NextTick;
             public float DamageSeen; // the ally's RoundDamageTaken when last checked (Woundkeeper)
+            public int EnemyId = -1; // Siege: which enemy it is and where it last stood, both still needed once it is gone
+            public Vector3 LastAt;
             public LineRenderer Beam;
             public Material BeamMaterial;
             public Transform Glow;
@@ -71,6 +80,7 @@ namespace Anathema.Abilities.Ilyra
         readonly List<Health> enemyTargets = new List<Health>();
         List<Health> pendingTargets; // a replica: the targets her machine sent for the next cue
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         LineRenderer fizzle;
         Material fizzleMaterial;
@@ -123,7 +133,7 @@ namespace Anathema.Abilities.Ilyra
 
         // ---- Charges ------------------------------------------------------------------------------------------------
 
-        float Recharge => rechargeTime * CooldownScale;
+        float Recharge => rechargeTime * CooldownFactor;
 
         int ReadyCharges
         {
@@ -312,6 +322,54 @@ namespace Anathema.Abilities.Ilyra
             return bestHealth;
         }
 
+        // Siege, her machine: a beam whose enemy has fallen takes hold of the nearest other enemy that no beam holds. A wave's
+        // enemies die long before a beam runs out, and most of it would be wasted.
+        bool MoveOn(Link fallen)
+        {
+            float left = fallen.Until - Time.time;
+            if (fallen.EnemyId < 0 || left < LeastToMove) return false;
+            Anathema.Siege.SiegeEnemy next = null;
+            float nearest = MoveReach;
+            foreach (Anathema.Siege.SiegeEnemy e in Anathema.Siege.SiegeEnemy.All)
+            {
+                if (e == null || e.Health.IsDead || Holds(e.Health) || FlatDistance(e.transform.position) > leashRange) continue;
+                Vector3 off = e.transform.position - fallen.LastAt;
+                off.y = 0f;
+                if (off.magnitude >= nearest) continue;
+                nearest = off.magnitude;
+                next = e;
+            }
+            if (next == null) return false;
+            End(fallen);
+            links.Remove(fallen);
+            Hold(next.Health, fallen.RubyVerdict, left, fallen.NextTick);
+            SendTargetMoved(fallen.EnemyId, next.Id, fallen.RubyVerdict, left);
+            return true;
+        }
+
+        public override void ReceiveTargetMoved(int from, int to, bool ex, float seconds)
+        {
+            // This copy may have dropped the fallen enemy already, or not have seen it die yet.
+            Link fallen = links.Find(l => l.EnemyId == from);
+            if (fallen != null)
+            {
+                Detach(fallen);
+                links.Remove(fallen);
+            }
+            Anathema.Siege.SiegeEnemy next = Anathema.Siege.SiegeEnemy.Find(to);
+            if (next == null || next.Health.IsDead || Health.IsDead || Holds(next.Health) || links.Count >= MaxCharges) return;
+            Hold(next.Health, ex, Mathf.Clamp(seconds, 0f, duration), Time.time + TickEvery);
+        }
+
+        void Hold(Health target, bool penance, float seconds, float nextTick)
+        {
+            Attach(target, penance);
+            Link link = links[links.Count - 1];
+            link.Until = Time.time + seconds;
+            link.NextTick = nextTick;
+            Sfx.PlayAt(Sfx.MagicAttack1, target.transform.position, 0.2f, 1.3f, 1.4f, 0.4f);
+        }
+
         void Attach(Health target, bool penance = false)
         {
             bool ally = target.Team == Health.Team;
@@ -323,12 +381,14 @@ namespace Anathema.Abilities.Ilyra
                 RubyVerdict = penance,
                 Until = Time.time + (penance && Has(IlyraUpgrade.Judgement) ? IlyraUpgrade.JudgementDuration : duration),
                 TakenAtStart = target.RoundDamageTaken,
-                NextTick = Time.time + tickInterval,
+                NextTick = Time.time + TickEvery,
                 DamageSeen = target.RoundDamageTaken,
                 BeamMaterial = VisualUtil.UnlitMaterial(ally ? AllyColor : penance ? RubyVerdictColor : EnemyColor, 3002),
                 GlowMaterial = VisualUtil.UnlitMaterial(ally ? new Color(1f, 0.92f, 0.55f, 0.35f)
                     : penance ? new Color(0.8f, 0.1f, 0.12f, 0.45f) : new Color(1f, 0.5f, 0.2f, 0.35f), 3001)
             };
+            if (SiegeRules && target.TryGetComponent(out Anathema.Siege.SiegeEnemy enemy)) link.EnemyId = enemy.Id;
+            link.LastAt = target.transform.position;
             link.Beam = NewBeam("Tether Beam", link.BeamMaterial);
             link.Beam.enabled = true;
 
@@ -375,7 +435,7 @@ namespace Anathema.Abilities.Ilyra
                     if (burn >= 1f)
                     {
                         IlyraFx.Burst(l.Target.transform.position, 1.4f, RubyVerdictColor, 0.4f, 1f);
-                        l.Target.Strike(Hit.Direct(burn), gameObject, landed => { if (landed) HitMarkerSound.Play(); });
+                        l.Target.Strike(Hit.Direct(burn).AsBasic(), gameObject, landed => { if (landed) HitMarkerSound.Play(); });
                     }
                 }
             }
@@ -407,6 +467,8 @@ namespace Anathema.Abilities.Ilyra
                     for (int i = links.Count - 1; i >= 0; i--)
                     {
                         Link l = links[i];
+                        if (l.Target != null) l.LastAt = l.Target.transform.position;
+                        if (!IsReplica && (l.Target == null || l.Target.IsDead) && MoveOn(l)) continue;
                         if (l.Target == null || l.Target.IsDead || Time.time >= l.Until
                             || FlatDistance(l.Target.transform.position) > leashRange)
                         {
@@ -450,7 +512,7 @@ namespace Anathema.Abilities.Ilyra
             }
 
             if (Time.time < l.NextTick) return;
-            l.NextTick += tickInterval;
+            l.NextTick += TickEvery;
 
             float damage = tickDamage;
             Faith faith = Faith.For(gameObject);
@@ -459,13 +521,14 @@ namespace Anathema.Abilities.Ilyra
                 damage *= IlyraUpgrade.SearingLightScale;
             damage = Woundkeeper.Scale(Health, damage);
 
-            l.Target.Strike(Hit.Direct(damage), gameObject, landed =>
+            l.Target.Strike(Hit.Direct(damage).AsBasic(), gameObject, landed =>
             {
                 if (!landed) return;
                 HitMarkerSound.Play();
                 if (energy != null) energy.Gain(energyPerTick);
-                // Zealous Fervour: burning the wicked builds Faith as well.
-                if (Has(IlyraUpgrade.ZealousFervour)) faith.AddZeal(damage);
+                // Zealous Fervour: burning the wicked builds Faith as well. In Siege it always does: she may have no ally
+                // whose pain she could carry.
+                if (Has(IlyraUpgrade.ZealousFervour) || SiegeRules) faith.AddZeal(damage);
             });
         }
 

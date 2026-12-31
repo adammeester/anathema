@@ -220,7 +220,7 @@ namespace Anathema.Abilities.Caelith
         protected override void OnWindupCancel()
         {
             gathering = false;
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
         }
 
         protected override void Activate()

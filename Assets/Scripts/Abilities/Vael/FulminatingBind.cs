@@ -38,7 +38,7 @@ namespace Anathema.Abilities.Vael
 
         protected override void OnWindupCancel()
         {
-            if (ExActivation && !IsReplica && energy != null) energy.Gain(exEnergyCost);
+            if (ExActivation && !IsReplica && energy != null) energy.Restore(exEnergyCost);
         }
 
         public override string DisplayName => "Fulminating Bind";

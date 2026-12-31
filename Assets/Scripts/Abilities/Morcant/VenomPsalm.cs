@@ -9,9 +9,9 @@ namespace Anathema.Abilities.Morcant
     public class VenomPsalm : Ability
     {
         // How many attack intervals one stack of rot lasts.
-        const float StackIntervals = 2.5f;
+        public const float StackIntervals = 2.5f;
         // Flat extra seconds added to each stack's duration.
-        const float RotBonusSeconds = 1f;
+        public const float RotBonusSeconds = 1f;
 
         [SerializeField] float damage = 6f;
         [SerializeField] float rotDamagePerSecond = 2.5f;
@@ -35,7 +35,7 @@ namespace Anathema.Abilities.Morcant
         Material globMaterial;
         Material haloMaterial;
 
-        protected override float WindupDuration => 0.15f;
+        protected override float WindupDuration => 0.15f / AttackSpeed;
         protected override Color WindupColor => globColor;
 
         protected override void OnWindupStart() => MorcantPose.For(gameObject).ReadySpit(WindupRemaining + 0.1f);
@@ -118,7 +118,8 @@ namespace Anathema.Abilities.Morcant
 
             Sfx.PlayAt(Sfx.PlagueWeaponShot, transform.position, 0.4f, 0.95f, 1.1f, 0.8f);
             var glob = go.AddComponent<Projectile>();
-            glob.Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit);
+            glob.Init(gameObject, Health.Team, damage, projectileSpeed, range, projectileRadius, dir, OnHit)
+                .WithRiders(Hit.Direct(0f).AsBasic());
             // Healing Verse: globs stop on allies and heal them (a replica's glob stops there too, but only looks the part).
             if (MorcantUpgradeEffects.Has(gameObject, MorcantUpgrade.TonicSpit)) glob.WithAllyHit(OnAllyHit);
         }
@@ -144,7 +145,7 @@ namespace Anathema.Abilities.Morcant
                 int popped = rot.Consume();
                 Infestation.BurstEffect.Spawn(target.transform.position, MorcantUpgrade.PustuleFlashRadius);
                 Sfx.PlayAt(Sfx.DiseaseBurst, transform.position, 0.35f, 1.15f, 1.3f, 1.2f);
-                target.Strike(Hit.Direct(popped * MorcantUpgrade.PustuleDamagePerStack), gameObject);
+                target.Strike(Hit.Direct(popped * MorcantUpgrade.PustuleDamagePerStack).AsBasic(), gameObject);
                 if (target.IsDead) return;
             }
 

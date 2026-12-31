@@ -86,7 +86,7 @@ namespace Anathema.Abilities.Varkesh
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && ExActivation && energy != null) energy.Gain(exEnergyCost);
+            if (!IsReplica && ExActivation && energy != null) energy.Restore(exEnergyCost);
         }
 
         protected override void Activate()
@@ -151,8 +151,8 @@ namespace Anathema.Abilities.Varkesh
         void Miss()
         {
             held = null;
-            SetCooldownRemaining(cooldown * CooldownScale * missCooldownScale);
-            if (constrict && energy != null) energy.Gain(exEnergyCost); // a whiffed Constrict gives its energy back
+            SetCooldownRemaining(cooldown * CooldownFactor * missCooldownScale);
+            if (constrict && energy != null) energy.Restore(exEnergyCost); // a whiffed Constrict gives its energy back
             constrict = false;
         }
 

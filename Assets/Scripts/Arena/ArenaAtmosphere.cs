@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Anathema.Siege;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,17 +7,18 @@ namespace Anathema.Arena
 {
     // Mood for the arenas: purely a view on this machine, nothing here touches gameplay or the network.
     //
-    // Installs itself in every arena scene (training and versus, picked by scene name, so the scenes don't need rebuilding):
+    // Installs itself in every arena scene (training, versus and Siege, picked by scene name, so the scenes don't need rebuilding):
     // - Distance haze: linear scene fog that starts past the floor the camera looks at, so the play space stays clear and
     //   only the top of the screen and the stands sink into the map's colour.
     // - Ground smoke: big flat wisps lying just above the floor, thick at the wall and thin in the middle, drifting with
     //   the wind. They draw before the fog-of-war shade and every telegraph, so telegraphs always read on top of them.
+    //   Siege's map is no round pit but causeways over a chasm: there the smoke fills the chasm instead.
     // - High haze: a faint smoke layer over the stands only, outside the wall, for depth at the edge of the screen.
     // - Motes: ash (colosseum), spores (shrine), embers (crucible) or snow (hoarfrost) floating through the air.
     // - Fire flicker: braziers, forges, altars and lamps placed by the scene builder flicker; cold glows breathe slowly.
     public class ArenaAtmosphere : MonoBehaviour
     {
-        enum Map { None, Colosseum, Shrine, Crucible, Hoarfrost }
+        enum Map { None, Colosseum, Shrine, Crucible, Hoarfrost, Siege }
         enum Motes { Ash, Spores, Embers, Snow }
 
         struct Mood
@@ -27,6 +29,7 @@ namespace Anathema.Arena
             public Color SmokeColor;  // alpha = peak opacity of one wisp
             public int SmokeCount;    // wisps alive at once
             public float FloorShare;  // fraction of wisps spread over the whole floor; the rest hug the wall
+            public bool Chasm;        // ...or fill the chasm round Siege's lanes
             public Color HazeColor;
             public Vector3 Wind;      // m/s drift for smoke and motes
             public Motes Motes;
@@ -82,12 +85,21 @@ namespace Anathema.Arena
             Debug.Log($"ArenaAtmosphere: {map} atmosphere on in '{scene.name}'.");
         }
 
+        // The menus have an arena behind them, in a scene of another name (MenuBackdrop): the mood of the match scene it came from.
+        public static void Over(string matchScene, Transform parent)
+        {
+            var go = new GameObject("Arena Atmosphere");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<ArenaAtmosphere>().Begin(MoodFor(MapFor(matchScene)));
+        }
+
         static Map MapFor(string sceneName)
         {
             if (sceneName.Contains("Crucible")) return Map.Crucible;
             if (sceneName.Contains("Hoarfrost")) return Map.Hoarfrost;
             if (sceneName.Contains("Shrine")) return Map.Shrine;
             if (sceneName == "Arena" || sceneName == "Versus") return Map.Colosseum;
+            if (sceneName == SiegeMap.Scene) return Map.Siege;
             return Map.None;
         }
 
@@ -128,6 +140,17 @@ namespace Anathema.Arena
                         HazeColor = new Color(0.85f, 0.92f, 1f, 0.22f),
                         Wind = new Vector3(0.6f, 0f, -0.25f),
                         Motes = Motes.Snow, MoteColor = new Color(0.95f, 0.97f, 1f, 1f), MoteCount = 350
+                    };
+                case Map.Siege:
+                    // Cold mist filling the chasm. Four times the ground of an arena, so more wisps (and larger ones) and motes.
+                    return new Mood
+                    {
+                        ArenaRadius = SiegeMap.Reach + 5f,
+                        FogColor = new Color(0.08f, 0.1f, 0.15f), FogStart = 27f, FogEnd = 75f,
+                        SmokeColor = new Color(0.42f, 0.5f, 0.66f, 0.5f), SmokeCount = 230, FloorShare = 0.1f, Chasm = true,
+                        HazeColor = new Color(0.35f, 0.42f, 0.58f, 0.22f),
+                        Wind = new Vector3(0.3f, 0f, 0.12f),
+                        Motes = Motes.Ash, MoteColor = new Color(0.7f, 0.78f, 0.95f, 0.8f), MoteCount = 480
                     };
                 default:
                     // Colosseum: dusty, blood-warm haze and falling ash.
@@ -207,24 +230,43 @@ namespace Anathema.Arena
 
         void EmitSmoke(float lifeFraction)
         {
-            // Some wisps hug the wall, the rest drift anywhere over the floor (FloorShare of them).
-            float r = Random.value >= mood.FloorShare
-                ? Mathf.Lerp(mood.ArenaRadius * 0.55f, mood.ArenaRadius + 4f, Mathf.Sqrt(Random.value))
-                : mood.ArenaRadius * Mathf.Sqrt(Random.value);
-            Vector2 dir = Random.insideUnitCircle.normalized;
             float life = smokeLife * Random.Range(0.75f, 1.25f) * lifeFraction;
             Color c = mood.SmokeColor;
             c.a *= Random.Range(0.6f, 1f);
+            Vector3 spot = SmokeSpot();
             smoke.Emit(new ParticleSystem.EmitParams
             {
-                position = new Vector3(dir.x * r, SmokeY + Random.Range(0f, 0.25f), dir.y * r),
+                position = spot,
                 velocity = mood.Wind * Random.Range(0.6f, 1.2f) + RandomFlat(0.12f),
-                startSize = Random.Range(6f, 12f),
+                startSize = Random.Range(6f, 12f) * (spot.y < 0f ? 1.8f : 1f), // down in the chasm they run together
                 startLifetime = life,
                 rotation = Random.Range(0f, 360f),
                 angularVelocity = Random.Range(-4f, 4f),
                 startColor = c
             }, 1);
+        }
+
+        Vector3 SmokeSpot()
+        {
+            bool overFloor = Random.value < mood.FloorShare;
+            float height = SmokeY + Random.Range(0f, 0.25f);
+            if (mood.Chasm)
+            {
+                Vector3 spot = Vector3.zero;
+                for (int tries = 0; tries < 12; tries++)
+                {
+                    Vector2 at = Random.insideUnitCircle * mood.ArenaRadius;
+                    spot = new Vector3(at.x, 0f, at.y);
+                    if (SiegeMap.Inside(spot) == overFloor) break;
+                }
+                spot.y = overFloor ? height : Random.Range(-5f, -1.5f);
+                return spot;
+            }
+            // Some wisps hug the wall, the rest drift anywhere over the floor (FloorShare of them).
+            float r = overFloor ? mood.ArenaRadius * Mathf.Sqrt(Random.value)
+                : Mathf.Lerp(mood.ArenaRadius * 0.55f, mood.ArenaRadius + 4f, Mathf.Sqrt(Random.value));
+            Vector2 dir = Random.insideUnitCircle.normalized;
+            return new Vector3(dir.x * r, height, dir.y * r);
         }
 
         void EmitHaze(float lifeFraction)

@@ -42,9 +42,10 @@ namespace Anathema.Abilities.Rook
         // ---- Raven's Flight: two leaps in reserve, each recharging on its own -------------------------------------------
 
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
 
         bool TwoCharges => RangerUpgrade.Has(gameObject, RangerUpgrade.RavensFlight);
-        float ChargeCooldown => RangerUpgrade.RavensFlightChargeCooldown * CooldownScale;
+        float ChargeCooldown => RangerUpgrade.RavensFlightChargeCooldown * CooldownFactor;
 
         int ReadyCharges
         {

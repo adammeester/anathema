@@ -20,7 +20,7 @@ namespace Anathema.Abilities.Rook
 
             if (attacker == null) return;
             var shot = GetComponent<Hexpiercer>();
-            if (shot == null) return;
+            if (shot == null || shot.RunLocked) return;
 
             Vector3 toAttacker = attacker.transform.position - transform.position;
             shot.CounterShot(toAttacker, chargeFraction);

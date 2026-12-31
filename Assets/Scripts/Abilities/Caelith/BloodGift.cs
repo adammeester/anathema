@@ -30,11 +30,19 @@ namespace Anathema.Abilities.Caelith
         [SerializeField] float exMinDamage = 6f;     // with an empty one; scales linearly with Heartstone in between
         [SerializeField] float exLifesteal = 0.8f;   // share of each landed hit that heals him
 
+        // Siege (SiegeRules): the blood he spills also cuts every enemy within `radius`, so the cup can be raised with only
+        // enemies near. If it healed nobody, each enemy it cuts fills Heartstone, up to `MaxCutHeartstone` of them: he gets his health
+        // back through the Harvest Arc. Not serialized, so neither the prefab nor the stats JSON carries them.
+        float cutDamage = 12f;
+        public const float HeartstonePerCut = 6f;
+        public const int MaxCutHeartstone = 4;
+
         [Header("Charges")]
         [SerializeField] float rechargeTime = 12f;   // each spent charge comes back on its own after this long
 
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
         readonly float[] chargeReady = new float[MaxCharges];
+        protected override float[] ChargeTimers => chargeReady;
 
         Energy energy;
         Heartstone heartstone;
@@ -56,7 +64,7 @@ namespace Anathema.Abilities.Caelith
         public override int ChargesReady => ReadyCharges;
 
         // Renewal Rite shortens each charge's recharge.
-        float Recharge => (GuardUpgrade.Has(gameObject, GuardUpgrade.RenewalRite) ? GuardUpgrade.RiteRecharge : rechargeTime) * CooldownScale;
+        float Recharge => (GuardUpgrade.Has(gameObject, GuardUpgrade.RenewalRite) ? GuardUpgrade.RiteRecharge : rechargeTime) * CooldownFactor;
 
         int ReadyCharges
         {
@@ -132,7 +140,9 @@ namespace Anathema.Abilities.Caelith
             if (!Input.GetKeyDown(KeyCode.E) || ReadyCharges == 0) return false;
             // Reclamation needs only the energy and a charge: cast at nobody, it is simply wasted.
             if (ExHeld && energy != null && energy.Current >= exEnergyCost) return true;
-            return CaelithKit.CanPay(Health, cost) && CaelithKit.AlliesNear(Health, transform.position, radius, includeSelf: false).Count > 0;
+            return CaelithKit.CanPay(Health, cost)
+                && (CaelithKit.AlliesNear(Health, transform.position, radius, includeSelf: false).Count > 0
+                    || (SiegeRules && CaelithKit.EnemiesNear(Health, transform.position, radius) > 0));
         }
 
         protected override void OnWindupStart()
@@ -150,7 +160,7 @@ namespace Anathema.Abilities.Caelith
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && ExActivation && energy != null) energy.Gain(exEnergyCost);
+            if (!IsReplica && ExActivation && energy != null) energy.Restore(exEnergyCost);
             if (template != null) Destroy(template);
         }
 
@@ -197,11 +207,26 @@ namespace Anathema.Abilities.Caelith
             int enemies = Mathf.Min(maxBonusEnemies, CaelithKit.EnemiesNear(Health, here, bonusRadius));
             float amount = heal * (1f + bonusPerEnemy * enemies);
             foreach (Health ally in allies) CaelithKit.BloodStream(here, ally.transform);
-            if (IsReplica || allies.Length == 0) return;
+            Health[] cut = SiegeRules ? Neth.NethKit.EnemiesInCone(Health, here, transform.forward, radius, 360f).ToArray() : System.Array.Empty<Health>();
+            if (cut.Length > 0) BloodSplatter.Spawn(here, radius);
+            if (IsReplica || (allies.Length == 0 && cut.Length == 0)) return;
 
             SpendCharge();
             CaelithKit.Pay(Health, cost);
             foreach (Health ally in allies) CaelithKit.Heal(gameObject, ally, amount);
+            Cut(cut, allies.Length == 0);
+        }
+
+        void Cut(Health[] enemies, bool fillsHeartstone)
+        {
+            int filled = 0;
+            foreach (Health enemy in enemies)
+                enemy.Strike(Hit.Direct(cutDamage).AsAoe(), gameObject, landed =>
+                {
+                    if (!landed) return;
+                    if (filled == 0) HitMarkerSound.Play();
+                    if (++filled <= MaxCutHeartstone && fillsHeartstone && heartstone != null) heartstone.Add(HeartstonePerCut);
+                });
         }
 
         protected override void Cancel() { }

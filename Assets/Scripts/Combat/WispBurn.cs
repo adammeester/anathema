@@ -50,7 +50,7 @@ namespace Anathema.Combat
                 if (targetHealth.Structure || targetHealth.IsDead) return null;
                 if (!targetHealth.IsAuthority)
                 {
-                    targetHealth.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.WispBurn, damagePerSecond, duration, Vector3.zero, damageSource);
+                    Anathema.Net.NetPlayer.SendStatusTo(targetHealth, Anathema.Net.NetPlayer.StatusKind.WispBurn, damagePerSecond, duration, Vector3.zero, damageSource);
                     return null;
                 }
             }

@@ -82,7 +82,6 @@ namespace Anathema.Abilities.Caelith
         public override string DisplayName => Weapon == GuardWeapon.Tribute ? "Tribute" : Weapon == GuardWeapon.Penance ? "Penance" : "Tithe";
         public override string KeyLabel => "LMB";
         public override bool ShowsEmpowered => heartstone != null && (heartstone.Full || Ascended);
-        protected override bool ScalesWithAttackSpeed => true;
 
         bool Ascended => wings != null && wings.Ascended;
 
@@ -149,6 +148,10 @@ namespace Anathema.Abilities.Caelith
             curWindup = arc ? (justLanded ? landingArcWindup : arcWindup) : windupDuration;
             curSwing = arc ? arcSpinDuration + (Weapon == GuardWeapon.Penance ? GuardUpgrade.CrescentGap : 0f) : swingDuration;
             curRecover = arc ? arcRecover : recoverDuration;
+            // Last Ember only shortens the cooldown; a Siege run's attack speed quickens the swing as well.
+            curWindup /= RunAttackSpeed;
+            curSwing /= RunAttackSpeed;
+            curRecover /= RunAttackSpeed;
             strikeAt = BeginWindup(curWindup, Strike);
             swingEnd = strikeAt + curSwing;
             recoverEnd = swingEnd + curRecover;
@@ -228,7 +231,7 @@ namespace Anathema.Abilities.Caelith
             float dealt = SwingDamage;
             foreach (Health enemy in Neth.NethKit.EnemiesInCone(Health, transform.position, dir, SwingRange, SwingDegrees).ToArray())
             {
-                enemy.Strike(Hit.Direct(dealt), gameObject, landed =>
+                enemy.Strike(Hit.Direct(dealt).AsBasic(), gameObject, landed =>
                 {
                     if (!landed || this == null) return;
                     if (energy != null) energy.Gain(energyPerHit);
@@ -337,7 +340,7 @@ namespace Anathema.Abilities.Caelith
             bool dancingBlade = dancing != null && GuardUpgrade.Has(gameObject, GuardUpgrade.DancingBlade);
             foreach (Health enemy in targets.ToArray())
             {
-                Hit hit = Hit.Direct(dealt).WithSlow(arcSlowDuration, slow);
+                Hit hit = Hit.Direct(dealt).AsBasic().WithSlow(arcSlowDuration, slow);
                 enemy.Strike(hit, gameObject, landed =>
                 {
                     if (!landed || this == null) return;
@@ -358,7 +361,7 @@ namespace Anathema.Abilities.Caelith
                         if (first && heartstone != null)
                         {
                             float back = heartstone.TakePaidSinceArc() * arcBloodReturn;
-                            if (back > 0f) CaelithKit.Heal(gameObject, Health, back, feedsHeartstone: false);
+                            if (back > 0f) CaelithKit.Heal(gameObject, Health, back, feedsHeartstone: false, share: true);
                         }
                         MeleeSound.Impact(hits, at: transform.position);
                     }

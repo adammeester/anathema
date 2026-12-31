@@ -172,18 +172,18 @@ namespace Anathema.Abilities.Vesper
         float momentumUntil;
         float CurrentSweepWindup => Time.time < momentumUntil ? SweepWindup * VesperUpgrade.MomentumWindupScale : SweepWindup;
 
-        public void AttackBegin()
+        public void AttackBegin(float attackSpeed)
         {
             if (Weapon != VesperWeapon.Greathammer) return;
             dirSign = -dirSign; // successive swings alternate direction
-            BeginPose(VesperPose.HammerSweep, CurrentSweepWindup, SweepStrike, SweepRecover);
+            BeginPose(VesperPose.HammerSweep, CurrentSweepWindup / attackSpeed, SweepStrike / attackSpeed, SweepRecover / attackSpeed);
         }
 
         public void AttackStrike()
         {
             momentumUntil = 0f; // spent by the sweep that strikes, not by one that is interrupted
             if (Weapon == VesperWeapon.Greathammer) HammerSweep();
-            else FireShell();
+            else FireShell(basic: true);
         }
 
         public void AttackCancel() => CancelPose();
@@ -220,7 +220,7 @@ namespace Anathema.Abilities.Vesper
 
         static bool Ember(GameObject g) => VesperUpgrade.HasEmber(g);
 
-        // Everything enemy in front of the Vesper within `range` and the arc.
+        // The left mouse button's swing: everything enemy in front of the Vesper within `range` and the arc.
         int ArcHits(float range, float arc, float damage, float knockback, float knockbackTime, float energyGain)
         {
             int hits = 0;
@@ -235,7 +235,7 @@ namespace Anathema.Abilities.Vesper
                 to.y = 0f;
                 if (to.sqrMagnitude > 0.0001f && Vector3.Angle(aim.AimDirection, to) > arc * 0.5f) continue;
 
-                Hit hit = VesperUpgrade.Ignited(gameObject, Hit.Direct(damage));
+                Hit hit = VesperUpgrade.Ignited(gameObject, Hit.Direct(damage).AsBasic());
                 if (knockback > 0f) hit = hit.WithKnockback(to.sqrMagnitude > 0.0001f ? to : aim.AimDirection, knockback, knockbackTime);
                 hits++; // counted when sent, for the impact sound
                 target.Strike(hit, gameObject, landed =>
@@ -324,7 +324,7 @@ namespace Anathema.Abilities.Vesper
             kick = 2f;
         }
 
-        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f)
+        void FireShell(float damageScale = 1f, float radiusScale = 1f, float panicSeconds = 0f, float knockback = 0f, bool basic = false)
         {
             Vector3 dir = aim.AimDirection;
             Vector3 origin = cannonMuzzle != null && Weapon == VesperWeapon.Battlestaff
@@ -341,7 +341,7 @@ namespace Anathema.Abilities.Vesper
             PsychicShell.Fire(gameObject, health.Team, origin, dir, !Replica, Ember(gameObject), hits =>
             {
                 if (energy != null && hits > 0) energy.Gain(ShellEnergy * hits);
-            }, damageScale, radiusScale, panicSeconds, knockback);
+            }, damageScale, radiusScale, panicSeconds, knockback, basic);
             kick = 1f;
             // The Falling Star is a bigger shell: deeper and louder. Heard from where it's fired, so it fades across the arena.
             bool big = radiusScale > 1f;

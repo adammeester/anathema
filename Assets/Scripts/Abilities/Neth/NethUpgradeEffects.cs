@@ -13,7 +13,7 @@ namespace Anathema.Abilities.Neth
     {
         const float VeilwalkerInterval = 0.5f;
 
-        static readonly Collider[] spreadBuffer = new Collider[32];
+        static readonly Collider[] spreadBuffer = new Collider[128];
 
         Health health;
         UpgradeState upgrades;

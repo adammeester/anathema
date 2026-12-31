@@ -96,7 +96,7 @@ namespace Anathema.Abilities.Vael
         {
             base.Awake();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.VaelUltimateReady, () => energyCost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.VaelUltimateReady, () => ReadyCost(energyCost));
             Voice.Preload(Voice.VaelUltimate);
             pose = new LimbPose(transform.Find("Model"), BoneNames);
         }
@@ -228,7 +228,7 @@ namespace Anathema.Abilities.Vael
             // Cancelled before the beam started: refund. Once it has fired the energy stays spent.
             if (gathering && !Health.IsDead && !IsInterrupted() && energy != null)
             {
-                energy.Gain(energyCost);
+                energy.Restore(energyCost);
                 RefundCooldown();
             }
             else

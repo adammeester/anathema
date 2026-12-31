@@ -90,7 +90,7 @@ namespace Anathema.Abilities.Varkesh
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && ExActivation && energy != null) energy.Gain(exEnergyCost);
+            if (!IsReplica && ExActivation && energy != null) energy.Restore(exEnergyCost);
             targets.Clear();
         }
 

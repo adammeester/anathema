@@ -45,7 +45,7 @@ namespace Anathema.Combat
                 if (!targetHealth.IsAuthority)
                 {
                     // The stack count rides in direction.x so the status message keeps its usual (a, b) layout.
-                    targetHealth.Net.SendStatus(Anathema.Net.NetPlayer.StatusKind.Poison, damagePerSecondPerStack, duration,
+                    Anathema.Net.NetPlayer.SendStatusTo(targetHealth, Anathema.Net.NetPlayer.StatusKind.Poison, damagePerSecondPerStack, duration,
                         new Vector3(addStacks, 0f, 0f), damageSource);
                     return null;
                 }

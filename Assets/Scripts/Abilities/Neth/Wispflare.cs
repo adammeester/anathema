@@ -67,9 +67,10 @@ namespace Anathema.Abilities.Neth
         // them again.
 
         readonly float[] chargeReady = new float[2];
+        protected override float[] ChargeTimers => chargeReady;
 
         bool TwoCharges => NethUpgradeEffects.Has(gameObject, NethUpgrade.TwinFlames);
-        float ChargeCooldown => NethUpgrade.TwinFlamesChargeCooldown * CooldownScale;
+        float ChargeCooldown => NethUpgrade.TwinFlamesChargeCooldown * CooldownFactor;
 
         int ReadyCharges
         {

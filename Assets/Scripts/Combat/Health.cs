@@ -20,6 +20,17 @@ namespace Anathema.Combat
 
         // Health bars are split into chunks of this much health (display only).
         public const float ChunkSize = 10f;
+        // Beyond what a champion has in the arena (Siege heroes and enemies) the chunks grow, or the marks would fill the bar.
+        static readonly float[] chunkSizes = { ChunkSize, 25f, 50f, 100f, 250f };
+        const int MostChunks = 32;
+
+        public static float ChunkFor(float max)
+        {
+            foreach (float size in chunkSizes)
+                if (max <= size * MostChunks) return size;
+            return max / MostChunks;
+        }
+
         // Share of max health (bonus max health included) that can be healable at once, so tanky characters get a
         // proportionally larger pool: 175 hp -> 52, 260 hp -> 78. Large enough that a healer's burst can undo a few
         // seconds of one attacker's damage; anything beyond it is still lost for good. One value for every character
@@ -163,6 +174,11 @@ namespace Anathema.Combat
         bool lastStandUsed;
         float lastStandUntil = float.NegativeInfinity;
 
+        // Siege has no rounds to give it back, so an item that grants it decides when (SiegeTrinkets).
+        public bool LastStandSpent => lastStandUsed;
+        public bool LastStandRunning => Time.time < lastStandUntil; // the moment of immunity after it
+        public void RenewLastStand() => lastStandUsed = false;
+
         // Sloughing Flesh (Morcant): once per round a lethal hit is offered to this handler (given the hit's
         // source); returning true leaves the character at 1 health, with no immunity. Authority only.
         public Func<GameObject, bool> LethalSave;
@@ -191,6 +207,27 @@ namespace Anathema.Combat
         // not the authority, and attacks on it are handed to this to pass on to the server.
         public Action<Hit, GameObject, Action<bool>> StrikeRelay;
 
+        // Set alongside StrikeRelay on a client's copy of a server-owned enemy (Siege): status effects this machine lays on it
+        // directly, rather than riding on a hit, are passed on to the server. Receives (kind, a, b, direction).
+        public Action<NetPlayer.StatusKind, float, float, Vector3> StatusRelay;
+
+        // Scales every hit taken here, area damage and damage over time included, by who dealt it (Siege: run upgrades and
+        // PvE tuning). Authority only; null outside that mode. Receives the source, which may be null.
+        public Func<GameObject, float> DamageScale;
+        // Set round damage that was already scaled when it was dealt, and only lands now (the Varkesh's Ravenous Scales).
+        [NonSerialized] public bool DamageAlreadyScaled; // only true for a moment, so it has no place in the prefabs
+
+        // True while a hit from a basic attack is being resolved here, for DamageScale. Damage over time never counts as one.
+        public bool ResolvingBasic { get; private set; }
+
+        // Scales every heal that reaches this character (Heal; orbs are unaffected) by who gave it (Siege: levels and
+        // equipment). Authority only; null outside that mode. Receives the source, which may be null.
+        public Func<GameObject, float> HealScale;
+
+        // How much each point of any shield on this character soaks up, the Torvald's raised slabshield included (Siege:
+        // shields keep pace with levels). The same on every copy.
+        public float ShieldScale { get; set; } = 1f;
+
         // Structures only (the charge orb): when above zero, every landed hit costs exactly this much, whoever lands it
         // and however hard it hits, so breaking it is a matter of hits landed rather than damage dealt.
         public float FixedHitDamage { get; set; }
@@ -218,13 +255,13 @@ namespace Anathema.Combat
 
         // Each passes part of every hit (after armour, before shields) to someone else, in the order added. Receives
         // (amount, source); returns the amount this character still takes. Added by Ilyra's Heartstring
-        // and LastLight on allies; runs on the authority.
+        // and LastLight on allies; runs on the authority. `first`: ahead of the others, for one that has to see the whole hit.
         readonly System.Collections.Generic.List<Func<float, GameObject, float>> damageSharers =
             new System.Collections.Generic.List<Func<float, GameObject, float>>();
 
-        public void AddDamageSharer(Func<float, GameObject, float> sharer)
+        public void AddDamageSharer(Func<float, GameObject, float> sharer, bool first = false)
         {
-            if (sharer != null && !damageSharers.Contains(sharer)) damageSharers.Add(sharer);
+            if (sharer != null && !damageSharers.Contains(sharer)) damageSharers.Insert(first ? 0 : damageSharers.Count, sharer);
         }
 
         public void RemoveDamageSharer(Func<float, GameObject, float> sharer) => damageSharers.Remove(sharer);
@@ -281,6 +318,22 @@ namespace Anathema.Combat
             if (!IsDead) Current = Mathf.Clamp(Current + delta, 1f, maxHealth);
         }
 
+        // Extra maximum health from a Siege run's levels and equipment, kept apart from the upgrades' so neither overwrites
+        // the other. Set on every copy.
+        float runMaxHealth;
+
+        public void SetRunMaxHealth(float bonus, float notGranted = 0f)
+        {
+            float delta = bonus - runMaxHealth;
+            if (Mathf.Approximately(delta, 0f)) return;
+
+            runMaxHealth = bonus;
+            maxHealth += delta;
+            if (IsDead) return;
+            Current = Mathf.Clamp(Current + Mathf.Max(0f, delta - notGranted), 1f, maxHealth);
+            Recoverable = Mathf.Clamp(Recoverable, 0f, maxHealth - Current);
+        }
+
         // Entry point for everything that hurts a character. Online it decides where the damage is actually applied.
         // `pierce` (0-1) is the share of the victim's armour this hit ignores; `shieldBreak` multiplies how much of a
         // shield (Absorber) the hit uses up (1.5 = it burns through shields 50% faster).
@@ -290,7 +343,11 @@ namespace Anathema.Combat
         public bool TakeDamage(float amount, GameObject source, bool aoe = false, float pierce = 0f, float shieldBreak = 1f, bool dot = false)
         {
             if (IsDead || amount <= 0f || !IsAuthority) return false;
-            return ApplyDamageLocal(amount, source, aoe, pierce, shieldBreak, dot);
+            // Set off by a basic attack or not, this is damage of its own (see ResolvingBasic).
+            bool basicBefore = ResolvingBasic;
+            ResolvingBasic = false;
+            try { return ApplyDamageLocal(amount, source, aoe, pierce, shieldBreak, dot); }
+            finally { ResolvingBasic = basicBefore; }
         }
 
         // The way an attack hurts someone: damage and its status effects as one unit. `onResult` (optional) is told
@@ -323,6 +380,19 @@ namespace Anathema.Combat
                 };
             }
 
+            // Siege: the attacker's energy needs to know which enemy is paying (see Energy.SetRunRules).
+            if (onResult != null && source != null && source.TryGetComponent(out Energy earner) && earner.InRun)
+            {
+                Action<bool> inner = onResult;
+                onResult = landed =>
+                {
+                    Health before = Energy.HitTarget;
+                    Energy.HitTarget = this;
+                    try { inner(landed); }
+                    finally { Energy.HitTarget = before; }
+                };
+            }
+
             if (!IsAuthority)
             {
                 // Environmental damage (gas) is the server's business.
@@ -345,7 +415,13 @@ namespace Anathema.Combat
             float recoverableBefore = Recoverable;
             bool savesBefore = lastStandUsed || lethalSaveUsed;
 
-            if (!ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot)) return false;
+            // Put back afterwards: a hit can set off another one while it is being resolved.
+            bool basicBefore = ResolvingBasic;
+            ResolvingBasic = hit.Basic && !hit.Dot;
+            bool landed;
+            try { landed = ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot); }
+            finally { ResolvingBasic = basicBefore; }
+            if (!landed) return false;
             // A landed hit from whoever lit this character's wispfire sets it off (before this hit's own riders, so the
             // hit that lights it doesn't burst it).
             if (!IsDead && !hit.Dot) WispBurn.OnStruck(gameObject, source);
@@ -466,6 +542,8 @@ namespace Anathema.Combat
 
                 amount *= Irradiated.DamageMultiplier(gameObject); // Rad-Saturation: more damage from every source
                 amount *= ExposedMultiplier;                       // RubyVerdict: likewise
+                if (DamageScale != null && !DamageAlreadyScaled) amount *= Mathf.Max(0f, DamageScale(source));
+                if (amount <= 0f) return false;
 
                 pierce = Mathf.Clamp01(pierce);
                 float armour = EffectiveArmor;
@@ -483,12 +561,13 @@ namespace Anathema.Combat
                 if (StatusAbsorber != null || BarrierAbsorber != null || BonusAbsorber != null || Absorber != null)
                 {
                     float breaker = Mathf.Max(1f, shieldBreak);
-                    amount *= breaker;
+                    float soak = Mathf.Max(0.01f, ShieldScale);
+                    amount *= breaker / soak;
                     if (StatusAbsorber != null) amount = StatusAbsorber(amount, source);
                     if (amount > 0f && BarrierAbsorber != null) amount = BarrierAbsorber(amount, source);
                     if (amount > 0f && BonusAbsorber != null) amount = BonusAbsorber(amount, source);
                     if (amount > 0f && Absorber != null) amount = Absorber(amount, source);
-                    amount /= breaker;
+                    amount *= soak / breaker;
                     if (amount <= 0f) return true;
                 }
             }
@@ -544,17 +623,20 @@ namespace Anathema.Combat
 
         // Healing abilities: restores recoverable (white) health only. Returns how much was actually healed (0 when
         // the heal had to be sent to the server, which applies and credits it). `source` is the healer, for credit.
-        public float Heal(float amount, GameObject source = null)
+        // `share`: the amount is a share of maximum health, or of health already lost or damage already dealt. Whatever
+        // HealScale stands for has raised those numbers, so it leaves such a heal alone.
+        public float Heal(float amount, GameObject source = null, bool share = false)
         {
             if (IsDead || Structure || amount <= 0f) return 0f;
             if (!IsAuthority)
             {
-                net.SendHeal(amount, false, source);
+                net.SendHeal(amount, false, source, share);
                 return 0f;
             }
 
             // A healing cut (WispBurn's burst) sours healing (orbs, below, are unaffected).
             amount *= HealingMultiplier;
+            if (HealScale != null && !share) amount *= Mathf.Max(0f, HealScale(source));
             float healed = Mathf.Min(amount, Recoverable);
             Current += healed;
             Recoverable -= healed;

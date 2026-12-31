@@ -88,7 +88,7 @@ namespace Anathema.Abilities.Haldren
             base.Awake();
             controller = GetComponent<CharacterController>();
             energy = GetComponent<Energy>();
-            Voice.AnnounceUltimateReady(energy, Health, Voice.HaldrenUltimateReady, () => Cost);
+            Voice.AnnounceUltimateReady(energy, Health, Voice.HaldrenUltimateReady, () => ReadyCost(Cost));
             Voice.Preload(Voice.HaldrenUltimate);
             pose = new LimbPose(transform.Find("Model"), BoneNames);
 
@@ -198,7 +198,7 @@ namespace Anathema.Abilities.Haldren
                 recoverFromLean = lastLean;
                 recoverFromArms = lastArms;
                 recoverEndTime = Time.time + RecoverDuration;
-                if (energy != null) energy.Gain(Cost); // the wind-up refunded the cooldown
+                if (energy != null) energy.Restore(Cost); // the wind-up refunded the cooldown
             }
             else if (charging)
             {

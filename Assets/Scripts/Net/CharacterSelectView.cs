@@ -1,4 +1,21 @@
+using System;
+using System.Collections.Generic;
+using Anathema.Abilities;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Haldren;
+using Anathema.Abilities.Neth;
+using Anathema.Abilities.Varkesh;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Vael;
+using Anathema.Abilities.Caelith;
+using Anathema.Abilities.Rook;
+using Anathema.Abilities.Sahar;
+using Anathema.Combat;
+using Anathema.Player;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Anathema.Net
 {
@@ -11,9 +28,29 @@ namespace Anathema.Net
 
         public class AbilityInfo
         {
-            public string key, name, description, stats;
+            public string key, name;
             public bool ultimate, ex, passive;
             public Texture2D icon;
+
+            public string character;  // as CharacterStats.Identify names it
+            public Type ability;      // the component whose numbers the texts give; null for a passive, whose texts are plain
+            // `siege` is a second line of stats, shown only during a Siege run: what ranks and upgrade cards change there and
+            // the rest doesn't mention.
+            public KitText descriptionText, statsText, siegeText;
+
+            // As they read outside a Siege run.
+            string plainDescription, plainStats;
+            public string description => plainDescription ??= descriptionText(KitNumbers.Own(character, ability));
+            public string stats => plainStats ??= statsText(KitNumbers.Own(character, ability));
+
+            // As they read with these numbers, the Siege line included.
+            public void Write(KitNumbers n, out string description, out string stats)
+            {
+                description = descriptionText(n);
+                stats = statsText(n);
+                string more = siegeText != null ? siegeText(n) : "";
+                if (more.Length > 0) stats += "\n" + more;
+            }
         }
 
         public class CharacterInfo
@@ -26,9 +63,20 @@ namespace Anathema.Net
             public AbilityInfo[] talentAbilities;
             public AbilityInfo passive;   // null when the champion has no passive
             public string footnote;
+
+            public IEnumerable<AbilityInfo> AllAbilities
+            {
+                get
+                {
+                    foreach (AbilityInfo a in abilities) yield return a;
+                    if (talentAbilities != null) foreach (AbilityInfo a in talentAbilities) yield return a;
+                }
+            }
         }
 
-        public static readonly CharacterInfo[] Roster =
+        // Every number in an ability's texts is asked for by the field it is (KitNumbers), so that it is what the stats JSON says
+        // here and, in a Siege run, what the hero's ranks, cards and equipment have made of it. Passives are plain text.
+        public static readonly CharacterInfo[] Roster = Named(new[]
         {
             new CharacterInfo
             {
@@ -51,22 +99,25 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Vigil Bolt", "Hold to fire bolts of ghostlight along your aim. Each hit builds energy.",
-                        "Damage 11  |  Cooldown 0.85s  |  Range 14  |  +8 energy per hit"),
-                    A("RMB", "Dusk Lance", "You focus for a moment while a crackling line tracks your cursor, then a lance of ghostlight fires along it, piercing every enemy in its path until it hits a wall. C during the focus cancels it and refunds the cooldown.",
-                        "Damage 24  |  Cooldown 4s  |  Range 16  |  0.35s focus  |  +10 energy per hit"),
-                    A("Q", "Vigil Arc", "Hold to sweep your sword across a wide frontal arc. The damage lands when the wind-up ends; C during the wind-up cancels it.",
-                        "Damage 20  |  Cooldown 0.9s  |  Range 2.5  |  120 degree arc  |  +8 energy per hit"),
-                    A("E", "Veilstep", "Vanish and reappear at the cursor (stopping short of walls) in a crack of ghostlight that damages every enemy around where you land.",
-                        "Damage 12  |  Range 8  |  Radius 2.5  |  Cooldown 10s  |  +8 energy per hit"),
-                    A("Space", "Mirror Guard", "Raise a shield of ghostlight. A hit it catches is negated and answered with a sword riposte. Afterwards, left-clicking teleports you to the aimed point and empowers your next Vigil Arc.",
-                        "Riposte 15  |  Cooldown 4s  |  Guard 1.2s  |  Teleport range 9  |  Window 2.5s"),
-                    A("R", "Twilight Seal", "Inscribe a warding sigil at the cursor. A ground telegraph fills for 0.6s, then it detonates, damaging and rooting every enemy inside. C cancels and refunds.",
-                        "Damage 10  |  Cooldown 14s  |  Range 10  |  Radius 3  |  Root 1.25s"),
-                    A("F", "Nightfall", "Costs a full energy bar. Channel for a moment while a telegraph fills, then release an expanding ring of ghostlight that damages, knocks back and silences everything it sweeps over. C during the channel cancels and refunds.",
-                        "Damage 38  |  Radius 7  |  Knockback 4  |  Silence 1.5s  |  Costs 100 energy", true),
-                    EX("Shift+R", "Mirror Dome", "Instead of a detonating sigil, a mirror dome rises at once at the cursor. Enemy projectiles are reflected and enemies inside are slowed.",
-                        "Radius 4  |  Lasts 6s  |  50% slow  |  Costs 35 energy")
+                    A<VigilBolt>("LMB", "Vigil Bolt", "Hold to fire bolts of ghostlight along your aim. Each hit builds energy.",
+                        n => $"Damage {n.Basic("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit"),
+                    A<DuskLance>("RMB", "Dusk Lance", "You focus for a moment while a crackling line tracks your cursor, then a lance of ghostlight fires along it, piercing every enemy in its path until it hits a wall. C during the focus cancels it and refunds the cooldown.",
+                        n => $"Damage {n.Damage("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["chargeDuration"]}s focus  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join(n.IfChanged("beamRadius", x => $"Beam radius {x}"))),
+                    A<VigilArc>("Q", "Vigil Arc", "Hold to sweep your sword across a wide frontal arc. The damage lands when the wind-up ends; C during the wind-up cancels it.",
+                        n => $"Damage {n.Damage("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["arcDegrees"]} degree arc  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join($"Empowered by a counter: Damage {n.Damage("damage") * n["empoweredDamageMultiplier"]}, range {n["range"] + n["empoweredRangeBonus"]}")),
+                    A<Veilstep>("E", "Veilstep", "Vanish and reappear at the cursor (stopping short of walls) in a crack of ghostlight that damages every enemy around where you land.",
+                        n => $"Damage {n.Damage("damage")}  |  Range {n["range"]}  |  Radius {n["burstRadius"]}  |  Cooldown {n.Cooldown()}s  |  +{n["energyPerHit"]} energy per hit"),
+                    A<MirrorGuard>("Space", "Mirror Guard", "Raise a shield of ghostlight. A hit it catches is negated and answered with a sword riposte. Afterwards, left-clicking teleports you to the aimed point and empowers your next Vigil Arc.",
+                        n => $"Riposte {n.Damage("riposteDamage")}  |  Cooldown {n.Cooldown()}s  |  Guard {n["duration"]}s  |  Teleport range {n["teleportRange"]}  |  Window {n["teleportWindow"]}s",
+                        siege: n => KitNumbers.Join(n.IfChanged("empowerDuration", x => $"Empowered sweep ready for {x}s"))),
+                    A<TwilightSeal>("R", "Twilight Seal", n => $"Inscribe a warding sigil at the cursor. A ground telegraph fills for {n["delay"]}s, then it detonates, damaging and rooting every enemy inside. C cancels and refunds.",
+                        n => $"Damage {n.Damage("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  Radius {n["radius"]}  |  Root {n["rootDuration"]}s"),
+                    A<Nightfall>("F", "Nightfall", "Costs a full energy bar. Channel for a moment while a telegraph fills, then release an expanding ring of ghostlight that damages, knocks back and silences everything it sweeps over. C during the channel cancels and refunds.",
+                        n => $"Damage {n.Damage("damage")}  |  Radius {n["radius"]}  |  Knockback {n["knockbackDistance"]}  |  Silence {n["silenceDuration"]}s  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<TwilightSeal>("Shift+R", "Mirror Dome", "Instead of a detonating sigil, a mirror dome rises at once at the cursor. Enemy projectiles are reflected and enemies inside are slowed.",
+                        n => $"Radius {n["domeRadius"]}  |  Lasts {n["domeDuration"]}s  |  {n["domeSlow"].Percent} slow  |  Costs {n["exEnergyCost"]} energy")
                 }
             },
             new CharacterInfo
@@ -90,24 +141,26 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Twin Fangs", "Hold to hack with the twin axes, left and right in turn. C during the wind-up cancels a chop. After a counter, the next chop hits twice as hard and reaches further.",
-                        "Damage 13  |  Cooldown 0.75s  |  Range 2.4  |  100 degree arc  |  +8 energy per hit"),
-                    A("RMB", "Hunting Axe", "Hurl a spinning axe along your aim. The first enemy it hits takes damage and starts bleeding. Walls stop it. C before the throw leaves your hand cancels it.",
-                        "Damage 12  |  Bleed 3.5/s for 5s  |  Cooldown 6s  |  Range 12  |  +8 energy per hit"),
-                    A("Q", "Wolf Rush", "Charge forward along your aim with both axes dragged back, then whip them through a wide frontal arc as the dash ends. C during the dash cancels the sweep.",
-                        "Damage 18  |  Cooldown 10s  |  Dash 6  |  170 degree arc  |  +10 energy per hit"),
-                    A("E", "Tendon Cut", "A low, crippling chop in front of you. Anything hit takes damage, is slowed and bleeds a trail as it goes. C during the wind-up cancels it.",
-                        "Damage 8  |  Cooldown 7s  |  Range 2.6  |  30% slow for 2.5s  |  +8 energy per hit"),
-                    A("Space", "Savage Reversal", "Counter: the hit is negated and answered with a savage axe burst that damages the attacker and heals you. It also resets Wolf Rush and empowers your next chop.",
-                        "Damage 18  |  Heal 10% of max health  |  Cooldown 4s  |  Guard 1.2s  |  Burst radius 2.2"),
-                    A("R", "Silencing Howl", "Unleash a howl that breaks spells. After a short wind-up a cone of fury rolls out in front of you: every enemy in it takes a little damage, has whatever they are casting cut off, and is silenced. Shut off their escape, then run them down. C during the wind-up cancels it.",
-                        "Damage 6  |  Silence 1.25s  |  Cooldown 12s  |  Range 5  |  60 degree cone  |  +8 energy per hit"),
-                    A("F", "Cinder Charge", "Costs a full energy bar. You roar and brace, rooted, while a lane telegraph builds, then charge a long way forward tearing a burning fissure behind you. Everything you pass through is damaged, stunned and bleeding. C during the wind-up cancels and refunds.",
-                        "Damage 38  |  Stun 1.5s  |  Charge 14  |  Bleed 3.5/s for 5s  |  Costs 100 energy", true),
-                    EX("Shift+Q", "Blade Tempest", "Spin on the spot with both axes out, shredding everything around you. Damage ticks three times during the spin. C ends it early.",
-                        "Damage 11 x 3 ticks  |  Range 3  |  Cooldown 5s  |  Costs 35 energy"),
-                    EX("Shift+E", "Wolfheart", "Instead of the chop, you become Enraged: immune to crowd control, with 20% faster attacks and 10% faster movement.",
-                        "Lasts 6s  |  +20% attack speed  |  +10% move speed  |  Costs 35 energy")
+                    A<TwinFangs>("LMB", "Twin Fangs", n => $"Hold to hack with the twin axes, left and right in turn. C during the wind-up cancels a chop. After a counter, the next chop hits {n["empoweredDamageMultiplier"].Say(2f, "twice as hard", "{0} times as hard")} and reaches further.",
+                        n => $"Damage {n.Basic("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["arcDegrees"]} degree arc  |  +{n["energyPerHit"]} energy per hit"),
+                    A<HuntingAxe>("RMB", "Hunting Axe", "Hurl a spinning axe along your aim. The first enemy it hits takes damage and starts bleeding. Walls stop it. C before the throw leaves your hand cancels it.",
+                        n => $"Damage {n.Damage("damage")}  |  Bleed {n.Damage("bleedDamagePerSecond")}/s for {n["bleedDuration"]}s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join(n.IfChanged("projectileRadius", x => $"Axe radius {x}"))),
+                    A<WolfRush>("Q", "Wolf Rush", "Charge forward along your aim with both axes dragged back, then whip them through a wide frontal arc as the dash ends. C during the dash cancels the sweep.",
+                        n => $"Damage {n.Damage("damage")}  |  Cooldown {n.Cooldown()}s  |  Dash {n["dashDistance"]}  |  {n["arcDegrees"]} degree arc  |  +{n["energyPerHit"]} energy per hit"),
+                    A<TendonCut>("E", "Tendon Cut", "A low, crippling chop in front of you. Anything hit takes damage, is slowed and bleeds a trail as it goes. C during the wind-up cancels it.",
+                        n => $"Damage {n.Damage("damage")}  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["slowFraction"].Percent} slow for {n["maimDuration"]}s  |  +{n["energyPerHit"]} energy per hit"),
+                    A<SavageReversal>("Space", "Savage Reversal", "Counter: the hit is negated and answered with a savage axe burst that damages the attacker and heals you. It also resets Wolf Rush and empowers your next chop.",
+                        n => $"Damage {n.Damage("retaliationDamage")}  |  Heal {n["healFraction"].Percent} of max health  |  Cooldown {n.Cooldown()}s  |  Guard {n["duration"]}s  |  Burst radius {n["burstRadius"]}"),
+                    A<SilencingHowl>("R", "Silencing Howl", "Unleash a howl that breaks spells. After a short wind-up a cone of fury rolls out in front of you: every enemy in it takes a little damage, has whatever they are casting cut off, and is silenced. Shut off their escape, then run them down. C during the wind-up cancels it.",
+                        n => $"Damage {n.Damage("damage")}  |  Silence {n["silenceDuration"]}s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["arcDegrees"]} degree cone  |  +{n["energyPerHit"]} energy per hit"),
+                    A<CinderCharge>("F", "Cinder Charge", "Costs a full energy bar. You roar and brace, rooted, while a lane telegraph builds, then charge a long way forward tearing a burning fissure behind you. Everything you pass through is damaged, stunned and bleeding. C during the wind-up cancels and refunds.",
+                        n => $"Damage {n.Damage("damage")}  |  Stun {n["stunDuration"]}s  |  Charge {n["chargeDistance"]}  |  Bleed {n.Damage("bleedDamagePerSecond")}/s for {n["bleedDuration"]}s  |  Costs {n["energyCost"]} energy", ultimate: true,
+                        siege: n => KitNumbers.Join(n.IfChanged("hitRadius", x => $"Path radius {x}"))),
+                    EX<BladeTempest>("Shift+Q", "Blade Tempest", n => $"Spin on the spot with both axes out, shredding everything around you. Damage ticks {n["ticks"].Word} times during the spin. C ends it early.",
+                        n => $"Damage {n.Damage("damagePerTick")} x {n["ticks"]} ticks  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s  |  Costs {n["exEnergyCost"]} energy"),
+                    EX<TendonCut>("Shift+E", "Wolfheart", n => $"Instead of the chop, you become Enraged: immune to crowd control, with {n.Const(Enraged.AttackSpeedBonus).Percent} faster attacks and {n.Const(Enraged.MoveSpeedBonus).Percent} faster movement.",
+                        n => $"Lasts {n["nailsDuration"]}s  |  +{n.Const(Enraged.AttackSpeedBonus).Percent} attack speed  |  +{n.Const(Enraged.MoveSpeedBonus).Percent} move speed  |  Costs {n["exEnergyCost"]} energy")
                 }
             },
             new CharacterInfo
@@ -118,24 +171,26 @@ namespace Anathema.Net
                 footnote = "Hold Shift in game to use EX abilities",
                 abilities = new[]
                 {
-                    A("LMB", "Venom Psalm", "Hold to hurl venom along your aim. Each hit adds a stack of Festering that deals damage over time. Keep landing hits to build the rot before the stacks expire after 3.25s.",
-                        "Damage 6 + 2.5/s per stack  |  Cooldown 0.9s  |  Range 13  |  +6 energy per hit"),
-                    A("RMB", "Summon Knellfly", "Send a Knellfly along your aim. It clings to the first character it reaches, healing an ally or feeding on an enemy. Its first bite adds one stack of Festering. Walls stop it.",
-                        "Enemy 7/s  |  Ally heal 7/s  |  Lasts 4s  |  Cooldown 6s  |  Range 13"),
-                    A("Q", "Rot Vial", "Throw a vial to the cursor. It shatters on landing, damaging nearby enemies and adding two stacks of Festering. The splash refreshes all their stacks and keeps them active longer.",
-                        "Damage 8  |  +2 Festering stacks  |  Stacks last 3s longer  |  Radius 2.5  |  Range 10  |  Cooldown 9s"),
-                    A("E", "Merciful Incense", "Swing the censer to fill the ground around the cursor with amber incense. The cloud heals you and nearby allies while poisoning enemies at half strength. Press C during the wind-up to cancel.",
-                        "Heal 10/s  |  Enemy damage 5.5/s  |  Cooldown 7s  |  Range 10  |  Radius 3  |  Lasts 5s"),
-                    A("Space", "Hollow Flight", "Take the form of a Knellfly and fly straight toward the cursor. You are invulnerable in flight and can cross walls. Press C to land early.",
-                        "Cooldown 8s  |  Range 9  |  Invulnerable while flying"),
-                    A("R", "Dread Toll", "Launch a swollen Knellfly. On contact or at maximum range, it bursts and sends nearby enemies fleeing in panic. A solid hit breaks panic. Festering continues to tick. Press C during the wind-up to cancel.",
-                        "Damage 12  |  Panic 1.25s  |  Radius 3.5  |  Range 13  |  Cooldown 15s"),
-                    A("F", "Amber Reliquary", "Spend a full energy bar to shield the ally nearest the cursor, or yourself if none is close. When the amber shell breaks or expires, nearby enemies gain heavy Festering.",
-                        "Shield 60  |  Lasts 8s  |  Range 14  |  Costs 100 energy", true),
-                    EX("Shift+RMB", "Twin Tithes", "Your Knellfly splits as it attaches. The second fly jumps to the nearest other character within range. Each fly heals an ally or feeds on an enemy.",
-                        "Split range 5  |  Same feed and tend as the fly  |  Costs 35 energy"),
-                    EX("Shift+E", "Bitter Incense", "Flood the area around the cursor with bitter incense that repeatedly poisons enemies at full strength. This cloud offers no healing.",
-                        "Damage 11/s  |  Cooldown 7s  |  Radius 3  |  Lasts 5s  |  Costs 35 energy")
+                    A<VenomPsalm>("LMB", "Venom Psalm", n => $"Hold to hurl venom along your aim. Each hit adds a stack of Festering that deals damage over time. Keep landing hits to build the rot before the stacks expire after {n["cooldown"] * VenomPsalm.StackIntervals + VenomPsalm.RotBonusSeconds}s.",
+                        n => $"Damage {n.Basic("damage")} + {n.Damage("rotDamagePerSecond")}/s per stack  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit"),
+                    A<SummonKnellfly>("RMB", "Summon Knellfly", "Send a Knellfly along your aim. It clings to the first character it reaches, healing an ally or feeding on an enemy. Its first bite adds one stack of Festering. Walls stop it.",
+                        n => $"Enemy {n.Damage("enemyDamagePerSecond")}/s  |  Ally heal {n.Heal("allyHealPerSecond")}/s  |  Lasts {n["attachDuration"]}s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}",
+                        siege: n => KitNumbers.Join(n.IfChanged("projectileRadius", x => $"Fly radius {x}"))),
+                    A<RotVial>("Q", "Rot Vial", n => $"Throw a vial to the cursor. It shatters on landing, damaging nearby enemies and adding {n["stacks"].Word} stacks of Festering. The splash refreshes all their stacks and keeps them active longer.",
+                        n => $"Damage {n.Damage("damage")}  |  +{n["stacks"]} Festering stacks  |  Stacks last {n["holdSeconds"]}s longer  |  Radius {n["splashRadius"]}  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<MercifulIncense>("E", "Merciful Incense", n => $"Swing the censer to fill the ground around the cursor with amber incense. The cloud heals you and nearby allies while poisoning enemies at {n["healCloudDamageMultiplier"].Say(0.5f, "half", "{0} times the")} strength. Press C during the wind-up to cancel.",
+                        n => $"Heal {n.Heal("healPerSecond")}/s  |  Enemy damage {n.Damage("damagePerSecond") * n["healCloudDamageMultiplier"]}/s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  Radius {n["radius"]}  |  Lasts {n["lifetime"]}s"),
+                    A<HollowFlight>("Space", "Hollow Flight", "Take the form of a Knellfly and fly straight toward the cursor. You are invulnerable in flight and can cross walls. Press C to land early.",
+                        n => $"Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  Invulnerable while flying"),
+                    A<DreadToll>("R", "Dread Toll", "Launch a swollen Knellfly. On contact or at maximum range, it bursts and sends nearby enemies fleeing in panic. A solid hit breaks panic. Festering continues to tick. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("burstDamage")}  |  Panic {n["burstPanic"]}s  |  Radius {n["burstRadius"]}  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<AmberReliquary>("F", "Amber Reliquary", "Spend a full energy bar to shield the ally nearest the cursor, or yourself if none is close. When the amber shell breaks or expires, nearby enemies gain heavy Festering.",
+                        n => $"Shield {n.Shield("wardStrength")}  |  Lasts {n["wardDuration"]}s  |  Range {n["range"]}  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<SummonKnellfly>("Shift+RMB", "Twin Tithes", "Your Knellfly splits as it attaches. The second fly jumps to the nearest other character within range. Each fly heals an ally or feeds on an enemy.",
+                        n => $"Split range {n["splitRange"]}  |  Same feed and tend as the fly  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Enemy {n.Damage("enemyDamagePerSecond")}/s", $"Ally heal {n.Heal("allyHealPerSecond")}/s", $"Lasts {n["attachDuration"]}s", $"Cooldown {n.Cooldown()}s")),
+                    EX<MercifulIncense>("Shift+E", "Bitter Incense", "Flood the area around the cursor with bitter incense that repeatedly poisons enemies at full strength. This cloud offers no healing.",
+                        n => $"Damage {n.Damage("damagePerSecond")}/s  |  Cooldown {n.Cooldown()}s  |  Radius {n["radius"]}  |  Lasts {n["lifetime"]}s  |  Costs {n["exEnergyCost"]} energy")
                 }
             },
             new CharacterInfo
@@ -157,24 +212,28 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Spark Lance", "Hold to launch bolts of lightning along your aim. Each hit builds energy and deals 40% more damage to a Stormmarked target.",
-                        "Damage 13 (18.2 vs Stormmarked)  |  Cooldown 0.8s  |  Range 14  |  +8 energy per hit"),
-                    A("RMB", "Forked Sky", "Aim along the growing arc. After 0.8s, lightning strikes the first enemy in its path and jumps to nearby enemies, losing power each time. Every hit applies Stormmarked. Previously marked enemies take 40% more damage.",
-                        "Damage 16 (22.4 vs Stormmarked, x0.7 per jump)  |  Cooldown 5s  |  Range 12  |  2 jumps  |  +6 energy per hit"),
-                    A("Q", "Thunderclap", "Link your palm to every visible Stormmarked enemy in range. When the arcs snap, they strike and consume the marks. Escape range or lose the mark to avoid the hit. Press C to cancel. If no targets remain, the cooldown is refunded.",
-                        "Damage 16 per Stormmarked enemy  |  Wind-up 0.5s  |  Range 12  |  Cooldown 7s  |  +8 energy per hit"),
-                    A("E", "Gale Ward", "Surround yourself with a shell of wind that absorbs direct hits, area damage and damage over time. Recasting replaces the shell. Press C to drop it.",
-                        "Absorbs 50  |  Lasts 5s  |  Cooldown 10s"),
-                    A("Space", "Flashstep", "Blink toward the cursor, crossing walls but never landing inside one. Blue fire burns enemies at your destination. This is your escape and you have no counter.",
-                        "Cooldown 6s  |  Range 8  |  Fire 12/s  |  Radius 2.2  |  Lasts 4s"),
-                    A("R", "Fulminating Bind", "Wind up for 0.4s, then send a dense ball of lightning along your aim. It damages and stuns the first enemy struck. Press C during the wind-up to cancel.",
-                        "Damage 5  |  Stun 1.5s  |  Cooldown 13s  |  Range 14  |  +12 energy per hit"),
-                    A("F", "Tempest Ray", "Spend a full energy bar to gather power for 0.4s. Press C during the gather for a refund. Then stand planted and sweep a piercing beam of lightning with the cursor. Turning is limited. Stuns, panic, silence and knockback interrupt the beam.",
-                        "Damage 8 per 0.25s  |  Channel 3s  |  Range 15  |  Costs 100 energy", true),
-                    EX("Shift+R", "Cyclone Eye", "Open a vortex at the cursor. It drags enemies inward, then collapses, damaging and marking anyone left inside.",
-                        "Detonation 25  |  Range 12  |  Radius 4  |  Lasts 1.8s  |  Costs 35 energy"),
-                    EX("Shift+E", "Howling Gale", "Release a burst of wind that sends nearby enemies fleeing in panic. They cannot attack or cast while fleeing. Deals no damage. Unavailable with the Stormstaff.",
-                        "Panic 2s  |  Radius 4.2  |  Costs 40 energy")
+                    A<SparkLance>("LMB", "Spark Lance", n => $"Hold to launch bolts of lightning along your aim. Each hit builds energy and deals {n["chargedBonus"].Percent} more damage to a Stormmarked target.",
+                        n => $"Damage {n.Basic("damage")} ({n.Basic("damage") * (1f + n["chargedBonus"])} vs Stormmarked)  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit"),
+                    A<ForkedSky>("RMB", "Forked Sky", n => $"Aim along the growing arc. After 0.8s, lightning strikes the first enemy in its path and jumps to nearby enemies, losing power each time. Every hit applies Stormmarked. Previously marked enemies take {n["chargedBonus"].Percent} more damage.",
+                        n => $"Damage {n.Damage("damage")} ({n.Damage("damage") * (1f + n["chargedBonus"])} vs Stormmarked, x{n["falloff"]} per jump)  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  {n["maxJumps"]} jumps  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join($"Jump range {n["jumpRange"]}")),
+                    A<Thunderclap>("Q", "Thunderclap", "Link your palm to every visible Stormmarked enemy in range. When the arcs snap, they strike and consume the marks. Escape range or lose the mark to avoid the hit. Press C to cancel. If no targets remain, the cooldown is refunded.",
+                        n => $"Damage {n.Damage("damage")} per Stormmarked enemy  |  Wind-up {n["windup"]}s  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s  |  +{n["energyPerHit"]} energy per hit"),
+                    A<GaleWard>("E", "Gale Ward", "Surround yourself with a shell of wind that absorbs direct hits, area damage and damage over time. Recasting replaces the shell. Press C to drop it.",
+                        n => $"Absorbs {n.Shield("strength")}  |  Lasts {n["duration"]}s  |  Cooldown {n.Cooldown()}s"),
+                    A<Flashstep>("Space", "Flashstep", "Blink toward the cursor, crossing walls but never landing inside one. Blue fire burns enemies at your destination. This is your escape and you have no counter.",
+                        n => $"Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  Fire {n.Damage("fireDamagePerSecond")}/s  |  Radius {n["fireRadius"]}  |  Lasts {n["fireDuration"]}s"),
+                    A<FulminatingBind>("R", "Fulminating Bind", "Wind up for 0.4s, then send a dense ball of lightning along your aim. It damages and stuns the first enemy struck. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("damage")}  |  Stun {n["stunDuration"]}s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit"),
+                    A<TempestRay>("F", "Tempest Ray", "Spend a full energy bar to gather power for 0.4s. Press C during the gather for a refund. Then stand planted and sweep a piercing beam of lightning with the cursor. Turning is limited. Stuns, panic, silence and knockback interrupt the beam.",
+                        n => $"Damage {n.Damage("damagePerTick")} per {n["tickInterval"]}s  |  Channel {n["channelDuration"]}s  |  Range {n["range"]}  |  Costs {n["energyCost"]} energy", ultimate: true,
+                        siege: n => KitNumbers.Join($"Beam radius {n["beamRadius"]}")),
+                    EX<FulminatingBind>("Shift+R", "Cyclone Eye", "Open a vortex at the cursor. It drags enemies inward, then collapses, damaging and marking anyone left inside.",
+                        n => $"Detonation {n.Damage("wellDetonationDamage")}  |  Range {n["wellRange"]}  |  Radius {n["wellRadius"]}  |  Lasts {n["wellDuration"]}s  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Cooldown {n.Cooldown()}s")),
+                    EX<GaleWard>("Shift+E", "Howling Gale", "Release a burst of wind that sends nearby enemies fleeing in panic. They cannot attack or cast while fleeing. Deals no damage. Unavailable with the Stormstaff.",
+                        n => $"Panic {n["screamPanicSeconds"]}s  |  Radius {n["screamRadius"]}  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Cooldown {n.Cooldown()}s"))
                 }
             },
             new CharacterInfo
@@ -192,24 +251,28 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Ghostfire Burst", "Hold to fire bursts of ghostfire from your long rifle. You can steer between rounds. Each hit builds energy.",
-                        "Damage 15 (3 rounds of 5)  |  Cooldown 0.75s  |  Range 22  |  +3 energy per round"),
-                    A("RMB", "Hexpiercer", "Hold to steady your rifle, then release to fire a piercing shot. A longer charge deals more damage and roots every foe in its path for longer. You stand still while aiming. Stun, silence, panic or knockback breaks the charge. Press C to cancel.",
-                        "Damage 18-40  |  Root 0.5-1.5s  |  Charge 1.6s  |  Cooldown 6s  |  Range 34  |  +25 energy per hit"),
-                    A("Q", "Thornstorm", "Fire a canister at the cursor. It scatters whirling iron thorns that damage and slow enemies inside the field. Press C during the wind-up to cancel.",
-                        "Damage 11/s  |  35% slow  |  Cooldown 8s  |  Range 12  |  Radius 3.5  |  Lasts 4.5s"),
-                    A("E", "Raven Vault", "Leap away from the cursor, clearing low obstacles and stopping short of walls. You are invulnerable in the air.",
-                        "Cooldown 7s  |  Distance 7  |  Invulnerable while airborne"),
-                    A("Space", "Hunter's Reprisal", "Guard against the next hit. A successful guard negates the hit, fires a half-charged Hexpiercer back at the attacker and resets Raven Vault.",
-                        "Riposte shot at 50% charge  |  Cooldown 4s  |  Guard 1.2s"),
-                    A("R", "Briar Trap", "Set a trap at the cursor. Only your team can see it until it snaps shut. Once armed, the first foe to step on it triggers a burst of ghostlight that damages and stuns nearby enemies. A third trap replaces the oldest. Placing traps too close together replaces the previous one.",
-                        "Damage 20  |  Stun 1.25s  |  Blast radius 2.2  |  Arms in 1s  |  Lasts 25s  |  Max 2, at least 3 apart  |  Range 6  |  Cooldown 14s"),
-                    A("F", "Four Knells", "Spend a full energy bar to brace your rifle and fire four piercing shots. Aim each shot with the cursor. A red line warns foes before each blast. Hits slow enemies. Stun, panic, silence or knockback interrupts the volley. Press C during the wind-up to cancel and refund.",
-                        "Damage 30 x 4 shots  |  Range 60  |  20% slow for 2s  |  Costs 100 energy", true),
-                    EX("Shift+Q", "Iron Hail", "Fire a cone of iron pellets that damages, knocks back and slows enemies at close range.",
-                        "Damage 26  |  Range 7  |  Knockback 5  |  40% slow for 2.5s  |  +10 energy per hit  |  Costs 35 energy"),
-                    EX("Shift+RMB", "Quickdraw", "Fire Hexpiercer instantly at 60% charge without planting your feet.",
-                        "Costs 40 energy")
+                    A<GhostfireBurst>("LMB", "Ghostfire Burst", "Hold to fire bursts of ghostfire from your long rifle. You can steer between rounds. Each hit builds energy.",
+                        n => $"Damage {n.Basic("damage") * n["burstCount"]} ({n["burstCount"]} rounds of {n.Basic("damage")})  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per round"),
+                    A<Hexpiercer>("RMB", "Hexpiercer", "Hold to steady your rifle, then release to fire a piercing shot. A longer charge deals more damage and roots every foe in its path for longer. You stand still while aiming. Stun, silence, panic or knockback breaks the charge. Press C to cancel.",
+                        n => $"Damage {n.Damage("minDamage")}-{n.Damage("maxDamage")}  |  Root {n["minRoot"]}-{n["maxRoot"]}s  |  Charge {n["chargeTime"]}s  |  Cooldown {n.Cooldown()}s  |  Range {n["range"]}  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join(n.IfChanged("shotRadius", x => $"Shot radius {x}"))),
+                    A<Thornstorm>("Q", "Thornstorm", "Fire a canister at the cursor. It scatters whirling iron thorns that damage and slow enemies inside the field. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("fieldDamagePerSecond")}/s  |  {n["fieldSlow"].Percent} slow  |  Cooldown {n.Cooldown()}s  |  Range {n["fieldRange"]}  |  Radius {n["fieldRadius"]}  |  Lasts {n["fieldDuration"]}s"),
+                    A<RavenVault>("E", "Raven Vault", "Leap away from the cursor, clearing low obstacles and stopping short of walls. You are invulnerable in the air.",
+                        n => $"Cooldown {n.Cooldown()}s  |  Distance {n["distance"]}  |  Invulnerable while airborne"),
+                    A<HuntersReprisal>("Space", "Hunter's Reprisal", n => $"Guard against the next hit. A successful guard negates the hit, fires a {n["chargeFraction"].Percent.Say(0.5f, "half-charged", "{0} charged")} Hexpiercer back at the attacker and resets Raven Vault.",
+                        n => $"Riposte shot at {n["chargeFraction"].Percent} charge  |  Cooldown {n.Cooldown()}s  |  Guard {n["duration"]}s",
+                        siege: n => KitNumbers.Join($"Return shot: Damage {ShotDamage(n, n["chargeFraction"])}, root {ShotRoot(n, n["chargeFraction"])}s")),
+                    A<BriarTrap>("R", "Briar Trap", n => $"Set a trap at the cursor. Only your team can see it until it snaps shut. Once armed, the first foe to step on it triggers a burst of ghostlight that damages and stuns nearby enemies. A {(n["maxSnares"] + 1f).Ordinal} trap replaces the oldest. Placing traps too close together replaces the previous one.",
+                        n => $"Damage {n.Damage("damage")}  |  Stun {n["stunDuration"]}s  |  Blast radius {n["blastRadius"]}  |  Arms in {n["armTime"]}s  |  Lasts {n["lifetime"]}s  |  Max {n["maxSnares"]}, at least {n["minSpacing"]} apart  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<FourKnells>("F", "Four Knells", n => $"Spend a full energy bar to brace your rifle and fire {n["shotCount"].Word} piercing shots. Aim each shot with the cursor. A red line warns foes before each blast. Hits slow enemies. Stun, panic, silence or knockback interrupts the volley. Press C during the wind-up to cancel and refund.",
+                        n => $"Damage {n.Damage("damage")} x {n["shotCount"]} shots  |  Range {n["range"]}  |  {n["slow"].Percent} slow for {n["slowDuration"]}s  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<Thornstorm>("Shift+Q", "Iron Hail", "Fire a cone of iron pellets that damages, knocks back and slows enemies at close range.",
+                        n => $"Damage {n.Damage("blastDamage")}  |  Range {n["blastRange"]}  |  Knockback {n["blastKnockback"]}  |  {n["blastSlow"].Percent} slow for {n["blastSlowDuration"]}s  |  +{n["energyPerHit"]} energy per hit  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Cooldown {n.Cooldown()}s")),
+                    EX<Hexpiercer>("Shift+RMB", "Quickdraw", n => $"Fire Hexpiercer instantly at {n["overchargeCharge"].Percent} charge without planting your feet.",
+                        n => $"Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Damage {ShotDamage(n, n["overchargeCharge"])}", $"Root {ShotRoot(n, n["overchargeCharge"])}s", $"Cooldown {n.Cooldown()}s"))
                 }
             },
             new CharacterInfo
@@ -222,24 +285,25 @@ namespace Anathema.Net
                     "1 energy per 2 damage shared  |  1 Faith per 8 damage shared, max 5  |  +6% damage and -5% damage taken per stack  |  Fades after 5s"),
                 abilities = new[]
                 {
-                    A("LMB", "Heartstring", "Fire a thread of light from your ruby. It binds the first character in its path, burning enemies or transferring part of an ally's damage to you. You can maintain two threads while moving and casting. Each breaks when it expires or its target leaves leash range. Press C to release both. A miss costs no charge.",
-                        "Lasts 4s  |  2 charges, 4s recharge each  |  Enemy 3 per 0.25s  |  Ally: you take 35% of their damage  |  Range 10  |  Leash 12"),
-                    A("RMB", "Dawnwell", "Place a well of light at the cursor. After a short delay it splits its healing evenly among allies inside, including you. A lone ally receives the full amount. Each of the three charges recharges separately.",
-                        "Heal 36 shared  |  Delay 0.5s  |  Radius 2.2  |  Range 10  |  3 charges, 9s recharge each"),
-                    A("Q", "Sunflare", "Thrust your hand forward to burn and push back every enemy in a short cone. Press C during the wind-up to cancel.",
-                        "Damage 10  |  Knockback 3.5  |  Range 4  |  110 degree arc  |  Cooldown 8s"),
-                    A("E", "Vesper Flight", "Send a circling dove straight ahead to damage and root the first enemy it hits. If Heartstring binds enemies, one available dove pursues each and cannot miss. Each circling dove represents a ready charge. Repeated dives deal damage during the root lockout.",
-                        "Damage 8  |  Root 0.75s (once per 3s per target)  |  Range 12  |  3 charges, 8s recharge each  |  +6 energy per hit"),
-                    A("Space", "Sheltering Wings", "Counter an incoming hit. Heal yourself and nearby allies, then damage and silence the attacker.",
-                        "Heal 22  |  Radius 6  |  Damage 6  |  Silence 1.2s  |  Cooldown 4s  |  Guard 1.2s"),
-                    A("R", "Clear Skies", "Raise your hand to cleanse yourself and nearby allies of stuns, roots, silences, panic, slows, petrification, bleeds, burns, poisons, marks, healing cuts and increased damage taken. You cannot cast while stunned or silenced.",
-                        "Radius 7  |  Cooldown 16s"),
-                    A("F", "Last Light", "Stand still as your ruby gathers light. Press C to cancel during the gather. Stuns, silence, panic and knockback also interrupt it. Once bound, nearby allies pass half their damage to you and you take 40% less damage. Shared wounds cannot kill you. When the bonds expire or you die, stored light erupts in a ring that damages and pushes back enemies.",
-                        "Lasts 5s  |  Bind radius 10  |  Share 50%  |  -40% damage taken  |  Burst 10 + 80% of absorbed (max 60), radius 6  |  Costs 100 energy", true),
-                    EX("Shift+LMB", "Ruby Verdict", "Bind an enemy with a crimson Heartstring. They receive less healing and take more damage from all sources while bound. Uses one charge. Targeting an ally instead casts a regular Heartstring without spending energy.",
-                        "-40% healing received  |  +10% damage taken  |  Lasts as long as the beam (4s)  |  Costs 30 energy"),
-                    EX("Shift+E", "Gilded Flight", "Send golden doves along the same paths as Vesper Flight. They hit harder and panic enemies instead of rooting them.",
-                        "Damage 10  |  Panic 1.25s  |  Uses a dove charge per dove  |  Costs 35 energy")
+                    A<Heartstring>("LMB", "Heartstring", n => $"Fire a thread of light from your ruby. It binds the first character in its path, burning enemies or transferring part of an ally's damage to you. You can maintain {n.Const(Heartstring.MaxCharges).Word} threads while moving and casting. Each breaks when it expires or its target leaves leash range. Press C to release both. A miss costs no charge.",
+                        n => $"Lasts {n["duration"]}s  |  {n.Const(Heartstring.MaxCharges)} charges, {n.Recharge("rechargeTime")}s recharge each  |  Enemy {n.Basic("tickDamage")} per {n.Swing("tickInterval")}s  |  Ally: you take {n["shareFraction"].Percent} of their damage  |  Range {n["range"]}  |  Leash {n["leashRange"]}"),
+                    A<Dawnwell>("RMB", "Dawnwell", n => $"Place a well of light at the cursor. After a short delay it splits its healing evenly among allies inside, including you. A lone ally receives the full amount. Each of the {n.Const(Dawnwell.MaxCharges).Word} charges recharges separately.",
+                        n => $"Heal {n.Heal("totalHeal")} shared  |  Delay {n["delay"]}s  |  Radius {n["radius"]}  |  Range {n["range"]}  |  {n.Const(Dawnwell.MaxCharges)} charges, {n.Recharge("rechargeTime")}s recharge each"),
+                    A<Sunflare>("Q", "Sunflare", "Thrust your hand forward to burn and push back every enemy in a short cone. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("damage")}  |  Knockback {n["knockbackDistance"]}  |  Range {n["range"]}  |  {n["arc"]} degree arc  |  Cooldown {n.Cooldown()}s"),
+                    A<VesperFlight>("E", "Vesper Flight", "Send a circling dove straight ahead to damage and root the first enemy it hits. If Heartstring binds enemies, one available dove pursues each and cannot miss. Each circling dove represents a ready charge. Repeated dives deal damage during the root lockout.",
+                        n => $"Damage {n.Damage("damage")}  |  Root {n["rootSeconds"]}s (once per {n["rootLockout"]}s per target)  |  Range {n["range"]}  |  {n.Const(IlyraDoves.Count)} charges, {n.Recharge("rechargeTime")}s recharge each  |  +{n["energyPerHit"]} energy per hit"),
+                    A<ShelteringWings>("Space", "Sheltering Wings", "Counter an incoming hit. Heal yourself and nearby allies, then damage and silence the attacker.",
+                        n => $"Heal {n.Heal("heal")}  |  Radius {n["healRadius"]}  |  Damage {n.Damage("smiteDamage")}  |  Silence {n["silenceSeconds"]}s  |  Cooldown {n.Cooldown()}s  |  Guard {n["duration"]}s"),
+                    A<ClearSkies>("R", "Clear Skies", "Raise your hand to cleanse yourself and nearby allies of stuns, roots, silences, panic, slows, petrification, bleeds, burns, poisons, marks, healing cuts and increased damage taken. You cannot cast while stunned or silenced.",
+                        n => $"Radius {n["radius"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<LastLight>("F", "Last Light", n => $"Stand still as your ruby gathers light. Press C to cancel during the gather. Stuns, silence, panic and knockback also interrupt it. Once bound, nearby allies pass {n["shareFraction"].Percent.Say(0.5f, "half", "{0} of")} their damage to you and you take {n["damageReduction"].Percent} less damage. Shared wounds cannot kill you. When the bonds expire or you die, stored light erupts in a ring that damages and pushes back enemies.",
+                        n => $"Lasts {n["duration"]}s  |  Bind radius {n["linkRadius"]}  |  Share {n["shareFraction"].Percent}  |  -{n["damageReduction"].Percent} damage taken  |  Burst {n.Damage("burstBaseDamage")} + {n.Damage("burstPerAbsorbed").Percent} of absorbed (max {n.Damage("burstMaxDamage")}), radius {n["burstRadius"]}  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<Heartstring>("Shift+LMB", "Ruby Verdict", "Bind an enemy with a crimson Heartstring. They receive less healing and take more damage from all sources while bound. Uses one charge. Targeting an ally instead casts a regular Heartstring without spending energy.",
+                        n => $"-{n["penanceHealCut"].Percent} healing received  |  +{n["penanceExposed"].Percent} damage taken  |  Lasts as long as the beam ({n["duration"]}s)  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Enemy {n.Basic("tickDamage")} per {n.Swing("tickInterval")}s")),
+                    EX<VesperFlight>("Shift+E", "Gilded Flight", "Send golden doves along the same paths as Vesper Flight. They hit harder and panic enemies instead of rooting them.",
+                        n => $"Damage {n.Damage("exDamage")}  |  Panic {n["exPanicSeconds"]}s  |  Uses a dove charge per dove  |  Costs {n["exEnergyCost"]} energy")
                 }
             },
             new CharacterInfo
@@ -252,24 +316,29 @@ namespace Anathema.Net
                     "-1s Night Shroud cooldown per hit or tick on enemies below 40%  |  Up to 3s per target  |  +10% damage to poisoned enemies  |  Poison bursts at 6 stacks"),
                 abilities = new[]
                 {
-                    A("LMB", "Crescent Fang", "Click or hold for a forehand slash, a backhand and a wide cleave. The cleave hits harder, reaches farther and poisons every enemy it cuts. There is a longer pause after the cleave. Click just before a strike is ready to queue it. Striking from stealth briefly stuns.",
-                        "Damage 9 / 9 / 18 cleave  |  0.5s between strikes, 0.8s after the cleave  |  Cleave 200 degrees, range 3.2  |  +1 poison stack  |  Stun 0.5s from stealth  |  +7 energy per hit"),
-                    A("RMB", "Wispflare", "Hurl green fire from your palm. The first enemy hit burns over time. Your next hit bursts the flames, dealing the remaining burn damage at once and cutting the healing they receive. Press C during the wind-up to cancel.",
-                        "Damage 6  |  Burn 3/s for 4s (12 total)  |  Range 13  |  Bursts on your next hit  |  Burst: -30% healing received for 4s  |  Cooldown 8s"),
-                    A("Q", "Hollow Step", "Slip through walls to the cursor. Your next strike deals bonus damage for a short time. Hollow Step keeps you hidden in Night Shroud.",
-                        "Range 7  |  +10 damage on the next strike within 3s  |  Cooldown 9s"),
-                    A("E", "Night Shroud", "Fade from enemy sight and move faster. Allies see your ghostly outline. Abilities that seek targets ignore you, but attacks can still hit you. Attacking breaks stealth. Hollow Step keeps it intact.",
-                        "Lasts 5s  |  +25% move speed  |  Cooldown 12s"),
-                    A("Space", "Blindside", "Block the next hit, vanish and slip behind the attacker if they are in reach. For two seconds your next strike counts as a stealth attack even if you reappear. A guard that catches nothing recovers sooner.",
-                        "Guard 0.6s  |  Vanish 1s  |  Step behind within 8  |  Stealth strike within 2s  |  Cooldown 6s, 12s after a riposte"),
-                    A("R", "Venom Cut", "Cut and stun enemies in a short arc. Strike from stealth or just after Blindside to deal extra damage and apply two poison stacks. Press C during the wind-up to cancel.",
-                        "Damage 8 (22 from stealth)  |  Stun 1.25s  |  +2 poison stacks from stealth  |  Range 3  |  Cooldown 13s"),
-                    A("F", "Crossed Fangs", "Mark an X at the cursor and dash along both cuts. Each slash poisons enemies in its path. At the crossing, both slashes land and burst any target already carrying two poison stacks. You are invulnerable while slashing. Stun, silence, panic or knockback interrupt the wind-up. Press C during it to cancel and refund the energy.",
-                        "Damage 25 per slash  |  +2 poison stacks per slash (2/s per stack)  |  Each slash 9 long, 1.4 either side  |  Range 9  |  Costs 100 energy", true),
-                    EX("Shift+E", "Shed Skin", "Enter Night Shroud, cleanse slows, roots, poisons, burns, marks and healing cuts, and gain a brief burst of speed.",
-                        "Haste +15% for 2s  |  Costs 35 energy"),
-                    EX("Shift+Q", "Echo Step", "Use Hollow Step and leave a mark at your starting point. Press Q again within three seconds to return if the mark is still in range. Returning preserves stealth and grants no second damage bonus. Press C to dismiss the mark.",
-                        "Return window 3s  |  Range 7  |  Costs 35 energy")
+                    A<CrescentFang>("LMB", "Crescent Fang", "Click or hold for a forehand slash, a backhand and a wide cleave. The cleave hits harder, reaches farther and poisons every enemy it cuts. There is a longer pause after the cleave. Click just before a strike is ready to queue it. Striking from stealth briefly stuns.",
+                        n => $"Damage {n.Basic("damage")} / {n.Basic("damage")} / {n.Basic("finisherDamage")} cleave  |  {n.Cooldown()}s between strikes, {n.Cooldown("finisherCooldown")}s after the cleave  |  Cleave {n["finisherArcDegrees"]} degrees, range {n["finisherRange"]}  |  +{n["finisherPoisonStacks"]} poison stack{n["finisherPoisonStacks"].S}  |  Stun {n.Const(NethKit.StealthStrikeStun)}s from stealth  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join($"Poison {n.Damage("poisonDamagePerSecond")}/s per stack for {n["poisonDuration"]}s")),
+                    A<Wispflare>("RMB", "Wispflare", "Hurl green fire from your palm. The first enemy hit burns over time. Your next hit bursts the flames, dealing the remaining burn damage at once and cutting the healing they receive. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("boltDamage")}  |  Burn {n.Damage("burnDamagePerSecond")}/s for {n["burnDuration"]}s ({n.Damage("burnDamagePerSecond") * n["burnDuration"]} total)  |  Range {n["boltRange"]}  |  Bursts on your next hit  |  Burst: -{n.Const(WispBurn.BurstHealingCut).Percent} healing received for {n.Const(WispBurn.BurstHealingCutSeconds)}s  |  Cooldown {n.Cooldown()}s",
+                        siege: n => KitNumbers.Join(n.IfChanged("boltRadius", x => $"Bolt radius {x}"))),
+                    A<HollowStep>("Q", "Hollow Step", "Slip through walls to the cursor. Your next strike deals bonus damage for a short time. Hollow Step keeps you hidden in Night Shroud.",
+                        n => $"Range {n["range"]}  |  +{n.Basic("bonusDamage")} damage on the next strike within {n["bonusWindow"]}s  |  Cooldown {n.Cooldown()}s"),
+                    A<NightShroud>("E", "Night Shroud", "Fade from enemy sight and move faster. Allies see your ghostly outline. Abilities that seek targets ignore you, but attacks can still hit you. Attacking breaks stealth. Hollow Step keeps it intact.",
+                        n => $"Lasts {n["duration"]}s  |  +{n.Const(Stealthed.MoveSpeedBonus).Percent} move speed  |  Cooldown {n.Cooldown()}s"),
+                    A<Blindside>("Space", "Blindside", n => $"Block the next hit, vanish and slip behind the attacker if they are in reach. For {n["shadowStrikeWindow"].Say(2f, "two seconds", "{0} seconds")} your next strike counts as a stealth attack even if you reappear. A guard that catches nothing recovers sooner.",
+                        n => $"Guard {n["guardDuration"]}s  |  Vanish {n["vanishDuration"]}s  |  Step behind within {n["stepReach"]}  |  Stealth strike within {n["shadowStrikeWindow"]}s  |  Cooldown {n.Cooldown()}s, {n.Cooldown("successCooldown")}s after a riposte"),
+                    A<VenomCut>("R", "Venom Cut", n => $"Cut and stun enemies in a short arc. Strike from stealth or just after Blindside to deal extra damage and apply {n["stealthPoisonStacks"].Word} poison stacks. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("damage")} ({n.Damage("damage") + n.Damage("stealthBonusDamage")} from stealth)  |  Stun {n["stunDuration"]}s  |  +{n["stealthPoisonStacks"]} poison stacks from stealth  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s",
+                        siege: n => KitNumbers.Join($"Poison {n.Damage("poisonDamagePerSecond")}/s per stack for {n["poisonDuration"]}s")),
+                    A<CrossedFangs>("F", "Crossed Fangs", "Mark an X at the cursor and dash along both cuts. Each slash poisons enemies in its path. At the crossing, both slashes land and burst any target already carrying two poison stacks. You are invulnerable while slashing. Stun, silence, panic or knockback interrupt the wind-up. Press C during it to cancel and refund the energy.",
+                        n => $"Damage {n.Damage("damage")} per slash  |  +{n["poisonStacks"]} poison stacks per slash ({n.Damage("poisonDamagePerSecond")}/s per stack)  |  Each slash {n["slashLength"]} long, {n["slashWidth"]} either side  |  Range {n["castRange"]}  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<NightShroud>("Shift+E", "Shed Skin", "Enter Night Shroud, cleanse slows, roots, poisons, burns, marks and healing cuts, and gain a brief burst of speed.",
+                        n => $"Haste +{n.Const(Hasted.DefaultBonus).Percent} for {n["exHasteSeconds"]}s  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Veil lasts {n["duration"]}s", $"Cooldown {n.Cooldown()}s")),
+                    EX<HollowStep>("Shift+Q", "Echo Step", n => $"Use Hollow Step and leave a mark at your starting point. Press Q again within {n["returnWindow"].Say(3f, "three seconds", "{0} seconds")} to return if the mark is still in range. Returning preserves stealth and grants no second damage bonus. Press C to dismiss the mark.",
+                        n => $"Return window {n["returnWindow"]}s  |  Range {n["range"]}  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"+{n.Basic("bonusDamage")} damage on the next strike within {n["bonusWindow"]}s", $"Cooldown {n.Cooldown()}s"))
                 }
             },
             new CharacterInfo
@@ -289,20 +358,20 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Forgehammer", "Swing your hammer in a wide arc. Every third consecutive hit shoves enemies back. At full Iron Resolve, Anvil Crash hits harder and stuns. Equip the Furnace Bombard to lob explosive shells at the cursor instead. A charged shell slows enemies in a wider area.",
-                        "Hammer: Damage 16  |  Every 1s  |  Range 2.6, 110 degrees  |  Anvil Crash +60% and 0.75s stun  |  Bombard: Damage 13 in 2.2 radius  |  Range 4-11  |  Every 1.1s"),
-                    A("RMB", "Horn Strike", "Slam the shield's rim into everything just in front of you: it interrupts casts and channels, knocks back and slows. Can't be used while Oathwall stands. C during the wind-up cancels it.",
-                        "Damage 8  |  Knockback 2  |  30% slow for 2s  |  Range 3, 90 degrees  |  Cooldown 7s"),
-                    A("Q", "Stampede", "After a short wind-up, barrel forward. Nothing can stop you while you charge. The first enemy you hit is carried along; drive them into a wall (your Oathwall counts) and they are stunned, otherwise they are dropped with a brief stun.",
-                        "Damage 12  |  Distance 8  |  Wall stun 1.25s, otherwise 0.4s  |  Cooldown 9s"),
-                    A("E", "Iron Hook", "Hurl a hooked chain along your aim. The first character it reaches is dragged to you: an enemy takes a little damage and lands in front of you, an ally is pulled out of trouble. Walls stop it.",
-                        "Damage 6  |  Range 9  |  Cooldown 12s"),
-                    A("Space", "Ox Guard", "Hold to raise your ox shield. Frontal attacks, projectiles and their disabling effects are blocked, even shots aimed at allies behind you. Area damage still gets through. You move and turn slowly and cannot attack. Blocked damage drains stamina. An empty shield breaks and locks you out briefly. Lower it to recover stamina.",
-                        "140 degree arc  |  45% move speed  |  Stamina 100 (1 per damage blocked, refills 20/s)  |  Guard break: 3s lockout"),
-                    A("R", "Oathwall", "Costs a full energy bar. Slam the ox shield into the ground: a wall that blocks movement and projectiles from both sides. Press R or right-click again (from anywhere) to shove it the way it faces: enemies in its path are pushed along, and anyone pinned against terrain is stunned. You have no shield while it stands.",
-                        "Wall 4 wide for 6s  |  Shove 3m after a 0.25s warning  |  Damage 10  |  Pin stun 1.5s  |  Costs 100 energy", true),
-                    EX("Shift+Space", "Hearth Bread", "Eat a piece of hearth bread to recover health instantly. Each use costs energy. The two charges refill independently.",
-                        "Heals 15% of max health  |  Instant  |  2 charges, 15s recharge each  |  Costs 50 energy per use")
+                    A<Forgehammer>("LMB", "Forgehammer", "Swing your hammer in a wide arc. Every third consecutive hit shoves enemies back. At full Iron Resolve, Anvil Crash hits harder and stuns. Equip the Furnace Bombard to lob explosive shells at the cursor instead. A charged shell slows enemies in a wider area.",
+                        n => $"Hammer: Damage {n.Basic("damage")}  |  Every {n.Cooldown()}s  |  Range {n["range"]}, {n["arcDegrees"]} degrees  |  Anvil Crash +{(n["slamDamageScale"] - 1f).Percent} and {n["slamStun"]}s stun  |  Bombard: Damage {n.Basic("grenadeDamage")} in {n["blastRadius"]} radius  |  Range {n["minRange"]}-{n["maxRange"]}  |  Every {n.Cooldown("gauntletCooldown")}s"),
+                    A<HornStrike>("RMB", "Horn Strike", "Slam the shield's rim into everything just in front of you: it interrupts casts and channels, knocks back and slows. Can't be used while Oathwall stands. C during the wind-up cancels it.",
+                        n => $"Damage {n.Damage("damage")}  |  Knockback {n["knockbackDistance"]}  |  {n["slow"].Percent} slow for {n["slowDuration"]}s  |  Range {n["range"]}, {n["arcDegrees"]} degrees  |  Cooldown {n.Cooldown()}s"),
+                    A<Stampede>("Q", "Stampede", "After a short wind-up, barrel forward. Nothing can stop you while you charge. The first enemy you hit is carried along; drive them into a wall (your Oathwall counts) and they are stunned, otherwise they are dropped with a brief stun.",
+                        n => $"Damage {n.Damage("damage")}  |  Distance {n["distance"]}  |  Wall stun {n["wallStun"]}s, otherwise {n["dropStun"]}s  |  Cooldown {n.Cooldown()}s"),
+                    A<IronHook>("E", "Iron Hook", "Hurl a hooked chain along your aim. The first character it reaches is dragged to you: an enemy takes a little damage and lands in front of you, an ally is pulled out of trouble. Walls stop it.",
+                        n => $"Damage {n.Damage("damage")}  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<OxGuard>("Space", "Ox Guard", "Hold to raise your ox shield. Frontal attacks, projectiles and their disabling effects are blocked, even shots aimed at allies behind you. Area damage still gets through. You move and turn slowly and cannot attack. Blocked damage drains stamina. An empty shield breaks and locks you out briefly. Lower it to recover stamina.",
+                        n => $"{n["arcDegrees"]} degree arc  |  {n["moveSpeedScale"].Percent} move speed  |  Stamina {n.Shield("maxStamina")} (1 per damage blocked, refills {n.Shield("regenPerSecond")}/s)  |  Guard break: {n["guardBreakLockout"]}s lockout"),
+                    A<Oathwall>("R", "Oathwall", "Costs a full energy bar. Slam the ox shield into the ground: a wall that blocks movement and projectiles from both sides. Press R or right-click again (from anywhere) to shove it the way it faces: enemies in its path are pushed along, and anyone pinned against terrain is stunned. You have no shield while it stands.",
+                        n => $"Wall {n["width"]} wide for {n["lifetime"]}s  |  Shove {n["shoveDistance"]}m after a {n["shoveWarning"]}s warning  |  Damage {n.Damage("shoveDamage")}  |  Pin stun {n["pinStun"]}s  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<OxGuard>("Shift+Space", "Hearth Bread", n => $"Eat a piece of hearth bread to recover health instantly. Each use costs energy. The {n["rationCharges"].Word} charges refill independently.",
+                        n => $"Heals {n["healFraction"].Percent} of max health  |  Instant  |  {n["rationCharges"]} charges, {n.Recharge("rationCooldown")}s recharge each  |  Costs {n["exEnergyCost"]} energy per use")
                 }
             },
             new CharacterInfo
@@ -322,24 +391,27 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    A("LMB", "Duskbolt", "Hold to fling bolts of sand from your palm. Each hit applies or refreshes the Hourglass Curse.",
-                        "Damage 10 (+10 curse)  |  Range 13  |  0.4s cast  |  +7 energy per hit"),
-                    A("RMB", "Dawnfall", "Raise your staff to scatter healing sand at the cursor. Everyone on your team in the circle recovers health, including you. With Rejuvenate, the sand heals them again after a delay.",
-                        "Heal 12  |  Radius 2.2  |  Range 11  |  3 charges, 6s recharge each  |  Rejuvenate: +6 after 3.5s"),
-                    A("Space", "Driftwind", "Dissolve into sand and fly through walls and fighters toward the cursor. You are untouchable in transit. Passing through allies heals them and triggers pending Rejuvenate heals. Passing through enemies bursts your curses on them.",
-                        "Range 8  |  0.5-0.65s travel  |  Ally heal 12  |  Cooldown 10s"),
-                    A("Q", "Stillglass", "Raise a curved shield that stops frontal attacks and knocks melee attackers back. The shield catches the first projectile it blocks. Press Q again to throw it along your aim.",
-                        "Lasts 1.2s  |  180 degree arc  |  Throw within 4.5s  |  Cooldown 8s"),
-                    A("E", "Hourglass Fall", "Lob an hourglass over obstacles to the cursor. It shatters on landing, damages enemies in the circle and bursts your curses on them. The sand stops enemies in their tracks, then releases them gradually over one second.",
-                        "Damage 18  |  Radius 2.3  |  Range 2-10  |  0.95s flight  |  Cooldown 7s"),
-                    A("R", "Crystal Sweep", "Sweep your staff to push enemies away. A second later, a glass shell traps them. They cannot move or act until damage breaks the shell or the spell ends.",
-                        "Damage 4  |  Knockback 2.5  |  Encased after 1s for 2.7s  |  Shell 20  |  Range 3.2, 140 degrees  |  Cooldown 15s"),
-                    A("F", "Stolen Hour", "Spend a full energy bar to pull the teammate nearest the cursor, or yourself, out of time. They disappear, become untouchable and recover part of their cooldowns. They return where they aim, stunning nearby enemies.",
-                        "Gone for 2s  |  -25% cooldowns  |  Cast range 18  |  Return within 13, over walls  |  Stun 2s in 2.5 radius  |  Costs 100 energy", true),
-                    EX("Shift+LMB", "Sunset Lance", "Fire a faster, stronger bolt that travels farther, knocks enemies back and instantly bursts your curse on the target.",
-                        "Damage 18  |  Range 17  |  Knockback 2.5  |  Cooldown 0.6s  |  Costs 25 energy"),
-                    EX("Shift+Q", "Backflow", "Fold time around the cursor. Enemies inside move more slowly and incoming enemy projectiles turn back.",
-                        "Radius 2.6  |  Lasts 2s  |  40% slow  |  Range 9  |  Costs 25 energy")
+                    A<Duskbolt>("LMB", "Duskbolt", "Hold to fling bolts of sand from your palm. Each hit applies or refreshes the Hourglass Curse.",
+                        n => $"Damage {n.Basic("damage")} (+{n.Damage("markDamage")} curse)  |  Range {n["range"]}  |  {n.Swing("windup")}s cast  |  +{n["energyPerHit"]} energy per hit",
+                        siege: n => KitNumbers.Join($"Cooldown {n.Cooldown()}s", n.IfChanged("projectileRadius", x => $"Bolt radius {x}"))),
+                    A<Dawnfall>("RMB", "Dawnfall", "Raise your staff to scatter healing sand at the cursor. Everyone on your team in the circle recovers health, including you. With Rejuvenate, the sand heals them again after a delay.",
+                        n => $"Heal {n.Heal("heal")}  |  Radius {n["radius"]}  |  Range {n["range"]}  |  {n.Const(Dawnfall.MaxCharges)} charges, {n.Recharge("rechargeTime")}s recharge each  |  Rejuvenate: +{n.Heal("mendHeal")} after {n["mendSeconds"]}s"),
+                    A<Driftwind>("Space", "Driftwind", "Dissolve into sand and fly through walls and fighters toward the cursor. You are untouchable in transit. Passing through allies heals them and triggers pending Rejuvenate heals. Passing through enemies bursts your curses on them.",
+                        n => $"Range {n["range"]}  |  {n["minTravelTime"]}-{n["maxTravelTime"]}s travel  |  Ally heal {n.Heal("allyHeal")}  |  Cooldown {n.Cooldown()}s"),
+                    A<Stillglass>("Q", "Stillglass", "Raise a curved shield that stops frontal attacks and knocks melee attackers back. The shield catches the first projectile it blocks. Press Q again to throw it along your aim.",
+                        n => $"Lasts {n["shieldDuration"]}s  |  {n["arcDegrees"]} degree arc  |  Throw within {n["recastWindow"]}s  |  Cooldown {n.Cooldown()}s"),
+                    A<HourglassFall>("E", "Hourglass Fall", n => $"Lob an hourglass over obstacles to the cursor. It shatters on landing, damages enemies in the circle and bursts your curses on them. The sand stops enemies in their tracks, then releases them gradually over {n["snareSeconds"].Say(1f, "one second", "{0} seconds")}.",
+                        n => $"Damage {n.Damage("damage")}  |  Radius {n["radius"]}  |  Range {n["minRange"]}-{n["maxRange"]}  |  {n["flightTime"]}s flight  |  Cooldown {n.Cooldown()}s"),
+                    A<CrystalSweep>("R", "Crystal Sweep", n => $"Sweep your staff to push enemies away. {n["petrifyDelay"].Say(1f, "A second", "{0} seconds")} later, a glass shell traps them. They cannot move or act until damage breaks the shell or the spell ends.",
+                        n => $"Damage {n.Damage("damage")}  |  Knockback {n["knockback"]}  |  Encased after {n["petrifyDelay"]}s for {n["petrifySeconds"]}s  |  Shell {n["petrifyShield"]}  |  Range {n["range"]}, {n["arcDegrees"]} degrees  |  Cooldown {n.Cooldown()}s"),
+                    A<StolenHour>("F", "Stolen Hour", "Spend a full energy bar to pull the teammate nearest the cursor, or yourself, out of time. They disappear, become untouchable and recover part of their cooldowns. They return where they aim, stunning nearby enemies.",
+                        n => $"Gone for {n["slipSeconds"]}s  |  -{n["cooldownCut"].Percent} cooldowns  |  Cast range {n["castRange"]}  |  Return within {n["returnRange"]}, over walls  |  Stun {n["arrivalStun"]}s in {n["arrivalRadius"]} radius  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<Duskbolt>("Shift+LMB", "Sunset Lance", "Fire a faster, stronger bolt that travels farther, knocks enemies back and instantly bursts your curse on the target.",
+                        n => $"Damage {n.Basic("exDamage")}  |  Range {n["exRange"]}  |  Knockback {n["exKnockback"]}  |  Cooldown {n.Swing("exCooldown")}s  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Curse {n.Damage("markDamage")}")),
+                    EX<Stillglass>("Shift+Q", "Backflow", "Fold time around the cursor. Enemies inside move more slowly and incoming enemy projectiles turn back.",
+                        n => $"Radius {n["riftRadius"]}  |  Lasts {n["riftDuration"]}s  |  {n["riftSlow"].Percent} slow  |  Range {n["riftRange"]}  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Cooldown {n.Cooldown()}s"))
                 }
             },
             new CharacterInfo
@@ -361,26 +433,28 @@ namespace Anathema.Net
                 },
                 abilities = new[]
                 {
-                    P("Last Ember", "At 20% health or below, your eyes, blade and wings glow red. You move and attack faster, Cinderfall hits harder, and Tithe and Wingstrike charge your Heartstone on hit. Lifethread and Blood Gift are locked until you recover above 20%. Spending health can trigger Last Ember.",
-                        "At 20% health or less  |  +20% move speed  |  +30% attack speed  |  Cinderfall slam +50% damage (18)  |  2 Heartstone per point of damage from Tithe and Wingstrike"),
-                    A("LMB", "Tithe", "Click or hold to alternate sweeping cuts with Tithe. Only a fully charged Harvest Arc restores health.",
-                        "Damage 12  |  Every 0.7s  |  Range 2.6, 100 degrees"),
-                    A("RMB", "Lifethread", "Gather a drop of blood in your palm and release it along the marked line. Press C during the wind-up to cancel. The bolt curves toward nearby targets. It heals the first ally it reaches. An enemy can intercept it and bleed instead. Either hit shields you. You pay health on release, even if you miss. Locked during Last Ember.",
-                        "Wind-up 0.3s  |  Costs 12 health (paid on throw)  |  Heals 22  |  Blocking enemy bleeds 3/s for 3s  |  Landed bolt shields you for 18 for 5s (doesn't stack)  |  Curves in on anyone within 2 of its path  |  Range 14  |  Cooldown 4s"),
-                    A("Q", "Cinderfall", "Plant your feet as embers gather under your wings. Press C to cancel before takeoff. Leap over cover toward the cursor, invulnerable in flight. Landing shatters the ground, damaging and slowing nearby enemies and briefly reducing the damage you take.",
-                        "Wind-up 0.55s  |  Range 12  |  0.7s in the air (invulnerable)  |  Damage 12 in 2.8 radius  |  40% slow for 1.5s  |  You take 30% less damage for 1.5s after landing  |  Cooldown 10s"),
-                    A("E", "Blood Gift", "Spend your own health to heal nearby teammates. Each nearby enemy strengthens the gift. You cannot heal yourself this way. Locked during Last Ember.",
-                        "Costs 15 health  |  Heal 20 (+50% per enemy within 5, up to +100%)  |  Radius 4  |  3 charges, 12s recharge each"),
-                    A("Space", "Scarlet Oath", "Negate an incoming hit and instantly fill your Heartstone. Your next attack becomes Harvest Arc and your next Blood Gift charge returns sooner. The parry itself heals no one.",
-                        "Fills Heartstone  |  Next Blood Gift charge 50% sooner"),
-                    A("R", "Wingstrike", "Mark a lane, then beat your wings and dash forward. Stop at the first enemy, cutting and stunning them. Follow with Harvest Arc while they are stunned. Press C during the wind-up to cancel.",
-                        "Damage 14  |  Stun 1.2s  |  Dash 6  |  Cooldown 13s"),
-                    A("F", "Votive Crown", "Spend full energy to kindle a crown of light between your wings. Press C during the gather to cancel and refund. Leap to the cursor, invulnerable in flight. On impact, heal allies and damage and repel enemies in the ring. For five seconds every swing becomes Harvest Arc. Each Arc that lands hastens your next Blood Gift charge.",
-                        "Heal 30 / Damage 20 in 6 radius  |  Range 9  |  Invulnerable in flight  |  Arcs for 5s, every 0.9s (each landed: next Blood Gift charge 25% sooner)  |  Costs 100 energy", true),
-                    EX("Shift+E", "Reclamation", "Draw blood from all enemies in the dark ring and heal for most of the damage. A fuller Heartstone deals more damage. No health or Heartstone charge is spent. A miss still costs energy and a Blood Gift charge.",
-                        "Damage 6 (empty stone) to 18 (full) to enemies within 4  |  Heals you 80% of each hit  |  Uses a charge  |  Costs 35 energy"),
-                    EX("Shift+R", "Returning Edge", "Throw your weapon along your aim. It damages and stuns the first enemy it hits, then flies back. Until it returns you cannot swing or use Harvest Arc. Your other healing, movement and counter abilities remain available.",
-                        "Damage 10  |  Stun 1.5s  |  Range 10  |  Wind-up 0.25s  |  Weapon back ~0.6s after it lands  |  Shares Wingstrike's 13s cooldown  |  Costs 50 energy")
+                    A<Tithe>("LMB", "Tithe", "Click or hold to alternate sweeping cuts with Tithe. Only a fully charged Harvest Arc restores health.",
+                        n => $"Damage {n.Basic("damage")}  |  Every {n.Cooldown()}s  |  Range {n["range"]}, {n["arcDegrees"]} degrees",
+                        siege: n => KitNumbers.Join($"Harvest Arc: Damage {n.Basic("arcDamage")}, radius {n["arcRange"]}, heals you {n.Heal("arcDamage") * n["arcLifesteal"]} per enemy hit and allies within {n["arcHealRadius"]} for {n.Heal("arcDamage") * n["arcHealShare"]}")),
+                    A<Lifethread>("RMB", "Lifethread", "Gather a drop of blood in your palm and release it along the marked line. Press C during the wind-up to cancel. The bolt curves toward nearby targets. It heals the first ally it reaches. An enemy can intercept it and bleed instead. Either hit shields you. You pay health on release, even if you miss. Locked during Last Ember.",
+                        n => $"Wind-up {n["windup"]}s  |  Costs {n["cost"]} health (paid on throw)  |  Heals {n.Heal("heal")}  |  Blocking enemy bleeds {n.Damage("bleedPerSecond")}/s for {n["bleedSeconds"]}s  |  Landed bolt shields you for {n.Shield("selfShield")} for {n["selfShieldSeconds"]}s (doesn't stack)  |  Curves in on anyone within {n["homingRadius"]} of its path  |  Range {n["range"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<Cinderfall>("Q", "Cinderfall", "Plant your feet as embers gather under your wings. Press C to cancel before takeoff. Leap over cover toward the cursor, invulnerable in flight. Landing shatters the ground, damaging and slowing nearby enemies and briefly reducing the damage you take.",
+                        n => $"Wind-up {n["spoolDuration"]}s  |  Range {n["range"]}  |  {n["flightDuration"]}s in the air (invulnerable)  |  Damage {n.Damage("damage")} in {n["landingRadius"]} radius  |  {n["slow"].Percent} slow for {n["slowDuration"]}s  |  You take {n["landingArmor"].Percent} less damage for {n["landingArmorSeconds"]}s after landing  |  Cooldown {n.Cooldown()}s"),
+                    A<BloodGift>("E", "Blood Gift", "Spend your own health to heal nearby teammates. Each nearby enemy strengthens the gift. You cannot heal yourself this way. Locked during Last Ember.",
+                        n => $"Costs {n["cost"]} health  |  Heal {n.Heal("heal")} (+{n["bonusPerEnemy"].Percent} per enemy within {n["bonusRadius"]}, up to +{(n["bonusPerEnemy"] * n["maxBonusEnemies"]).Percent})  |  Radius {n["radius"]}  |  {n.Const(BloodGift.MaxCharges)} charges, {n.Recharge("rechargeTime")}s recharge each",
+                        siege: n => KitNumbers.Join($"Damage {n.Damage("cutDamage")} to enemies")),
+                    A<ScarletOath>("Space", "Scarlet Oath", "Negate an incoming hit and instantly fill your Heartstone. Your next attack becomes Harvest Arc and your next Blood Gift charge returns sooner. The parry itself heals no one.",
+                        n => $"Fills Heartstone  |  Next Blood Gift charge {n["chaliceRefund"].Percent} sooner",
+                        siege: n => KitNumbers.Join($"Guard {n["duration"]}s", $"+{n["energyGain"]} energy", $"Cooldown {n.Cooldown()}s")),
+                    A<Wingstrike>("R", "Wingstrike", "Mark a lane, then beat your wings and dash forward. Stop at the first enemy, cutting and stunning them. Follow with Harvest Arc while they are stunned. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("damage")}  |  Stun {n["stun"]}s  |  Dash {n["distance"]}  |  Cooldown {n.Cooldown()}s"),
+                    A<VotiveCrown>("F", "Votive Crown", n => $"Spend full energy to kindle a crown of light between your wings. Press C during the gather to cancel and refund. Leap to the cursor, invulnerable in flight. On impact, heal allies and damage and repel enemies in the ring. For {n["ascendDuration"].Say(5f, "five", "{0}")} seconds every swing becomes Harvest Arc. Each Arc that lands hastens your next Blood Gift charge.",
+                        n => $"Heal {n.Heal("allyHeal")} / Damage {n.Damage("damage")} in {n["radius"]} radius  |  Range {n["range"]}  |  Invulnerable in flight  |  Arcs for {n["ascendDuration"]}s, every {n.Of<Tithe>().Cooldown("ascendedCooldown")}s (each landed: next Blood Gift charge {n.Of<Tithe>()["ascendedChaliceRefund"].Percent} sooner)  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<BloodGift>("Shift+E", "Reclamation", "Draw blood from all enemies in the dark ring and heal for most of the damage. A fuller Heartstone deals more damage. No health or Heartstone charge is spent. A miss still costs energy and a Blood Gift charge.",
+                        n => $"Damage {n.Damage("exMinDamage")} (empty stone) to {n.Damage("exDamage")} (full) to enemies within {n["exRadius"]}  |  Heals you {n.HealShare("exLifesteal")} of each hit  |  Uses a charge  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"{n.Const(BloodGift.MaxCharges)} charges, {n.Recharge("rechargeTime")}s recharge each")),
+                    EX<Wingstrike>("Shift+R", "Returning Edge", "Throw your weapon along your aim. It damages and stuns the first enemy it hits, then flies back. Until it returns you cannot swing or use Harvest Arc. Your other healing, movement and counter abilities remain available.",
+                        n => $"Damage {n.Damage("exDamage")}  |  Stun {n["exStun"]}s  |  Range {n["exRange"]}  |  Wind-up {n["exWindup"]}s  |  Weapon back ~{n["exReturnTime"]}s after it lands  |  Shares Wingstrike's {n.Cooldown()}s cooldown  |  Costs {n["exEnergyCost"]} energy")
                 }
             },
             new CharacterInfo
@@ -393,43 +467,89 @@ namespace Anathema.Net
                     "20% of damage taken is deferred over 3s  |  Shake off 60% of the damage you deal (100% during Devouring Roar)"),
                 abilities = new[]
                 {
-                    A("LMB", "Fang Rake", "Click or hold to slash with your right claw. It charges even between swings. At full charge, your next strike becomes Rend, a heavy blow that silences and marks enemies as Riven. Further strikes against Riven foes deal extra damage and heal you. A missed Rend costs half the charge.",
-                        "Damage 14  |  Every 0.75s  |  Range 2.6, 110 degrees  |  Rend: Damage 28, 1s silence, range 2.9, 90 degrees  |  Riven for 2.5s: your swings deal +2 damage and heal 6  |  Charges in 8s"),
-                    A("RMB", "Cinder Volley", "Spit a burst of scattering embers along your aim. You can move slowly while firing. Stay close to land more hits.",
-                        "12 embers x 3 damage over 1s  |  20 degree cone  |  Range 12  |  60% move speed while firing  |  Cooldown 5s"),
-                    A("Space", "Bared Fangs", "Negate the next hit, fully charge Rend and reset your breath attack. Nearby attackers also come to a stop, then gradually regain their speed.",
-                        "Guard 1.2s  |  Fills the Rend charge  |  Resets your breath attack  |  Attackers within 4: full stop, wearing off over 1.5s  |  Cooldown 8s"),
-                    A("Q", "Tendril Snare", "Lash out with three tendrils and reel in the first enemy hit. They slow sharply but can still act. Your tendrils pass through allies and stop at walls. You can move while they extend, but cannot cast other abilities. A miss halves the cooldown. Press C during the wind-up to cancel.",
-                        "Damage 10  |  Range 6  |  70% slow, wearing off 1.2s after they arrive  |  Cooldown 10s"),
-                    A("E", "Magma Seed", "Spit a molten seed in an arc over walls to the cursor. It bursts on landing, damaging enemies and pushing them away.",
-                        "Damage 18  |  Radius 2.4  |  Range 3-10  |  0.7s flight  |  Cooldown 7s"),
-                    A("R", "Hunting Rush", "Break into a sprint, steering as normal. The first enemy you run into is bowled over: knocked aside and briefly stunned. You aren't invulnerable while sprinting.",
-                        "+70% move speed for 1.5s  |  Bowl: Damage 12, knocked 2 aside, 0.3s stun  |  Cooldown 9s"),
-                    A("F", "Devouring Roar", "Spend a full energy bar to unleash an unstoppable roar. Move and attack faster, clear Pain at the full value of your damage and gain a free Rend every second swing. Free Rends deal damage only and preserve your charge.",
-                        "Lasts 5s  |  +30% attack speed  |  Free Rend (Damage 22) every 2nd swing  |  +20% move speed  |  Costs 100 energy", true),
-                    EX("Shift+Q", "Constrict", "Tendril Snare stuns the victim as you pull them in. Hold them in your grip, then crush them for extra damage. A miss refunds the energy.",
-                        "Damage 10 + 30  |  Hold 1s  |  Costs 35 energy"),
-                    EX("Shift+E", "Magma Cluster", "Scatter three magma seeds in a line along your aim. They erupt in sequence.",
-                        "3 x Damage 14  |  1.8 apart, 0.2s apart  |  Costs 30 energy")
+                    A<FangRake>("LMB", "Fang Rake", n => $"Click or hold to slash with your right claw. It charges even between swings. At full charge, your next strike becomes Rend, a heavy blow that silences and marks enemies as Riven. Further strikes against Riven foes deal extra damage and heal you. A missed Rend costs {n["missedCharge"].Percent.Say(0.5f, "half", "{0} of")} the charge.",
+                        n => $"Damage {n.Basic("damage")}  |  Every {n.Cooldown()}s  |  Range {n["range"]}, {n["arcDegrees"]} degrees  |  Rend: Damage {n.Basic("rendDamage")}, {n["rendSilence"]}s silence, range {n["rendRange"]}, {n["rendArcDegrees"]} degrees  |  Riven for {n["rivenSeconds"]}s: your swings deal +{n.Basic("rivenBonusDamage")} damage and heal {n.Heal("rivenHeal")}  |  Charges in {n["chargeSeconds"]}s"),
+                    A<CinderVolley>("RMB", "Cinder Volley", "Spit a burst of scattering embers along your aim. You can move slowly while firing. Stay close to land more hits.",
+                        n => $"{n["bullets"]} embers x {n.Damage("damage")} damage over {n["channelDuration"]}s  |  {n["spreadDegrees"]} degree cone  |  Range {n["range"]}  |  {n["moveSpeedScale"].Percent} move speed while firing  |  Cooldown {n.Cooldown()}s"),
+                    A<BaredFangs>("Space", "Bared Fangs", "Negate the next hit, fully charge Rend and reset your breath attack. Nearby attackers also come to a stop, then gradually regain their speed.",
+                        n => $"Guard {n["duration"]}s  |  Fills the Rend charge  |  Resets your breath attack  |  Attackers within {n["snareRange"]}: full stop, wearing off over {n["snareSeconds"]}s  |  Cooldown {n.Cooldown()}s",
+                        siege: n => KitNumbers.Join($"+{n["energyGain"]} energy")),
+                    A<TendrilSnare>("Q", "Tendril Snare", n => $"Lash out with three tendrils and reel in the first enemy hit. They slow sharply but can still act. Your tendrils pass through allies and stop at walls. You can move while they extend, but cannot cast other abilities. A miss {n["missCooldownScale"].Percent.Say(0.5f, "halves the cooldown", "leaves {0} of the cooldown")}. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("grabDamage")}  |  Range {n["range"]}  |  {n["snare"].Percent} slow, wearing off {n["snareSeconds"]}s after they arrive  |  Cooldown {n.Cooldown()}s"),
+                    A<MagmaSeed>("E", "Magma Seed", "Spit a molten seed in an arc over walls to the cursor. It bursts on landing, damaging enemies and pushing them away.",
+                        n => $"Damage {n.Damage("damage")}  |  Radius {n["radius"]}  |  Range {n["minRange"]}-{n["maxRange"]}  |  {n["flightTime"]}s flight  |  Cooldown {n.Cooldown()}s"),
+                    A<HuntingRush>("R", "Hunting Rush", "Break into a sprint, steering as normal. The first enemy you run into is bowled over: knocked aside and briefly stunned. You aren't invulnerable while sprinting.",
+                        n => $"+{n["speedBonus"].Percent} move speed for {n["duration"]}s  |  Bowl: Damage {n.Damage("bowlDamage")}, knocked {n["bowlDistance"]} aside, {n["bowlStun"]}s stun  |  Cooldown {n.Cooldown()}s"),
+                    A<DevouringRoar>("F", "Devouring Roar", n => $"Spend a full energy bar to unleash an unstoppable roar. Move and attack faster, clear Pain at the full value of your damage and gain a free Rend every {n.Of<FangRake>()["roarRendEvery"].Ordinal} swing. Free Rends deal damage only and preserve your charge.",
+                        n => $"Lasts {n["duration"]}s  |  +{n["attackSpeedBonus"].Percent} attack speed  |  Free Rend (Damage {n.Of<FangRake>().Basic("roarRendDamage")}) every {n.Of<FangRake>()["roarRendEvery"].Nth} swing  |  +{n["moveSpeedBonus"].Percent} move speed  |  Costs {n["energyCost"]} energy", ultimate: true),
+                    EX<TendrilSnare>("Shift+Q", "Constrict", "Tendril Snare stuns the victim as you pull them in. Hold them in your grip, then crush them for extra damage. A miss refunds the energy.",
+                        n => $"Damage {n.Damage("grabDamage")} + {n.Damage("constrictDamage")}  |  Hold {n["constrictHold"]}s  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Range {n["range"]}", $"Cooldown {n.Cooldown()}s")),
+                    EX<MagmaSeed>("Shift+E", "Magma Cluster", n => $"Scatter {n["exCount"].Word} magma seeds in a line along your aim. They erupt in sequence.",
+                        n => $"{n["exCount"]} x Damage {n.Damage("exDamage")}  |  {n["exSpacing"]} apart, {n["exDelay"]}s apart  |  Costs {n["exEnergyCost"]} energy",
+                        siege: n => KitNumbers.Join($"Radius {n["radius"]}", $"Cooldown {n.Cooldown()}s"))
                 },
                 talentAbilities = new[]
                 {
-                    A("RMB", "Infernal Breath", "Sweep a short cone of flame with your aim while you keep moving, slowed. It hits every enemy inside. An enemy who spends a full second in the flames is set on fire.",
-                        "24 damage over 1.5s  |  40 degree cone  |  Range 4.5  |  Burning: 4 damage a second for 3s after 1s in the flames  |  60% move speed while firing  |  Cooldown 6s"),
-                    A("RMB", "Furnace Spit", "Gather heat, then spit a slow molten orb. It bursts on the first enemy or wall it touches, or at maximum range, dealing double damage to shields. Press C during the wind-up to cancel.",
-                        "Damage 28  |  Radius 2  |  Range 12  |  0.35s wind-up  |  2x damage to shields  |  Cooldown 7s")
+                    A<CinderVolley>("RMB", "Infernal Breath", n => $"Sweep a short cone of flame with your aim while you keep moving, slowed. It hits every enemy inside. An enemy who spends {n["breathExposure"].Say(1f, "a full second", "{0} seconds")} in the flames is set on fire.",
+                        n => $"{n.Damage("breathDamage")} damage over {n["breathDuration"]}s  |  {n["breathArcDegrees"]} degree cone  |  Range {n["breathRange"]}  |  Burning: {n.Damage("breathBurnPerSecond")} damage a second for {n["breathBurnSeconds"]}s after {n["breathExposure"]}s in the flames  |  {n["breathMoveSpeedScale"].Percent} move speed while firing  |  Cooldown {n.Cooldown("breathCooldown")}s"),
+                    A<CinderVolley>("RMB", "Furnace Spit", n => $"Gather heat, then spit a slow molten orb. It bursts on the first enemy or wall it touches, or at maximum range, dealing {n["globShieldBreak"].Say(2f, "double", "{0} times the")} damage to shields. Press C during the wind-up to cancel.",
+                        n => $"Damage {n.Damage("globDamage")}  |  Radius {n["globRadius"]}  |  Range {n["globRange"]}  |  {n["globWindup"]}s wind-up  |  {n["globShieldBreak"]}x damage to shields  |  Cooldown {n.Cooldown("globCooldown")}s")
                 }
             }
-        };
+        });
 
-        static AbilityInfo A(string key, string name, string description, string stats, bool ultimate = false)
-            => new AbilityInfo { key = key, name = name, description = description, stats = stats, ultimate = ultimate };
+        static CharacterInfo[] Named(CharacterInfo[] roster)
+        {
+            foreach (CharacterInfo info in roster)
+                foreach (AbilityInfo a in info.AllAbilities) a.character = KeyOf(info);
+            return roster;
+        }
+
+        static AbilityInfo A<T>(string key, string name, KitText description, KitText stats, bool ultimate = false, KitText siege = null) where T : Ability
+            => new AbilityInfo { key = key, name = name, ability = typeof(T), descriptionText = description, statsText = stats, siegeText = siege, ultimate = ultimate };
+
+        static AbilityInfo A<T>(string key, string name, string description, KitText stats, bool ultimate = false, KitText siege = null) where T : Ability
+            => A<T>(key, name, n => description, stats, ultimate, siege);
 
         static AbilityInfo P(string name, string description, string stats)
-            => new AbilityInfo { key = "Passive", name = name, description = description, stats = stats, passive = true };
+            => new AbilityInfo { key = "Passive", name = name, descriptionText = n => description, statsText = n => stats, passive = true };
+
+        // A weapon a talent swaps in: its numbers belong to the weapon and are typed out, as neither ranks nor cards raise them.
+        static AbilityInfo A(string key, string name, string description, string stats, bool ultimate = false)
+            => new AbilityInfo { key = key, name = name, descriptionText = n => description, statsText = n => stats, ultimate = ultimate };
 
         static AbilityInfo EX(string key, string name, string description, string stats)
-            => new AbilityInfo { key = key, name = name, description = description, stats = stats, ex = true };
+            => new AbilityInfo { key = key, name = name, descriptionText = n => description, statsText = n => stats, ex = true };
+
+        static AbilityInfo EX<T>(string key, string name, KitText description, KitText stats, KitText siege = null) where T : Ability
+            => new AbilityInfo { key = key, name = name, ability = typeof(T), descriptionText = description, statsText = stats, siegeText = siege, ex = true };
+
+        static AbilityInfo EX<T>(string key, string name, string description, KitText stats, KitText siege = null) where T : Ability
+            => EX<T>(key, name, n => description, stats, siege);
+
+        // --- Numbers that take more than one field ---
+
+        // The Hexpiercer at a given charge, as Hexpiercer fires it.
+        static KitNumbers.Number ShotDamage(KitNumbers n, KitNumbers.Number charge)
+        {
+            KitNumbers shot = n.Of<Hexpiercer>();
+            return shot.Damage("minDamage") + (shot.Damage("maxDamage") - shot.Damage("minDamage")) * charge;
+        }
+
+        static KitNumbers.Number ShotRoot(KitNumbers n, KitNumbers.Number charge)
+        {
+            KitNumbers shot = n.Of<Hexpiercer>();
+            return shot["minRoot"] + (shot["maxRoot"] - shot["minRoot"]) * charge;
+        }
+
+        // Both slashes of Crossed Fangs poison. With enough stacks of their own they burst whoever stands in the middle.
+        static string CrossBurst(KitNumbers n)
+        {
+            KitNumbers.Number missing = Poisoned.DetonateStacks - n["poisonStacks"] * 2f, all = n.Const(Poisoned.DetonateStacks);
+            return missing.Now > 0.5f ? $"if they already carried {missing} or more poison stacks, the total reaches {all} and bursts"
+                : $"that alone reaches {all} poison stacks and bursts";
+        }
 
         const int PortraitSize = 256;
         const int StageSize = 1024;
@@ -437,6 +557,7 @@ namespace Anathema.Net
 
         GameObject stage;
         Camera stageCamera;
+        Light[] stageLights;  // on only while the stage is rendered
         GameObject[] models;
         Vector3[] focus;      // where the full-body camera looks, per character
         float[] distance;     // how far back it sits
@@ -487,10 +608,11 @@ namespace Anathema.Net
             stageCamera.enabled = false; // rendered by hand
             stageCamera.allowHDR = false;
 
-            CreateLight("Key", Quaternion.Euler(35f, 150f, 0f), new Color(1f, 0.93f, 0.82f), 1.25f);
-            CreateLight("Rim", Quaternion.Euler(20f, -30f, 0f), new Color(0.5f, 0.6f, 1f), 0.7f);
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+            stageLights = new[]
+            {
+                CreateLight("Key", Quaternion.Euler(35f, 150f, 0f), new Color(1f, 0.93f, 0.82f), 1.25f),
+                CreateLight("Rim", Quaternion.Euler(20f, -30f, 0f), new Color(0.5f, 0.6f, 1f), 0.7f)
+            };
 
             models = new GameObject[Roster.Length];
             focus = new Vector3[Roster.Length];
@@ -535,7 +657,7 @@ namespace Anathema.Net
             Portraits = null;
         }
 
-        static void CreateLight(string name, Quaternion rotation, Color color, float intensity)
+        static Light CreateLight(string name, Quaternion rotation, Color color, float intensity)
         {
             var go = new GameObject(name + " Light");
             go.transform.rotation = rotation;
@@ -544,10 +666,37 @@ namespace Anathema.Net
             l.color = color;
             l.intensity = intensity;
             l.shadows = LightShadows.None;
+            l.enabled = false;
             go.transform.SetParent(GameObject.Find("CharacterSelectStage").transform, true);
+            return l;
         }
 
-        static Bounds Measure(GameObject model)
+        // The stage shares its scene with the arena behind the menus (MenuBackdrop), and directional light, ambient light and haze
+        // reach everywhere. So each has its own: the stage's are there only while `render` draws it, and the arena's only while
+        // it doesn't.
+        void OnStage(System.Action render)
+        {
+            Light sun = MenuBackdrop.Sun;
+            bool sunShone = sun != null && sun.enabled, fog = RenderSettings.fog;
+            var ambientMode = RenderSettings.ambientMode;
+            Color ambient = RenderSettings.ambientLight;
+            if (sunShone) sun.enabled = false;
+            foreach (Light l in stageLights) l.enabled = true;
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+            try { render(); }
+            finally
+            {
+                RenderSettings.ambientMode = ambientMode;
+                RenderSettings.ambientLight = ambient;
+                RenderSettings.fog = fog;
+                foreach (Light l in stageLights) l.enabled = false;
+                if (sunShone) sun.enabled = true;
+            }
+        }
+
+        public static Bounds Measure(GameObject model)
         {
             var renderers = model.GetComponentsInChildren<Renderer>();
             Bounds b = new Bounds(model.transform.position + Vector3.up, Vector3.one);
@@ -568,7 +717,7 @@ namespace Anathema.Net
         {
             var rt = new RenderTexture(PortraitSize, PortraitSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             Portraits[index] = rt;
-            RenderHeadShot(stageCamera, model, rt);
+            OnStage(() => RenderHeadShot(stageCamera, model, rt));
         }
 
         // Frames the model's head and renders it into rt with the given (disabled, hand-rendered) camera.
@@ -632,7 +781,7 @@ namespace Anathema.Net
             stageCamera.transform.position = f + new Vector3(0f, 0.15f, distance[index]);
             stageCamera.transform.LookAt(f);
             stageCamera.targetTexture = StageTexture;
-            stageCamera.Render();
+            OnStage(stageCamera.Render);
             stageCamera.targetTexture = null;
         }
 

@@ -295,6 +295,9 @@ namespace Anathema.Net
             np.netHealingDone.Value += healing;
         }
 
+        // Server: credit damage dealt to something that isn't a player (a Siege enemy).
+        public static void ServerCreditDamage(GameObject source, GameObject victim, float dealt) => ServerCredit(source, victim, dealt, 0f);
+
         void OnServerDamageTaken(float dealt, GameObject source) => ServerCredit(source, gameObject, dealt, 0f);
         void OnServerHealed(float healed, GameObject source) => ServerCredit(source, gameObject, 0f, healed);
         void OnServerDied(Health _, GameObject killer) => NetGame.Instance?.ServerOnDeath(this);
@@ -323,6 +326,12 @@ namespace Anathema.Net
         {
             slot.Value = seat;
             team.Value = teamId;
+        }
+        // Server only: which side this character is on from now on. Applied here at once, and everywhere else as it arrives.
+        public void ServerSetTeam(int teamId)
+        {
+            if (IsSpawned && team.Value != teamId) team.Value = teamId;
+            if (health.Team != teamId) health.SetTeam(teamId);
         }
         public void ServerAddKill() => kills.Value += 1;
         public void ServerResetKills() => kills.Value = 0;
@@ -891,6 +900,17 @@ namespace Anathema.Net
             return has && reference.TryGet(out NetworkObject no) ? no.gameObject : null;
         }
 
+        // Siege's enemies are not networked objects: every machine has its own copy, known by its id. -1 for anything else,
+        // which is all there is in the arena.
+        static int EnemyId(GameObject go) => go != null && go.TryGetComponent(out Anathema.Siege.SiegeEnemy enemy) ? enemy.Id : -1;
+
+        static GameObject Resolve(NetworkObjectReference reference, bool has, int enemyId)
+        {
+            if (enemyId < 0) return Resolve(reference, has);
+            Anathema.Siege.SiegeEnemy enemy = Anathema.Siege.SiegeEnemy.Find(enemyId);
+            return enemy != null ? enemy.gameObject : null;
+        }
+
         // --- Ability targets ---------------------------------------------------------------------------------------
         // An ability that picks its own targets (Ilyra's tether) tells every other machine exactly whom it
         // picked, just before its cue, so their copies latch onto the same characters instead of guessing from the aim.
@@ -901,31 +921,60 @@ namespace Anathema.Net
             if (!IsSpawned || !IsOwner) return;
             var refs = new NetworkObjectReference[targets.Length];
             var has = new bool[targets.Length];
-            for (int i = 0; i < targets.Length; i++) refs[i] = Reference(targets[i], out has[i]);
-            TargetsServerRpc(abilityIndex, refs, has);
+            var enemies = new int[targets.Length];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                refs[i] = Reference(targets[i], out has[i]);
+                enemies[i] = EnemyId(targets[i]);
+            }
+            TargetsServerRpc(abilityIndex, refs, has, enemies);
         }
 
         [ServerRpc]
-        void TargetsServerRpc(int abilityIndex, NetworkObjectReference[] refs, bool[] has)
+        void TargetsServerRpc(int abilityIndex, NetworkObjectReference[] refs, bool[] has, int[] enemies)
         {
-            if (!IsClient) ReplayTargets(abilityIndex, refs, has); // a dedicated server's own copy needs them too
-            TargetsClientRpc(abilityIndex, refs, has);
+            if (!IsClient) ReplayTargets(abilityIndex, refs, has, enemies); // a dedicated server's own copy needs them too
+            TargetsClientRpc(abilityIndex, refs, has, enemies);
         }
 
         [ClientRpc]
-        void TargetsClientRpc(int abilityIndex, NetworkObjectReference[] refs, bool[] has)
+        void TargetsClientRpc(int abilityIndex, NetworkObjectReference[] refs, bool[] has, int[] enemies)
         {
             if (IsOwner) return;
-            ReplayTargets(abilityIndex, refs, has);
+            ReplayTargets(abilityIndex, refs, has, enemies);
         }
 
-        void ReplayTargets(int abilityIndex, NetworkObjectReference[] refs, bool[] has)
+        // Siege: an ability of this player let go of one enemy and took hold of another by itself, without a new cast.
+        public void SendTargetMoved(int abilityIndex, int from, int to, bool ex, float seconds)
         {
-            if (abilities == null || abilityIndex < 0 || abilityIndex >= abilities.Length || refs == null || has == null) return;
+            if (IsSpawned && IsOwner) TargetMovedServerRpc(abilityIndex, from, to, ex, seconds);
+        }
+
+        [ServerRpc]
+        void TargetMovedServerRpc(int abilityIndex, int from, int to, bool ex, float seconds)
+        {
+            if (!IsClient) ReplayTargetMoved(abilityIndex, from, to, ex, seconds);
+            TargetMovedClientRpc(abilityIndex, from, to, ex, seconds);
+        }
+
+        [ClientRpc]
+        void TargetMovedClientRpc(int abilityIndex, int from, int to, bool ex, float seconds)
+        {
+            if (!IsOwner) ReplayTargetMoved(abilityIndex, from, to, ex, seconds);
+        }
+
+        void ReplayTargetMoved(int abilityIndex, int from, int to, bool ex, float seconds)
+        {
+            if (abilities != null && abilityIndex >= 0 && abilityIndex < abilities.Length) abilities[abilityIndex].ReceiveTargetMoved(from, to, ex, seconds);
+        }
+
+        void ReplayTargets(int abilityIndex, NetworkObjectReference[] refs, bool[] has, int[] enemies)
+        {
+            if (abilities == null || abilityIndex < 0 || abilityIndex >= abilities.Length || refs == null || has == null || enemies == null) return;
             var targets = new List<Health>(refs.Length);
-            for (int i = 0; i < refs.Length && i < has.Length; i++)
+            for (int i = 0; i < refs.Length && i < has.Length && i < enemies.Length; i++)
             {
-                GameObject go = Resolve(refs[i], has[i]);
+                GameObject go = Resolve(refs[i], has[i], enemies[i]);
                 targets.Add(go != null ? go.GetComponent<Health>() : null);
             }
             abilities[abilityIndex].ReceiveTargets(targets);
@@ -990,14 +1039,14 @@ namespace Anathema.Net
 
         // --- Healing (any machine -> server) ------------------------------------------------------------------------
 
-        public void SendHeal(float amount, bool permanent, GameObject source)
+        public void SendHeal(float amount, bool permanent, GameObject source, bool share = false)
         {
             NetworkObjectReference reference = Reference(source, out bool hasSource);
-            HealServerRpc(amount, permanent, reference, hasSource);
+            HealServerRpc(amount, permanent, share, reference, hasSource);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        void HealServerRpc(float amount, bool permanent, NetworkObjectReference source, bool hasSource, RpcParams rpcParams = default)
+        void HealServerRpc(float amount, bool permanent, bool share, NetworkObjectReference source, bool hasSource, RpcParams rpcParams = default)
         {
             ulong sender = rpcParams.Receive.SenderClientId;
             GameObject healer = Resolve(source, hasSource);
@@ -1008,7 +1057,7 @@ namespace Anathema.Net
             if (!(self || ally) || amount <= 0f || amount > MaxHeal || health.IsDead) return;
 
             if (permanent) health.HealPermanent(amount, healer);
-            else health.Heal(amount, healer);
+            else health.Heal(amount, healer, share);
         }
 
         // Owner: this character pays `amount` of its own health for an ability (Health.Sacrifice). Only the owner may
@@ -1032,14 +1081,14 @@ namespace Anathema.Net
         public void ServerCounterTriggered(GameObject attacker)
         {
             NetworkObjectReference reference = Reference(attacker, out bool has);
-            CounterTriggeredClientRpc(reference, has);
+            CounterTriggeredClientRpc(reference, has, EnemyId(attacker));
         }
 
         [ClientRpc]
-        void CounterTriggeredClientRpc(NetworkObjectReference attacker, bool hasAttacker)
+        void CounterTriggeredClientRpc(NetworkObjectReference attacker, bool hasAttacker, int enemyId)
         {
             var counter = GetComponent<Counter>();
-            if (counter != null) counter.ResolveFromServer(Resolve(attacker, hasAttacker), IsOwner);
+            if (counter != null) counter.ResolveFromServer(Resolve(attacker, hasAttacker, enemyId), IsOwner);
         }
 
         // Server: this character's Stillglass caught `shot` on the server's copy, so it is his to throw back. Every
@@ -1103,14 +1152,17 @@ namespace Anathema.Net
         // (Abilities.Neth.ScentOfBlood), which tracks the per-target allowance.
         public void ServerScentOfBlood(GameObject victim)
         {
-            if (!IsServer || victim == null || !victim.TryGetComponent(out NetworkObject victimObject) || !victimObject.IsSpawned) return;
-            ScentOfBloodClientRpc(victimObject, ToOwner);
+            if (!IsServer) return;
+            NetworkObjectReference reference = Reference(victim, out bool has);
+            int enemyId = EnemyId(victim);
+            if (has || enemyId >= 0) ScentOfBloodClientRpc(reference, has, enemyId, ToOwner);
         }
 
         [ClientRpc]
-        void ScentOfBloodClientRpc(NetworkObjectReference victim, ClientRpcParams rpcParams = default)
+        void ScentOfBloodClientRpc(NetworkObjectReference victim, bool hasVictim, int enemyId, ClientRpcParams rpcParams = default)
         {
-            if (!IsOwner || !victim.TryGet(out NetworkObject victimObject)) return;
+            GameObject victimObject = Resolve(victim, hasVictim, enemyId);
+            if (!IsOwner || victimObject == null) return;
             if (TryGetComponent(out Anathema.Abilities.Neth.ScentOfBlood harvest) && victimObject.TryGetComponent(out Health victimHealth))
                 harvest.Harvest(victimHealth);
         }
@@ -1247,6 +1299,12 @@ namespace Anathema.Net
         //   - the server: hold it on its own copy (movement is simulated there) and tell the owner too.
         public static bool RouteControl(GameObject target, StatusKind kind, float a, float b, Vector3 direction, GameObject source = null)
         {
+            // A client's copy of a server-owned enemy: the server holds the effect.
+            if (target != null && target.TryGetComponent(out Health relayed) && relayed.StatusRelay != null)
+            {
+                relayed.StatusRelay(kind, a, b, direction);
+                return true;
+            }
             if (!TryGetRemote(target, out NetPlayer remote)) return false;
             if (!remote.IsServer)
             {
@@ -1255,6 +1313,13 @@ namespace Anathema.Net
             }
             remote.ForwardStatusToOwner(kind, a, b, direction, source);
             return false;
+        }
+
+        // Sends an effect to the server's copy of `target`, whether that is a player or a server-owned enemy.
+        public static void SendStatusTo(Health target, StatusKind kind, float a, float b, Vector3 direction, GameObject source)
+        {
+            if (target.StatusRelay != null) target.StatusRelay(kind, a, b, direction);
+            else if (target.Net != null) target.Net.SendStatus(kind, a, b, direction, source);
         }
 
         // Server: the character a connected client plays (null between matches).

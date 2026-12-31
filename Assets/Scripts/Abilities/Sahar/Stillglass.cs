@@ -145,7 +145,7 @@ namespace Anathema.Abilities.Sahar
             ForgetSeen();
             lastRaise = Time.time;
             shieldEnd = Time.time + ShieldSeconds;
-            raiseCooldownEnd = Time.time + cooldown * CooldownScale;
+            raiseCooldownEnd = Time.time + cooldown * CooldownFactor;
             arc.gameObject.SetActive(true);
             if (!Projectile.Catchers.Contains(this)) Projectile.Catchers.Add(this);
             Health.DamageModifier = OnIncomingDamage;

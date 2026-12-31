@@ -73,17 +73,17 @@ namespace Anathema.Abilities.Caelith
         }
 
         // Every heal the guard gives goes through here: Heartstone counts it (Healing.Applying), unless `feedsHeartstone` is
-        // false (the Harvest Arc's own healing never refills the stone). Owner only.
-        public static void Heal(GameObject guard, Health target, float amount, bool feedsHeartstone = true)
+        // false (the Harvest Arc's own healing never refills the stone). `share`: see Health.Heal. Owner only.
+        public static void Heal(GameObject guard, Health target, float amount, bool feedsHeartstone = true, bool share = false)
         {
             if (guard == null || target == null || target.IsDead || amount <= 0f) return;
             if (feedsHeartstone || !guard.TryGetComponent(out Heartstone heartstone))
             {
-                Healing.Apply(target, amount, guard);
+                Healing.Apply(target, amount, guard, share);
                 return;
             }
             heartstone.Suppressed++;
-            try { Healing.Apply(target, amount, guard); }
+            try { Healing.Apply(target, amount, guard, share); }
             finally { heartstone.Suppressed--; }
         }
 

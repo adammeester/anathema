@@ -154,11 +154,11 @@ namespace Anathema.Abilities.Ilyra
             }
         }
 
-        // Shows as many idle birds as there are charges ready (all of them without Vesper Flight).
+        // Shows as many idle birds as there are charges ready (all of them without Vesper Flight, none before it is learned).
         void UpdateVisibility()
         {
             // A bird in flight has already spent its charge, so the ready count is exactly how many idle birds circle.
-            int want = strike != null ? strike.ChargesReady : Count;
+            int want = strike == null ? Count : strike.RunLocked ? 0 : strike.ChargesReady;
             int shown = 0;
             foreach (Bird b in birds)
             {

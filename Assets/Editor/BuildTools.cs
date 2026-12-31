@@ -12,9 +12,10 @@ namespace Anathema.EditorTools
     public static class BuildTools
     {
         const string OutputExe = "Builds/Anathema/Anathema.exe";
+        const string PlaytestExe = "Builds/AnathemaPlaytest/Anathema.exe";
         const string ServerExe = "Builds/AnathemaServer/AnathemaServer.exe";
 
-        // Menu first (it is the entry scene), then every online arena NetGame can pick, then the offline training ground.
+        // Menu first (it is the entry scene), then every online arena NetGame can pick, Siege's map and the offline training ground.
         // Built from NetGame.ArenaScenes so a new arena can't be left out of the build again.
         static readonly string[] Scenes = BuildSceneList();
 
@@ -22,6 +23,7 @@ namespace Anathema.EditorTools
         {
             var list = new System.Collections.Generic.List<string> { $"Assets/Scenes/{NetGame.MenuScene}.unity" };
             foreach (string arena in NetGame.ArenaScenes) list.Add($"Assets/Scenes/{arena}.unity");
+            list.Add($"Assets/Scenes/{Siege.SiegeMap.Scene}.unity");
             list.Add("Assets/Scenes/Arena.unity");
             return list.ToArray();
         }
@@ -29,6 +31,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Build Windows Game")]
         public static void BuildWindows()
         {
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             NetSceneBuilder.BuildAll();
             Build(OutputExe, (int)StandaloneBuildSubtarget.Player);
         }
@@ -40,11 +43,26 @@ namespace Anathema.EditorTools
             EditorApplication.Exit(File.Exists(OutputExe) ? 0 : 1);
         }
 
+        // The same game as a development build, which has the shortcuts for testing: F5 in Siege's first break goes to the final
+        // bosses. For playing on this machine, not for handing out.
+        [MenuItem("Anathema/Build Playtest")]
+        public static void BuildPlaytest() => PlaytestBuilt();
+
+        // A build that fails halfway leaves an exe behind, so that alone doesn't say it worked.
+        public static void BuildPlaytestBatch() => EditorApplication.Exit(PlaytestBuilt() ? 0 : 1);
+
+        static bool PlaytestBuilt()
+        {
+            NetSceneBuilder.BuildAll();
+            return Build(PlaytestExe, (int)StandaloneBuildSubtarget.Player, BuildOptions.Development);
+        }
+
         // The dedicated server: a true headless Dedicated Server build when Unity's "Dedicated Server Build Support"
         // module is installed, otherwise the normal player (run headless by the StartServer.bat written next to it).
         [MenuItem("Anathema/Build Dedicated Server")]
         public static void BuildServer()
         {
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             NetSceneBuilder.BuildAll();
             bool serverModule = HasDedicatedServerModule();
             if (!serverModule)
@@ -68,7 +86,7 @@ namespace Anathema.EditorTools
             EditorApplication.Exit(File.Exists(ServerExe) ? 0 : 1);
         }
 
-        static bool Build(string exe, int subtarget)
+        static bool Build(string exe, int subtarget, BuildOptions how = BuildOptions.None)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(exe));
             var options = new BuildPlayerOptions
@@ -77,7 +95,7 @@ namespace Anathema.EditorTools
                 locationPathName = exe,
                 target = BuildTarget.StandaloneWindows64,
                 subtarget = subtarget,
-                options = BuildOptions.None
+                options = how
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);

@@ -55,7 +55,6 @@ namespace Anathema.Abilities.Neth
 
         public override string DisplayName => "Crescent Fang";
         public override string KeyLabel => "LMB";
-        protected override bool ScalesWithAttackSpeed => true;
 
         // Which strike the next click throws (0, 1 or 2 = cleave), for the HUD and visuals.
         public int NextStep => Time.time - lastStrikeTime > comboWindow ? 0 : comboStep;
@@ -89,7 +88,7 @@ namespace Anathema.Abilities.Neth
             comboStep = (currentStep + 1) % 3;
             lastStrikeTime = Time.time;
 
-            float speed = Enraged.AttackSpeedMultiplier(gameObject);
+            float speed = AttackSpeed;
             curWindup = (currentStep == 2 ? finisherWindupDuration : windupDuration) / speed;
             strikeAt = BeginWindup(curWindup, () => { strikePending = false; Strike(); });
             swingEnd = strikeAt + swingDuration / speed;
@@ -141,7 +140,7 @@ namespace Anathema.Abilities.Neth
                 foreach (Health target in NethKit.EnemiesInCone(Health, transform.position, dir, reach, arc))
                 {
                     float dealt = ((finisher ? finisherDamage : damage) + bonus) * NethKit.VenomScale(gameObject, target);
-                    Hit hit = Hit.Direct(dealt);
+                    Hit hit = Hit.Direct(dealt).AsBasic();
                     int stacks = finisher ? finisherPoisonStacks : 0;
                     if (stacks > 0 && NethUpgradeEffects.Has(gameObject, NethUpgrade.EnvenomedEdge)) stacks += NethUpgrade.EnvenomedEdgeExtraStacks;
                     stacks += NethKit.JumpVenomStacks(gameObject, bonus);
