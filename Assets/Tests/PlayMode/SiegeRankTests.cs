@@ -275,10 +275,10 @@ namespace Anathema.Tests
             void Counter() => typeof(HuntersReprisal).GetMethod("OnCounterSuccess", Any).Invoke(ranger.GetComponent<HuntersReprisal>(), new object[] { attacker });
             yield return null;
             Counter();
-            Assert.IsNull(GameObject.Find("Hex Bolt"));
+            Assert.IsNull(GameObject.Find("Hexpiercer Bolt"));
             Learn(ranger, RMB, 1);
             Counter();
-            Assert.IsNotNull(GameObject.Find("Hex Bolt"));
+            Assert.IsNotNull(GameObject.Find("Hexpiercer Bolt"));
 
             // The Ilyra's circling doves are the charges of an ability on E.
             SiegeHero healer = Hero("Ilyra");

@@ -229,10 +229,15 @@ namespace Anathema.Tests
             var kept = new Dictionary<string, string>(); // the player's own presets are set aside
             foreach (CharacterSelectView.CharacterInfo info in CharacterSelectView.Roster)
             {
-                string key = "Anathema.Presets." + CharacterSelectView.KeyOf(info);
-                if (!PlayerPrefs.HasKey(key)) continue;
-                kept[key] = PlayerPrefs.GetString(key);
-                PlayerPrefs.DeleteKey(key);
+                // Presets saved before the heroes were renamed are still read under their old names.
+                string champ = CharacterSelectView.KeyOf(info);
+                string old = (string)typeof(SavedBuilds).GetMethod("PreviousName", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, new object[] { champ });
+                foreach (string key in new[] { "Anathema.Presets." + champ, "Anathema.Presets." + old })
+                {
+                    if (!PlayerPrefs.HasKey(key)) continue;
+                    kept[key] = PlayerPrefs.GetString(key);
+                    PlayerPrefs.DeleteKey(key);
+                }
             }
             TalentPresets.Reload();
             string champion = CharacterSelectView.KeyOf(CharacterSelectView.Roster[1]);
