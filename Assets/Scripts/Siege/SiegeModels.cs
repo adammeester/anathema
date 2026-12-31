@@ -118,6 +118,9 @@ namespace Anathema.Siege
             if (Attacking) Stop();
         }
 
+        // It has fallen over, and there is nothing more to see.
+        public bool Gone => clip == SiegeModel.Death && time >= Seconds(clip);
+
         // Plays once and stays on its last frame. False for a model that has none.
         public bool Die()
         {
@@ -145,10 +148,11 @@ namespace Anathema.Siege
             time = from * Seconds(next);
         }
 
-        // Fades out from the pose it is in now.
+        // Fades out from the pose it is in now. That is still mostly the one before if it has only just begun to leave that: an
+        // attack is called off in the very frame its owner is killed, and the body falls from the swing it was in.
         void Leave()
         {
-            leavingRow = Mathf.Round(Row());
+            if (leaving < 0.5f) leavingRow = Mathf.Round(Row());
             leaving = 1f;
         }
 

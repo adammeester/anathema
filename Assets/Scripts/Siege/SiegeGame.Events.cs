@@ -342,7 +342,7 @@ namespace Anathema.Siege
             {
                 if (e == null || !SiegeEventEnemies.Is(e.Kind)) continue;
                 NetGame.Instance.SiegeSendDeath(e.Id, Nobody);
-                RemoveEnemy(e);
+                RemoveEnemy(e, false);
             }
         }
 
@@ -375,7 +375,7 @@ namespace Anathema.Siege
             int arena = SiegeArenas.At(enemy.transform.position);
             SiegeEnemyKind kind = enemy.Kind;
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
-            RemoveEnemy(enemy);
+            RemoveEnemy(enemy, true);
             if (!EventFighting) return;
             if (kind == SiegeEnemyKind.Straggler)
             {
@@ -423,7 +423,7 @@ namespace Anathema.Siege
                 {
                     enemy.CallOff();
                     NetGame.Instance.SiegeSendDeath(enemy.Id, Nobody);
-                    RemoveEnemy(enemy);
+                    RemoveEnemy(enemy, false);
                 }
         }
 

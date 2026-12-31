@@ -95,6 +95,7 @@ namespace Anathema.Siege
         public int GoldEarned(SiegeHero hero) => hero != null && earned.TryGetValue(hero, out int gold) ? gold : 0;
         void CountGold(SiegeHero hero, int gold, int xp) => earned[hero] = GoldEarned(hero) + gold;
 
+        public SiegeFallen Fallen { get; private set; }       // the bodies of enemies killed a moment ago
         public SiegeAccountRun Account { get; private set; }  // what this run has paid the player here; none on a dedicated server
         public IReadOnlyList<string> NewUnlocks { get; private set; } = Array.Empty<string>(); // set when the run ends
 
@@ -159,6 +160,7 @@ namespace Anathema.Siege
             for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
             BuildGates();
             SiegeArenas.Build(transform);
+            Fallen = new SiegeFallen(transform);
 
             SiegeHero.Gained += CountGold;
             foreach (NetPlayer p in NetPlayer.All)
@@ -280,6 +282,7 @@ namespace Anathema.Siege
                 gates[i].enabled = open;
             }
             ShowGates();
+            Fallen.Advance(Time.deltaTime);
             // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
             if (!authority || Finished || NetGame.Instance == null) return;
 
@@ -385,7 +388,7 @@ namespace Anathema.Siege
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
-            RemoveEnemy(enemy);
+            RemoveEnemy(enemy, true);
             if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.LeadsWave ? SiegeTuning.BossOrbs : SiegeTuning.EliteOrbs);
             if (hunted)
             {
@@ -402,9 +405,11 @@ namespace Anathema.Siege
                 if (e != null && e != enemy && e.Kind != SiegeEnemyKind.GateWarden && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
         }
 
-        void RemoveEnemy(SiegeEnemy enemy)
+        // On every machine. `fell`: it was killed, or fell with its boss, and leaves a body that shows it; not for one that was called off.
+        void RemoveEnemy(SiegeEnemy enemy, bool fell)
         {
             SiegeFx.PlayDeath(enemy);
+            if (fell) Fallen.Add(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
@@ -975,7 +980,8 @@ namespace Anathema.Siege
             if (enemy == null) return;
             NetPlayer player = PlayerOf(killer);
             if (player != null && player.TryGetComponent(out SiegeBoons boons)) boons.Killed(enemy.transform.position);
-            RemoveEnemy(enemy);
+            // Only the enemies of events are ever called off, and then nobody is named as their killer.
+            RemoveEnemy(enemy, killer != Nobody || !SiegeEventEnemies.Is(enemy.Kind));
         }
 
         public void ReceiveAnnounce(string title, string line) => Announced?.Invoke(title, line);

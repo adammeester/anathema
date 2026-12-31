@@ -483,7 +483,7 @@ namespace Anathema.Siege
             windupSeconds = seconds;
         }
 
-        // The model it wears, if it has one (SiegeModels.Show); set by whoever builds the body.
+        // The model it wears, if it has one (SiegeModels.Show); set by whoever builds the body, and taken off it when it is killed.
         public SiegeModelHandle Figure;
         Vector3 stoodAt;
         float pace, shownWindup;

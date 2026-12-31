@@ -180,6 +180,62 @@ namespace Anathema.Tests
             }
         }
 
+        // Every model of a theme (-siegeThemes) falling as the players see it, burst and all, after 25, 60 and 90% of its fall. Then
+        // a crowd round the hero that dies in one blast.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Deaths()
+        {
+            yield return Ready();
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                foreach (string name in Setting("-siegeThemes", "SIEGE_THEMES", string.Join(",", SiegeThemes.All)).Split(','))
+                {
+                    var theme = (SiegeTheme)Enum.Parse(typeof(SiegeTheme), name.Trim());
+                    SetSiege("GatesDown", (int)theme);
+                    var looks = new List<(SiegeEnemyKind kind, bool elite, string model)>();
+                    foreach ((SiegeEnemyKind kind, bool elite) in new[] { (SiegeEnemyKind.Swarmer, false), (SiegeEnemyKind.Marksman, false), (SiegeEnemyKind.Brute, false), (SiegeEnemyKind.Brute, true) })
+                        foreach (string model in SiegeThemes.ModelsOf(theme, kind, elite)) looks.Add((kind, elite, model));
+                    for (int i = 0; i < looks.Count; i++)
+                    {
+                        int inRow = Mathf.Min(6, looks.Count - i / 6 * 6);
+                        Vector3 at = Me.transform.position + new Vector3((i % 6 - (inRow - 1) * 0.5f) * 3f, 0f, -3f + i / 6 * 6f);
+                        SiegeEnemy enemy;
+                        do
+                        {
+                            enemy = Run.SpawnEnemy(looks[i].kind, looks[i].elite, at, 1f);
+                            if (enemy.Model != looks[i].model) UnityEngine.Object.DestroyImmediate(enemy.gameObject);
+                        }
+                        while (enemy == null);
+                        enemy.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 150f, 0f));
+                        enemy.enabled = false;
+                        Debug.Log($"[shot] {theme}, row {i / 6 + 1} place {i % 6 + 1}: {enemy.DisplayName}, a {looks[i].kind}");
+                    }
+                    yield return FallAndShoot(theme + "-death", 1.5f);
+                }
+
+                for (int i = 0; i < 40; i++)
+                    Run.SpawnEnemy(i % 10 == 0 ? SiegeEnemyKind.Brute : i % 10 == 1 ? SiegeEnemyKind.Marksman : SiegeEnemyKind.Swarmer, false,
+                        Me.transform.position + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (2.5f + Mathf.Sqrt(i) * 0.75f), 100f);
+                yield return new WaitForSeconds(0.6f);
+                yield return FallAndShoot("crowd-death", 1f);
+            }
+            finally { Time.captureDeltaTime = 0f; }
+        }
+
+        static IEnumerator FallAndShoot(string name, float zoom)
+        {
+            yield return null;
+            Shoot(name + "-0", zoom);
+            KillEverything();
+            foreach (int share in new[] { 25, 60, 90 })
+            {
+                while (Run.Fallen.Count > 0 && Run.Fallen[0].ClipTime < share * 0.0075f) yield return null;
+                Shoot(name + "-" + share, zoom);
+            }
+            while (Run.Fallen.Count > 0) yield return null;
+        }
+
         // Its collider, as a ring on the floor and one at its top.
         static GameObject Outline(SiegeEnemy enemy)
         {
