@@ -252,8 +252,9 @@ namespace Anathema.Net
             ItemIcon(new Rect(r.center.x - icon * 0.5f, r.y + 4f, icon, icon), item, item.Slot, locked ? 0.45f : 1f);
             if (named) SiegeParagraph(new Rect(r.x + 4f, r.y + 5f + icon, r.width - 8f, 27f), item.Name, 13, 9, picked ? Color.white : tint, TextAnchor.MiddleCenter);
             var line = new Rect(r.x + 3f, r.yMax - price - 3f, r.width - 6f, price);
-            float wide = CoinsWidth(item.Price, 14);
-            Coins(new Rect(line.center.x - wide * 0.5f, line.y, wide, price), item.Price, 14, locked ? SiegeMuted : deal.Refusal == SiegeRefusal.None && deal.Cost > hero.Gold ? SiegeRed : GoldText);
+            int size = CoinsWidth(item.Price, 14) <= line.width - 2f ? 14 : 12; // four digits on a 4:3 screen
+            float wide = CoinsWidth(item.Price, size);
+            Coins(new Rect(line.center.x - wide * 0.5f, line.y, wide, price), item.Price, size, locked ? SiegeMuted : deal.Refusal == SiegeRefusal.None && deal.Cost > hero.Gold ? SiegeRed : GoldText);
             if (index < WareKeys.Length) SiegeWorldLabel(new Rect(r.x + 3f, r.y + 2f, 14f, 15f), WareKeyNames[index].ToString(), 12, over ? Color.white : SiegeMuted);
             if (over) shopHint = item.Name + (owned ? ", which you own" : deal.Refusal == SiegeRefusal.None && deal.Cost < item.Price ? $": you have parts worth {item.Price - deal.Cost} gold of it" : "");
             if (PanelLive && GUI.Button(r, GUIContent.none, GUIStyle.none)) go = item;
@@ -443,7 +444,7 @@ namespace Anathema.Net
             var bottom = new Rect(r.x, r.y + heading + cell + 6f, r.width, r.height - heading - cell - 6f);
             DrawNote(bottom);
             if (shopNote != null && Time.time < shopNoteUntil) return;
-            DrawHelp(bottom, $"Q / E  change slot      R  change filter      1 to {WareKeyNames[Mathf.Min(shelf.Count, WareKeys.Length) - 1]}  show an item, again to buy it      Right click  wear or take off");
+            DrawHelp(bottom, "Q / E  change slot      R  change filter      Number keys  show an item, again to buy it      Right click  wear or take off");
         }
 
         // Returns where it ends.
