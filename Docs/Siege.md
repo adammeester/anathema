@@ -267,12 +267,12 @@ only seen here. Breaking the gates early therefore skips no boss.
   health of that wave's boss (`FinaleHealth`), 8,100 for one player. The Gatemaster has 2.5* times as much (`LastBossHealth`), 13,500, and
   deals 25%* more damage than the others (`LastBossDamage`). Against the enemies of wave 3 they hit 2.7 times as hard, against those of wave 10 1.4 times.
 - **No single blow kills from full health.** The heaviest takes 157, and the frailest champion starts with 175. Curses that raise damage
-  stop at 165 for these bosses (`FinaleMostScale`). Every blow is marked and can be walked out of: the red ring gives at least 1.8 s on
+  stop at 165 for these bosses (`FinaleMostScale`). Every blow but the basic attacks is marked and can be walked out of: the red ring gives at least 1.8 s on
   every tier. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), and so is everything too far off
   to walk back from, so nobody needs a stun. Two bosses never channel at once.
-- **They turn on the shrine for hitting a hero**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
+- **They turn on the shrine for hitting a hero with a marked blow**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
   twice* the usual damage to it (`FinaleShrine`). A blow meant for a hero doesn't hurt the shrine beside them, nor does the channel.
-  So whoever isn't hit can take as long as they need, as long as they keep what the bosses call away from the shrine.
+  So whoever leaves every mark can take as long as they need, as long as they keep what the bosses call away from the shrine.
 - On tier 5 the boss before it returns beside each of them, except beside the Breaker.
 - Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost.
 
@@ -396,6 +396,8 @@ is given the fallen gates, without their wardens, to measure the final bosses al
 | 4 | Notices every blow after 0.2 to 0.4 s | 1 of 4 (Berserker) | 40% |
 | 4 | Gets out of seven blows in ten | 0 of 4 | |
 | 4 | Is never hit (damage switched off) | 4 of 4, in 10 to 22 minutes | 95 to 100% |
+
+All of this is from before bosses had basic attacks and has to be measured again.
 
 The first and the fifth row are from just before final bosses stopped hurting the shrine with blows meant for a hero.
 
@@ -632,7 +634,7 @@ unique item with a modest set around it, or two of tier 3.
 
 ## Reading attacks
 
-Every enemy attack marks the ground before it lands.
+Every enemy attack marks the ground before it lands, except the basic attacks of bosses.
 
 | Colour | Meaning |
 | --- | --- |
@@ -641,6 +643,29 @@ Every enemy attack marks the ground before it lands.
 | Purple | A channel over the whole map. Stun or silence the boss to stop it and stagger it |
 
 A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more damage (`StaggerDamage`).
+
+### Basic attacks of bosses
+
+Marked ground can always be left on foot, so somebody who does that well was never hurt. Between two of its marked blows every boss
+therefore uses a quick basic attack that follows its target (`SiegeBossBrain.Basics.cs`). For 0.4 s* (`BasicTell`) a pale light shows at the boss's
+feet and a pale streak runs to whoever it is for. Then it lands on them, if they are still in reach.
+
+| Boss | Basic attack | Damage*, before the wave's growth | On its own wave | Used a minute, marked blows beside it |
+| --- | --- | --- | --- | --- |
+| Breaker | Steps in and strikes, 4.2 m; throws a stone from 6 to 12 m | 3.5 | 6 | 28, 16 (27 before) |
+| Herald | A bolt that turns after its target, from up to 13 m | 4 | 11 | 20, 13 (14 before) |
+| Tyrant | Steps in and cuts, 4.6 m; throws an ember from 6.5 to 13 m | 3 | 11 | 24, 14 (23 before) |
+| Gate warden | Strikes in passing, 4.4 m on any side; nothing from a distance | 3.5 | 8 on wave 8 | 27, 12 (14 before) |
+| Gatemaster | A lash with a chain, 6.5 m; throws a link from 7 to 14 m | 3 | 2% of maximum health, as all of them in the finale | 18, 13 (22 before) |
+
+- **What answers it:** i-frames, a counter, a shield or a block, being out of its reach as it lands, something solid in a bolt's way, and a stun or
+  silence on the boss. Walking doesn't. Turning one aside doesn't stagger the boss.
+- **What it costs:** the frailest champion, without equipment, who stands in fighting range, leaves every mark and answers no basic loses 85 to 95% of maximum
+  health a minute, and to the final bosses 35 to 55%. What is thrown deals 60%* (`ThrownDamage`) of a swing.
+- **It never blurs the marked blows.** None begins while the boss recovers or is staggered, nor while anything it has marked is still to strike,
+  and it neither slows nor shoves. A boss steps in no closer than it would for a marked blow.
+- **In the finale** one takes at most 2%* of its target's maximum health (`FinaleBasicShare`), or an early finale would be lost to hits that are hard to
+  avoid. It doesn't turn the boss on the shrine either.
 
 ## On-kill upgrades
 
@@ -758,6 +783,7 @@ needs one first.
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies, one mesh and one shared material (`Resources/Siege/Crowd.mat`) for all of them |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
+| `Siege/SiegeBossBrain.Basics.cs` | The basic attacks of bosses: when they come, how they follow and what they deal. Each boss names its own numbers |
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
 | `Siege/SiegeGame.TestStart.cs` | The shortcut to the final bosses for playtests; see Playtests |
 | `Siege/SiegeGate.cs` | One gate: what can be hit, its health and how it looks |

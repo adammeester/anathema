@@ -836,7 +836,8 @@ namespace Anathema.Siege
             go.transform.localScale = Vector3.one * radius * 2f;
             if (shotMaterial == null) shotMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.45f, 0.2f));
             go.GetComponent<Renderer>().sharedMaterial = shotMaterial;
-            go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
+            Projectile shot = go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
+            SiegeBossBrain.DressShot(go, shot, radius);
             Sfx.PlayAt(Sfx.PsycannonShot, go.transform.position, 0.25f);
         }
 

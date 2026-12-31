@@ -12,7 +12,7 @@ namespace Anathema.Siege
     // The numbers in the brains are before the framework's growth over the waves (SiegeTuning.DamageGrowth): they are chosen
     // so that the heaviest single blow takes about a quarter of a hero's health with it: 60 on wave 5, 85 on wave 10 and 125
     // on wave 15.
-    public abstract class SiegeBossBrain : SiegeBrain
+    public abstract partial class SiegeBossBrain : SiegeBrain
     {
         protected const float ShrineEvery = 24f; // seconds between turns on the shrine while players keep it busy
         const float InTheWay = 5f;               // closer than this, a player stops it on its way down a lane
@@ -34,8 +34,8 @@ namespace Anathema.Siege
         // take as long as they need, and every mistake costs the shrine something as well.
         protected bool ShrineDue => Game.InFinale ? landed : Time.time >= shrineAt;
         bool landed;
-        // Free to begin something new: not mid-blow, not open after one, and done walking about.
-        protected bool MayAct => Me.Ready && Time.time >= pauseUntil;
+        // Free to begin a marked blow: not mid-blow, not open after one, done walking about, and with no basics to come first.
+        protected bool MayAct => Me.Ready && Time.time >= pauseUntil && !holding;
 
         protected override void Started()
         {
@@ -52,13 +52,14 @@ namespace Anathema.Siege
         void Landed(Health victim, float dealt, GameObject source)
         {
             if (Me == null) Health.DamageResolved -= Landed; // the run ended with it still standing
-            else if (dealt > 0f && source == Me.gameObject && victim.TryGetComponent(out NetPlayer _)) landed = true;
+            // Not for a basic attack: the shrine must only pay for what could have been walked out of.
+            else if (dealt > 0f && !victim.ResolvingBasic && source == Me.gameObject && victim.TryGetComponent(out NetPlayer _)) landed = true;
         }
 
         public sealed override void Tick()
         {
             if (Game == null || Game.Shrine == null) return;
-            channelling = false;
+            channelling = holding = false;
             if (Me.Disabled) timed.Clear(); // silenced between two volleys: the second never comes
             RunTimed();
             if (Charging()) return;
@@ -76,6 +77,7 @@ namespace Anathema.Siege
                 }
             }
             Think();
+            BasicIfIdle();
         }
 
         protected abstract void Think();
@@ -84,6 +86,7 @@ namespace Anathema.Siege
         {
             if (Game == null || Game.Shrine == null) return;
             RunTimed();
+            if (swinging) DuringBasic();
             if (!channelling || Time.time < nextBeam) return;
             // The whole floor is filling up: the beam shows who is doing it.
             nextBeam = Time.time + 0.4f;
@@ -99,6 +102,7 @@ namespace Anathema.Siege
             followUp = null;
             charging = false;
             channelling = false;
+            swinging = false;
             if (Game != null)
                 foreach (KeyValuePair<int, float> e in extras)
                     if (e.Value > Time.time - 0.1f) Game.CancelHazard(e.Key);
@@ -116,6 +120,7 @@ namespace Anathema.Siege
         {
             atShrine = nextAtShrine;
             nextAtShrine = false;
+            owed = Basic.Between;
             SpareShrine(attack);
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             attack.Recovery = Paced(attack.Recovery);

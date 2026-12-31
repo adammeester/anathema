@@ -14,6 +14,9 @@ namespace Anathema.Siege
 
         const float Notice = 13f, Melee = 3.2f, ChargeFrom = 5f, ChargeCooldown = 7f;
 
+        // A backhand with a stone fist, or a stone thrown.
+        protected override BossBasic Basic => new BossBasic { Damage = 3.5f, Starts = 6f, Reach = 4.2f, Lunge = 2.2f, Every = 1.2f, Between = 2, Throws = 12f };
+
         int swings;
         float chargeAt;
 
@@ -41,6 +44,7 @@ namespace Anathema.Siege
                 return;
             }
 
+            BasicTurn(player);
             Vector3 target = player.transform.position;
             Move move = Choose(Flat(target, At), Time.time >= chargeAt, swings);
             if (move == Move.Charge && MayAct)
@@ -94,6 +98,9 @@ namespace Anathema.Siege
 
         static readonly Color CallTint = new Color(0.3f, 0.85f, 0.5f);
 
+        // A spark from its staff that turns after its target, at any distance it fights from.
+        protected override BossBasic Basic => new BossBasic { Damage = 4f, Starts = 13f, Reach = 15f, Every = 1.1f, Between = 2, Bolt = true };
+
         float channelAt, callAt, shockwaveAt, bombardAt;
 
         protected override void Started()
@@ -132,10 +139,10 @@ namespace Anathema.Siege
                 Me.WalkTo(target, Close); // round the corner of a lane: nothing it has would reach them
                 return;
             }
+            BasicTurn(player);
             if (!MayAct)
             {
-                if (distance < Near) Me.Walk(Retreat(At, target));
-                else Me.WalkTo(target, Far);
+                if (!Me.Attacking) KeepAway(target);
                 return;
             }
             switch (Choose(distance, Time.time >= channelAt && MayChannel, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= shockwaveAt, Time.time >= bombardAt))
@@ -172,6 +179,15 @@ namespace Anathema.Siege
                     break;
             }
         }
+
+        void KeepAway(Vector3 target)
+        {
+            if (Flat(target, At) < Near) Me.Walk(Retreat(At, target));
+            else Me.WalkTo(target, Far);
+        }
+
+        // It goes on keeping its distance while it casts a spark.
+        protected override void MoveWithBasic(Vector3 target) => KeepAway(target);
 
         // Away from the player, along the nearest way that has floor left to back off over, so it can't be pinned to a wall:
         // up and down a lane, round the edge of the plaza, and past the player when there is nothing behind it.
@@ -248,6 +264,9 @@ namespace Anathema.Siege
         const float Notice = 14f, Melee = 3.4f, RangedFrom = 5.5f, RingsWithin = 9f;
         const float ChargeCooldown = 9f, StormCooldown = 9f, RingsCooldown = 15f, ChannelCooldown = 32f;
 
+        // A quick cut with the point of its sword, or an ember from its core.
+        protected override BossBasic Basic => new BossBasic { Damage = 3f, Starts = 6.5f, Reach = 4.6f, Lunge = 2.2f, Every = 1.1f, Between = 2, Throws = 13f };
+
         bool fury;
         int swings;
         float chargeAt, stormAt, ringsAt, channelAt;
@@ -290,6 +309,7 @@ namespace Anathema.Siege
                 return;
             }
 
+            BasicTurn(player);
             Vector3 target = player.transform.position;
             bool clear = SiegeMap.Open(At, target); // no volley round the corner of a lane
             Move move = Choose(Flat(target, At), Time.time >= chargeAt, clear && Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt && MayChannel, swings);

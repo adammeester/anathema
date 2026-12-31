@@ -26,6 +26,9 @@ namespace Anathema.Siege
         const float Reach = 0.3f;
 
         public static readonly Color Danger = new Color(1f, 0.25f, 0.12f), Heavy = new Color(1f, 0.6f, 0.1f), Channel = new Color(0.65f, 0.35f, 1f);
+        // No ground to leave: the light at the feet of a boss about to use its basic attack. It goes where the boss goes.
+        public static readonly Color Basic = new Color(0.8f, 0.8f, 1f);
+        public bool OfBasic => Tint == Basic;
 
         public static HazardSpec Circle(Vector3 at, float radius, float windup) =>
             new HazardSpec { Shape = HazardShape.Circle, Origin = at, Length = radius, Windup = windup, Tint = Danger };
@@ -188,6 +191,7 @@ namespace Anathema.Siege
             if (NetGame.Frozen) return;
             float t = Spec.Windup > 0f ? Mathf.Clamp01((Time.time - start) / Spec.Windup) : 1f;
             filled = t;
+            if (Spec.OfBasic && owner != null) Carry(owner.transform.position);
             if (t < 1f) return;
 
             active.Remove(id);
@@ -195,6 +199,15 @@ namespace Anathema.Siege
             if (attack != null) Resolve();
             if (owner != null) owner.AttackLanded(id);
             Destroy(gameObject);
+        }
+
+        void Carry(Vector3 at)
+        {
+            at.y = Height;
+            transform.position = at;
+            HazardSpec spec = Spec;
+            spec.Origin = at;
+            Spec = spec;
         }
 
         // Server: the blow lands on everyone standing in the marked ground right now.

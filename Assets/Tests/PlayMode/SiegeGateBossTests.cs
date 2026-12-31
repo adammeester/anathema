@@ -354,7 +354,7 @@ namespace Anathema.Tests
             {
                 me.ResetHealth();
                 if (Hazards.Length == 0 && !warden.Recovering) Stand(warden.transform.position + WayOf(warden) * 8f);
-                foreach (SiegeHazard h in Hazards) seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : ""));
+                foreach (SiegeHazard h in Hazards.Where(h => !h.Spec.OfBasic)) seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : ""));
                 most = Mathf.Max(most, Hazards.Length);
                 yield return null;
             }
@@ -660,7 +660,8 @@ namespace Anathema.Tests
         }
 
         static string NameOf(HazardSpec s) =>
-            s.Tint == HazardSpec.Channel ? "channel"
+            s.OfBasic ? "basic"
+            : s.Tint == HazardSpec.Channel ? "channel"
             : s.Tint.g > 0.8f ? "call"
             : s.Shape == HazardShape.Cone ? "sweep"
             : s.Shape == HazardShape.Ring ? "ring"

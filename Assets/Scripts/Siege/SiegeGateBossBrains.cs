@@ -25,6 +25,11 @@ namespace Anathema.Siege
         // For the shrine: about 70 seconds to bring it down alone on wave 6, and 60 on wave 14.
         const float ShrineBlow = 54f;
 
+        // A cuff in passing, at whoever is next to it on any side. It doesn't turn or stop for it, so it is held up no longer than before.
+        protected override BossBasic Basic => new BossBasic { Damage = 3.5f, Starts = 3.8f, Reach = 4.4f, Every = 1.1f, Between = 1 };
+        protected override bool FacesBasics => false;
+        protected override void MoveWithBasic(Vector3 target) => Me.WalkTo(ShrineAt, ShrineReach);
+
         Special special;
         float wakesAt, walksUntil, specialAt;
         bool fought;
@@ -52,12 +57,15 @@ namespace Anathema.Siege
         protected override void Think()
         {
             bool there = Me.WalkTo(ShrineAt, ShrineReach);
-            if (!MayAct || Time.time < wakesAt) return;
-            if (fought)
+            if (Time.time < wakesAt) return;
+            // On its way they fill the time between two blows; at the shrine one comes before the next.
+            if (fought && MayAct)
             {
                 fought = false;
                 walksUntil = Time.time + Stride;
             }
+            BasicTurn(Nearest(Basic.Starts), there);
+            if (!MayAct) return;
             if (there)
             {
                 AtTheShrine();
@@ -176,6 +184,9 @@ namespace Anathema.Siege
 
         static readonly Color CallTint = new Color(0.3f, 0.85f, 0.5f); // as the Herald's
 
+        // A lash with a length of chain: slower to close in than the others, but it reaches much further. A link of it is thrown beyond that.
+        protected override BossBasic Basic => new BossBasic { Damage = 3f, Starts = 7f, Reach = 6.5f, Lunge = 1.2f, Every = 1.1f, Between = 2, Throws = 14f };
+
         bool met, fury, called;
         int firstLane;
         float lanesAt, ringsAt, hookAt, blastsAt, callAt, channelAt;
@@ -213,6 +224,7 @@ namespace Anathema.Siege
                 return;
             }
 
+            BasicTurn(player);
             Vector3 target = player.transform.position;
             if (MayAct)
             {

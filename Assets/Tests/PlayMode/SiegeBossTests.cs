@@ -270,7 +270,7 @@ namespace Anathema.Tests
             {
                 Assert.IsNotNull(boss);
                 foreach (SiegeHazard h in Hazards)
-                    seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : h.Spec.Tint == HazardSpec.Channel ? " channel" : ""));
+                    if (!h.Spec.OfBasic) seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : h.Spec.Tint == HazardSpec.Channel ? " channel" : ""));
                 if (me.Current < me.Max * 0.5f && !me.IsDead) me.ResetHealth();
                 if (run.Shrine.Current < run.Shrine.Max) shrineHurt = true;
                 run.Shrine.Set(run.Shrine.Max);
