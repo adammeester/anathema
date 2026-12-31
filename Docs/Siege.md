@@ -1088,7 +1088,6 @@ needs one first.
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
 | `Siege/SiegeLanes.cs` | Switches the scene's lanes on or off as it loads, with the plaza's edge closed where one is missing |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
-| `Siege/SiegeMonsterVisuals.cs`, `SiegeMonsterAnimator.cs` | Monster models, clip playback and detached death visuals |
 | `Siege/SiegeEventTuning.cs` | When events are held, how long, what they pay, and their texts |
 | `Siege/SiegeGame.Events.cs` | An event from beginning to end: who is in it, prizes, wins and losses, and its part of the state message |
 | `Siege/SiegeArenas.cs`, `Assets/Editor/SiegeSceneBuilder.Arenas.cs` | Where the arenas are and what holds characters on them; their stonework |
