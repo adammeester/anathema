@@ -28,6 +28,7 @@ namespace Anathema.Siege
         float tranceUntil, quickUntil, bastionUntil;
         int spree;
         float spreeUntil;
+        bool exploding; // Volatile Remains is dealing its damage: what it kills goes off too, but only near the hero (SiegeReach)
 
         public IReadOnlyList<int> Taken => taken; // in the order taken, repeats for stacks
 
@@ -279,7 +280,7 @@ namespace Anathema.Siege
             if (!Authority) return;
 
             if (basic && Has(SiegeBoonCatalog.GrimHarvest)) Healing.Apply(health, Stacked(SiegeBoonCatalog.GrimHarvest, T.HarvestHeal, T.HarvestStack), gameObject);
-            if (!basic && Has(SiegeBoonCatalog.VolatileRemains)) After(T.RemainsDelay, () => Explode(at));
+            if (!basic && Has(SiegeBoonCatalog.VolatileRemains) && (!exploding || SiegeReach.Within(gameObject, at))) After(T.RemainsDelay, () => Explode(at));
         }
 
         // --- What they do (server) ------------------------------------------------------------------------------------------
@@ -344,8 +345,7 @@ namespace Anathema.Siege
 
         void Strikes()
         {
-            Vector3 centre = transform.position + ToAim();
-            List<SiegeEnemy> near = Within(centre, T.SkyRadius);
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, transform.position + ToAim(), T.SkyRadius);
             for (int i = 0; i < near.Count && i < T.SkyTargets; i++)
             {
                 Vector3 at = near[i].transform.position;
@@ -408,7 +408,9 @@ namespace Anathema.Siege
         void Explode(Vector3 at)
         {
             Fx(SiegeBoonCatalog.VolatileRemains, SiegeFxKind.Burst, at, T.RemainsRadius, 0.35f);
-            foreach (SiegeEnemy e in Within(at, T.RemainsRadius)) Strike(e, Hit.Direct(T.RemainsDamage));
+            exploding = true;
+            try { foreach (SiegeEnemy e in Within(at, T.RemainsRadius)) Strike(e, Hit.Direct(T.RemainsDamage)); }
+            finally { exploding = false; }
         }
 
         // Runs in the middle of a hit being resolved, so damage in answer to it waits for the next Update: a second hit on

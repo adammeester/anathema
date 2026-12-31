@@ -1,6 +1,6 @@
 # Siege
 
-A co-op mode for one to three players: defend a shrine on a map of its own, destroy the three gates enemies come through, and beat
+A co-op mode for one to three players: defend a shrine on a map of its own, destroy the gates enemies come through, and beat
 the final bosses that follow. Nothing else wins a run. Heroes gain levels and gold from every kill, buy equipment at a shop on the map, and
 earn upgrades to their abilities by killing bosses. Two special events take them out of the lanes, and up to twice they can vote for a
 duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
@@ -40,8 +40,17 @@ the fight. Nothing of such a run is saved: no Sigils, records, unlocks or first 
 
 ### Game settings
 
-GAME SETTINGS, at the top right of champion select, holds two choices about the coming run. The leader makes them (alone, that is
-the player); everyone else can read them there. Without a change a run has three lanes and duels.
+Two choices about the coming run, made by the leader (alone, that is the player). Without a change a run has three lanes and duels.
+They are in two places, which always show the same choice:
+
+- **On the Siege page of the main menu**, between the party size and PLAY SOLO or HOST LOBBY, with every option in sight. JOIN shows none:
+  the leader of that lobby has set them.
+- **In champion select**, as GAME SETTINGS to the left of START RUN or READY. The button says what is set and opens a panel that explains
+  it. Whoever joined can read the panel but change nothing. For a party on a screen narrower than 16:9 the button is at the top right
+  instead, as the party's places need the room.
+
+Settings that are not the default are marked as such in both places, and named under the title as the run begins ("1 LANE", "NO DUELS").
+The menu during a run (Esc) lists the difficulty, the lanes and duels.
 
 | Setting | Choices | What it does |
 | --- | --- | --- |
@@ -201,7 +210,7 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 
 | Artefact | Duel | Numbers | Effect |
 | --- | --- | --- | --- |
-| Skybreaker | 1 | +10% LMB damage, +6% ability damage | Every 4 s an LMB hit releases lightning: five strikes of 30 on different enemies, each up to 6 m from the last. A strike that kills doesn't count |
+| Skybreaker | 1 | +10% LMB damage, +6% ability damage | Every 4 s an LMB hit releases lightning: five strikes of 30 on different enemies, each up to 6 m from the last and within 14 m* of the wearer. A strike that kills doesn't count |
 | Ring of Command | 1 | +25 health, +5% LMB and ability damage | You and allies within 10 m deal 10% more damage, take 8% less and move 8% faster. Two don't add up |
 | Answering Shield | 1 | +40 health, 4% damage reduction | Every 8 s the next hit on you deals nothing, and whoever dealt it takes three times as much |
 | Horn of Echoes | 2 | +16% ability damage | A second after abilities other than LMB deal damage, 40% of the most any enemy took strikes it and everyone within 4 m again. Healing is repeated alike |
@@ -216,7 +225,7 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 ## Gates and the final bosses
 
 The gates at the ends of the lanes can be destroyed (`SiegeGateTuning`, `SiegeGame.Gates.cs`), from the first wave on. Doing so costs
-time away from the shrine, releases a strong enemy and makes the others stronger. Once all three are down the final bosses follow.
+time away from the shrine, releases a strong enemy and makes the others stronger. Once all of them are down the final bosses follow.
 
 **When to do it is the team's decision.** The final bosses are as strong on wave 2 as on wave 16. Going for them early is allowed and
 meant to be extremely hard, but not ruled out: the fight is long and two blows kill, yet players who avoid nearly everything can win it.
@@ -230,14 +239,18 @@ about level 19 (`FinaleLevel`).
 | Open | While a wave comes through this gate | It can be damaged; its health is over it and in the panel |
 | Closed | In a lane the wave doesn't use, once the whole wave is on the field, and between waves | It can't be damaged. Damage already done stays |
 | Sealed | After a victory | It can't be damaged any more |
-| Destroyed | From its fall until the end of the run | Rubble; no enemy comes out of it any more |
+| Destroyed | From its fall until the run is won | The lane is closed: see below |
 
 - **Health** is 2,000* (`GateHealth`), times 1.8 and 2.6 for two and three players like a boss's, and the same on every wave. When the
   number of players changes, it is fitted at the start of the next wave and keeps its share. Damage over time counts, crowd
   control does nothing. A gate gives no gold.
-- **Its lane is shut for the rest of the run.** The enemies still to come use the other lanes, so a wave is as large and pays as
-  much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold
+- **Its lane is closed for the rest of the run.** After the warden, nothing comes out of it again: no wave, no boss, no final boss and
+  nobody they call. The enemies still to come use the other lanes, so a wave is as large and pays as much as before. On waves 1 to 4, which don't use every lane, another one takes its place. Ground to hold
   is never marked in a shut lane, and moves to another when its gate falls, with its progress.
+- **A closed lane shows as one.** The announcement is "BLUE LANE CLOSED". Its fires go out and its colours turn grey (`SiegeLanes.Darken`),
+  crossed bars lie on the floor of its mouth with BLUE LANE CLOSED written on them (`SiegeLaneClosure`), the gate panel says CLOSED, and
+  during the break a grey arrow says so beside the arrows to the lanes in use. What breaking a gate does is in the panel from the first
+  break on, in short during a wave, and over the gate itself.
 - **Enemies are stronger for the rest of the run:** each destroyed gate adds 15%* (`EnemyGrowth`) to their health and damage, about as much
   as the next one or two waves would. Enemies already on the field keep their health, but deal the higher damage at once. It counts for
   gate wardens, ordinary bosses and the enemies of events, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
@@ -249,7 +262,7 @@ about level 19 (`FinaleLevel`).
   (`WardenStrength`), or as on the wave it comes out on if that is later. From 1,200* health on wave 1 (`WardenHealth`) that makes about
   2,700, 3,700 and 4,900 for one player, with what the gates add: as much as a boss.
 - **The last gate** ends the attack: ordinary enemies still to come are called off and paid for in full, elites and bosses come out at
-  once. When everything on the field has fallen, the final bosses follow.
+  once, together with the warden. When everything on the field has fallen, the final bosses follow.
 
 **The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet, in that order, and then the Gatemaster, who is
 only seen here. Breaking the gates early therefore skips no boss.
@@ -261,8 +274,10 @@ only seen here. Breaking the gates early therefore skips no boss.
 | 10 to 14 | Tyrant, Gatemaster | 12 to 16 |
 | 15 or later | Gatemaster | The one after |
 
-- Each counts as a wave, for the account and for upgrades. They come without other enemies, one after the other out of different
-  ruins, with an ordinary break before the first and 10 s* (`FinalePause`) before each of the others, after the upgrades have been chosen. There is no vote.
+- Each counts as a wave, for the account and for upgrades. They come without other enemies, one after the other, with an ordinary break before the first and 10 s* (`FinalePause`) before each of the others, after the upgrades have been chosen. There is no vote.
+- **They don't come out of the lanes, which are closed by then.** Each appears on the plaza, 11 m from the shrine between two lanes
+  (`SiegeMap.FinalePlace`), in another one of three places each time; its name marks the place during the break. The swarmers the
+  Gatemaster calls climb out of the ground in the same three places. All this is the same on one, two and three lanes.
 - **Their strength never depends on the wave** (`FinaleStrength`): health and damage are those of wave 15. Each has 1.5* times the
   health of that wave's boss (`FinaleHealth`), 8,100 for one player. The Gatemaster has 2.5* times as much (`LastBossHealth`), 13,500, and
   deals 25%* more damage than the others (`LastBossDamage`). Against the enemies of wave 3 they hit 2.7 times as hard, against those of wave 10 1.4 times.
@@ -276,7 +291,10 @@ only seen here. Breaking the gates early therefore skips no boss.
 - On tier 5 the boss before it returns beside each of them, except beside the Breaker.
 - Beating the last one is the victory, whatever wave it is. If the shrine falls before that, the run is lost.
 
-After a victory the gates are rebuilt and sealed for good, and endless waves use all three lanes. What the destroyed gates gave
+With fewer lanes (Game settings) all of this counts for the gates there are: on one lane the only gate is also the last one, so breaking it
+closes the lane and brings the finale, with one warden as strong as on wave 8 and 15% stronger enemies until then.
+
+After a victory, if the players go on, the gates are rebuilt and sealed for good, and endless waves use every lane again (ALL LANES OPEN AGAIN). What the destroyed gates gave
 enemies stays.
 
 ## Kits in Siege
@@ -645,6 +663,20 @@ forged item gives all its parts' numbers and more, and takes one place where its
 A run pays about 5,500 gold a hero: one or two tier 1 recipes by wave 3, tier 2 around wave 5, tier 3 from wave 8, and one
 unique item with a modest set around it, or two of tier 3.
 
+### How far effects strike
+
+Effects that look for enemies by themselves strike no further than 14 m* from the hero (`SiegeReach.Strikes`), measured to the
+edge of the enemy's body. A champion whose LMB reaches further has that range instead, which is only the Skitarii Ranger with 22 m.
+
+- **What is called down at the aim point:** the Storm Chime's lightning and everything forged from it, the stars of
+  Starweaver's and Cometfall Wraps, and Skyfall. An aim beyond the range counts as at its edge in that direction, and the enemies
+  nearest to there are struck. A star still hurts whoever stands within 2.5 m of the enemy it falls on.
+- **What goes on from enemy to enemy without an end of its own:** Skybreaker, the chain of Volatile Remains and Wandering Curse.
+  An enemy that an ability itself kills further off still explodes; that explosion's victims don't.
+- With nobody to strike, lightning and stars aren't spent. The lightning's count stays full, and the next LMB use with an enemy in
+  range releases it. Lightning called by Space and Skyfall have no charge to keep: they strike nobody.
+- Everything else has a fixed reach around the hero, or around an enemy the hero hit.
+
 ## Reading attacks
 
 Every enemy attack marks the ground before it lands.
@@ -661,7 +693,7 @@ A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more d
 
 Some general cards answer an enemy's death. The kill belongs to whoever lands the killing blow. Killing Spree and Momentum
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
-boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain, within 14 m* of the player (How far effects strike).
 
 A lone hero kills about 40 enemies on the first wave and 80 near the end, so what one kill gives is small. A Volatile Remains
 explosion takes about a quarter of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
@@ -728,7 +760,7 @@ don't.
 | Bullgryn | Shrine Cover | 120 | The shrine takes 40% less damage while Space is held within 6 m of it |
 | Bullgryn | Stored Impact | 200 | 50% of the damage blocked with Space is stored, up to 40; the next LMB hit deals it to every enemy within 3.5 m of the target |
 | Sorcerer | Cursed Wake | 120 | Space curses enemies within 4 m of the start (10 damage after 3.5 s, as LMB does) |
-| Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one; once every 3 s |
+| Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one, no further than 14 m* from the player; once every 3 s |
 | Sanguinary Guard | Full Chalice | 120 | Start each wave with a full Blood Chalice |
 | Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 5 or more enemies grants a 15 health barrier for 5 s |
 | Ork Nob | Loaded Guard | 120 | 10% less damage taken while LMB is fully charged |
@@ -776,6 +808,7 @@ needs one first.
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
 | `Siege/SiegeGame.TestStart.cs` | The shortcut to the final bosses for playtests; see Playtests |
 | `Siege/SiegeGate.cs` | One gate: what can be hit, its health and how it looks |
+| `Siege/SiegeLaneClosure.cs` | What shows at the mouth of a closed lane |
 | `Siege/SiegeGateBosses.cs` | The gate warden and the Gatemaster |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
@@ -784,6 +817,7 @@ needs one first.
 | `Siege/SiegeStats.cs`, `SiegeStatKind.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are, and how they are written; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
+| `Siege/SiegeReach.cs` | How far from the hero lightning, stars and chains may strike |
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoonCatalog.Champions.cs` | General upgrade cards, their numbers and the draw; each champion's own cards |
 | `Siege/SiegeBoons.cs` | The upgrades a player has taken, and what the general ones do |

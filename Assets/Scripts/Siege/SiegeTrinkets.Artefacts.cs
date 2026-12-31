@@ -105,11 +105,12 @@ namespace Anathema.Siege
         }
 
         // Skybreaker: one strike, then the next from there. `target` is null for the enemy nearest `at`, where the last strike
-        // was. Nobody is struck twice, so it ends with the crowd at the latest.
+        // was. Nobody is struck twice, and it goes no further from the hero than SiegeReach: strikes that kill don't count, so a
+        // worn-down crowd would lead it across the map.
         void Leap(SiegeEnemy target, Vector3 from, Vector3 at, int left, HashSet<SiegeEnemy> struck)
         {
             // The hit that called it may have killed.
-            if (target == null || target.Health.IsDead) target = Near(at, A.SkyReach).Find(e => !struck.Contains(e));
+            if (target == null || target.Health.IsDead) target = Near(at, A.SkyReach).Find(e => !struck.Contains(e) && SiegeReach.Within(gameObject, e));
             if (target == null) return;
             struck.Add(target);
             Vector3 there = target.transform.position;

@@ -319,6 +319,13 @@ namespace Anathema.Siege
             return middle + across * Mathf.Clamp(Vector3.Dot(from - middle, across), CornerRoom - Half, Half - CornerRoom);
         }
 
+        // --- The final bosses -----------------------------------------------------------------------------------------------------
+
+        // Where they appear, and the enemies the last one calls: on the plaza, between two lanes. By then every lane is
+        // closed, and nothing comes out of a closed lane. The same places however many lanes the map has.
+        public const int FinalePlaces = 3;
+        public static Vector3 FinalePlace(int index) => Round(30f + 120f * (index % FinalePlaces), PlazaRadius - 6f); // clear of the cover
+
         // --- The Hold Ground risk -----------------------------------------------------------------------------------------------
 
         // A place worth holding: just inside a lane, where its enemies have to pass. `laneMask`: a bit per lane to choose from.
