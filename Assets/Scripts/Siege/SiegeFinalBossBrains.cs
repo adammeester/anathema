@@ -13,6 +13,7 @@ namespace Anathema.Siege
         const float Notice = 14f;
 
         protected bool Fury { get; private set; }
+        protected NetPlayer Foe { get; private set; } // whoever it fights at the moment
 
         // Wind-ups in the second phase. Recovery stays as it was: the openings are what the players have learnt to use.
         protected float Quick(float windup) => Fury ? windup * 0.85f : windup;
@@ -35,9 +36,10 @@ namespace Anathema.Siege
                 Shockwave(5f, 1.5f, 20f, 0.8f, 5f);
                 return;
             }
-            NetPlayer player = Nearest(Notice);
+            NetPlayer player = Opponent(Notice);
             if (!TurnsOnShrine(player))
             {
+                Foe = player;
                 Fight(player.transform.position);
                 return;
             }
@@ -88,6 +90,9 @@ namespace Anathema.Siege
 
         const float Melee = 3.7f, RocksCooldown = 12f;
 
+        // The back of its hand, slower and heavier than anybody else's, or a stone it breaks out of itself.
+        protected override BossBasic Basic => new BossBasic { Damage = 4f, Starts = 6.5f, Reach = 4.8f, Lunge = 2f, Every = 1.4f, Between = 2, Throws = 13f };
+
         float rocksAt;
         int swings;
 
@@ -110,6 +115,7 @@ namespace Anathema.Siege
         protected override void Fight(Vector3 target)
         {
             if (Devastate(Shelter, Quick(5f), 28f, "THE COLOSSUS IS ABOUT TO ROAR", "Get behind the boulder")) return;
+            BasicTurn(Foe);
             switch (Choose(Flat(target, At), Time.time >= rocksAt, swings))
             {
                 case Move.Rockfall when MayAct:
@@ -198,6 +204,9 @@ namespace Anathema.Siege
 
         static readonly Color Light = new Color(0.55f, 1f, 0.95f);
 
+        // A thread of light that turns after its target, at any distance it fights from.
+        protected override BossBasic Basic => new BossBasic { Damage = 4f, Starts = 13f, Reach = 15f, Every = 1.1f, Between = 3, Bolt = true };
+
         float wallsAt, latticeAt, spokesAt, blinkAt;
 
         protected override void Started()
@@ -228,10 +237,10 @@ namespace Anathema.Siege
                 Me.WalkTo(target, Close); // round the corner of a lane: nothing it has would reach them
                 return;
             }
+            BasicTurn(Foe);
             if (!MayAct)
             {
-                if (distance < Near) Me.Walk(HeraldBrain.Retreat(At, target));
-                else Me.WalkTo(target, Far);
+                if (!Me.Attacking) KeepAway(target);
                 return;
             }
             if (Devastate(true, Quick(4.5f), 30f, "THE WEAVER CLOSES ITS WEB")) return;
@@ -264,6 +273,15 @@ namespace Anathema.Siege
                     break;
             }
         }
+
+        void KeepAway(Vector3 target)
+        {
+            if (Flat(target, At) < Near) Me.Walk(HeraldBrain.Retreat(At, target));
+            else Me.WalkTo(target, Far);
+        }
+
+        // It never stands still for one either.
+        protected override void MoveWithBasic(Vector3 target) => KeepAway(target);
 
         // Beams from itself in all directions, then again in between.
         void Spokes(Vector3 target)
@@ -320,6 +338,10 @@ namespace Anathema.Siege
 
         static readonly Color Bolt = new Color(1f, 0.95f, 0.55f);
 
+        // The quickest of them: a lash of wind as it darts in, or a pair of sparks. No basic comes while its storm rages, which is a
+        // quarter of the time and more, so it makes up for that in between.
+        protected override BossBasic Basic => new BossBasic { Damage = 3f, Starts = 6.5f, Reach = 4.4f, Lunge = 2.4f, Every = 1f, Between = 3, Throws = 13f, Twice = true };
+
         float stormAt, dashAt, chaseAt, gustAt;
 
         protected override float Speed => Fury ? 1.25f : 1.15f;
@@ -347,8 +369,11 @@ namespace Anathema.Siege
         protected override void Fight(Vector3 target)
         {
             if (Devastate(true, Quick(4.5f), 30f, "THE TEMPEST SPLITS THE SKY")) return;
+            // Darting in for a basic would leave it too near to dash, and it never would. A spark doesn't.
+            float distance = Flat(target, At);
+            if (Time.time < dashAt || distance < DashFrom || distance > Basic.Starts) BasicTurn(Foe);
             if (MayAct)
-                switch (Choose(Flat(target, At), SiegeHazard.ArenaTaken, Time.time >= stormAt, Time.time >= dashAt, Time.time >= chaseAt, Time.time >= gustAt))
+                switch (Choose(distance, SiegeHazard.ArenaTaken, Time.time >= stormAt, Time.time >= dashAt, Time.time >= chaseAt, Time.time >= gustAt))
                 {
                     case Move.Storm:
                         bool broke = Storm(Fury ? 5.5f : 4.5f, Quick(3.5f));
@@ -441,6 +466,9 @@ namespace Anathema.Siege
         const float NestCooldown = 24f, SpitCooldown = 8.5f, PounceCooldown = 9f;
         const int CrowdLimit = 8; // no more nests on top of this many enemies
 
+        // A snap of its jaws, or a gob of venom. That one leaves no pool.
+        protected override BossBasic Basic => new BossBasic { Damage = 3.5f, Starts = 6f, Reach = 4.3f, Lunge = 2.2f, Every = 1.2f, Between = 2, Throws = 13f };
+
         float nestsAt, spitAt, pounceAt;
         int bites;
 
@@ -466,6 +494,7 @@ namespace Anathema.Siege
         protected override void Fight(Vector3 target)
         {
             if (Devastate(false, Quick(4.5f), 30f, "THE MATRIARCH FLOODS THE ARENA")) return;
+            BasicTurn(Foe);
             Vector3 far = Furthest(target);
             Move move = Choose(Flat(target, At), Flat(far, At), Time.time >= nestsAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= spitAt, Time.time >= pounceAt, bites);
             if (MayAct)
