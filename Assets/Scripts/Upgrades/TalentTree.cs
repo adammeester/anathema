@@ -174,11 +174,35 @@ namespace Anathema.Upgrades
     {
         const string Prefix = "Anathema.Talents.";
 
+        // Talent bits and roster slots survived the change of names. Read old saves only when
+        // this champion has no new entry, including when the new preset list is intentionally empty.
+        internal static string ReadKey(string prefix, string character)
+        {
+            string current = prefix + character;
+            if (PlayerPrefs.HasKey(current)) return current;
+            string previous = character switch
+            {
+                "Vesper" => "GreyKnight",
+                "Haldren" => "KhorneBerserker",
+                "Morcant" => "PlagueSurgeon",
+                "Vael" => "Psyker",
+                "Rook" => "SkitariiRanger",
+                "Ilyra" => "Hospitaller",
+                "Neth" => "Mandrake",
+                "Torvald" => "Bullgryn",
+                "Sahar" => "Sorcerer",
+                "Caelith" => "SanguinaryGuard",
+                "Varkesh" => "OrkNob",
+                _ => character
+            };
+            return prefix + previous;
+        }
+
         public static int Load(string character)
         {
             TalentTree tree = TalentTrees.For(character);
             if (tree == null) return 0;
-            int mask = PlayerPrefs.GetInt(Prefix + character, 0);
+            int mask = PlayerPrefs.GetInt(ReadKey(Prefix, character), 0);
             return tree.IsValid(mask) ? mask : tree.DefaultMask;
         }
 

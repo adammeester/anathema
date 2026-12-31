@@ -1,6 +1,6 @@
 // Shared pieces for the ability icon SVGs. Each script here writes one or more characters' SVGs into
 // Art/AbilityIcons/<Character>/ (overwriting them), e.g. `node generate/gk_psyker.mjs`; then `npm run render`.
-// The Khorne Berserker set was drawn by hand and has no script here.
+// The Ember Haldren set was drawn by hand and has no script here.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

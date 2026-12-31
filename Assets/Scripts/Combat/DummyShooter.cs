@@ -15,9 +15,9 @@ namespace Anathema.Combat
         [SerializeField] float muzzleHeight = 0.6f;
         [SerializeField] Color projectileColor = new Color(1f, 0.2f, 0.2f);
 
-        // Fires the Skitarii Ranger's fully charged Transuranic Shot instead (a fast piercing bolt that roots), e.g. to
-        // test the Kine Shield catching and throwing it back. Fired through ShotSpec, the same way a caught one is.
-        [Header("Transuranic Shot")]
+        // Fires Rook's fully charged Hexpiercer instead (a fast piercing bolt that roots), e.g. to
+        // test the Stillglass catching and throwing it back. Fired through ShotSpec, the same way a caught one is.
+        [Header("Hexpiercer")]
         [SerializeField] bool transuranic;
         [SerializeField] float transuranicDamage = 40f;
         [SerializeField] float transuranicRoot = 1.5f;
@@ -35,7 +35,7 @@ namespace Anathema.Combat
             damage = shotDamage;
         }
 
-        public void ConfigureTransuranic(float shotInterval)
+        public void ConfigureHex(float shotInterval)
         {
             transuranic = true;
             interval = shotInterval;
@@ -93,7 +93,7 @@ namespace Anathema.Combat
             {
                 new ShotSpec
                 {
-                    Kind = ShotKind.Transuranic,
+                    Kind = ShotKind.Hex,
                     Damage = transuranicDamage,
                     Speed = transuranicSpeed,
                     Range = transuranicRange,

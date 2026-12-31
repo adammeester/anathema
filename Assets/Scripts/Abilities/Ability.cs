@@ -33,13 +33,13 @@ namespace Anathema.Abilities
         public virtual string ExDescription => "";
         public virtual string ExName => DisplayName;
 
-        // An EX that lives in a separate component on the same key (e.g. the Berserker's Whirling Carnage on Shift+Q):
+        // An EX that lives in a separate component on the same key (e.g. Haldren's Blade Tempest on Shift+Q):
         // the base ability names it here and the HUD draws it in this slot while Shift is held. The EX component itself
         // hides from the bar (ShownOnBar), so the key is not shown twice.
         public virtual Ability ExSibling => null;
         public virtual bool ShownOnBar => true;
 
-        // EX versions with charges of their own (e.g. the Bullgryn's Ration Break): pips drawn on the slot while Shift is
+        // EX versions with charges of their own (e.g. Torvald's Hearth Bread): pips drawn on the slot while Shift is
         // held, and the EX can't be used while none is ready (ExReady).
         public virtual int ExChargeCapacity => 0;
         public virtual int ExChargesReady => 0;
@@ -53,8 +53,8 @@ namespace Anathema.Abilities
         // reports it here, NetPlayer publishes it, and other machines are told through ShowReplicaEmpowered.
         public virtual bool ShowsEmpowered => false;
         public virtual void ShowReplicaEmpowered(bool on) { }
-        // A second, independent charge published the same way, for kits with two at once (e.g. the Bullgryn's Grit
-        // Slab Slam and his Haymaker).
+        // A second, independent charge published the same way, for kits with two at once (e.g. Torvald's IronResolve
+        // Anvil Crash and his Haymaker).
         public virtual bool ShowsPrimed => false;
         public virtual void ShowReplicaPrimed(bool on) { }
 

@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Reflection;
-using Anathema.Abilities.OrkNob;
+using Anathema.Abilities.Varkesh;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Upgrades;
@@ -18,11 +18,11 @@ namespace Anathema.Tests
     public class TalentMatchFlowTests
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        const string SavedKey = "Anathema.Talents.OrkNob";
+        const string SavedKey = "Anathema.Talents.Varkesh";
 
         NetGame game;
         NetworkManager manager;
-        NetPlayer nob, psyker;
+        NetPlayer nob, vael;
         int savedBuild;
 
         object Field(string name) => typeof(NetGame).GetField(name, Any).GetValue(game);
@@ -43,8 +43,8 @@ namespace Anathema.Tests
             manager.NetworkConfig.ConnectionApproval = false;
             game.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", 17777, "127.0.0.1");
             Assert.IsTrue(manager.StartHost());
-            psyker = Spawn("Psyker", Vector3.right * 6f, 1);
-            nob = Spawn("OrkNob", Vector3.zero, 0); // last, so he is the local player
+            vael = Spawn("Vael", Vector3.right * 6f, 1);
+            nob = Spawn("Varkesh", Vector3.zero, 0); // last, so he is the local player
             yield return null;
         }
 
@@ -96,7 +96,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator BuildsLockIn_StayHiddenUntilTheRound_AndChangeOneRowAtATime()
         {
-            TalentTree tree = TalentTrees.For("OrkNob"), hers = TalentTrees.For("Psyker");
+            TalentTree tree = TalentTrees.For("Varkesh"), hers = TalentTrees.For("Vael");
             int first = tree.ToMask(new TalentBuild(1, 1, 1, 0));
 
             Call("StartPrep", true);
@@ -111,12 +111,12 @@ namespace Anathema.Tests
             Assert.AreEqual(0, nob.UpgradeMask, "published before the round began");
             Assert.AreEqual("Prep", Phase, "went on without the other player");
             nob.SubmitTalents(tree.DefaultMask); // locked: too late
-            psyker.SubmitTalents(1 << 30);       // not a build at all
+            vael.SubmitTalents(1 << 30);       // not a build at all
             yield return UntilPlaying();
             Assert.AreEqual(first, nob.UpgradeMask);
             Assert.AreEqual(first, nob.Upgrades.Mask);
-            Assert.AreEqual(hers.DefaultMask, psyker.UpgradeMask);
-            Assert.AreEqual("Burna", nob.GetComponent<KustomShoota>().DisplayName);
+            Assert.AreEqual(hers.DefaultMask, vael.UpgradeMask);
+            Assert.AreEqual("Infernal Breath", nob.GetComponent<CinderVolley>().DisplayName);
             Assert.IsFalse(screen.IsOpen);
             Assert.AreEqual(nob.Health.Max, nob.Health.Current, 0.01f);
 
@@ -128,29 +128,29 @@ namespace Anathema.Tests
             nob.SubmitTalents(tree.ToMask(new TalentBuild(1, 1, 2, 2)));
             TalentBuild d = hers.Default;
             int changed = hers.ToMask(new TalentBuild(d.Root, d.Talent, (d.Row3 + 1) % hers.Row3.Length, d.Row4));
-            psyker.SubmitTalents(changed);
+            vael.SubmitTalents(changed);
             yield return UntilPlaying();
             Assert.AreEqual(first, nob.UpgradeMask);
-            Assert.AreEqual(changed, psyker.UpgradeMask);
-            Assert.AreEqual(1, hers.NewCards(psyker.PreviousMask, psyker.UpgradeMask).Count);
+            Assert.AreEqual(changed, vael.UpgradeMask);
+            Assert.AreEqual(1, hers.NewCards(vael.PreviousMask, vael.UpgradeMask).Count);
 
             // Nobody answers: the clock runs out, and everyone keeps their build.
             yield return NextPrep();
             SetField("countdownEnd", 0f);
             yield return UntilPlaying();
             Assert.AreEqual(first, nob.UpgradeMask);
-            Assert.AreEqual(changed, psyker.UpgradeMask);
+            Assert.AreEqual(changed, vael.UpgradeMask);
         }
 
         [UnityTest]
         public IEnumerator Rematch_StartsFromAWholeBuildAgain()
         {
-            TalentTree tree = TalentTrees.For("OrkNob");
+            TalentTree tree = TalentTrees.For("Varkesh");
             int first = tree.ToMask(new TalentBuild(0, 0, 0, 0)), second = tree.ToMask(new TalentBuild(2, 1, 2, 2));
             Call("StartPrep", true);
             yield return null;
             nob.SubmitTalents(first);
-            psyker.SubmitTalents(0);
+            vael.SubmitTalents(0);
             yield return UntilPlaying();
             Assert.AreEqual(first, nob.UpgradeMask);
 
@@ -160,7 +160,7 @@ namespace Anathema.Tests
             Assert.AreEqual("Prep", Phase);
             Assert.AreEqual(0, nob.UpgradeMask);
             nob.SubmitTalents(second);
-            psyker.SubmitTalents(0);
+            vael.SubmitTalents(0);
             yield return UntilPlaying();
             Assert.AreEqual(second, nob.UpgradeMask);
         }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Something that can snatch enemy projectiles out of the air (the Sorcerer's Kine Shield). Every machine asks the
+    // Something that can snatch enemy projectiles out of the air (Sahar's Stillglass). Every machine asks the
     // catchers about its own copy of each projectile, the same way reflect domes are checked, so a shot caught on the
     // shooter's machine never sends its hit.
     public interface IProjectileCatcher
@@ -13,7 +13,7 @@ namespace Anathema.Combat
         bool TryCatch(ICatchableShot shot);
     }
 
-    // A shot in flight that an IProjectileCatcher can snatch: plain projectiles and the Ranger's Transuranic bolt.
+    // A shot in flight that an IProjectileCatcher can snatch: plain projectiles and the Ranger's Hex bolt.
     public interface ICatchableShot
     {
         int OwnerTeam { get; }
@@ -27,7 +27,7 @@ namespace Anathema.Combat
     public enum ShotKind : byte
     {
         Projectile,
-        Transuranic,
+        Hex,
     }
 
     // A caught shot as numbers: what it is, how it flies and what it carries. The server decides what a shield caught
@@ -39,7 +39,7 @@ namespace Anathema.Combat
         public float Speed;
         public float Range;
         public float Radius;
-        public float Charge;  // Transuranic: how charged it was (0..1), for its look and sound
+        public float Charge;  // Hex: how charged it was (0..1), for its look and sound
         public Hit Carried;   // the effects that ride on its hit (stun, root, bleed...); Damage is filled in on impact
 
         // Relaunches a caught shot of this kind as `thrower`'s, from `origin` along `dir`. `heldVisual` is this machine's

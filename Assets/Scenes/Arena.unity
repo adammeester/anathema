@@ -5537,102 +5537,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &109037280
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1557453785}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      propertyPath: m_Name
-      value: Model
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 109037283}
-  m_SourcePrefab: {fileID: 100100000, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
---- !u!4 &109037281 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-  m_PrefabInstance: {fileID: 109037280}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &109037282 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 09313817070b46a0bb685f7995bdab8b, type: 3}
-  m_PrefabInstance: {fileID: 109037280}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &109037283
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 109037282}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcbcca4c79d1c1b429006218b5a1c260, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ProceduralWalk
-  strideLength: 2.3
-  referenceSpeed: 0
-  responsiveness: 14
-  thighSwing: 34
-  kneeBend: 62
-  footLevel: 0.75
-  bob: 0.045
-  forwardLean: 5
-  pelvisTwist: 5
-  shoulderTwist: 4
-  headStability: 0.75
-  armSwingLeft: 10
-  armSwingRight: 3
-  coatSway: 14
 --- !u!1 &110598568
 GameObject:
   m_ObjectHideFlags: 0
@@ -15698,6 +15602,96 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 376543769}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &376774555
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 658646596}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      propertyPath: m_Name
+      value: Varkesh
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 376774558}
+  m_SourcePrefab: {fileID: 100100000, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+--- !u!4 &376774556 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  m_PrefabInstance: {fileID: 376774555}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &376774557 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  m_PrefabInstance: {fileID: 376774555}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &376774558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 376774557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55251a0d1008ba64ab47a455dbd838d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ArenaIdle
+  clip: {fileID: -6297893247330484919, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  actions:
+  - {fileID: -6297893247330484919, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  - {fileID: 7151827384958269756, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  - {fileID: -8370485500355994379, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  - {fileID: -7366187505160236185, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  - {fileID: 8707786635525777647, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
+  - {fileID: 1618960908189875245, guid: fc591c0167cdc084f9f37a17fcb5e62e, type: 3}
 --- !u!1 &377690319
 GameObject:
   m_ObjectHideFlags: 0
@@ -28003,6 +27997,65 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 657566236}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &658646595
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 658646596}
+  - component: {fileID: 658646597}
+  m_Layer: 0
+  m_Name: Model
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &658646596
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 658646595}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 376774556}
+  m_Father: {fileID: 1557453785}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &658646597
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 658646595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcbcca4c79d1c1b429006218b5a1c260, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ProceduralWalk
+  strideLength: 2.3
+  referenceSpeed: 0
+  responsiveness: 14
+  thighSwing: 34
+  kneeBend: 62
+  footLevel: 0.75
+  bob: 0.045
+  forwardLean: 5
+  pelvisTwist: 5
+  shoulderTwist: 4
+  headStability: 0.75
+  armSwingLeft: 10
+  armSwingRight: 3
+  coatSway: 14
 --- !u!1 &664366517
 GameObject:
   m_ObjectHideFlags: 0
@@ -63950,7 +64003,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 109037281}
+  - {fileID: 658646596}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1557453786
@@ -64011,7 +64064,7 @@ MonoBehaviour:
   deferFraction: 0.2
   tickSeconds: 3
   shakeOffFraction: 0.6
-  waaaghShakeOffFraction: 1
+  roarShakeOffFraction: 1
 --- !u!114 &1557453790
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64104,8 +64157,8 @@ MonoBehaviour:
   missCooldownScale: 0.5
   energyPerHit: 10
   exEnergyCost: 35
-  krushHold: 1
-  krushDamage: 30
+  constrictHold: 1
+  constrictDamage: 30
 --- !u!114 &1557453794
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64150,29 +64203,26 @@ MonoBehaviour:
   damage: 3
   projectileSpeed: 30
   projectileRadius: 0.18
-  muzzleHeight: 1.6
-  muzzleForward: 1.2
   energyPerHit: 2
   moveSpeedScale: 0.6
-  armRaise: 75
-  burnaCooldown: 6
-  burnaDuration: 1.5
-  burnaRange: 4.5
-  burnaArcDegrees: 40
-  burnaDamage: 24
-  burnaExposure: 1
-  burnaBurnPerSecond: 4
-  burnaBurnSeconds: 3
-  burnaMoveSpeedScale: 0.6
-  burnaEnergyPerTick: 3
-  rokkitCooldown: 7
-  rokkitWindup: 0.35
-  rokkitDamage: 28
-  rokkitRadius: 2
-  rokkitRange: 12
-  rokkitSpeed: 13
-  rokkitShieldBreak: 2
-  rokkitEnergyPerHit: 10
+  breathCooldown: 6
+  breathDuration: 1.5
+  breathRange: 4.5
+  breathArcDegrees: 40
+  breathDamage: 24
+  breathExposure: 1
+  breathBurnPerSecond: 4
+  breathBurnSeconds: 3
+  breathMoveSpeedScale: 0.6
+  breathEnergyPerTick: 3
+  globCooldown: 7
+  globWindup: 0.35
+  globDamage: 28
+  globRadius: 2
+  globRange: 12
+  globSpeed: 13
+  globShieldBreak: 2
+  globEnergyPerHit: 10
 --- !u!114 &1557453796
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64195,20 +64245,20 @@ MonoBehaviour:
   energyPerHit: 6
   chargeSeconds: 8
   missedCharge: 0.5
-  krumpDamage: 28
-  krumpSilence: 1
-  krumpRange: 2.9
-  krumpArcDegrees: 90
-  krumpWindup: 0.3
-  krumpEnergyPerHit: 10
-  krumpedSeconds: 2.5
-  krumpedBonusDamage: 2
-  krumpedHeal: 6
-  waaaghKrumpEvery: 2
-  waaaghKrumpDamage: 22
+  rendDamage: 28
+  rendSilence: 1
+  rendRange: 2.9
+  rendArcDegrees: 90
+  rendWindup: 0.3
+  rendEnergyPerHit: 10
+  rivenSeconds: 2.5
+  rivenBonusDamage: 2
+  rivenHeal: 6
+  roarRendEvery: 2
+  roarRendDamage: 22
   spineTwist: 32
   armSwing: 70
-  krumpRaise: 140
+  rendRaise: 140
 --- !u!114 &1557453797
 MonoBehaviour:
   m_ObjectHideFlags: 0

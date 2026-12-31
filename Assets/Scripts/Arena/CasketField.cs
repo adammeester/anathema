@@ -12,7 +12,7 @@ namespace Anathema.Arena
     // up to MaxSlide. The first enemy of whoever slammed it that stands in its way is pinned to its front and carried:
     // when they reach the wall they take ImpactDamage and are stunned for ImpactStun. A carried enemy who casts a
     // dedicated movement ability (Ability.EscapesCasket) breaks free with no stun, and the casket slides on. Enemies who
-    // can't be shoved (Unstoppable, Enraged, Augmetic Bracing...) stop it dead: they take the damage, no carry, no stun.
+    // can't be shoved (Unstoppable, Enraged, Hunter's Resolve...) stop it dead: they take the damage, no carry, no stun.
     // A casket shatters when its slide ends and is back on its plinth RespawnAfter later (and at every round reset).
     // A free slide that ends against another resting casket knocks that one on in the same direction.
     //
@@ -536,7 +536,7 @@ namespace Anathema.Arena
             return a + ab * t;
         }
 
-        // A character (passes through for scenery purposes). Structures such as a planted Living Wall count as walls.
+        // A character (passes through for scenery purposes). Structures such as a planted Oathwall count as walls.
         static bool IsCharacter(Collider c)
         {
             Health h = c.GetComponentInParent<Health>();

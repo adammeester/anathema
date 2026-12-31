@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.Mandrake;
-using Anathema.Abilities.OrkNob;
-using Anathema.Abilities.PlagueSurgeon;
-using Anathema.Abilities.Psyker;
-using Anathema.Abilities.SkitariiRanger;
-using Anathema.Abilities.Sorcerer;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Neth;
+using Anathema.Abilities.Varkesh;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Vael;
+using Anathema.Abilities.Rook;
+using Anathema.Abilities.Sahar;
 using Anathema.Combat;
 using Anathema.Upgrades;
 using NUnit.Framework;
@@ -82,16 +82,16 @@ namespace Anathema.Tests
 
         static float Lost(Health h) => 500f - h.Current;
 
-        // ---- Ork Nob ----
+        // ---- Varkesh ----
 
         [UnityTest]
-        public IEnumerator Burna_BurnsTheConeAndSetsItAlight()
+        public IEnumerator InfernalBreath_BurnsTheConeAndSetsItAlight()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.Burna);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.InfernalBreath);
             yield return null;
             Vector3 ahead = Ahead(gun);
             Health front = Body(ahead * 3f), behind = Body(ahead * -3f), far = Body(ahead * 8f);
-            Assert.AreEqual("Burna", gun.DisplayName);
+            Assert.AreEqual("Infernal Breath", gun.DisplayName);
             Call(gun, "Activate");
             Assert.IsTrue(gun.Firing);
             yield return new WaitForSeconds(0.6f);
@@ -105,9 +105,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator Rokkit_BurstsOnTheFirstEnemy_AndHurtsThoseAround()
+        public IEnumerator FurnaceGlob_BurstsOnTheFirstEnemy_AndHurtsThoseAround()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.RokkitLauncha);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.FurnaceSpit);
             yield return null;
             Vector3 ahead = Ahead(gun), side = Vector3.Cross(Vector3.up, ahead);
             Health hit = Body(ahead * 6f), near = Body(ahead * 6f + side * 1.8f), clear = Body(ahead * 6f + side * 5f);
@@ -119,9 +119,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator Rokkit_CountsDoubleAgainstShields()
+        public IEnumerator FurnaceGlob_CountsDoubleAgainstShields()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.RokkitLauncha);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.FurnaceSpit);
             yield return null;
             Health foe = Body(Ahead(gun) * 6f);
             Barrier.Grant(foe.gameObject, 40f, 5f, 40f);
@@ -131,9 +131,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator Rokkit_DangerClose_AddsDamageUpCloseOnly()
+        public IEnumerator FurnaceGlob_PointBlank_AddsDamageUpCloseOnly()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.RokkitLauncha, NobUpgrade.DangerClose);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.FurnaceSpit, VarkeshUpgrade.PointBlank);
             yield return null;
             Health foe = Body(Ahead(gun) * 2.5f);
             Call(gun, "Activate");
@@ -147,23 +147,23 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryGunFiresFromTheKlawArm()
+        public IEnumerator RangedHitboxesRetainTheirSideOffset()
         {
-            foreach ((int bit, string shot) in new[] { (NobUpgrade.KustomShoota, "Shoota Slug"), (NobUpgrade.RokkitLauncha, "Rokkit") })
+            foreach ((int bit, string shot) in new[] { (VarkeshUpgrade.CinderVolley, "Cinder Shot"), (VarkeshUpgrade.FurnaceSpit, "FurnaceGlob") })
             {
-                var gun = Spawn<KustomShoota>("OrkNob", bit);
+                var gun = Spawn<CinderVolley>("Varkesh", bit);
                 yield return null;
                 Vector3 ahead = Ahead(gun), right = Vector3.Cross(Vector3.up, ahead);
-                if (bit == NobUpgrade.KustomShoota)
+                if (bit == VarkeshUpgrade.CinderVolley)
                 {
-                    typeof(KustomShoota).GetField("left", Any).SetValue(gun, 1);
+                    typeof(CinderVolley).GetField("left", Any).SetValue(gun, 1);
                     Call(gun, "FireSlug");
                 }
                 else Call(gun, "Activate");
                 GameObject fired = GameObject.Find(shot);
                 Assert.IsNotNull(fired, shot);
                 Vector3 from = fired.transform.position, heading = fired.transform.forward;
-                Assert.Less(Vector3.Dot(from - gun.transform.position, right), -1f, shot + " leaves the klaw (left) side");
+                Assert.Less(Vector3.Dot(from - gun.transform.position, right), -1f, shot + " keeps its left-side trajectory");
                 yield return new WaitForSeconds(0.1f);
                 Assert.IsTrue(fired != null, shot + " is still flying");
                 Vector3 flown = fired.transform.position - from;
@@ -174,9 +174,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator Shoota_HitsAnEnemyRightInFrontOfHim()
+        public IEnumerator Volley_HitsAnEnemyRightInFrontOfHim()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.KustomShoota);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.CinderVolley);
             yield return null;
             foreach (float distance in new[] { 1.5f, 2.5f })
             {
@@ -191,9 +191,9 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator EachGunHasItsOwnCooldown()
         {
-            foreach ((int bit, float seconds) in new[] { (NobUpgrade.KustomShoota, 5f), (NobUpgrade.Burna, 6f), (NobUpgrade.RokkitLauncha, 7f) })
+            foreach ((int bit, float seconds) in new[] { (VarkeshUpgrade.CinderVolley, 5f), (VarkeshUpgrade.InfernalBreath, 6f), (VarkeshUpgrade.FurnaceSpit, 7f) })
             {
-                var gun = Spawn<KustomShoota>("OrkNob", bit);
+                var gun = Spawn<CinderVolley>("Varkesh", bit);
                 yield return null;
                 yield return null;
                 float cooldown = (float)typeof(Ability).GetProperty("EffectiveCooldown", Any).GetValue(gun);
@@ -202,9 +202,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator GetPinned_SlowsOnTheEighthHitOfOneBurst()
+        public IEnumerator SearingBind_SlowsOnTheEighthHitOfOneBurst()
         {
-            var gun = Spawn<KustomShoota>("OrkNob", NobUpgrade.KustomShoota, NobUpgrade.GetPinned);
+            var gun = Spawn<CinderVolley>("Varkesh", VarkeshUpgrade.CinderVolley, VarkeshUpgrade.SearingBind);
             yield return null;
             Health foe = Body(Vector3.forward * 3f);
             var landed = (System.Action<Health>)Call(gun, "SlugLanded", new Dictionary<Health, int>());
@@ -215,9 +215,9 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator BurnyBombz_LightsOnePoolPerThrow()
+        public IEnumerator SmoulderingGround_LightsOnePoolPerThrow()
         {
-            var bomb = Spawn<Stikkbomb>("OrkNob", NobUpgrade.Burna, NobUpgrade.BurnyBombz);
+            var bomb = Spawn<MagmaSeed>("Varkesh", VarkeshUpgrade.InfernalBreath, VarkeshUpgrade.SmoulderingGround);
             yield return null;
             Call(bomb, "OnWindupStart");
             Call(bomb, "Activate");
@@ -226,15 +226,15 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator NobDefence_ChangesPainAndTheGuard()
+        public IEnumerator VarkeshDefence_ChangesPainAndTheGuard()
         {
-            var pain = Spawn<ArdAsNails>("OrkNob");
+            var pain = Spawn<RavenousScales>("Varkesh");
             yield return null;
-            var guard = hero.GetComponent<ItMe>();
-            float Guard() => (float)typeof(ItMe).GetProperty("GuardDuration", Any).GetValue(guard);
+            var guard = hero.GetComponent<BaredFangs>();
+            float Guard() => (float)typeof(BaredFangs).GetProperty("GuardDuration", Any).GetValue(guard);
             Assert.AreEqual(0.2f, pain.DeferFraction, 0.001f);
             Assert.AreEqual(1.2f, Guard(), 0.001f);
-            hero.GetComponent<UpgradeState>().SetMask(1 << NobUpgrade.EavyArmour | 1 << NobUpgrade.ComeOnThen);
+            hero.GetComponent<UpgradeState>().SetMask(1 << VarkeshUpgrade.IronScales | 1 << VarkeshUpgrade.PatientPredator);
             Assert.AreEqual(0.3f, pain.DeferFraction, 0.001f);
             Assert.AreEqual(1.5f, Guard(), 0.001f);
             float before = hero.Current;
@@ -243,22 +243,22 @@ namespace Anathema.Tests
             Assert.AreEqual(6f, pain.Pool, 0.1f);
         }
 
-        // ---- Psyker ----
+        // ---- Vael ----
 
         [UnityTest]
         public IEnumerator LingeringCharge_LengthensTheMark()
         {
-            Spawn<ChainLightning>("Psyker", PsykerUpgrade.LingeringCharge);
+            Spawn<ForkedSky>("Vael", VaelUpgrade.LingeringCharge);
             yield return null;
-            Assert.AreEqual(9f, PsykerUpgrade.ChargedSeconds(hero.gameObject, 6f));
+            Assert.AreEqual(9f, VaelUpgrade.ChargedSeconds(hero.gameObject, 6f));
             hero.GetComponent<UpgradeState>().ResetAll();
-            Assert.AreEqual(6f, PsykerUpgrade.ChargedSeconds(hero.gameObject, 6f));
+            Assert.AreEqual(6f, VaelUpgrade.ChargedSeconds(hero.gameObject, 6f));
         }
 
         [UnityTest]
         public IEnumerator Backlash_ThrowsEnemiesBackOnlyWhenTheBarrierBreaks()
         {
-            var barrier = Spawn<PsychicBarrier>("Psyker", PsykerUpgrade.Backlash);
+            var barrier = Spawn<GaleWard>("Vael", VaelUpgrade.Backlash);
             yield return null;
             Health near = Body(Vector3.forward * 2f), far = Body(Vector3.back * 6f);
             Call(barrier, "Activate");
@@ -274,7 +274,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator Shed_RemovesOnlyTheKindsAskedFor()
         {
-            Spawn<ShadowVeil>("Mandrake");
+            Spawn<NightShroud>("Neth");
             yield return null;
             GameObject me = hero.gameObject;
             Health foe = Body(Vector3.forward * 3f);
@@ -297,22 +297,22 @@ namespace Anathema.Tests
             Assert.IsNotNull(me.GetComponent<Poisoned>());
         }
 
-        // ---- Mandrake ----
+        // ---- Neth ----
 
         [UnityTest]
         public IEnumerator UnseenPassage_LengthensAVeilOnce_AndGhostStepFollowsIt()
         {
-            var veil = Spawn<ShadowVeil>("Mandrake", MandrakeUpgrade.UnseenPassage, MandrakeUpgrade.GhostStep);
+            var veil = Spawn<NightShroud>("Neth", NethUpgrade.UnseenPassage, NethUpgrade.GhostStep);
             yield return null;
-            veil.OnShadowJump(); // no veil: nothing
+            veil.OnHollowStep(); // no veil: nothing
             Assert.IsFalse(Stealthed.IsStealthed(hero.gameObject));
             Call(veil, "Activate");
             var stealth = hero.GetComponent<Stealthed>();
             float End() => (float)typeof(Stealthed).GetField("endTime", Any).GetValue(stealth);
             float end = End();
-            veil.OnShadowJump();
+            veil.OnHollowStep();
             Assert.AreEqual(end + 1.5f, End(), 0.01f);
-            veil.OnShadowJump();
+            veil.OnHollowStep();
             Assert.AreEqual(end + 1.5f, End(), 0.01f);
 
             Assert.IsFalse(Hasted.IsHasted(hero.gameObject));
@@ -322,17 +322,17 @@ namespace Anathema.Tests
             Assert.IsTrue(Hasted.IsHasted(hero.gameObject));
         }
 
-        // ---- Skitarii Ranger ----
+        // ---- Rook ----
 
         [UnityTest]
         public IEnumerator Skirmisher_LengthensTheNextBurstOnly()
         {
-            var shot = Spawn<GalvanicShot>("SkitariiRanger", RangerUpgrade.Skirmisher);
+            var shot = Spawn<GhostfireBurst>("Rook", RangerUpgrade.Skirmisher);
             yield return null;
             int Rounds()
             {
                 Call(shot, "Activate");
-                object tally = typeof(GalvanicShot).GetField("burstTally", Any).GetValue(shot);
+                object tally = typeof(GhostfireBurst).GetField("burstTally", Any).GetValue(shot);
                 return (int)tally.GetType().GetField("Rounds", Any).GetValue(tally);
             }
             int normal = Rounds();
@@ -341,32 +341,32 @@ namespace Anathema.Tests
             Assert.AreEqual(normal, Rounds());
         }
 
-        // ---- Hospitaller ----
+        // ---- Ilyra ----
 
         [UnityTest]
         public IEnumerator Vows_ShieldOrHealTheAlliesSheReaches()
         {
-            var grace = Spawn<MartyrsGrace>("Hospitaller", HospitallerUpgrade.VowOfProtection);
+            var grace = Spawn<ShelteringWings>("Ilyra", IlyraUpgrade.VowOfProtection);
             yield return null;
             Health ally = Body(Vector3.right * 2f, hero.Team), foe = Body(Vector3.forward * 2f);
             Call(grace, "OnCounterSuccess", foe.gameObject);
             Assert.IsTrue(Barrier.IsForReal(ally.gameObject));
             Assert.IsFalse(Barrier.IsForReal(foe.gameObject));
 
-            hero.GetComponent<UpgradeState>().SetMask(1 << HospitallerUpgrade.VowOfMercy);
+            hero.GetComponent<UpgradeState>().SetMask(1 << IlyraUpgrade.VowOfMercy);
             yield return new WaitForSeconds(3.2f); // the barrier has gone
             ally.Strike(Hit.Direct(20f), foe.gameObject, null);
             float hurt = ally.Current;
-            Call(hero.GetComponent<Absolution>(), "Activate");
+            Call(hero.GetComponent<ClearSkies>(), "Activate");
             Assert.AreEqual(hurt + 10f, ally.Current, 0.1f);
         }
 
-        // ---- Plague Surgeon ----
+        // ---- Morcant ----
 
         [UnityTest]
         public IEnumerator GiftOfFlies_RefundsHalfWhenTheFlyFindsNobody()
         {
-            var fly = Spawn<PestilentFly>("PlagueSurgeon", PlagueSurgeonUpgrade.GiftOfFlies);
+            var fly = Spawn<SummonKnellfly>("Morcant", MorcantUpgrade.GiftOfFlies);
             yield return null;
             Call(fly, "SetCooldownRemaining", 6f);
             Call(fly, "Activate");
@@ -374,19 +374,19 @@ namespace Anathema.Tests
             Assert.AreEqual(1.8f, fly.CooldownRemaining, 0.35f); // 6s, less the 1.2s waited and 3s refunded
         }
 
-        // ---- Sorcerer ----
+        // ---- Sahar ----
 
         [UnityTest]
-        public IEnumerator Corvidae_RefundsPerCurse_UpToTwo()
+        public IEnumerator Dusk_RefundsPerCurse_UpToTwo()
         {
-            var sands = Spawn<SinkingSands>("Sorcerer", SorcererUpgrade.CultOfCorvidae);
+            var sands = Spawn<HourglassFall>("Sahar", SaharUpgrade.PathOfDusk);
             yield return null;
             Call(sands, "SetCooldownRemaining", 7f);
             for (int i = 0; i < 3; i++)
             {
                 Health foe = Body(Vector3.forward * (3f + i * 2f));
-                RubricMark.Apply(foe.gameObject, hero.gameObject, 10f, 3.5f);
-                foe.Strike(Hit.Direct(1f).With(HitRider.RubricBurst(true)), hero.gameObject, null);
+                HourglassMark.Apply(foe.gameObject, hero.gameObject, 10f, 3.5f);
+                foe.Strike(Hit.Direct(1f).With(HitRider.HourglassBurst(true)), hero.gameObject, null);
             }
             Assert.AreEqual(5f, sands.CooldownRemaining, 0.1f);
         }
@@ -394,21 +394,21 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator SharedFate_SpreadsToOneNearbyUncursedEnemy()
         {
-            Spawn<SinkingSands>("Sorcerer", SorcererUpgrade.SharedFate);
+            Spawn<HourglassFall>("Sahar", SaharUpgrade.SharedFate);
             yield return null;
             Health first = Body(Vector3.forward * 4f), near = Body(Vector3.forward * 6f), further = Body(Vector3.forward * 7.5f);
-            RubricMark.Apply(first.gameObject, hero.gameObject, 10f, 3.5f);
-            first.Strike(Hit.Direct(1f).With(HitRider.RubricBurst(true)), hero.gameObject, null);
+            HourglassMark.Apply(first.gameObject, hero.gameObject, 10f, 3.5f);
+            first.Strike(Hit.Direct(1f).With(HitRider.HourglassBurst(true)), hero.gameObject, null);
             yield return new WaitForSeconds(0.5f);
-            Assert.IsFalse(RubricMark.IsMarked(first.gameObject));
-            Assert.IsTrue(RubricMark.IsMarked(near.gameObject));
-            Assert.IsFalse(RubricMark.IsMarked(further.gameObject));
+            Assert.IsFalse(HourglassMark.IsMarked(first.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarked(near.gameObject));
+            Assert.IsFalse(HourglassMark.IsMarked(further.gameObject));
         }
 
         [UnityTest]
         public IEnumerator BrittleGlass_CursesWhenBrokenButNotWhenItRunsOut()
         {
-            Spawn<DustglassTouch>("Sorcerer", SorcererUpgrade.BrittleGlass);
+            Spawn<CrystalSweep>("Sahar", SaharUpgrade.BrittleGlass);
             yield return null;
             Health broken = Body(Vector3.forward * 3f), expired = Body(Vector3.back * 3f);
             Petrified.Apply(broken.gameObject, 2f, 20f, 0f, hero.gameObject);
@@ -416,8 +416,8 @@ namespace Anathema.Tests
             yield return null;
             broken.Strike(Hit.Direct(25f), hero.gameObject, null);
             yield return new WaitForSeconds(0.4f);
-            Assert.IsTrue(RubricMark.IsMarked(broken.gameObject));
-            Assert.IsFalse(RubricMark.IsMarked(expired.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarked(broken.gameObject));
+            Assert.IsFalse(HourglassMark.IsMarked(expired.gameObject));
         }
     }
 }

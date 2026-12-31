@@ -1671,8 +1671,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 145
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!114 &39240626
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4034,8 +4032,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &93085423
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7943,6 +7939,91 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 206978785}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &209023244
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 705676978}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      propertyPath: m_Name
+      value: VesperClassic
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 209023247}
+  m_SourcePrefab: {fileID: 100100000, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+--- !u!4 &209023245 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+  m_PrefabInstance: {fileID: 209023244}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &209023246 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+  m_PrefabInstance: {fileID: 209023244}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &209023247
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 209023246}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55251a0d1008ba64ab47a455dbd838d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ArenaIdle
+  clip: {fileID: -8986353549152676483, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
+  actions:
+  - {fileID: -8986353549152676483, guid: 266c6475b1d213b4588ce6ada51ce131, type: 3}
 --- !u!1 &210848800
 GameObject:
   m_ObjectHideFlags: 0
@@ -13211,6 +13292,95 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 376443489}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &376774555
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 705676978}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_Name
+      value: VesperClassicGreathammer
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 76291f0e10987154da798597c3c65783, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 376774558}
+  m_SourcePrefab: {fileID: 100100000, guid: 76291f0e10987154da798597c3c65783, type: 3}
+--- !u!4 &376774556 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 76291f0e10987154da798597c3c65783, type: 3}
+  m_PrefabInstance: {fileID: 376774555}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &376774557 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 76291f0e10987154da798597c3c65783, type: 3}
+  m_PrefabInstance: {fileID: 376774555}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &376774558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 376774557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55251a0d1008ba64ab47a455dbd838d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ArenaIdle
+  clip: {fileID: 1873083863214802229, guid: 76291f0e10987154da798597c3c65783, type: 3}
+  actions:
+  - {fileID: 1873083863214802229, guid: 76291f0e10987154da798597c3c65783, type: 3}
 --- !u!1 &380828772
 GameObject:
   m_ObjectHideFlags: 0
@@ -15887,8 +16057,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &451725205
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -23212,6 +23380,95 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &658646595
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 705676978}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_Name
+      value: VesperClassicBattlestaff
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 658646598}
+  m_SourcePrefab: {fileID: 100100000, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+--- !u!4 &658646596 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+  m_PrefabInstance: {fileID: 658646595}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &658646597 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+  m_PrefabInstance: {fileID: 658646595}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &658646598
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 658646597}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55251a0d1008ba64ab47a455dbd838d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ArenaIdle
+  clip: {fileID: 8500830465988075235, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
+  actions:
+  - {fileID: 8500830465988075235, guid: 19dbbece0e145c342885c5a1fb313628, type: 3}
 --- !u!1 &659921129
 GameObject:
   m_ObjectHideFlags: 0
@@ -25306,6 +25563,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &705676977
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 705676978}
+  - component: {fileID: 705676979}
+  m_Layer: 0
+  m_Name: Model
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &705676978
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 705676977}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 209023245}
+  - {fileID: 658646596}
+  - {fileID: 376774556}
+  m_Father: {fileID: 1437365332}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &705676979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 705676977}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcbcca4c79d1c1b429006218b5a1c260, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ProceduralWalk
+  strideLength: 2.3
+  referenceSpeed: 0
+  responsiveness: 14
+  thighSwing: 34
+  kneeBend: 62
+  footLevel: 0.75
+  bob: 0.045
+  forwardLean: 5
+  pelvisTwist: 5
+  shoulderTwist: 4
+  headStability: 0.75
+  armSwingLeft: 10
+  armSwingRight: 3
+  coatSway: 14
 --- !u!1 &706515907
 GameObject:
   m_ObjectHideFlags: 0
@@ -26178,7 +26496,6 @@ MonoBehaviour:
   orbSpacing: 3
   chargeOrbFirstDelay: 15
   chargeOrbRespawn: 30
-  chargeOrbHealth: 100
 --- !u!4 &721367941
 Transform:
   m_ObjectHideFlags: 0
@@ -30247,6 +30564,10 @@ MonoBehaviour:
   fieldOfView: 30
   targetHeight: 1
   smoothTime: 0
+  maxPanDistance: 4.5
+  panDeadZone: 0.2
+  panFullAt: 1
+  panSmoothTime: 0.2
 --- !u!81 &850399210
 AudioListener:
   m_ObjectHideFlags: 0
@@ -49010,8 +49331,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &1349685339
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -52034,7 +52353,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2146671932}
+  - {fileID: 705676978}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1437365333
@@ -52184,6 +52503,8 @@ MonoBehaviour:
   flameRange: 7
   flameHalfAngle: 20
   flameTotalDamage: 32
+  flameBurnPerSecond: 6
+  flameBurnSeconds: 4
   beamColor: {r: 0.5, g: 0.8, b: 1, a: 0.95}
 --- !u!114 &1437365340
 MonoBehaviour:
@@ -52342,8 +52663,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 175
   team: 1
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!143 &1437365349
 CharacterController:
   m_ObjectHideFlags: 0
@@ -62385,8 +62704,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &1678599375
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -65885,8 +66202,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 215
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!114 &1768091564
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73064,6 +73379,12 @@ MonoBehaviour:
   projectileRadius: 0.25
   muzzleHeight: 0.6
   projectileColor: {r: 1, g: 0.2, b: 0.2, a: 1}
+  transuranic: 0
+  transuranicDamage: 40
+  transuranicRoot: 1.5
+  transuranicSpeed: 54
+  transuranicRange: 34
+  transuranicRadius: 0.45
 --- !u!114 &1988413769
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73106,8 +73427,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &1988413772
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -75090,8 +75409,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &2039842786
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -75251,8 +75568,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Anathema.Runtime::Anathema.Combat.Health
   maxHealth: 100
   team: 2
-  recoverableDecayDelay: 4
-  recoverableDecayRate: 6
 --- !u!23 &2040578440
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -78799,102 +79114,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2142119435}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &2146671931
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1437365332}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      propertyPath: m_Name
-      value: Model
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2146671934}
-  m_SourcePrefab: {fileID: 100100000, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
---- !u!4 &2146671932 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-  m_PrefabInstance: {fileID: 2146671931}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &2146671933 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 93fc8fbb02af9924996af5fc4853274a, type: 3}
-  m_PrefabInstance: {fileID: 2146671931}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2146671934
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2146671933}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcbcca4c79d1c1b429006218b5a1c260, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Anathema.Runtime::Anathema.Player.ProceduralWalk
-  strideLength: 2.3
-  referenceSpeed: 0
-  responsiveness: 14
-  thighSwing: 34
-  kneeBend: 62
-  footLevel: 0.75
-  bob: 0.045
-  forwardLean: 5
-  pelvisTwist: 5
-  shoulderTwist: 4
-  headStability: 0.75
-  armSwingLeft: 10
-  armSwingRight: 3
-  coatSway: 14
 --- !u!1 &2147240673
 GameObject:
   m_ObjectHideFlags: 0

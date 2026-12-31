@@ -1,7 +1,7 @@
 namespace Anathema.Player
 {
-    // Lets a character upgrade take over the left-mouse attack (BasicAttack) without BasicAttack knowing about it.
-    // While Active, BasicAttack shows AttackName, winds up for AttackWindup, uses AttackCooldown, and calls
+    // Lets a character upgrade take over the left-mouse attack (VigilBolt) without VigilBolt knowing about it.
+    // While Active, VigilBolt shows AttackName, winds up for AttackWindup, uses AttackCooldown, and calls
     // AttackBegin / AttackStrike / AttackCancel instead of firing its own bolt or swing. These run on the owner and on
     // replicas (replicas must only show visuals).
     public interface IPrimaryAttackOverride

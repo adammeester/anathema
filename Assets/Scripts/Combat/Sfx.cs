@@ -10,10 +10,10 @@ namespace Anathema.Combat
     // Loops fade in and out, and end by themselves when the object they were started for is destroyed.
     public static class Sfx
     {
-        public const string AxeToss = "AxeToss";
-        public const string ChainswordImpact = "ChainswordImpact";
-        public const string ChainswordSwing = "ChainswordSwing";
-        public const string ChainswordSwing2 = "ChainswordSwing2";
+        public const string HuntingAxe = "HuntingAxe";
+        public const string TitheImpact = "TitheImpact";
+        public const string TitheSwing = "TitheSwing";
+        public const string TitheSwing2 = "TitheSwing2";
         public const string CounterHit = "CounterHit";
         public const string DiseaseCloud = "DiseaseCloud";
         public const string DiseaseCloud2 = "DiseaseCloud2";
@@ -26,7 +26,7 @@ namespace Anathema.Combat
         public const string Flies2 = "Flies2";
         public const string GroundFire = "GroundFire";
         public const string HammerSmash = "HammerSmash";
-        public const string HeavyBolterShot = "HeavyBolterShot";
+        public const string GhostlightShot = "GhostlightShot";
         public const string HitMarker = "HitMarker";
         public const string Impact = "Impact";
         public const string Longrifle = "Longrifle";
@@ -40,7 +40,7 @@ namespace Anathema.Combat
         public const string MagicAttack3 = "MagicAttack3";
         public const string Panic = "Panic";
         public const string PlagueWeaponShot = "PlagueWeaponShot";
-        public const string PsycannonShot = "PsycannonShot";
+        public const string BattlestaffShot = "BattlestaffShot";
         public const string SlamExplosion = "SlamExplosion";
         public const string Stun = "Stun";
         public const string TeleportCrackle = "TeleportCrackle";
@@ -54,13 +54,13 @@ namespace Anathema.Combat
         const float ShotLevel = 0.55f;  // every gunshot
         const float ImpactLevel = 0.55f;      // blows and blasts landing
         const float ChainImpactLevel = 0.3f;  // chain teeth biting: the harshest recording, and it repeats the most
-        const float PlagueLevel = 0.6f;       // every Plague Surgeon sound bar the "ultimate ready" line
+        const float PlagueLevel = 0.6f;       // every Morcant sound bar the "ultimate ready" line
         static readonly Dictionary<string, float> mix = new Dictionary<string, float>
         {
-            { ChainswordSwing, SwingLevel }, { ChainswordSwing2, SwingLevel },
+            { TitheSwing, SwingLevel }, { TitheSwing2, SwingLevel },
             { MeleeSlash, SwingLevel }, { MeleeSlash2, SwingLevel }, { MeleeMiss, SwingLevel },
-            { Longrifle, ShotLevel }, { HeavyBolterShot, ShotLevel }, { PsycannonShot, ShotLevel }, { PlagueWeaponShot, ShotLevel * PlagueLevel },
-            { ChainswordImpact, ChainImpactLevel },
+            { Longrifle, ShotLevel }, { GhostlightShot, ShotLevel }, { BattlestaffShot, ShotLevel }, { PlagueWeaponShot, ShotLevel * PlagueLevel },
+            { TitheImpact, ChainImpactLevel },
             { DiseaseCloud, PlagueLevel }, { DiseaseCloud2, PlagueLevel }, { DiseaseBurst, PlagueLevel }, { Flies, PlagueLevel }, { Flies2, PlagueLevel },
             { MeleeImpact, ImpactLevel }, { HammerSmash, ImpactLevel }, { Impact, ImpactLevel }, { MagicImpact, ImpactLevel },
         };

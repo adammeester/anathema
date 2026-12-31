@@ -1,8 +1,8 @@
 using System;
-using Anathema.Abilities.GreyKnightInterceptor;
-using Anathema.Abilities.KhorneBerserker;
-using Anathema.Abilities.Mandrake;
-using Anathema.Abilities.PlagueSurgeon;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Haldren;
+using Anathema.Abilities.Neth;
+using Anathema.Abilities.Morcant;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -52,27 +52,27 @@ namespace Anathema.Upgrades
         {
             health = GetComponent<Health>();
             character = CharacterStats.Identify(gameObject);
-            if (character == "KhorneBerserker" && GetComponent<BerserkerUpgradeEffects>() == null)
-                gameObject.AddComponent<BerserkerUpgradeEffects>();
+            if (character == "Haldren" && GetComponent<HaldrenUpgradeEffects>() == null)
+                gameObject.AddComponent<HaldrenUpgradeEffects>();
             // The grip records the weapons' rest pose, so it must come before the visual hides the unwielded ones.
-            if (character == "KhorneBerserker" && GetComponent<TwoHandedGrip>() == null)
+            if (character == "Haldren" && GetComponent<TwoHandedGrip>() == null)
                 gameObject.AddComponent<TwoHandedGrip>();
-            if (character == "KhorneBerserker" && GetComponent<BerserkerWeaponVisual>() == null)
-                gameObject.AddComponent<BerserkerWeaponVisual>();
-            if (character == "GreyKnight" && GetComponent<GreyKnightArmament>() == null)
-                gameObject.AddComponent<GreyKnightArmament>();
-            if (character == "PlagueSurgeon" && GetComponent<PlagueSurgeonUpgradeEffects>() == null)
-                gameObject.AddComponent<PlagueSurgeonUpgradeEffects>();
-            if (character == "Mandrake" && GetComponent<MandrakeUpgradeEffects>() == null)
-                gameObject.AddComponent<MandrakeUpgradeEffects>();
-            if (character == "Hospitaller" && GetComponent<Anathema.Abilities.Hospitaller.HospitallerUpgradeEffects>() == null)
-                gameObject.AddComponent<Anathema.Abilities.Hospitaller.HospitallerUpgradeEffects>();
-            if (character == "Bullgryn" && GetComponent<Anathema.Abilities.Bullgryn.BullgrynWeaponVisual>() == null)
-                gameObject.AddComponent<Anathema.Abilities.Bullgryn.BullgrynWeaponVisual>();
-            if (character == "SanguinaryGuard" && GetComponent<Anathema.Abilities.SanguinaryGuard.GuardUpgradeEffects>() == null)
-                gameObject.AddComponent<Anathema.Abilities.SanguinaryGuard.GuardUpgradeEffects>();
-            if (character == "SanguinaryGuard" && GetComponent<Anathema.Abilities.SanguinaryGuard.GuardWeaponVisual>() == null)
-                gameObject.AddComponent<Anathema.Abilities.SanguinaryGuard.GuardWeaponVisual>();
+            if (character == "Haldren" && GetComponent<HaldrenWeaponVisual>() == null)
+                gameObject.AddComponent<HaldrenWeaponVisual>();
+            if (character == "Vesper" && GetComponent<VesperArmament>() == null)
+                gameObject.AddComponent<VesperArmament>();
+            if (character == "Morcant" && GetComponent<MorcantUpgradeEffects>() == null)
+                gameObject.AddComponent<MorcantUpgradeEffects>();
+            if (character == "Neth" && GetComponent<NethUpgradeEffects>() == null)
+                gameObject.AddComponent<NethUpgradeEffects>();
+            if (character == "Ilyra" && GetComponent<Anathema.Abilities.Ilyra.IlyraUpgradeEffects>() == null)
+                gameObject.AddComponent<Anathema.Abilities.Ilyra.IlyraUpgradeEffects>();
+            if (character == "Torvald" && GetComponent<Anathema.Abilities.Torvald.TorvaldWeaponVisual>() == null)
+                gameObject.AddComponent<Anathema.Abilities.Torvald.TorvaldWeaponVisual>();
+            if (character == "Caelith" && GetComponent<Anathema.Abilities.Caelith.GuardUpgradeEffects>() == null)
+                gameObject.AddComponent<Anathema.Abilities.Caelith.GuardUpgradeEffects>();
+            if (character == "Caelith" && GetComponent<Anathema.Abilities.Caelith.GuardWeaponVisual>() == null)
+                gameObject.AddComponent<Anathema.Abilities.Caelith.GuardWeaponVisual>();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!NetGame.Online && GetComponent<UpgradeTestPanel>() == null) gameObject.AddComponent<UpgradeTestPanel>();
             if (!NetGame.Online && GetComponent<Anathema.Arena.DpsMeter>() == null) gameObject.AddComponent<Anathema.Arena.DpsMeter>();
@@ -85,8 +85,8 @@ namespace Anathema.Upgrades
         void Update()
         {
             if (NetGame.Online) return;
-            if (Input.GetKeyDown(KeyCode.F6)) DebugToggle(BerserkerUpgrade.HeavyChainaxe);
-            if (Input.GetKeyDown(KeyCode.F7)) DebugToggle(BerserkerUpgrade.Eviscerator);
+            if (Input.GetKeyDown(KeyCode.F6)) DebugToggle(HaldrenUpgrade.Greataxe);
+            if (Input.GetKeyDown(KeyCode.F7)) DebugToggle(HaldrenUpgrade.Claymore);
             if (Input.GetKeyDown(KeyCode.F8)) ResetAll();
         }
 

@@ -3,7 +3,7 @@
 // (an EX that shares its base ability's component is named <Class>_EX).
 //
 //   cd Tools/IconRender && npm install && npm run render            (everything)
-//   npm run render -- KhorneBerserker                               (one character)
+//   npm run render -- Haldren                               (one character)
 import { Resvg } from "@resvg/resvg-js";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

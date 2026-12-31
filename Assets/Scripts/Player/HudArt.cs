@@ -5,12 +5,12 @@ using UnityEngine;
 namespace Anathema.Player
 {
     // Grimdark HUD art (riveted iron, worn brass, bone and wax), painted in code so it stays crisp at any resolution:
-    // the round ability-slot frame, the rounded health/energy bar frames and the faction emblem on the health bar.
+    // the round ability-slot frame, the rounded health/energy bar frames and the hero emblem on the health bar.
     // Shapes are authored in design units (the coordinates of the original SVG mock-ups) and painted per pixel from
     // signed distances, scaled to screen pixels. PlayerHud rebuilds the textures whenever its scale changes.
     public sealed class HudArt : IDisposable
     {
-        public enum Emblem { PuritySeal, Aquila, Khorne, Nurgle, Tzeentch, Drukhari, OrkGlyph }
+        public enum Emblem { Star, Shield, Fang, Sun, Hourglass, Moon, Flame }
 
         // Design-space layout the HUD lines its drawing up against.
         public const float SlotRadius = 55f;     // the round slot's interior
@@ -61,13 +61,17 @@ namespace Anathema.Player
         {
             switch (character)
             {
-                case "Bullgryn": return Emblem.Aquila;
-                case "KhorneBerserker": return Emblem.Khorne;
-                case "PlagueSurgeon": return Emblem.Nurgle;
-                case "Sorcerer": return Emblem.Tzeentch;
-                case "Mandrake": return Emblem.Drukhari;
-                case "OrkNob": return Emblem.OrkGlyph;
-                default: return Emblem.PuritySeal; // the Imperium
+                case "Torvald": return Emblem.Shield;
+                case "Haldren": return Emblem.Fang;
+                case "Morcant": return Emblem.Sun;
+                case "Sahar": return Emblem.Hourglass;
+                case "Neth": return Emblem.Moon;
+                case "Varkesh": return Emblem.Flame;
+                case "Caelith": return Emblem.Fang;
+                case "Vael": return Emblem.Flame;
+                case "Ilyra": return Emblem.Sun;
+                case "Rook": return Emblem.Moon;
+                default: return Emblem.Star;
             }
         }
 
@@ -249,115 +253,48 @@ namespace Anathema.Player
             return c;
         }
 
-        // The faction emblem that sits on the health bar's outer end, centred on (0,0).
+        // The hero emblem that sits on the health bar's outer end, centred on (0,0).
         public static Canvas PaintEmblem(float k, Emblem kind)
         {
             var c = new Canvas(new Rect(-30f, -30f, 60f, 58f), k);
+            Color gold = Hex(0xe6bf70), shade = Hex(0x91643c), ink = Hex(0x15131d);
+            c.Circle(V(0, 0), 21, ink, shade, 2);
+            c.Ring(V(0, 0), 18, 1, gold);
             switch (kind)
             {
-                case Emblem.PuritySeal:
-                {
-                    Color parchment = Hex(0xd4c398), parchment2 = Hex(0xc9b78a), ink = Hex(0x5a4a2e);
-                    c.Poly(new[] { V(-10, 8), V(-3, 10), V(-8, 26), V(-15, 24) }, parchment, ink, 0.8f);
-                    c.Poly(new[] { V(3, 10), V(10, 8), V(14, 24), V(7, 26) }, parchment2, ink, 0.8f);
-                    c.Line(V(-10, 15), V(-5, 16), 0.8f, ink);
-                    c.Line(V(-11, 19), V(-6, 20), 0.8f, ink);
-                    c.Line(V(5, 15), V(10, 14), 0.8f, ink);
-                    c.Line(V(6, 19), V(11, 18), 0.8f, ink);
-                    c.Circle(V(0, 0), 17f, Hex(0x8a1a14), Hex(0x3a0806), 2f);
-                    c.Ring(V(0, 0), 11f, 1.5f, Hex(0xc2392c));
-                    c.Poly(new[] { V(-4, 0), V(0, -5), V(4, 0), V(0, 5) }, Hex(0xc2392c));
+                case Emblem.Shield:
+                    c.Poly(new[] { V(-11,-10), V(0,-13), V(11,-10), V(9,5), V(0,14), V(-9,5) }, shade, gold, 2);
+                    c.Line(V(0,-10), V(0,9), 2, gold);
                     break;
-                }
-                case Emblem.Aquila:
-                {
-                    // Double-headed eagle in gold on an iron medallion, its wings spreading past the rim.
-                    Color gold = Hex(0xe3b862), shade = Hex(0xa8792e), outline = Hex(0x2a1a08);
-                    c.Circle(V(0, 0), 17f, Hex(0x2a2420), Hex(0x8a6a3a), 2f);
-                    var leftWing = new[] { V(-3, -4), V(-12, -12), V(-27, -15), V(-22, -10), V(-28, -7), V(-21, -4), V(-26, 0),
-                        V(-18, 1), V(-21, 5), V(-12, 4), V(-4, 4) };
-                    var rightWing = Array.ConvertAll(leftWing, p => V(-p.x, p.y));
-                    c.Poly(leftWing, gold, outline, 0.9f);
-                    c.Poly(rightWing, gold, outline, 0.9f);
-                    foreach (float s in new[] { -1f, 1f })
+                case Emblem.Fang:
+                    foreach (int side in new[] {-1, 1})
+                        c.Poly(new[] { V(side*13,-9), V(side*4,-5), V(side*2,13), V(side*10,4) }, gold);
+                    break;
+                case Emblem.Sun:
+                    c.Circle(V(0,0), 6, gold);
+                    for (int i=0; i<8; i++)
                     {
-                        c.Line(V(-13 * s, -10), V(-24 * s, -12), 0.8f, shade); // feather lines
-                        c.Line(V(-12 * s, -5), V(-22 * s, -5), 0.8f, shade);
-                        c.Line(V(-10 * s, 1), V(-18 * s, 3), 0.8f, shade);
-                        c.Line(V(-1.5f * s, -4), V(-5 * s, -10), 3.2f, outline);   // neck
-                        c.Line(V(-1.5f * s, -4), V(-5 * s, -10), 1.8f, gold);
-                        c.Circle(V(-5.5f * s, -11), 3.2f, gold, outline, 0.9f); // head
-                        c.Poly(new[] { V(-8 * s, -12), V(-11.5f * s, -10.5f), V(-8 * s, -9.5f) }, gold, outline, 0.7f); // beak
-                        c.Circle(V(-5.2f * s, -11.6f), 0.8f, outline); // eye
+                        float a = i * Mathf.PI * 0.25f;
+                        var ray = V(Mathf.Cos(a), Mathf.Sin(a));
+                        c.Line(ray*9, ray*14, 2, gold);
                     }
-                    c.Poly(new[] { V(0, -6), V(4, -1), V(3, 8), V(0, 11), V(-3, 8), V(-4, -1) }, gold, outline, 0.9f); // body
-                    c.Poly(new[] { V(-3, 9), V(0, 16), V(3, 9) }, shade, outline, 0.8f); // tail
-                    c.Line(V(0, -3), V(0, 8), 0.8f, shade);
                     break;
-                }
-                case Emblem.Khorne:
-                {
-                    Color spike = Hex(0x8a6a3a);
-                    c.Poly(new[] { V(-4, -15), V(0, -24), V(4, -15) }, spike, IronDark, 1f);
-                    c.Poly(new[] { V(-15, -4), V(-24, 0), V(-15, 4) }, spike, IronDark, 1f);
-                    c.Poly(new[] { V(15, -4), V(24, 0), V(15, 4) }, spike, IronDark, 1f);
-                    c.Poly(new[] { V(-4, 15), V(0, 24), V(4, 15) }, spike, IronDark, 1f);
-                    c.Circle(V(0, 0), 17f, Hex(0x4a0806), Hex(0xc9a35a), 2.5f);
-                    Color rune = Hex(0xe3b862);
-                    c.Line(V(-8, -9), V(7, 6), 3.2f, rune);
-                    c.Line(V(8, -9), V(-7, 6), 3.2f, rune);
-                    c.Line(V(-9, 8), V(9, 8), 3.2f, rune);
+                case Emblem.Hourglass:
+                    c.Poly(new[] { V(-10,-12), V(10,-12), V(0,0) }, gold);
+                    c.Poly(new[] { V(-10,12), V(10,12), V(0,0) }, shade, gold, 2);
                     break;
-                }
-                case Emblem.Nurgle:
-                {
-                    c.Circle(V(0, 0), 17f, Hex(0x1f2a0c), Hex(0x6a6a2a), 2.5f);
-                    Color pox = Hex(0x8cd933);
-                    c.Ring(V(0, -5), 6f, 2.4f, pox);
-                    c.Ring(V(-5.4f, 3.5f), 6f, 2.4f, pox);
-                    c.Ring(V(5.4f, 3.5f), 6f, 2.4f, pox);
-                    c.Circle(V(0, 0.6f), 2f, Hex(0xc4f060));
-                    c.Circle(V(-12, -9), 1.8f, Hex(0x3a4a14));
-                    c.Circle(V(11, 11), 1.5f, Hex(0x3a4a14));
+                case Emblem.Moon:
+                    c.Circle(V(-2,0), 12, gold);
+                    c.Circle(V(4,-4), 10, ink);
+                    c.Circle(V(8,-3), 2, gold);
                     break;
-                }
-                case Emblem.Tzeentch:
-                {
-                    c.Circle(V(0, 0), 17f, Hex(0x0a2238), Hex(0xc9a35a), 2.5f);
-                    var flame = new List<Vector2>();
-                    flame.AddRange(Quad(V(0, -12), V(8.5f, -3.5f), V(0, 4), 10));
-                    flame.AddRange(Quad(V(0, 4), V(-8.5f, -3.5f), V(0, -12), 10));
-                    c.Poly(flame.ToArray(), Hex(0x4ab8ff));
-                    c.Circle(V(0, -3.5f), 2.1f, Hex(0x0a2238));
-                    c.Polyline(Quad(V(-10, 1), V(0, 13), V(10, 1), 14), 2.4f, Hex(0xe3b862));
-                    c.Polyline(Quad(V(-6, 7), V(0, 11), V(6, 7), 10), 1.4f, Hex(0x4ab8ff));
+                case Emblem.Flame:
+                    c.Poly(new[] { V(0,-15), V(12,1), V(8,10), V(0,14), V(-11,6), V(-10,-6), V(-5,0) }, gold);
+                    c.Poly(new[] { V(0,-4), V(5,7), V(0,12), V(-5,7) }, shade);
                     break;
-                }
-                case Emblem.Drukhari:
-                {
-                    Color edge = Hex(0x73ff4d);
-                    c.Poly(new[] { V(0, -22), V(3.6f, -6), V(12, -12), V(6, 1.2f), V(8.4f, 18), V(0, 7.2f), V(-8.4f, 18), V(-6, 1.2f), V(-12, -12), V(-3.6f, -6) },
-                        Hex(0x121410), edge, 1.5f);
-                    c.Poly(new[] { V(0, -13), V(2.4f, -2.4f), V(0, 3.6f), V(-2.4f, -2.4f) }, edge);
-                    var faint = new Color(edge.r, edge.g, edge.b, 0.7f);
-                    c.Line(V(-7, -7), V(-3.6f, -2.4f), 1f, faint);
-                    c.Line(V(7, -7), V(3.6f, -2.4f), 1f, faint);
+                default:
+                    c.Poly(new[] { V(0,-16), V(4,-4), V(14,0), V(4,4), V(0,16), V(-4,4), V(-14,0), V(-4,-4) }, gold);
                     break;
-                }
-                case Emblem.OrkGlyph:
-                {
-                    // A crude jawed skull glyph daubed in black on a red-painted iron disc, tusks jutting up from the jaw.
-                    Color ink = Hex(0x141210), red = Hex(0xb8261a), tusk = Hex(0xe6dcc0);
-                    c.Circle(V(0, 0), 17f, red, Hex(0x3a3634), 2.5f);
-                    c.Poly(new[] { V(-10, -1), V(-10, -7), V(-6, -12), V(0, -13), V(6, -12), V(10, -7), V(10, -1) }, ink); // dome
-                    c.Poly(new[] { V(-7.5f, -8), V(-2, -5.5f), V(-3, -3), V(-7, -4) }, red);  // angry eyes
-                    c.Poly(new[] { V(7.5f, -8), V(2, -5.5f), V(3, -3), V(7, -4) }, red);
-                    c.Poly(new[] { V(-11, 2), V(11, 2), V(9, 10), V(-9, 10) }, ink);          // jaw
-                    for (int i = -2; i <= 2; i++) c.Line(V(i * 3.4f, 3.5f), V(i * 3.4f, 8.5f), 1.2f, red); // teef gaps
-                    c.Poly(new[] { V(-10, 3), V(-12.5f, -4), V(-8, 2) }, tusk, ink, 0.6f);    // tusks
-                    c.Poly(new[] { V(10, 3), V(12.5f, -4), V(8, 2) }, tusk, ink, 0.6f);
-                    break;
-                }
             }
             return c;
         }

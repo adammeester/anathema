@@ -141,7 +141,7 @@ namespace Anathema.Arena
         }
 
         // Prep only: true if a leap or dash from `from` to `to` would carry a character out of the ready room they are
-        // in (Warp Step and Winged Escape pass over walls, and the gate is a wall).
+        // in (Flashstep and Hollow Flight pass over walls, and the gate is a wall).
         public static bool LeavesRoomInPrep(Vector3 from, Vector3 to)
         {
             if (!NetGame.InPrep) return false;

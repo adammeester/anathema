@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect: slows movement for a while. Unlike Maimed it leaves no trail. Re-applying refreshes the duration and
+    // Status effect: slows movement for a while. Unlike Hamstrung it leaves no trail. Re-applying refreshes the duration and
     // keeps the stronger slow. PlayerMovement and DummyMover read SpeedMultiplier (use Multiplier(target) to be safe).
     public class Slowed : MonoBehaviour
     {
         float endTime;
         float slow;
         // A fading snare (`fade`): the slow wears off evenly over the whole duration instead of holding, e.g. a full
-        // stop that eases back to normal speed over a second (the Sorcerer's Sinking Sands).
+        // stop that eases back to normal speed over a second (Sahar's Hourglass Fall).
         float fadeStart;
         float fadeDuration;
         float fadeSlow;
