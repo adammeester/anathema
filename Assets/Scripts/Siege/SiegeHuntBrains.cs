@@ -263,6 +263,12 @@ namespace Anathema.Siege
                 spot = hero + Quaternion.Euler(0f, turn * (i < 2 ? 1f : 0.55f) * (i % 2 == 0 ? 1f : -1f), 0f) * side * far;
                 moving = Suits(spot, hero);
             }
+            // Pressed into a corner, where no such place is left: out past whoever is at its throat.
+            for (int i = 0; i < 6 && !moving; i++)
+            {
+                spot = At + Quaternion.Euler(0f, (50f + i / 2 * 40f) * (i % 2 == 0 ? Mathf.Sign(turn) : -Mathf.Sign(turn)), 0f) * side * Way;
+                moving = Suits(spot, hero);
+            }
             giveUpAt = 0f; // it isn't free to go yet
         }
 

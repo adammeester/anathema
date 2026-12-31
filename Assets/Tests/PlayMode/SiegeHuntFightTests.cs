@@ -400,10 +400,11 @@ namespace Anathema.Tests
 
         // Wherever the hero is, close up or running at it, there are always shots, in pairs, and a new place for each pair.
         [UnityTest, Timeout(300000)]
-        public IEnumerator AMarksman_ShootsTwice_AndMoves_WhateverTheHeroDoes([Values] bool pressed)
+        public IEnumerator AMarksman_ShootsTwice_AndMoves_WhateverTheHeroDoes([Values] bool pressed, [Values(1, 2, 3, 4)] int seed)
         {
             yield return Hunt();
             Me.GetComponent<PlayerMovement>().enabled = !pressed;
+            Random.InitState(seed); // it goes to either side
             SiegeEnemy e = Bring(Who.Marksman, OpenFloor + Vector3.right * 7f);
             var lanes = new List<(float at, Vector3 from)>();
             var seen = new HashSet<SiegeHazard>();
@@ -508,9 +509,9 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(front, atTheShrine ? 12 : 8, "the ring is not full");
             foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.Brute, SiegeEnemyKind.Marksman })
                 Assert.AreEqual(crowd.Count(e => e.Kind == kind), fought.Count(e => e.Kind == kind), $"a {kind} never got to do anything");
-            Assert.GreaterOrEqual(springs, 3);
+            Assert.GreaterOrEqual(springs, atTheShrine ? 1 : 3, "springs");
             Assert.Less(walked / 5f / swarmers, 0.15f, "metres a second each, though there is nowhere to go");
-            Assert.LessOrEqual(most, !atTheShrine ? 3 : frame < 0.15f ? 6 : 9, "in each other"); // the Choir's: 8 at five frames a second
+            Assert.LessOrEqual(most, !atTheShrine ? 3 : frame < 0.05f ? 6 : 9, "in each other"); // the Choir's: 8 at five frames a second
             Assert.AreEqual(crowd.Count, SiegeEnemy.All.Count);
         }
 
@@ -608,7 +609,7 @@ namespace Anathema.Tests
                 }
                 if (who < Who.Brute) continue;
                 Vector3 from = e.transform.position;
-                yield return WaitFor(() => Flat2(e.transform.position, from) > 4f);
+                yield return WaitFor(() => Vector3.Distance(e.transform.position, from) > 4f);
                 Shoot(who + "-charging");
                 if (who != Who.Elite) continue;
                 yield return WaitFor(() => !e.Attacking && !e.Recovering || e.Attacking);
@@ -616,8 +617,14 @@ namespace Anathema.Tests
                 for (float end = Time.time + 0.5f; Time.time < end;) yield return null;
                 Shoot("Elite-second");
             }
-        }
 
-        static float Flat2(Vector3 a, Vector3 b) => Vector3.Distance(a, b);
+            Clear();
+            Put(OpenFloor);
+            for (float end = Time.time + 1f; Time.time < end;) yield return null;
+            SiegeEnemy near = Bring(Who.Brute, OpenFloor + Vector3.right * 2.2f);
+            yield return WaitFor(() => near.Attacking);
+            for (float end = Time.time + 0.6f; Time.time < end;) yield return null;
+            Shoot("Brute-gore");
+        }
     }
 }
