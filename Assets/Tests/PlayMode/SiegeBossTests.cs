@@ -350,11 +350,11 @@ namespace Anathema.Tests
             yield return StartRun();
             SiegeEnemy boss = Face(10);
             me.Invulnerable = true;
-            for (int i = 0; i < 2 * SiegeTuning.PackSize; i++) run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Gate(i % 3));
+            for (int i = 0; i < 2 * SiegeTuning.PackRow; i++) run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Gate(i % 3));
             yield return null;
             foreach (string other in new[] { "channelAt", "shockwaveAt", "bombardAt" }) typeof(HeraldBrain).GetField(other, Any).SetValue(boss.Brain, float.MaxValue);
             typeof(HeraldBrain).GetField("callAt", Any).SetValue(boss.Brain, 0f);
-            int before = SiegeEnemy.All.Count, called = (2 + NetPlayer.All.Count) * SiegeTuning.SwarmersPerPoint;
+            int before = SiegeEnemy.All.Count, called = (2 + NetPlayer.All.Count) * SiegeTuning.SwarmersCalled(10);
             Time.timeScale = 4f;
             for (Func<bool> on = Within(20f, 10f); SiegeEnemy.All.Count == before && on();) yield return null;
             for (Func<bool> on = Within(1f, 5f); on();) yield return null;

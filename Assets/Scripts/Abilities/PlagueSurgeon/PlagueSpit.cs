@@ -9,9 +9,9 @@ namespace Anathema.Abilities.PlagueSurgeon
     public class PlagueSpit : Ability
     {
         // How many attack intervals one stack of rot lasts.
-        const float StackIntervals = 2.5f;
+        public const float StackIntervals = 2.5f;
         // Flat extra seconds added to each stack's duration.
-        const float RotBonusSeconds = 1f;
+        public const float RotBonusSeconds = 1f;
 
         [SerializeField] float damage = 6f;
         [SerializeField] float rotDamagePerSecond = 2.5f;

@@ -135,9 +135,11 @@ namespace Anathema.Siege
                 if (enemy.IsBoss && enemy.Staggered) scale *= 1f + T.BreakerStaggered;
                 if (enemy.Elite) scale *= 1f + T.BreakerElite;
             }
-            if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathDealt;
-            return scale;
+            return scale * StandingDealtScale(false);
         }
+
+        // The part of it that holds against anything, at any time (SiegeHero.StandingDealtScale).
+        public float StandingDealtScale(bool basic) => !basic && Has(SiegeBoonCatalog.GlassOath) ? 1f + T.OathDealt : 1f;
 
         static bool Hindered(GameObject enemy) =>
             Stunned.HasStun(enemy) || Rooted.IsRooted(enemy) || Slowed.Multiplier(enemy) < 0.999f;

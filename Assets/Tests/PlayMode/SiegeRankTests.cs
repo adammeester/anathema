@@ -619,7 +619,10 @@ namespace Anathema.Tests
             Assert.AreEqual("Rank 2: damage 16 > 18.4, cooldown 5 s > 4.75 s. Requires hero level 3.", hero.DescribeNext(RMB));
             hero.GrantRanks(2);
             SetLevel(hero, 9);
-            Assert.AreEqual("Rank 3: damage 18.4 > 20.8, cooldown 4.75 s > 4.5 s.", hero.DescribeNext(RMB));
+            // The numbers are the tooltip's: what an enemy takes at this level, not the ability's bare value.
+            float grown = 1f + hero.Stats.AbilityDamage;
+            Assert.Greater(grown, 1.1f);
+            Assert.AreEqual($"Rank 3: damage {SiegeRanks.Value("damage", 18.4f * grown)} > {SiegeRanks.Value("damage", 20.8f * grown)}, cooldown 4.75 s > 4.5 s.", hero.DescribeNext(RMB));
             hero.GrantRanks();
             Assert.AreEqual("Rank 5: the highest rank.", hero.DescribeNext(RMB));
 
