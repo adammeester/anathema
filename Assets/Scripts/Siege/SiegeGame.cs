@@ -282,7 +282,7 @@ namespace Anathema.Siege
                 gates[i].enabled = open;
             }
             ShowGates();
-            Fallen.Advance(Time.deltaTime);
+            Fallen?.Advance(Time.deltaTime); // none in a test that makes only the object
             // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
             if (!authority || Finished || NetGame.Instance == null) return;
 
@@ -409,7 +409,7 @@ namespace Anathema.Siege
         void RemoveEnemy(SiegeEnemy enemy, bool fell)
         {
             SiegeFx.PlayDeath(enemy);
-            if (fell) Fallen.Add(enemy);
+            if (fell) Fallen?.Add(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
