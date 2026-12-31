@@ -1,6 +1,6 @@
 // The pictures of Siege's equipment: writes Art/SiegeItems/*.svg (overwriting them); then `npm run render -- SiegeItems`.
 // Items have a square frame of their own, so they can't be taken for abilities (round, with a skull). A picture is put
-// together when it is drawn: a back and a frame for the item's tier (back_*, frame_*) with its line's art in between.
+// together when it is drawn: a back and a frame for the kind and tier of item (back_*, frame_*) with its line's art in between.
 // slot_* are plain white shapes, tinted when drawn, for places with nothing in them.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,22 +38,21 @@ const ink = `stroke="${INK}" stroke-width="2" stroke-linejoin="round"`;
 const sparks = (pts, c) => pts.map(([x, y, r = 3]) =>
   `<path d="M${x},${y - r} L${x + r * 0.28},${y - r * 0.28} L${x + r},${y} L${x + r * 0.28},${y + r * 0.28} L${x},${y + r} L${x - r * 0.28},${y + r * 0.28} L${x - r},${y} L${x - r * 0.28},${y - r * 0.28} Z" fill="${c}"/>`).join("");
 
-// --- Backs and frames, one per tier and one per tier of recipes; trinkets and artefacts have theirs --------------------------------------------------------------
+// --- Backs and frames, one for basic items and one per tier of finished ones; trinkets, recipes and artefacts have theirs --------------------------------------------------------------
 
 const TIERS = {
-  1: { back: "#4a3524", metal: ["#d9a878", "#96653a", "#4c2f18"], pips: 1 },
-  2: { back: "#30465c", metal: ["#f2f7ff", "#9fb3c9", "#4d5c70"], pips: 2 },
-  3: { back: "#6a4a12", metal: ["#fff0b8", "#e6ae3c", "#7c5210"], pips: 3 },
+  basic: { back: "#4a3524", metal: ["#d9a878", "#96653a", "#4c2f18"], pips: 0 },
+  recipe: { back: "#3c3428", metal: ["#fff6da", "#cdbb8c", "#6c5c38"], pips: 0 },
   trinket: { back: "#432a66", metal: ["#ecd8ff", "#a47ad8", "#4a2d74"], pips: 0 },
-  forged1: { back: "#3d4a1c", metal: ["#f0f8c0", "#a3b85a", "#48561f"], pips: 1, crest: 1, gem: "#f4ffcf" },
-  forged2: { back: "#1c3a74", metal: ["#dfeaff", "#6f9cec", "#23407c"], pips: 2, crest: 2, gem: "#dce9ff" },
-  forged3: { back: "#0f5560", metal: ["#e6feff", "#4fc3cf", "#125059"], pips: 3, crest: 3, gem: "#c9fbff" },
-  forged4: { back: "#7a2410", metal: ["#ffe9c0", "#ff8444", "#7c2410"], pips: 4, crest: 4, gem: "#fff0b0" },
+  built1: { back: "#3d4a1c", metal: ["#f0f8c0", "#a3b85a", "#48561f"], pips: 1, crest: 1, gem: "#f4ffcf" },
+  built2: { back: "#1c3a74", metal: ["#dfeaff", "#6f9cec", "#23407c"], pips: 2, crest: 2, gem: "#dce9ff" },
+  built3: { back: "#0f5560", metal: ["#e6feff", "#4fc3cf", "#125059"], pips: 3, crest: 3, gem: "#c9fbff" },
+  built4: { back: "#7a2410", metal: ["#ffe9c0", "#ff8444", "#7c2410"], pips: 4, crest: 4, gem: "#fff0b0" },
   artefact: { back: "#74142f", metal: ["#fff6f0", "#f3abb6", "#7c2438"], pips: 0, laurels: true },
   empty: { back: "#15130f", metal: ["#5d564b", "#3f3a32", "#201d19"], pips: 0 },
 };
-// Over the edge of a forged item's frame, so it stands out from a shop tier by its outline and not only by its colour. Each tier
-// of recipes adds to it: studs at the sides, a point at the top, a crest, horns.
+// Over the edge of a finished item's frame, so it stands out from a basic one by its outline and not only by its colour. Each tier
+// of them adds to it: studs at the sides, a point at the top, a crest, horns.
 const crest = (tier, gem) => {
   const metal = `fill="url(#m)" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"`;
   const studs = `<path d="M3,50 L7,44.5 L11,50 L7,55.5 Z M97,50 L93,44.5 L89,50 L93,55.5 Z" ${metal}/>`;
@@ -302,7 +301,7 @@ save("anklet", `<g ${ink}><path d="M52,60 Q60,30 94,12 Q92,26 84,33 Q91,33 88,41
 <circle cx="40" cy="80.6" r="5" fill="url(#emerald)" ${ink}/><circle cx="24" cy="76" r="2.6" fill="url(#emerald)" stroke="${INK}" stroke-width="1.2"/><circle cx="56" cy="76" r="2.6" fill="url(#emerald)" stroke="${INK}" stroke-width="1.2"/>
 <g stroke="#c9f0d0" stroke-width="2.6" stroke-linecap="round" opacity="0.85"><path d="M8,30 L30,30"/><path d="M16,39 L36,39"/><path d="M10,21 L22,21"/></g>`);
 
-// --- Forged items: what each is made of can still be recognised in it ---------------------------------------------------------
+// --- Finished items: what each is made of can still be recognised in it ---------------------------------------------------------
 
 const bolt = (x, y, s, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M4,-20 L-9,2 L-1,2 L-6,20 L10,-5 L2,-5 Z" fill="none" stroke="#7fb2ff" stroke-width="6" stroke-linejoin="round" filter="url(#blur2)" opacity="0.9"/><path d="M4,-20 L-9,2 L-1,2 L-6,20 L10,-5 L2,-5 Z" fill="#eef6ff" stroke="${INK}" stroke-width="${1.6 / s}" stroke-linejoin="round"/></g>`;
 const star = (x, y, r, fill = "url(#sapphire)") => `<path d="${Array.from({ length: 10 }, (_, i) => {
@@ -310,7 +309,7 @@ const star = (x, y, r, fill = "url(#sapphire)") => `<path d="${Array.from({ leng
   return `${i ? "L" : "M"}${(x + Math.cos(a) * d).toFixed(1)},${(y + Math.sin(a) * d).toFixed(1)}`;
 }).join(" ")} Z" fill="${fill}" ${ink}/>`;
 
-// --- Forged, tier 1: two simple things made one -----------------------------------------------------------------------------
+// --- Finished, tier 1: two simple things made one -----------------------------------------------------------------------------
 
 save("tempered_sabre", `${halo(58, 40, 20, "#ff9a5a", 0.4)}
 <g transform="rotate(40 50 50)">
@@ -378,7 +377,7 @@ ${braid}
 <path d="M48.6,25 L48.6,40 Q42,40 40,36 L38,25 Z" fill="url(#emerald)" stroke="${INK}" stroke-width="1.5"/><path d="M51.4,25 L51.4,40 Q58,40 60,36 L62,25 Z" fill="url(#ruby)" stroke="${INK}" stroke-width="1.5"/>
 <path d="M41,28 L45,27.6 M54.6,28 L58,27.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>`);
 
-// --- Forged, tier 2: with a trinket set in ------------------------------------------------------------------------------------
+// --- Finished, tier 2: with a trinket set in ------------------------------------------------------------------------------------
 
 save("thunder_falchion", `${halo(60, 36, 24, "#5f8dff", 0.6)}
 <g transform="rotate(42 50 50)">
@@ -472,7 +471,7 @@ ${braid}
 <g fill="url(#emerald)" stroke="${INK}" stroke-width="1.2">${[0, 90, 180, 270].map((r) => `<path d="M50,26 Q43.4,24 44.6,18 Q48,15 50,19.4 Q52,15 55.4,18 Q56.6,24 50,26 Z" transform="rotate(${r} 50 27)"/>`).join("")}</g>
 ${shine("M35.6,24 Q37,15 45,11.6", 1.9, 0.8)}`);
 
-// --- Forged, tier 3 -----------------------------------------------------------------------------------------------------------
+// --- Finished, tier 3 -----------------------------------------------------------------------------------------------------------
 
 save("tempest_blade", `${halo(60, 36, 26, "#4f8dff", 0.8)}
 <g transform="rotate(45 50 50)">
@@ -607,7 +606,7 @@ save("thunderstep", `${halo(48, 58, 30, "#5f8dff", 0.75)}
 <circle cx="40" cy="80" r="5.6" fill="url(#sapphire)" ${ink}/><circle cx="23" cy="75" r="3" fill="url(#sapphire)" stroke="${INK}" stroke-width="1.2"/><circle cx="57" cy="75" r="3" fill="url(#sapphire)" stroke="${INK}" stroke-width="1.2"/>
 ${bolt(34, 36, 1.2, 10)}${bolt(80, 77, 0.85, -12)}${bolt(12, 80, 0.55, 14)}`);
 
-// --- Forged, tier 4: unique ---------------------------------------------------------------------------------------------------
+// --- Finished, tier 4: unique ---------------------------------------------------------------------------------------------------
 
 save("worldsplitter", `${halo(50, 84, 30, "#ff5a12", 0.9)}${halo(50, 28, 24, "#5f8dff", 0.75)}
 <path d="M4,82 L20,76 L34,80 L43,77 L46,96 L4,96 Z M96,82 L80,76 L66,80 L57,77 L54,96 L96,96 Z" fill="#3a322c" ${ink}/>
@@ -674,6 +673,389 @@ save("cometfall", `${halo(50, 56, 32, "#ff7a2a", 0.55)}${halo(50, 52, 20, "#5fb7
 <path d="M29,75 L72,75 L77,96 L26,96 Z" fill="url(#gold)" ${ink}/><path d="M30,82 L74,82 L75.4,90 L28,90 Z" fill="#1d2d5c" stroke="${INK}" stroke-width="1.3"/><g fill="#fff3c4"><circle cx="39" cy="86" r="1.7"/><circle cx="51" cy="86" r="2.3"/><circle cx="63" cy="86" r="1.7"/></g>
 ${comet(17, 52, 0.9)}${comet(84, 70, 0.62)}${comet(72, 36, 0.72)}`);
 
+// --- More weapons -------------------------------------------------------------------------------------------------------------
+
+const steelBlade = (d, half, line) => `<path d="${d}" fill="url(#steelV)" ${ink}/><path d="${half}" fill="#2c333b" opacity="0.42"/>${line ? shine(line, 1.3) : ""}`;
+const glow = (d, c, w = 5, op = 0.85) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" filter="url(#blur2)" opacity="${op}"/>`;
+const line = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const rope = (d, c, w = 4) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w + 3}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const mirror = half => half + `<g transform="translate(100 0) scale(-1 1)">${half}</g>`;
+const drop = (x, y, s = 1, fill = "url(#ruby)") => `<path transform="translate(${x} ${y}) scale(${s})" d="M0,-7 Q5.4,0.4 5,3.4 Q4.4,7.4 0,7.4 Q-4.4,7.4 -5,3.4 Q-5.4,0.4 0,-7 Z" fill="${fill}" stroke="${INK}" stroke-width="${1.4 / s}" stroke-linejoin="round"/>`;
+const thorn = (x, y, r, s = 1, fill = "url(#bone)") => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M-4.4,2 Q-2.4,-8 0,-16 Q2.4,-8 4.4,2 Z" fill="${fill}" stroke="${INK}" stroke-width="${1.6 / s}" stroke-linejoin="round"/>`;
+
+const knife = `${steelBlade("M50,6 Q59,18 57,56 L43,56 Q42,24 50,6 Z", "M50,6 Q59,18 57,56 L50,56 Z", "M46,50 Q45,28 49,16")}
+<path d="M34,54 Q50,60 66,54 L64,62 Q50,67 36,62 Z" fill="url(#iron)" ${ink}/>
+<path d="M45.4,63 L54.6,63 L56,86 Q50,91 44,86 Z" fill="url(#bone)" ${ink}/><path d="M45,70 L55,70 M44.8,77 L55.2,77" stroke="#7a2a24" stroke-width="2.6"/>`;
+save("dagger", `<g transform="rotate(42 50 50) translate(-6 -6) scale(1.12)">${knife}</g>`);
+
+save("twin_daggers", `${halo(50, 44, 24, "#ffd27a", 0.3)}
+<g transform="rotate(38 50 54)">${knife}</g><g transform="rotate(-38 50 54)">${knife}</g>
+<circle cx="50" cy="60" r="6.4" fill="url(#gold)" ${ink}/><circle cx="50" cy="60" r="2.6" fill="url(#emerald)"/>`);
+
+// Two curved blades that drip.
+const fang = `<path d="M22,16 Q52,24 57,60 L46,64 Q42,38 22,16 Z" fill="url(#bone)" ${ink}/><path d="M22,16 Q52,24 57,60 L52,62 Q46,32 22,16 Z" fill="#6f8c2f" opacity="0.6"/>
+<path d="M40,62 L62,56 L65,64 L43,70 Z" fill="url(#gold)" ${ink}/><path d="M50,69 L59,66.6 L66,88 L57,91 Z" fill="url(#moss)" ${ink}/><path d="M52,75 L61,72.4 M54,82 L63,79.4" stroke="#c9d98a" stroke-width="1.6"/>`;
+save("serpent_fangs", `${halo(50, 34, 28, "#8fe04a", 0.45)}
+${mirror(fang)}
+${drop(20, 32, 1.1, "url(#emerald)")}${drop(80, 32, 1.1, "url(#emerald)")}${drop(28, 47, 0.7, "url(#emerald)")}${drop(72, 47, 0.7, "url(#emerald)")}`);
+
+save("mace", `<g transform="rotate(40 50 50)">
+<rect x="46.4" y="40" width="7.2" height="56" fill="url(#wood)" ${ink}/><path d="M46.4,84 L53.6,80 M46.4,90 L53.6,86" stroke="#c08a52" stroke-width="1.8"/>
+${[0, 60, 120, 180, 240, 300].map(r => `<path transform="rotate(${r} 50 24)" d="M44,8 L50,-6 L56,8 Z" fill="url(#steel)" ${ink}/>`).join("")}
+<circle cx="50" cy="24" r="19" fill="url(#iron)" ${ink}/><circle cx="50" cy="24" r="19" fill="none" stroke="#a9b1b9" stroke-width="1.6" stroke-dasharray="3 5"/>
+<path d="M42,42 L58,42 L56,50 L44,50 Z" fill="url(#steelV)" ${ink}/>
+${shine("M37,20 Q39,11 47,9", 2.2)}
+</g>`);
+
+const hammerHead = (fill, trim) => `<path d="M22,6 L78,6 L83,14 L83,34 L78,42 L22,42 L17,34 L17,14 Z" fill="${fill}" ${ink}/><path d="M17,24 L83,24 L83,34 L78,42 L22,42 L17,34 Z" fill="#14181c" opacity="0.35"/>
+<path d="M28,6 L36,6 L36,42 L28,42 Z M64,6 L72,6 L72,42 L64,42 Z" fill="${trim}" ${ink}/>`;
+save("footman_hammer", `<g transform="rotate(38 50 50)">
+<rect x="46" y="36" width="8" height="62" fill="url(#wood)" ${ink}/><path d="M46,82 L54,78 M46,88 L54,84 M46,94 L54,90" stroke="#c08a52" stroke-width="1.8"/>
+<path d="M44,-6 L56,-6 L54,8 L46,8 Z" fill="url(#steel)" ${ink}/>
+${hammerHead("url(#steelV)", "url(#iron)")}
+${shine("M40,12 L60,12", 2)}</g>`);
+
+save("quake_maul", `${halo(56, 40, 28, "#ffb060", 0.4)}
+<g transform="rotate(34 50 46)">
+<rect x="45.4" y="34" width="9.2" height="62" fill="url(#wood)" ${ink}/><path d="M45,58 L55,58 M45,64 L55,64" stroke="#b3202a" stroke-width="3"/>
+${hammerHead("url(#iron)", "url(#gold)")}
+<circle cx="50" cy="24" r="11" fill="#7a2a24" ${ink}/><circle cx="50" cy="24" r="7" fill="url(#hide)" stroke="#e4c48a" stroke-width="1.6"/></g>
+<g ${ink} fill="#8a7a62"><path d="M10,82 L20,74 L26,84 L18,92 Z"/><path d="M70,80 L82,76 L88,88 L74,92 Z"/></g>
+${line("M30,90 L40,82 L46,92 L58,84 L64,93", "#ffce8a", 3)}`);
+
+save("mountainbreaker", `${halo(54, 40, 34, "#ff8a3c", 0.65)}
+<g transform="rotate(34 50 46)">
+<rect x="45" y="36" width="10" height="62" fill="url(#iron)" ${ink}/><path d="M45,60 L55,56 M45,68 L55,64 M45,76 L55,72" stroke="#d6a03d" stroke-width="2.6"/>
+<path d="M14,2 L30,-4 L50,2 L70,-4 L86,2 L92,16 L84,28 L88,40 L70,48 L50,43 L30,48 L12,40 L16,28 L8,16 Z" fill="#6b6257" ${ink}/>
+<path d="M8,16 L16,28 L12,40 L30,48 L50,43 L70,48 L88,40 L84,28 Z" fill="#1c1712" opacity="0.4"/>
+${glow("M22,8 L32,20 L26,32 M78,6 L68,18 L76,34", "#ff7a1e", 7)}${line("M22,8 L32,20 L26,32 M78,6 L68,18 L76,34", "#ffe08a", 2.6)}
+<path d="M38,-4 L62,-4 L62,48 L38,48 Z" fill="url(#gold)" ${ink}/><path d="M50,8 L58,22 L50,36 L42,22 Z" fill="url(#ruby)" ${ink}/></g>
+${sparks([[14, 74, 4], [84, 78, 4]], "#ffce8a")}`);
+
+save("wand", `${halo(70, 28, 18, "#7fe08a", 0.6)}
+<g transform="rotate(42 50 50)"><path d="M47,20 Q44,44 48,60 Q51,78 47.6,94 L53,94 Q56,76 52.6,58 Q50,42 54,20 Z" fill="url(#wood)" ${ink}/>
+<path d="M50,34 Q40,30 38,20 Q46,20 50,30 Z M51,52 Q61,50 65,41 Q56,40 51,48 Z" fill="url(#moss)" ${ink}/>
+<path d="M47,82 L54,80 M47,88 L53.6,86" stroke="#e4c48a" stroke-width="1.8"/>
+<path d="M50,2 L57,13 L50,25 L43,13 Z" fill="url(#emerald)" ${ink}/><path d="M50,2 L51,13 L50,25 L46,13 Z" fill="#fff" opacity="0.4"/></g>
+${sparks([[86, 46, 3.4], [52, 14, 3.4]], "#cfffd0")}`);
+
+save("cinder_rod", `${halo(66, 32, 26, "#ff6a1e", 0.7)}
+<g transform="rotate(38 50 50)"><path d="M46.6,30 L53.4,30 L52.6,102 L47.4,102 Z" fill="url(#iron)" ${ink}/>
+<path d="M46.4,48 L53.8,45 M46.6,56 L53.6,53 M47,84 L53,82" stroke="#ff8a3c" stroke-width="2.8"/>
+<path d="M36,8 L64,8 L60,32 L40,32 Z" fill="#2a0d08" ${ink}/>${flameAt(50, 12, 1.5)}
+<path d="M34,34 L36,4 L41,4 L41,30 Z M66,34 L64,4 L59,4 L59,30 Z" fill="url(#iron)" ${ink}/><path d="M36,30 L64,30 L60,38 L40,38 Z" fill="url(#gold)" ${ink}/></g>
+${sparks([[86, 52, 3.6], [44, 14, 3.6], [90, 14, 3]], "#ffd27a")}`);
+
+save("pyre_staff", `${halo(62, 36, 34, "#ff5a12", 0.85)}
+<g transform="translate(-2 8) scale(0.92) rotate(38 50 50)"><path d="M46.6,34 L53.4,34 L52.6,104 L47.4,104 Z" fill="url(#wood)" ${ink}/>
+<path d="M46.4,52 L53.8,49 M46.6,60 L53.6,57 M47,86 L53,84" stroke="#e6ae3c" stroke-width="3"/>
+<path d="M50,-14 Q60,-4 58,5 Q66,2 66,-6 Q74,8 67,22 Q61,34 50,34 Q39,34 33,22 Q26,8 34,-6 Q34,2 42,5 Q40,-4 50,-14 Z" fill="url(#flame)" ${ink}/>
+<path d="M50,4 Q57,13 56,21 Q54,28 50,28 Q46,28 44,21 Q43,13 50,4 Z" fill="#fffbe0"/>
+<path d="M27,20 Q30,40 50,40 Q70,40 73,20 Q66,30 50,30 Q34,30 27,20 Z" fill="url(#gold)" ${ink}/><circle cx="50" cy="35.6" r="4.8" fill="url(#ruby)" ${ink}/></g>
+${sparks([[88, 60, 4.4], [28, 20, 4], [84, 82, 3]], "#ffd27a")}`);
+
+// --- More helmets ---------------------------------------------------------------------------------------------------------------
+
+const mail = (x0, x1, ys, c = "#a9b1b9") => `<g fill="none" stroke="${c}" stroke-width="1.5" opacity="0.8">${ys.map((y, j) => Array.from({ length: Math.floor((x1 - x0) / 6) }, (_, i) => `<path d="M${x0 + i * 6 + (j % 2) * 3},${y} a3,3 0 0 0 6,0"/>`).join("")).join("")}</g>`;
+save("coif", `<path d="M50,12 Q22,14 22,48 Q22,66 10,84 Q30,94 50,93 Q70,94 90,84 Q78,66 78,48 Q78,14 50,12 Z" fill="url(#iron)" ${ink}/>
+${mail(30, 72, [20, 27])}${mail(25, 38, [34, 41, 48, 55, 62])}${mail(66, 80, [34, 41, 48, 55, 62])}${mail(20, 82, [72, 79, 86])}
+<path d="M50,32 Q35,33 35,50 Q36,64 50,70 Q64,64 65,50 Q65,33 50,32 Z" fill="#0a0808" ${ink}/><path d="M50,32 Q35,33 35,50 Q36,64 50,70 Q64,64 65,50 Q65,33 50,32 Z" fill="none" stroke="#c9a25a" stroke-width="2.6"/>
+${shine("M29,40 Q31,24 43,18", 1.8, 0.6)}`);
+
+save("cap", `<path d="M12,62 Q14,40 34,30 Q56,14 76,28 Q82,36 82,50 L94,58 Q70,56 50,64 Q28,72 12,62 Z" fill="url(#moss)" ${ink}/>
+<path d="M12,62 Q30,56 50,52 Q70,46 82,50 L94,58 Q70,56 50,64 Q28,72 12,62 Z" fill="url(#hide)" ${ink}/>
+<path d="M58,48 Q52,22 78,4 Q82,26 66,48 Z" fill="url(#bone)" ${ink}/><path d="M61,46 Q64,24 77,8" fill="none" stroke="#b3202a" stroke-width="2.4"/>
+<path d="M22,68 Q26,82 22,92 M40,68 Q40,82 34,92" fill="none" stroke="#5e3a1c" stroke-width="3.4" stroke-linecap="round"/>
+${shine("M28,42 Q38,32 48,28", 1.8, 0.5)}`);
+
+const crownBand = fill => `<path d="M14,44 Q50,66 86,44 L83,60 Q50,82 17,60 Z" fill="${fill}" ${ink}/>`;
+save("circlet", `<path d="M14,44 Q50,22 86,44" fill="none" stroke="${INK}" stroke-width="8"/><path d="M14,44 Q50,22 86,44" fill="none" stroke="#6d4512" stroke-width="4"/>
+${crownBand("url(#gold)")}<path d="M50,44 L59,60 L50,78 L41,60 Z" fill="url(#gold)" ${ink}/><path d="M50,51 L55,60 L50,71 L45,60 Z" fill="url(#sapphire)"/>
+<g fill="${INK}"><circle cx="28" cy="58" r="2.2"/><circle cx="72" cy="58" r="2.2"/></g>${shine("M20,52 Q30,58 38,60", 2)}`);
+
+save("hawk_cap", `<path d="M20,52 Q20,20 50,17 Q80,20 80,52 L77,72 L64,66 L36,66 L23,72 Z" fill="url(#steel)" ${ink}/><path d="M50,17 Q80,20 80,52 L77,72 L64,66 L50,66 Z" fill="#20262d" opacity="0.35"/>
+<path d="M34,30 Q50,24 66,30 L60,52 L50,72 L40,52 Z" fill="url(#gold)" ${ink}/><path d="M36,38 L46,43 L38,46 Z M64,38 L54,43 L62,46 Z" fill="#140a06"/>
+${mirror(`<path d="M24,40 Q6,34 4,14 Q18,14 30,26 Z" fill="url(#hide)" ${ink}/><path d="M28,32 Q16,20 16,6 Q30,10 38,22 Z" fill="url(#moss)" ${ink}/>`)}
+<path d="M24,72 Q26,84 34,92 M76,72 Q74,84 66,92" fill="none" stroke="#5e3a1c" stroke-width="4" stroke-linecap="round"/>`);
+
+save("scholar_hood", `${halo(50, 50, 24, "#5fb7ff", 0.45)}
+<path d="M50,9 Q22,15 20,46 Q19,72 11,88 Q32,94 50,92 Q68,94 89,88 Q81,72 80,46 Q78,15 50,9 Z" fill="#2a4a86" ${ink}/><path d="M50,9 Q78,15 80,46 Q81,72 89,88 Q68,94 50,92 Z" fill="#0c1430" opacity="0.4"/>
+<path d="M50,30 Q34,34 33,53 Q33,68 50,81 Q67,68 67,53 Q66,34 50,30 Z" fill="#07050c" stroke="#e0b154" stroke-width="3"/>
+<path d="M40,53 L47,56.4 L41,58.4 Z M60,53 L53,56.4 L59,58.4 Z" fill="#9fe0ff"/>
+<path d="M22,33 Q50,20 78,33 L77,42 Q50,29 23,42 Z" fill="url(#gold)" ${ink}/><circle cx="50" cy="29.6" r="6.4" fill="url(#sapphire)" ${ink}/>
+<g stroke="#e0b154" stroke-width="1.8" fill="none"><path d="M24,56 Q22,74 17,88"/><path d="M76,56 Q78,74 83,88"/></g>`);
+
+save("hunter_mask", `${mirror(`<path d="M34,36 Q22,26 24,4 M29,22 Q18,20 12,10 M27,14 Q34,10 36,3" fill="none" stroke="${INK}" stroke-width="7.4" stroke-linecap="round"/><path d="M34,36 Q22,26 24,4 M29,22 Q18,20 12,10 M27,14 Q34,10 36,3" fill="none" stroke="#cdbf98" stroke-width="4" stroke-linecap="round"/>`)}
+<path d="M50,26 Q24,26 24,48 Q26,66 38,74 L43,90 L57,90 L62,74 Q74,66 76,48 Q76,26 50,26 Z" fill="url(#bone)" ${ink}/><path d="M50,26 Q76,26 76,48 Q74,66 62,74 L57,90 L50,90 Z" fill="#3a2a14" opacity="0.28"/>
+<path d="M30,48 Q38,42 46,52 Q42,62 33,60 Z M70,48 Q62,42 54,52 Q58,62 67,60 Z" fill="#0c0806" ${ink}/><path d="M46,72 L50,62 L54,72 Z" fill="#0c0806"/>
+<path d="M50,28 L50,50 M34,68 L42,66 M66,68 L58,66" stroke="#b3202a" stroke-width="3.4" stroke-linecap="round"/>
+<g stroke="${INK}" stroke-width="1.6"><path d="M46,80 L46,90 M50,79 L50,90 M54,80 L54,90"/></g>`);
+
+save("seer_circlet", `${halo(50, 40, 30, "#8f5bff", 0.75)}
+${mirror(`<path d="M34,48 Q26,30 12,24 Q14,42 28,54 Z" fill="url(#silver)" ${ink}/>`)}
+<path d="M12,52 Q50,76 88,52 L84,68 Q50,92 16,68 Z" fill="url(#silver)" ${ink}/>
+<path d="M22,40 Q50,8 78,40 Q50,68 22,40 Z" fill="url(#gold)" ${ink}/><path d="M28,40 Q50,16 72,40 Q50,61 28,40 Z" fill="#f6f0ff" ${ink}/>
+<circle cx="50" cy="39" r="11.4" fill="url(#amethyst)" ${ink}/><ellipse cx="50" cy="39" rx="3" ry="8" fill="#0d0616"/><circle cx="46" cy="34" r="2.4" fill="#fff"/>
+<g fill="url(#amethyst)" stroke="${INK}" stroke-width="1.3"><circle cx="28" cy="69" r="3.4"/><circle cx="50" cy="76" r="4"/><circle cx="72" cy="69" r="3.4"/></g>
+${sparks([[18, 14, 4], [84, 16, 4]], "#d9c2ff")}`);
+
+save("night_mask", `${halo(50, 44, 40, "#6f86ff", 0.8)}
+<path d="M50,6 Q18,10 16,48 Q16,74 6,90 Q28,95 50,93 Q72,95 94,90 Q84,74 84,48 Q82,10 50,6 Z" fill="#3a4468" ${ink}/><path d="M50,6 Q82,10 84,48 Q84,74 94,90 Q72,95 50,93 Z" fill="#000" opacity="0.4"/>
+<path d="M46,9 Q21,14 19,48 Q19,72 11,87" fill="none" stroke="#a9b8ff" stroke-width="2" opacity="0.8"/><path d="M50,24 Q30,26 28,48 L36,68 L50,86 L64,68 L72,48 Q70,26 50,24 Z" fill="url(#silver)" ${ink}/><path d="M50,24 Q70,26 72,48 L64,68 L50,86 Z" fill="#141828" opacity="0.45"/>
+<path d="M32,46 L46,53 L45,59 L35,56 Z M68,46 L54,53 L55,59 L65,56 Z" fill="#0a0408" ${ink}/>
+${glow("M36,51 L44,55.6 M64,51 L56,55.6", "#ff2a3a", 6)}${line("M36,51 L44,55.6 M64,51 L56,55.6", "#ffb0b0", 2.6)}
+<path d="M50,24 L55,42 L50,66 L45,42 Z" fill="#1c2030" ${ink}/><path d="M38,66 L62,66 M41,72 L59,72" stroke="${INK}" stroke-width="2"/>`);
+
+// --- More armour ----------------------------------------------------------------------------------------------------------------
+
+const vest = `M34,14 Q42,26 50,26 Q58,26 66,14 L78,20 Q72,36 76,50 L78,88 Q50,96 22,88 L24,50 Q28,36 22,20 Z`;
+save("vest", `<path d="${vest}" fill="#a88a5a" ${ink}/><path d="M50,26 Q58,26 66,14 L78,20 Q72,36 76,50 L78,88 Q64,92 50,92 Z" fill="#2a1a08" opacity="0.32"/>
+<clipPath id="v"><path d="${vest}"/></clipPath><g clip-path="url(#v)" stroke="#5e4522" stroke-width="2">${[-60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90].map(o => `<path d="M${o},100 L${o + 60},10 M${o + 60},100 L${o},10"/>`).join("")}</g>
+<path d="${vest}" fill="none" ${ink}/><path d="M50,26 L50,92" stroke="${INK}" stroke-width="2.4"/><path d="M23.6,64 Q50,72 76.6,64 L77,72 Q50,80 23,72 Z" fill="#33200f" ${ink}/>
+<g fill="url(#iron)" stroke="${INK}" stroke-width="1.3"><circle cx="50" cy="36" r="3"/><circle cx="50" cy="48" r="3"/><circle cx="50" cy="60" r="3"/><circle cx="50" cy="83" r="3"/></g>`);
+
+// A robe: hanging sleeves and a long skirt, so it can't be taken for a coat or a plate.
+const robe = `M38,10 L22,20 L6,62 L22,68 L30,48 L24,92 Q50,97 76,92 L70,48 L78,68 L94,62 L78,20 L62,10 Q56,20 50,20 Q44,20 38,10 Z`;
+const robeOf = (fill, trim, w = 3) => `<path d="${robe}" fill="${fill}" ${ink}/><path d="M50,20 Q56,20 62,10 L78,20 L94,62 L78,68 L70,48 L76,92 Q64,95 50,95 Z" fill="#05030c" opacity="0.32"/>
+<path d="M38,10 L50,44 L62,10" fill="none" stroke="${INK}" stroke-width="${w + 2.6}" stroke-linejoin="round"/><path d="M38,10 L50,44 L62,10 M50,44 L50,94" fill="none" stroke="${trim}" stroke-width="${w}" stroke-linejoin="round"/>
+<path d="M8,60 L23,66 M92,60 L77,66 M25,87 Q50,92 75,87" fill="none" stroke="${trim}" stroke-width="${w}"/>
+<g fill="none" stroke="#05030c" stroke-width="1.6" opacity="0.55"><path d="M36,60 L33,86"/><path d="M42,64 L41,88"/><path d="M58,64 L59,88"/><path d="M64,60 L67,86"/></g>`;
+const sash = (c, gem) => `<path d="M30,49 Q50,57 70,49 L70.6,57 Q50,65 29.4,57 Z" fill="${c}" ${ink}/><circle cx="50" cy="57" r="5" fill="${gem}" ${ink}/>`;
+save("robe", `${robeOf("#7d6a8c", "#cfc3a0", 2.2)}${sash("#4a2c14", "url(#iron)")}`);
+
+save("cloak", `<path d="M50,8 Q32,10 26,28 Q12,60 8,88 Q30,96 50,92 Q70,96 92,88 Q88,60 74,28 Q68,10 50,8 Z" fill="#31536a" ${ink}/><path d="M50,8 Q68,10 74,28 Q88,60 92,88 Q70,96 50,92 Z" fill="#071018" opacity="0.38"/>
+<path d="M50,16 Q38,18 36,30 Q42,38 50,38 Q58,38 64,30 Q62,18 50,16 Z" fill="#0a0c10" ${ink}/><path d="M50,40 Q46,66 40,92 L60,92 Q54,66 50,40 Z" fill="#101a24" ${ink}/>
+<g fill="none" stroke="#0c1a26" stroke-width="2" opacity="0.8"><path d="M30,36 Q22,64 20,89"/><path d="M38,42 Q32,66 30,91"/><path d="M70,36 Q78,64 80,89"/><path d="M62,42 Q68,66 70,91"/></g>
+<path d="M26,30 Q50,48 74,30 L76,38 Q50,56 24,38 Z" fill="#4a7088" ${ink}/><circle cx="50" cy="46" r="6.6" fill="url(#gold)" ${ink}/><path d="M50,42 L50,50 M46,46 L54,46" stroke="#5a3a0e" stroke-width="2"/>`);
+
+save("banded_plate", `<path d="M10,32 Q10,14 30,14 L36,30 L30,46 Q12,46 10,32 Z M90,32 Q90,14 70,14 L64,30 L70,46 Q88,46 90,32 Z" fill="url(#steel)" ${ink}/><path d="M12,26 Q22,30 33,24 M12,36 Q22,40 32,36 M88,26 Q78,30 67,24 M88,36 Q78,40 68,36" fill="none" stroke="${INK}" stroke-width="2"/>
+<path d="M32,13 Q40,24 50,24 Q60,24 68,13 L74,34 L74,90 Q50,98 26,90 L26,34 Z" fill="#7a4a26" ${ink}/>
+${[30, 43, 56, 69, 82].map((y, i) => `<path d="M${27 - (i === 0 ? 0 : 1)},${y} Q50,${y + 8} ${73 + (i === 0 ? 0 : 1)},${y} L74,${y + 9} Q50,${y + 17} 26,${y + 9} Z" fill="url(#steelV)" ${ink}/><circle cx="32" cy="${y + 6.6}" r="1.8" fill="${INK}"/><circle cx="68" cy="${y + 6.6}" r="1.8" fill="${INK}"/>`).join("")}
+<path d="M50,24 Q60,24 68,13 L74,34 L74,90 Q62,94 50,94 Z" fill="#10151a" opacity="0.28"/>${shine("M30,35 Q38,39 46,40", 1.8)}`);
+
+const rune = (x, y, s, c) => { const d = `M0,-7 L0,7 M-4.6,-3 L0,1 L4.6,-3 M-4,6 L4,6`; return `<g transform="translate(${x} ${y}) scale(${s})">${glow(d, c, 4)}${line(d, "#f2fbff", 1.8)}</g>`; };
+save("runed_robe", `${halo(50, 52, 28, "#4fc0ff", 0.4)}${robeOf("url(#robe)", "#e0b154")}${sash("url(#gold)", "url(#sapphire)")}
+${rune(38, 76, 1, "#4fc0ff")}${rune(62, 76, 1, "#4fc0ff")}${rune(20, 48, 0.8, "#4fc0ff")}${rune(80, 48, 0.8, "#4fc0ff")}`);
+
+const chest = `M32,16 Q41,27 50,27 Q59,27 68,16 L76,34 Q71,50 75,62 L72,88 Q50,96 28,88 L25,62 Q29,50 24,34 Z`;
+const shoulder = fill => mirror(`<path d="M10,36 Q8,16 28,14 L37,30 L30,47 Q14,48 10,36 Z" fill="${fill}" ${ink}/>`);
+save("bramble_plate", `${mirror(thorn(14, 22, -38, 1.1) + thorn(26, 14, -14, 1) + thorn(10, 38, -78, 0.9))}
+${shoulder("url(#iron)")}<path d="${chest}" fill="url(#iron)" ${ink}/><path d="M50,27 Q59,27 68,16 L76,34 Q71,50 75,62 L72,88 Q61,92 50,92 Z" fill="#0c0f12" opacity="0.4"/>
+${rope("M30,36 Q44,46 40,58 Q36,72 52,72 Q68,72 62,84 M70,34 Q58,40 60,52 Q62,62 72,62", "#5b7a34", 3.6)}
+${thorn(41, 48, 62, 0.62)}${thorn(38, 64, -78, 0.62)}${thorn(52, 71, 6, 0.62)}${thorn(60, 46, -60, 0.62)}${thorn(66, 76, 70, 0.62)}
+<path d="M50,52 L56,59 L50,67 L44,59 Z" fill="url(#ruby)" ${ink}/>`);
+
+save("briarheart", `${halo(50, 52, 32, "#ff2a3a", 0.6)}
+${mirror(thorn(12, 24, -42, 1.4) + thorn(26, 13, -16, 1.3) + thorn(8, 42, -82, 1.1) + thorn(24, 70, -86, 1) + thorn(27, 86, -110, 0.9))}
+${shoulder("#5a1c22")}<path d="${chest}" fill="#7a2229" ${ink}/><path d="M50,27 Q59,27 68,16 L76,34 Q71,50 75,62 L72,88 Q61,92 50,92 Z" fill="#14060a" opacity="0.42"/>
+<path d="M32,16 Q41,27 50,27 Q59,27 68,16" fill="none" stroke="#e6ae3c" stroke-width="3.6"/>
+${glow("M50,78 Q30,64 34,50 Q42,42 50,52 Q58,42 66,50 Q70,64 50,78 Z", "#ff5a4a", 8)}<path d="M50,79 Q29,64 33,50 Q41,41 50,51 Q59,41 67,50 Q71,64 50,79 Z" fill="url(#ruby)" ${ink}/>
+${rope("M28,44 Q46,54 70,72 M72,42 Q52,58 30,74", "#47602a", 3)}${thorn(42, 52, 24, 0.6)}${thorn(60, 50, -24, 0.6)}${thorn(38, 68, -130, 0.6)}${thorn(62, 66, 130, 0.6)}`);
+
+save("warded_robe", `${halo(50, 50, 36, "#5fe0ff", 0.45)}${robeOf("#2c5a86", "#c6cfdd")}
+${glow("M50,42 L68,50 Q68,72 50,84 Q32,72 32,50 Z", "#5fe0ff", 6)}<path d="M50,42 L68,50 Q68,72 50,84 Q32,72 32,50 Z" fill="#bff3ff" fill-opacity="0.45" ${ink}/><path d="M50,42 L68,50 Q68,72 50,84 Q32,72 32,50 Z" fill="none" stroke="#e6fbff" stroke-width="2.2"/>
+${rune(50, 62, 1.6, "#2fb4ff")}`);
+
+const flake = (x, y, r, c = "#e8fbff", w = 2) => `<g transform="translate(${x} ${y})" stroke="${c}" stroke-width="${w}" stroke-linecap="round">${[0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a})" d="M0,0 L0,${-r} M${-r * 0.26},${-r * 0.86} L0,${-r * 0.6} L${r * 0.26},${-r * 0.86}" fill="none"/>`).join("")}</g>`;
+save("frost_robe", `${halo(50, 50, 36, "#8fe6ff", 0.55)}${robeOf("#9fcfe6", "#ffffff")}
+<g fill="#eefcff" ${ink}><path d="M25,88 L30,98 L35,90 L41,100 L47,92 L53,101 L59,92 L65,99 L70,90 L75,97 L76,86 Q50,92 24,86 Z"/><path d="M7,61 L9,73 L14,65 L18,75 L22,67 Z M93,61 L91,73 L86,65 L82,75 L78,67 Z"/></g>
+<circle cx="50" cy="60" r="16" fill="#2a6a94" ${ink}/>${flake(50, 60, 13)}${flake(16, 20, 8)}${flake(86, 24, 6)}`);
+
+save("nine_wards", `${halo(50, 48, 38, "#ffcf5a", 0.5)}${robeOf("#3a2468", "#f0c463", 3.4)}
+${mirror(`<path d="M38,9 Q18,8 10,28 Q22,34 36,30 Z" fill="url(#gold)" ${ink}/>`)}
+<g>${Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI * 2 / 9 - Math.PI / 2, x = 50 + 21 * Math.cos(a), y = 61 + 21 * Math.sin(a); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${i % 3 === 0 ? "url(#sapphire)" : i % 3 === 1 ? "url(#amethyst)" : "url(#emerald)"}" stroke="${INK}" stroke-width="1.6"/>`; }).join("")}</g>
+<circle cx="50" cy="61" r="13" fill="#140a28" stroke="#f0c463" stroke-width="2.4"/>${rune(50, 61, 1.2, "#ffcf5a")}`);
+
+save("astral_robe", `${halo(50, 50, 46, "#6f7bff", 0.7)}
+<g fill="none" stroke="#c9d4ff" stroke-width="2" opacity="0.8"><ellipse cx="50" cy="34" rx="46" ry="15" transform="rotate(-14 50 34)"/></g>
+${robeOf("#1a2160", "#dfe6ff")}
+<g fill="#fff">${[[34, 34, 1.6], [66, 30, 1.8], [40, 54, 1.3], [61, 58, 1.7], [33, 78, 1.8], [44, 72, 1.2], [58, 82, 1.6], [68, 74, 1.4], [18, 50, 1.6], [82, 52, 1.6], [28, 26, 1.2], [73, 40, 1.2]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>
+${glow("M50,66 m-16,0 a16,16 0 1 0 32,0 a16,16 0 1 0 -32,0", "#9fb2ff", 6)}<circle cx="50" cy="64" r="15" fill="#0c1038" stroke="#f0c463" stroke-width="2.6"/>${star(50, 64, 12, "#fff3c0")}
+<path d="M4,40 A46,15 -14 0 0 50,49 A46,15 -14 0 0 95,24" fill="none" stroke="#eef2ff" stroke-width="2.6" stroke-linecap="round"/><circle cx="82" cy="36" r="5" fill="url(#sapphire)" ${ink}/><circle cx="16" cy="45" r="3.8" fill="url(#ruby)" ${ink}/>
+${sparks([[14, 14, 5], [88, 12, 5]], "#e6ebff")}`);
+
+// --- More gloves ----------------------------------------------------------------------------------------------------------------
+
+const creases = `<path d="M43,42 L43,48 M54,42 L54,48 M65,45 L64,50" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`;
+const plates = fill => `<g fill="${fill}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"><path d="M31,21 L41,22 L41.6,30 L32,29 Z M32,32 L42,33 L42.6,41 L33,41 Z"/><path d="M43,13 L54,13 L54,23 L43,23 Z M43,26 L54,26 L54,38 L43,38 Z"/><path d="M57,17 L67.6,19 L66.6,28 L56,26 Z M55.4,29 L66,31 L65,41 L54.6,39 Z"/><path d="M69.4,33 L77.6,36 L75,46 L67,42 Z"/><path d="M17,37 L23,37 L30,48 L25,53 Z"/></g>`;
+save("gauntlets", `<path d="${hand}" fill="url(#iron)" ${ink}/>${plates("url(#steel)")}<path d="M34,44 L67,46 L69,66 L33,66 Z" fill="url(#steelV)" ${ink}/><path d="M34,52 L68,54 M33.6,59 L68.4,61" stroke="${INK}" stroke-width="1.8"/>
+<path d="M29,69 L72,69 L77,94 L24,94 Z" fill="url(#steelV)" ${ink}/><path d="M50,69 L72,69 L77,94 L50,94 Z" fill="#14181c" opacity="0.35"/><path d="M28,74 L73,74" stroke="${INK}" stroke-width="2"/>${shine("M31,79 L29,90", 1.8)}`);
+
+save("silk", `<path d="${hand}" fill="#d9d2ea" ${ink}/><path d="M54,8 L54,42 L57,18 Q59,11 64,13 Q68,14 67,21 L65,45 L70,30 Q73,24 77,27 Q80,29 78,35 L71,60 L68,88 L50,88 L54,42 Z" fill="#6a5a94" opacity="0.4"/>${creases}
+<path d="M42,56 Q50,50 60,57 M40,63 Q50,57 62,64" fill="none" stroke="#8a78b4" stroke-width="1.8"/>
+<path d="M31,72 L70,72 L78,94 Q64,88 52,95 Q38,88 23,94 Z" fill="#efe9fa" ${ink}/><path d="M31,75 L70.6,75" stroke="#a653ee" stroke-width="3.4"/><circle cx="50" cy="75" r="4.4" fill="url(#amethyst)" ${ink}/>
+<path d="M36,82 L31,91 M50,82 L51,92 M64,82 L70,91" stroke="#8a78b4" stroke-width="1.6"/>`);
+
+save("knuckled", `<path d="${hand}" fill="url(#hide)" ${ink}/>${creases}
+<path d="M31,38 L68,42 L68,56 L32,53 Z" fill="url(#steel)" ${ink}/>${[[37, 38], [48, 39], [58.6, 40]].map(([x, y]) => `<path d="M${x - 5},${y + 1} L${x},${y - 13} L${x + 5},${y + 1} Z" fill="url(#steelV)" ${ink}/>`).join("")}
+<g fill="${INK}"><circle cx="38" cy="47" r="1.9"/><circle cx="50" cy="48" r="1.9"/><circle cx="61" cy="49" r="1.9"/></g>
+<path d="M30,69 L71,69 L74,94 L27,94 Z" fill="url(#iron)" ${ink}/><path d="M30,75 L71.6,75 M28,88 L73.4,88" stroke="#a9b1b9" stroke-width="2.4"/>`);
+
+save("runed_wraps", `${halo(50, 50, 28, "#8f5bff", 0.55)}<path d="${hand}" fill="#3a5a9a" ${ink}/>${creases}
+${rope("M33,48 L68,58 M33,60 L69,50 M32,68 L70,68", "#cfd8ee", 3)}
+${[[37, 26], [48.6, 18], [61, 23]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="url(#amethyst)" stroke="${INK}" stroke-width="1.2"/>`).join("")}
+<circle cx="51" cy="55" r="9" fill="#150a28" stroke="#e0b154" stroke-width="2.4"/>${rune(51, 55, 0.85, "#a45cff")}
+<path d="M30,73 L71,73 L76,95 L26,95 Z" fill="#26407a" ${ink}/><path d="M30,77 L71.6,77 M27,91 L75,91" stroke="#e0b154" stroke-width="2.6"/>${rune(39, 84, 0.6, "#a45cff")}${rune(51, 84, 0.6, "#a45cff")}${rune(63, 84, 0.6, "#a45cff")}`);
+
+save("butcher_grips", `<path d="${hand}" fill="#6a1c1c" ${ink}/>${creases}<path d="M33,44 L67,46 L69,66 L33,65 Z" fill="url(#iron)" ${ink}/>
+<g transform="rotate(-24 54 56)"><path d="M18,44 L62,44 L62,64 Q40,70 18,62 Z" fill="url(#steel)" ${ink}/><path d="M18,57 Q40,65 62,59 L62,64 Q40,70 18,62 Z" fill="#e8edf2"/><circle cx="25" cy="50" r="2.8" fill="#1a120a"/><rect x="62" y="46" width="24" height="10" rx="3" fill="url(#wood)" ${ink}/></g>
+${drop(24, 82, 1.1)}<path d="M31,72 L70,72 L73,94 L28,94 Z" fill="url(#hide)" ${ink}/><path d="M31,78 L70.6,78 M29,89 L72.6,89" stroke="#2a160a" stroke-width="2.4"/><circle cx="50" cy="83.4" r="4" fill="url(#iron)" ${ink}/>`);
+
+save("ember_gloves", `${halo(50, 42, 34, "#ff6a1e", 0.6)}${[[36, 12], [49, 4], [63, 9], [77, 24]].map(([x, y]) => flameAt(x, y, 0.75)).join("")}
+<path d="${hand}" fill="#4a2030" ${ink}/>${creases}
+${glow("M37,28 L38,46 L46,56 M49,20 L49,46 M61,24 L59,46 L54,56 M72,38 L64,56 L54,64", "#ff7a1e", 5)}${line("M37,28 L38,46 L46,56 M49,20 L49,46 M61,24 L59,46 L54,56 M72,38 L64,56 L54,64", "#ffd27a", 2)}
+<circle cx="50" cy="62" r="8" fill="url(#flame)" ${ink}/><path d="M31,74 L70,74 L74,95 L28,95 Z" fill="#4a2030" ${ink}/><path d="M31,77 L70.4,77 M28.6,91 L73.4,91" stroke="#ff9a3c" stroke-width="2.8"/>`);
+
+const claws = (fill, more = "") => [[34, 38, -14], [47, 32, -4], [60, 34, 8], [71, 42, 20]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-5,4 Q-8,-18 4,-34 Q4,-14 5,4 Z" fill="${fill}" ${ink}/>${more}</g>`).join("");
+const fist = fill => `<path d="M26,46 Q26,36 36,37 L70,40 Q78,42 77,52 L73,72 L30,72 Z" fill="${fill}" ${ink}/><path d="M37,38 L37,54 M48,38 L48,55 M60,40 L59,56" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><path d="M26,54 Q38,58 48,56 L47,66 Q34,68 28,64 Z" fill="${fill}" ${ink}/>`;
+save("blood_claws", `${halo(50, 30, 28, "#ff2a3a", 0.5)}${claws("url(#steelV)", `<path d="M3,-30 Q3,-20 4,-10 Q0,-14 -1,-20 Z" fill="#c21a24"/>`)}${fist("url(#iron)")}
+<path d="M30,46 L74,48 L73,55 L30,53 Z" fill="url(#gold)" ${ink}/><path d="M29,72 L74,72 L78,95 L25,95 Z" fill="#6a1420" ${ink}/><path d="M28.6,77 L75,77 M26,91 L77,91" stroke="#d6a03d" stroke-width="2.6"/>
+${drop(18, 30, 1)}${drop(88, 34, 1)}${drop(86, 62, 0.8)}`);
+
+save("thousand_cuts", `${halo(50, 44, 44, "#ff4a3a", 0.65)}
+<g stroke-linecap="round" fill="none"><path d="M8,30 Q50,2 92,24 M6,52 Q40,26 94,46 M10,72 Q50,44 90,70" stroke="#ff5a4a" stroke-width="6" filter="url(#blur2)"/><path d="M8,30 Q50,2 92,24 M6,52 Q40,26 94,46 M10,72 Q50,44 90,70" stroke="#ffe4dc" stroke-width="2.4"/></g>
+${claws("url(#gold)", `<path d="M3,-30 Q3,-16 4,0 L0,2 Q-3,-16 3,-30 Z" fill="#fff6d8" opacity="0.8"/>`)}${fist("#2a1c24")}
+<path d="M29,45 L75,48 L74,56 L29,53 Z" fill="url(#gold)" ${ink}/><circle cx="51" cy="50.6" r="4" fill="url(#ruby)" ${ink}/><path d="M29,72 L74,72 L79,95 L24,95 Z" fill="url(#gold)" ${ink}/><path d="M36,76 L34,92 M46,76 L45,92 M57,76 L58,92 M67,76 L69,92" stroke="#6a1420" stroke-width="3"/>
+${sparks([[12, 14, 4], [90, 10, 4]], "#ffd0c4")}`);
+
+// --- More necklaces -------------------------------------------------------------------------------------------------------------
+
+const beadsOn = (pts, fill, r = 5) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="1.7"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.26}" fill="#fff" opacity="0.7"/>`).join("");
+const loop = (rx, ry, cx, cy, n, from = 0.62, to = 2.38) => Array.from({ length: n }, (_, i) => { const a = Math.PI * (from + (to - from) * i / (n - 1)); return [+(cx + rx * Math.cos(a)).toFixed(1), +(cy + ry * Math.sin(a)).toFixed(1)]; });
+save("beads", `${beadsOn(loop(30, 30, 50, 39, 17), "#8a5a30", 5.4)}<path d="M46.6,64 L53.4,64 L53.4,72 L61,72 L61,79 L53.4,79 L53.4,94 L46.6,94 L46.6,79 L39,79 L39,72 L46.6,72 Z" fill="url(#bone)" ${ink}/>
+<circle cx="50" cy="65" r="6" fill="url(#gold)" ${ink}/>`);
+
+const cord = (c = "#7a4a26") => rope("M16,10 Q20,44 50,52 Q80,44 84,10", c, 3.4);
+const tooth = (x, y, r, s, fill = "url(#bone)") => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M-7,0 Q-7,20 5,36 Q9,16 7,0 Z" fill="${fill}" stroke="${INK}" stroke-width="${2 / s}" stroke-linejoin="round"/><rect x="-8" y="-5" width="16" height="8" rx="2" fill="url(#hide)" stroke="${INK}" stroke-width="${1.8 / s}"/></g>`;
+save("fang", `${cord()}${tooth(50, 54, 0, 1.1)}`);
+save("hunter_talisman", `${halo(50, 62, 24, "#8fd04a", 0.35)}${cord()}${tooth(26, 42, 16, 0.75)}${tooth(74, 42, -16, 0.75)}
+${mirror(`<path d="M46,58 Q36,62 34,76 Q34,86 40,94 Q38,80 47,74 Z" fill="url(#moss)" ${ink}/>`)}<circle cx="50" cy="60" r="12" fill="url(#gold)" ${ink}/><circle cx="50" cy="60" r="7" fill="url(#emerald)" ${ink}/>`);
+
+save("raven_talisman", `${halo(50, 58, 30, "#7a6cff", 0.5)}${chain("#c6cfdd", "M14,8 Q18,34 40,42 M86,8 Q82,34 60,42")}
+${mirror(`<path d="M46,50 Q26,36 6,46 Q12,54 18,56 Q12,62 14,68 Q22,68 26,68 Q24,76 28,80 Q42,76 48,66 Z" fill="#232838" ${ink}/><path d="M40,54 Q28,48 14,49 M38,61 Q30,60 20,63" fill="none" stroke="#6c78a8" stroke-width="1.6"/>`)}
+<path d="M50,36 Q60,38 59,50 L56,76 L60,92 L50,86 L40,92 L44,76 L41,50 Q40,38 50,36 Z" fill="#30374c" ${ink}/><path d="M45,50 L55,50 L50,63 Z" fill="url(#gold)" ${ink}/><circle cx="45.6" cy="45" r="2.4" fill="#ffd0f0"/><circle cx="54.4" cy="45" r="2.4" fill="#ffd0f0"/>`);
+
+save("pack_talon", `${halo(50, 54, 38, "#ffb04a", 0.55)}${chain("#e6b04a", "M12,8 Q16,32 38,38 M88,8 Q84,32 62,38")}
+${tooth(31, 46, 22, 1.12, "url(#steelV)")}${tooth(69, 46, -22, 1.12, "url(#steelV)")}${tooth(50, 50, 0, 1.24, "url(#gold)")}
+<path d="M26,38 L36,24 L42,32 L58,32 L64,24 L74,38 L64,54 L50,62 L36,54 Z" fill="#5a4a3c" ${ink}/><path d="M50,32 L58,32 L64,24 L74,38 L64,54 L50,62 Z" fill="#140c06" opacity="0.35"/>
+<path d="M37,41 L46,44 L39,47 Z M63,41 L54,44 L61,47 Z" fill="#ffd24a"/><path d="M46,53 L54,53 L50,59 Z" fill="#0c0806"/>`);
+
+const torcArc = "M36,74 Q14,62 18,40 Q24,14 50,14 Q76,14 82,40 Q86,62 64,74";
+save("torc", `<path d="${torcArc}" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="${torcArc}" fill="none" stroke="#7a828b" stroke-width="11.6" stroke-linecap="round"/><path d="${torcArc}" fill="none" stroke="#2c3036" stroke-width="11.6" stroke-dasharray="2.4 7"/><path d="M24,36 Q30,20 50,19" fill="none" stroke="#fff" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+<circle cx="35" cy="76" r="9.6" fill="url(#steel)" ${ink}/><circle cx="65" cy="76" r="9.6" fill="url(#steel)" ${ink}/><circle cx="35" cy="76" r="3.8" fill="url(#ruby)" ${ink}/><circle cx="65" cy="76" r="3.8" fill="url(#ruby)" ${ink}/>`);
+
+const gorget = fill => `<path d="M24,14 Q50,28 76,14 L80,34 Q88,44 86,58 Q70,82 50,90 Q30,82 14,58 Q12,44 20,34 Z" fill="${fill}" ${ink}/><path d="M50,22 Q64,21 76,14 L80,34 Q88,44 86,58 Q70,82 50,90 Z" fill="#10151a" opacity="0.32"/><path d="M20,34 Q50,50 80,34" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
+save("soldier_gorget", `${gorget("url(#steel)")}<path d="M50,50 L62,56 Q62,70 50,78 Q38,70 38,56 Z" fill="#8c1f26" ${ink}/><path d="M50,56 L50,72 M44,62 L56,62" stroke="#e8edf2" stroke-width="3"/>
+<g fill="${INK}"><circle cx="24" cy="50" r="2"/><circle cx="76" cy="50" r="2"/><circle cx="32" cy="66" r="2"/><circle cx="68" cy="66" r="2"/></g>${shine("M27,20 Q38,27 47,27", 1.8)}`);
+save("lionheart", `${halo(50, 56, 32, "#ffb52e", 0.6)}${gorget("url(#gold)")}
+${Array.from({ length: 11 }, (_, i) => `<path transform="rotate(${-125 + i * 25} 50 58)" d="M43,40 L50,26 L57,40 Z" fill="#b4541c" ${ink}/>`).join("")}
+<path d="M50,38 Q68,38 67,56 Q64,72 50,78 Q36,72 33,56 Q32,38 50,38 Z" fill="url(#gold)" ${ink}/><path d="M39,52 L47,55 L40,58 Z M61,52 L53,55 L60,58 Z" fill="#ff3a1e"/><path d="M45,62 L55,62 L50,68 Z" fill="#3a1408"/><path d="M50,68 L50,71 Q44,75 41,71 M50,71 Q56,75 59,71" fill="none" stroke="#3a1408" stroke-width="2"/>`);
+
+save("pilgrim_chain", `${halo(50, 66, 24, "#ffe08a", 0.5)}${beadsOn(loop(33, 32, 50, 38, 15, 0.66, 2.34), "url(#silver)", 5)}
+<path d="M50,48 Q74,50 74,70 Q68,86 50,94 Q32,86 26,70 Q26,50 50,48 Z" fill="url(#gold)" ${ink}/><path d="M50,56 L50,86 M50,56 Q38,58 34,72 M50,56 Q62,58 66,72 M50,62 Q44,68 41,80 M50,62 Q56,68 59,80" stroke="#6d4512" stroke-width="2.4" fill="none"/><circle cx="50" cy="55" r="5" fill="url(#ruby)" ${ink}/>`);
+save("mercy_rosary", `${halo(50, 62, 34, "#7fffb0", 0.6)}${beadsOn(loop(35, 33, 50, 38, 19, 0.64, 2.36), "url(#emerald)", 5)}
+<path d="M50,92 Q24,74 28,58 Q36,46 50,58 Q64,46 72,58 Q76,74 50,92 Z" fill="url(#silver)" ${ink}/><path d="M50,84 Q33,72 35,61 Q41,54 50,64 Q59,54 65,61 Q67,72 50,84 Z" fill="url(#emerald)" ${ink}/><path d="M50,64 L50,79 M43,70 L57,70" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+${sparks([[16, 82, 4.4], [84, 82, 4.4]], "#d6ffe4")}`);
+
+// --- More rings -----------------------------------------------------------------------------------------------------------------
+
+save("ring_swift", `${band("url(#silver)", "#14121c")}${mirror(`<path d="M46,40 Q28,36 14,14 Q34,14 48,30 Z" fill="url(#silver)" ${ink}/><path d="M42,34 Q30,28 22,18" fill="none" stroke="#5a6478" stroke-width="1.8"/>`)}<circle cx="50" cy="36" r="6.4" fill="url(#emerald)" ${ink}/>`);
+save("ring_jade", `<ellipse cx="50" cy="56" rx="33" ry="32" fill="#4f9a6c" ${ink}/><ellipse cx="50" cy="58" rx="20" ry="19" fill="#0c1610" ${ink}/><path d="M50,24 A33,32 0 0 1 83,56 A33,32 0 0 1 50,88 Z" fill="#08301c" opacity="0.35"/>
+<path d="M24,46 Q30,32 46,30 M74,70 Q66,82 54,83" fill="none" stroke="#c8f4d6" stroke-width="2.6" stroke-linecap="round"/><path d="M36,28 L64,28 L60,16 L40,16 Z" fill="url(#gold)" ${ink}/><path d="M45,16 L45,28 M55,16 L55,28" stroke="#6d4512" stroke-width="1.8"/>`);
+
+save("duelist_band", `${halo(50, 28, 18, "#ffd27a", 0.4)}${band("url(#gold)")}
+<g transform="translate(50 26)">${[45, -45].map(r => `<g transform="rotate(${r})"><path d="M0,-22 L3.6,-15 L3.6,9 L-3.6,9 L-3.6,-15 Z" fill="url(#steelV)" stroke="${INK}" stroke-width="1.6"/><rect x="-8" y="8" width="16" height="4" rx="1.6" fill="url(#gold)" stroke="${INK}" stroke-width="1.4"/><rect x="-2" y="12" width="4" height="8" fill="#6d3a1e" stroke="${INK}" stroke-width="1.3"/></g>`).join("")}</g><circle cx="50" cy="26" r="4.6" fill="url(#ruby)" ${ink}/>`);
+
+save("amethyst_ring", `${halo(50, 28, 26, "#a45cff", 0.7)}${band("url(#gold)", "#140a20")}
+<path d="M30,34 L36,14 L50,8 L64,14 L70,34 L50,48 Z" fill="url(#amethyst)" ${ink}/><path d="M36,14 L50,22 L64,14 M50,22 L50,48 M30,34 L50,22 L70,34" fill="none" stroke="#f0d8ff" stroke-width="1.6" opacity="0.75"/>
+<path d="M27,36 L34,30 L38,42 Z M73,36 L66,30 L62,42 Z" fill="url(#gold)" ${ink}/>${sparks([[80, 14, 4]], "#e2ccff")}`);
+
+save("hawkeye_ring", `${halo(50, 30, 26, "#ffc23a", 0.6)}${band("url(#silver)")}
+<path d="M18,30 Q50,-4 82,30 Q50,60 18,30 Z" fill="url(#gold)" ${ink}/><path d="M26,30 Q50,6 74,30 Q50,52 26,30 Z" fill="#1a0e04" ${ink}/><circle cx="50" cy="29" r="12.4" fill="#ffb01e" ${ink}/><circle cx="50" cy="29" r="6" fill="#0d0a08"/><circle cx="46" cy="24.6" r="2.6" fill="#fff"/>
+<g stroke="#ffe6a0" stroke-width="2" stroke-linecap="round"><path d="M50,12 L50,17 M50,41 L50,46 M34,29 L38,29 M62,29 L66,29"/></g>`);
+
+save("conduit_ring", `${halo(50, 28, 28, "#5fd0ff", 0.75)}${band("url(#silver)", "#0c1420")}
+${mirror(`<path d="M34,42 L26,10 L36,16 L42,38 Z" fill="url(#gold)" ${ink}/>`)}<circle cx="50" cy="26" r="13" fill="url(#sapphire)" ${ink}/>${bolt(50, 26, 0.62)}
+${line("M30,14 L38,9 L43,15 L50,6 L57,15 L62,9 L70,14", "#bfeaff", 2.4)}${line("M24,62 L31,58 M76,62 L69,58 M27,78 L34,74 M73,78 L66,74", "#5fd0ff", 2.4)}`);
+
+save("deepwell_ring", `${halo(50, 30, 36, "#2fd0e0", 0.8)}${band("url(#gold)", "#062028")}
+<path d="M34,72 A20,18.5 0 0 0 66,72" fill="none" stroke="#3fe0f0" stroke-width="3.4" opacity="0.8"/>
+<circle cx="50" cy="29" r="23" fill="url(#gold)" ${ink}/><circle cx="50" cy="29" r="17.6" fill="#06303c" ${ink}/>
+<g fill="none" stroke-linecap="round"><path d="M35,29 A15,15 0 1 1 50,44 A11,11 0 1 1 59,28 A7,7 0 1 1 48,31" stroke="#2fd0e0" stroke-width="5" filter="url(#blur2)"/><path d="M35,29 A15,15 0 1 1 50,44 A11,11 0 1 1 59,28 A7,7 0 1 1 48,31" stroke="#d6fcff" stroke-width="2.2"/></g><circle cx="50" cy="29" r="3.4" fill="#fff"/>
+<g fill="url(#sapphire)" stroke="${INK}" stroke-width="1.3"><circle cx="50" cy="8.6" r="3"/><circle cx="29.6" cy="29" r="3"/><circle cx="70.4" cy="29" r="3"/></g>${sparks([[84, 12, 4.4], [16, 14, 4]], "#c4faff")}`);
+
+// --- More trinkets --------------------------------------------------------------------------------------------------------------
+
+save("whetstone", `<path d="M10,62 L58,46 L90,58 L42,78 Z" fill="#a59a88" ${ink}/><path d="M10,62 L42,78 L42,92 L10,76 Z" fill="#6f6557" ${ink}/><path d="M42,78 L90,58 L90,72 L42,92 Z" fill="#544b40" ${ink}/>
+<g transform="rotate(66 52 46)"><path d="M52,-2 Q59,8 58,44 L46,44 Q45,12 52,-2 Z" fill="url(#steelV)" ${ink}/><path d="M42,44 L62,44 L61,51 L43,51 Z" fill="url(#gold)" ${ink}/><rect x="48" y="51" width="8" height="18" fill="#5a2c1a" ${ink}/></g>
+${sparks([[70, 26, 5], [84, 38, 4], [62, 12, 4], [88, 18, 3]], "#ffd27a")}`);
+
+const drumBody = (skin, side) => `<path d="M18,38 L24,80 Q50,96 76,80 L82,38 Z" fill="${side}" ${ink}/><path d="M50,92 Q66,90 76,80 L82,38 L50,46 Z" fill="#14080a" opacity="0.35"/><path d="M20,48 L34,86 L42,52 L56,90 L64,51 L76,80 L81,46" fill="none" stroke="#e4c48a" stroke-width="2.6" stroke-linejoin="round"/>
+<ellipse cx="50" cy="36" rx="34" ry="15" fill="url(#gold)" ${ink}/><ellipse cx="50" cy="35" rx="28" ry="11.4" fill="${skin}" ${ink}/>`;
+const stick = (r) => `<g transform="rotate(${r} 50 30)"><rect x="48" y="-8" width="4.4" height="32" fill="url(#wood)" stroke="${INK}" stroke-width="1.6"/><circle cx="50.2" cy="25" r="6" fill="url(#bone)" ${ink}/></g>`;
+save("drum", `${drumBody("#ecd9ae", "#8c2a22")}${stick(38)}${stick(-38)}`);
+save("barbed_drum", `${halo(50, 44, 34, "#ff6a3c", 0.4)}${mirror(thorn(17, 46, -80, 1.1, "url(#steel)") + thorn(20, 62, -86, 1.1, "url(#steel)") + thorn(24, 78, -100, 1, "url(#steel)"))}${drumBody("#d99a7a", "#3a2a2e")}
+<path d="M50,27 L56,35 L50,43 L44,35 Z" fill="#8c1f26" ${ink}/>${mirror(thorn(26, 26, -26, 0.9, "url(#steel)") + thorn(40, 21, -8, 0.9, "url(#steel)"))}`);
+
+save("idol", `${mirror(thorn(28, 26, -46, 1.2) + thorn(24, 44, -78, 1.1) + thorn(26, 62, -96, 1))}${thorn(50, 14, 0, 1)}
+<path d="M34,16 Q50,6 66,16 L72,40 L68,64 L74,90 L26,90 L32,64 L28,40 Z" fill="url(#moss)" ${ink}/><path d="M50,11 Q58,11 66,16 L72,40 L68,64 L74,90 L50,90 Z" fill="#0c140a" opacity="0.4"/>
+<path d="M34,34 L47,39 L45,46 L35,43 Z M66,34 L53,39 L55,46 L65,43 Z" fill="#ffb02e" ${ink}/><path d="M46,40 L54,40 L56,54 L44,54 Z" fill="#6c8a48" ${ink}/><path d="M36,60 L64,60 L62,72 L38,72 Z" fill="#0c0a06" ${ink}/><path d="M38,60 L42,68 L46,60 L50,68 L54,60 L58,68 L62,60" fill="url(#bone)" stroke="${INK}" stroke-width="1.2"/>
+<path d="M30,79 L70,79" stroke="#233018" stroke-width="2.6"/>`);
+
+save("vial", `${halo(50, 60, 28, "#ff6a1e", 0.65)}<path d="M41,24 L59,24 L59,40 Q78,48 78,68 Q76,92 50,92 Q24,92 22,68 Q22,48 41,40 Z" fill="#c8d8dc" fill-opacity="0.35" ${ink}/>
+<path d="M26,62 Q38,56 50,62 Q62,68 74,60 Q76,88 50,88 Q24,88 26,62 Z" fill="url(#flame)" stroke="#8a2408" stroke-width="1.4"/>${flameAt(50, 74, 1.1)}<g fill="#fff3b0"><circle cx="36" cy="72" r="2.2"/><circle cx="62" cy="78" r="2.6"/><circle cx="60" cy="54" r="1.8"/><circle cx="42" cy="50" r="1.6"/></g>
+<path d="M39,18 L61,18 L61,27 L39,27 Z" fill="url(#gold)" ${ink}/><path d="M42,8 L58,8 L60,18 L40,18 Z" fill="url(#wood)" ${ink}/>${shine("M29,66 Q30,52 41,46", 2.2)}`);
+
+save("wardstone", `${halo(50, 50, 34, "#5fc8ff", 0.5)}<path d="M50,8 L74,20 L82,48 L72,80 L50,92 L28,80 L18,48 L26,20 Z" fill="#6c7682" ${ink}/><path d="M50,8 L74,20 L82,48 L72,80 L50,92 L56,52 Z" fill="#14191f" opacity="0.42"/><path d="M26,20 L50,8 L52,26 Z" fill="#fff" opacity="0.28"/>
+<circle cx="50" cy="50" r="20" fill="#0d1c2a" stroke="#a9dcff" stroke-width="2.6"/>${rune(50, 50, 1.8, "#4fc0ff")}`);
+
+save("sparkstone", `${halo(50, 48, 36, "#ffe04a", 0.55)}<path d="M50,6 L66,28 L62,70 L50,94 L38,70 L34,28 Z" fill="#ffd84a" ${ink}/><path d="M50,6 L66,28 L62,70 L50,94 L52,34 Z" fill="#a85a08" opacity="0.5"/><path d="M34,28 L52,34 L66,28" fill="none" stroke="#fff6c8" stroke-width="1.8"/>
+<path d="M22,42 L34,54 L30,80 L18,62 Z M78,42 L66,54 L70,80 L82,62 Z" fill="#f0b02a" ${ink}/>${line("M10,34 L18,28 L16,20 L26,14 M90,34 L82,28 L84,20 L74,14 M12,84 L20,88 M88,84 L80,88", "#fff3a0", 2.8)}`);
+
+save("assassin_kit", `${halo(50, 50, 26, "#c24aff", 0.3)}<path d="M10,30 Q50,20 90,30 L86,84 Q50,94 14,84 Z" fill="url(#hide)" ${ink}/><path d="M50,25 Q70,25 90,30 L86,84 Q68,89 50,89 Z" fill="#180a04" opacity="0.35"/>
+${[[26, "url(#steelV)"], [42, "url(#steelV)"], [58, "url(#steelV)"]].map(([x, f]) => `<rect x="${x - 3}" y="10" width="6" height="24" fill="#3a1c2a" ${ink}/><path d="M${x - 7},34 L${x + 7},34 L${x + 6},39 L${x - 6},39 Z" fill="url(#gold)" ${ink}/><path d="M${x - 5},39 L${x + 5},39 L${x + 4},66 L${x},78 L${x - 4},66 Z" fill="${f}" ${ink}/>`).join("")}
+<path d="M71,30 L79,30 L79,40 Q86,46 85,56 Q84,64 75,64 Q66,64 65,56 Q64,46 71,40 Z" fill="url(#emerald)" ${ink}/><rect x="70" y="24" width="10" height="7" fill="url(#wood)" ${ink}/>
+<path d="M12,48 Q50,56 88,48 L87.4,56 Q50,64 12.6,56 Z" fill="#33200f" ${ink}/>`);
+
+save("grave_purse", `<path d="M36,30 Q10,50 14,74 Q20,94 50,94 Q80,94 86,74 Q90,50 64,30 Z" fill="#5a5048" ${ink}/><path d="M50,30 L64,30 Q90,50 86,74 Q80,94 50,94 Z" fill="#100c0a" opacity="0.4"/>
+<path d="M30,14 Q40,20 50,14 Q60,20 70,14 L64,31 L36,31 Z" fill="#6c6258" ${ink}/>${rope("M34,31 Q50,37 66,31", "#d6a03d", 3.4)}
+<path d="M50,44 Q66,44 66,60 Q65,68 59,70 L58,79 L42,79 L41,70 Q35,68 34,60 Q34,44 50,44 Z" fill="url(#bone)" ${ink}/><circle cx="43" cy="60" r="4.8" fill="#0c0806"/><circle cx="57" cy="60" r="4.8" fill="#0c0806"/><path d="M50,65 L47.6,70 L52.4,70 Z" fill="#0c0806"/><path d="M46,73 L46,79 M50,73 L50,79 M54,73 L54,79" stroke="${INK}" stroke-width="1.5"/>
+${[[22, 88], [80, 86], [70, 93]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="5.4" fill="url(#gold)" ${ink}/>`).join("")}`);
+
+const lampBody = (metal, glass) => `<path d="M38,20 Q38,6 50,6 Q62,6 62,20" fill="none" stroke="${INK}" stroke-width="7"/><path d="M38,20 Q38,6 50,6 Q62,6 62,20" fill="none" stroke="#d49a36" stroke-width="3.4"/>
+<path d="M28,34 L36,20 L64,20 L72,34 Z" fill="${metal}" ${ink}/><path d="M30,34 L70,34 L74,78 L26,78 Z" fill="${glass}" ${ink}/>`;
+const cage = metal => `<path d="M30,34 L26,78 M43,34 L42,78 M57,34 L58,78 M70,34 L74,78" stroke="${INK}" stroke-width="5"/><path d="M30,34 L26,78 M43,34 L42,78 M57,34 L58,78 M70,34 L74,78" stroke="#c98f2e" stroke-width="2.2"/><path d="M22,78 L78,78 L74,91 L26,91 Z" fill="${metal}" ${ink}/>`;
+save("pilgrim_lantern", `${halo(50, 56, 36, "#ffd24a", 0.75)}${lampBody("url(#iron)", "#5a3410")}<path d="M44,64 L56,64 L56,78 L44,78 Z" fill="url(#bone)" ${ink}/>${flameAt(50, 55, 1.15)}${cage("url(#iron)")}`);
+save("everburning_lamp", `${halo(50, 54, 44, "#4fd8ff", 0.8)}${lampBody("url(#gold)", "#0c3048")}
+<path d="M50,36 Q66,52 62,64 Q58,75 50,75 Q42,75 38,64 Q34,52 50,36 Z" fill="#3fc4ff" ${ink}/><path d="M50,48 Q58,58 56,65 Q54,71 50,71 Q46,71 44,65 Q42,58 50,48 Z" fill="#f0fdff"/>${cage("url(#gold)")}
+${mirror(`<path d="M22,82 Q6,76 8,58 Q18,62 24,72 Z" fill="url(#gold)" ${ink}/>`)}<circle cx="50" cy="84.6" r="4" fill="url(#sapphire)" ${ink}/>${sparks([[14, 26, 5], [86, 26, 5], [88, 52, 3.4]], "#c4f4ff")}`);
+
+save("fuming_censer", `${halo(50, 62, 26, "#ff8a3c", 0.5)}<g fill="none" stroke-linecap="round"><path d="M40,42 Q26,32 38,20 Q48,12 38,2 M60,42 Q74,30 62,20 Q54,12 64,4" stroke="#4a4458" stroke-width="9"/><path d="M40,42 Q26,32 38,20 Q48,12 38,2 M60,42 Q74,30 62,20 Q54,12 64,4" stroke="#c9bedc" stroke-width="5"/></g>
+<path d="M26,56 Q28,38 50,36 Q72,38 74,56 Z" fill="url(#gold)" ${ink}/><g fill="#ff7a1e" stroke="${INK}" stroke-width="1.5"><path d="M36,50 L40,43 L44,50 Z"/><path d="M46,49 L50,41 L54,49 Z"/><path d="M56,50 L60,43 L64,50 Z"/></g>
+<path d="M20,56 L80,56 Q80,80 58,84 L64,94 L36,94 L42,84 Q20,80 20,56 Z" fill="url(#gold)" ${ink}/><path d="M50,56 L80,56 Q80,80 58,84 L64,94 L50,94 Z" fill="#3a2204" opacity="0.36"/><path d="M26,64 L74,64" stroke="#6d4512" stroke-width="2.4"/><circle cx="50" cy="71" r="5.4" fill="url(#ruby)" ${ink}/>`);
+
+save("stormglass", `${halo(50, 48, 34, "#6fa0ff", 0.65)}<path d="M50,10 Q82,12 82,44 Q80,72 50,76 Q20,72 18,44 Q18,12 50,10 Z" fill="#1c2c58" ${ink}/>
+<path d="M26,38 Q28,26 40,28 Q46,18 56,24 Q70,22 72,36 Q78,46 66,48 L34,48 Q24,48 26,38 Z" fill="#8a9cc8" ${ink}/>${bolt(44, 56, 0.66, 6)}${bolt(60, 57, 0.5, -10)}
+${shine("M25,48 Q22,26 40,16", 2.8, 0.75)}<path d="M28,72 L72,72 L78,92 L22,92 Z" fill="url(#gold)" ${ink}/><path d="M25,82 L75,82" stroke="#6d4512" stroke-width="2.4"/>`);
+
+save("colossus_heart", `${halo(50, 52, 40, "#ff4a2a", 0.7)}<path d="M50,90 Q10,64 14,36 Q22,14 42,24 L50,32 L58,24 Q78,14 86,36 Q90,64 50,90 Z" fill="#7d756b" ${ink}/><path d="M50,90 Q90,64 86,36 Q78,14 58,24 L50,32 Z" fill="#120e0c" opacity="0.42"/>
+<path d="M38,24 L36,8 L46,12 L48,28 Z M56,26 L60,6 L70,12 L64,24 Z" fill="#5c5249" ${ink}/>
+${glow("M50,34 L42,46 L52,54 L44,68 L50,84 M42,46 L26,42 M52,54 L70,48 L78,36 M44,68 L30,62", "#ff5a1e", 7)}${line("M50,34 L42,46 L52,54 L44,68 L50,84 M42,46 L26,42 M52,54 L70,48 L78,36 M44,68 L30,62", "#ffd88a", 3)}
+<g fill="url(#iron)" ${ink}><path d="M60,62 L76,58 L70,72 L60,76 Z"/><path d="M18,30 L30,26 L30,36 L18,40 Z"/></g>`);
+
+save("windcutter", `${halo(50, 48, 38, "#8fffd6", 0.5)}
+${[0, 120, 240].map(r => `<g transform="rotate(${r} 50 50)"><path d="M50,50 Q34,30 48,4 Q74,14 70,38 Q62,30 54,30 Q58,42 50,50 Z" fill="url(#steelV)" ${ink}/><path d="M50,8 Q66,16 66,30" fill="none" stroke="#fff" stroke-width="1.8" opacity="0.75"/></g>`).join("")}
+<circle cx="50" cy="50" r="10" fill="url(#gold)" ${ink}/><circle cx="50" cy="50" r="5" fill="url(#emerald)" ${ink}/>
+${line("M8,40 Q10,18 28,10 M92,62 Q88,84 70,92 M10,66 Q16,82 28,88", "#cafff0", 2.6)}`);
+
+// --- Recipes --------------------------------------------------------------------------------------------------------------------
+
+// Every recipe looks the same; what it makes is drawn small beside it (NetGame.ItemIcon).
+save("recipe", `${halo(50, 50, 28, "#ffd890", 0.35)}<path d="M26,16 L74,16 L74,84 L26,84 Z" fill="#ead9ac" ${ink}/><path d="M50,16 L74,16 L74,84 L50,84 Z" fill="#7a5a20" opacity="0.22"/>
+<g stroke="#6a4a1e" stroke-width="2.4" stroke-linecap="round"><path d="M34,30 L52,30 M34,38 L48,38 M34,46 L52,46"/></g><g fill="none" stroke="#8c1f26" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="63" cy="34" r="5"/><path d="M63,40 L63,48 L50,56 M36,56 L50,56 L50,62"/></g><path d="M50,58 L57,67 L50,76 L43,67 Z" fill="#8c1f26" ${ink}/>
+<path d="M18,10 Q14,16 18,22 L82,22 Q86,16 82,10 Z M18,78 Q14,84 18,90 L82,90 Q86,84 82,78 Z" fill="#f6ebc8" ${ink}/><path d="M18,18 L82,18 M18,86 L82,86" stroke="#b89a5a" stroke-width="2"/>
+<circle cx="70" cy="72" r="9.6" fill="url(#ruby)" ${ink}/><path d="M66,72 L69,75.4 L74.4,68.6" fill="none" stroke="#ffd0c4" stroke-width="2.4" stroke-linecap="round"/>`);
+
 // --- Artefacts ------------------------------------------------------------------------------------------------------------------
 
 // The blade is the bolt.
@@ -738,13 +1120,6 @@ save("wellspring_orb", `${halo(50, 42, 38, "#39c8ff", 0.9)}
 <path d="M26,84 Q10,66 17,44 L24,48 Q22,62 36,76 Z M74,84 Q90,66 83,44 L76,48 Q78,62 64,76 Z" fill="url(#gold)" ${ink}/><path d="M50,86 L45,72 L50,64 L55,72 Z" fill="url(#gold)" ${ink}/>
 ${shine("M30,32 Q35,22 45,19", 2.8, 0.9)}
 ${bolt(16, 22, 0.62, -24)}${bolt(86, 24, 0.62, 24)}${sparks([[33, 6, 4.6], [68, 7, 4.6], [50, 4, 6]], "#e8fbff")}`);
-
-// The forge's tab: a hammer over an anvil.
-save("forge", `${halo(50, 56, 22, "#ff9a3c", 0.75)}
-<path d="M14,54 L78,54 Q92,54 95,46 L95,64 Q80,68 66,68 L63,78 L74,88 L74,94 L28,94 L28,88 L39,78 L36,68 Q18,68 14,54 Z" fill="url(#iron)" ${ink}/>
-<path d="M14,54 L78,54 Q92,54 95,46 L95,51 Q90,59 78,59 L17,59 Z" fill="url(#steel)" stroke="${INK}" stroke-width="1.4"/>
-<g transform="rotate(-32 46 32)"><rect x="42.6" y="20" width="7" height="46" transform="rotate(90 46 32)" fill="url(#wood)" ${ink}/><path d="M34,14 L56,14 L56,46 L34,46 Z" fill="url(#steelV)" ${ink}/><path d="M34,20 L56,20 M34,40 L56,40" stroke="#4fc3cf" stroke-width="3"/></g>
-${sparks([[24, 42, 5], [66, 45, 5], [14, 30, 3.6], [80, 32, 3.6]], "#ffe08a")}`);
 
 // A plain coin for prices.
 save("gold", `<ellipse cx="53" cy="56" rx="40" ry="40" fill="#6d4512"/><circle cx="50" cy="50" r="41" fill="url(#gold)" stroke="${INK}" stroke-width="4"/><circle cx="50" cy="50" r="29" fill="#c98f2e" stroke="#7a5015" stroke-width="4"/>

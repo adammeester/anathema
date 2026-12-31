@@ -773,6 +773,12 @@ namespace Anathema.Siege
             if (authority && !Finished && hero != null) Shop.ServerSell(hero, place);
         }
 
+        public void ServerMove(ulong client, int from, int to)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (authority && !Finished && hero != null) SiegeShop.ServerMove(hero, from, to);
+        }
+
         static NetPlayer PlayerOf(ulong client)
         {
             foreach (NetPlayer p in NetPlayer.All)

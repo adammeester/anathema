@@ -261,7 +261,7 @@ namespace Anathema.Tests
                 if (level == SiegeLevels.MaxLevel) // the limit takes equipment as well
                 {
                     Assert.AreEqual(1f + SiegeAttributes.MaxGrownAttackSpeed(Hero.Primary), Hero.AttackSpeedMultiplier, 0.0001f);
-                    foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets })
+                    foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets, SiegeItemCatalog.TalonOfThePack, SiegeItemCatalog.HawkeyeRing })
                         Hero.Items.Put(Hero.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
                     Hero.Changed();
                 }
