@@ -56,7 +56,12 @@ namespace Anathema.Siege
 
         public static void PlayDeath(SiegeEnemy enemy)
         {
-            Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
+            // Whoever has a model shows by its fall that it is dead. Flying shards would hide that wherever a dozen fall together, so
+            // a common one gets only a faint ring.
+            if (enemy.Figure != null && !enemy.Elite && !enemy.IsBoss)
+                Play(SiegeFxKind.Ring, new Color(0.7f, 0.12f, 0.1f, 0.5f), enemy.transform.position, enemy.Radius * 2.2f, 0.3f, default);
+            else
+                Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
             if (RoomToHear(deaths) || enemy.Weight > 0) Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
         }
 
