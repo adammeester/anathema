@@ -99,7 +99,7 @@ namespace Anathema.Siege
             {
                 Spec = LineTo(aim, run + Beyond, Width, Windup),
                 Damage = blow,
-                ShrineDamage = blow / SiegeTuning.SwarmersPerPoint,
+                ShrineDamage = SiegeTuning.SwarmerShrineDamage(Game.StrengthWave, Damage),
                 Recovery = Recovery,
             });
             Dash(aim, run, SpringSpeed);

@@ -256,7 +256,8 @@ namespace Anathema.Siege
         // What a swarmer has of the health and damage it would have if as few of them came as on the first wave.
         public static float SwarmerStrength(int wave) => Mathf.Max(1f - LighterPerWave * (wave - 1), LaterStrength - LaterLighterPerWave * (Sized(wave) - 1));
 
-        public static float SwarmerShrineDamage(int wave) => SwarmerShrine * (1f + SwarmerShrinePerWave * (Sized(wave) - 1));
+        // `blow`: what a hero takes from that swarmer on the first wave. Some themes strike more slowly and harder.
+        public static float SwarmerShrineDamage(int wave, float blow = 4f) => blow / 4f * SwarmerShrine * (1f + SwarmerShrinePerWave * (Sized(wave) - 1));
 
         // How many a boss calls at a time, where three of the first wave's would do.
         public static int SwarmersCalled(int wave) => Mathf.RoundToInt(SwarmersPerPoint / SwarmerStrength(wave));

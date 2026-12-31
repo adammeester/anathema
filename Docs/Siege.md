@@ -1213,8 +1213,9 @@ needs one first.
 - **The living limit is set by feel, not by frame rate**, a decision of the designer's. With skinned monsters (`SiegeMonsterVisuals`) a built
   player at 1920 x 1080, Ultra, on a PC busy with other Unity runs took about 13 ms a frame with 60 enemies in view round the shrine, 25 ms
   with 108 and 48 ms with 212; 108 mostly out of view took 8 ms. Holding 60 fps would have meant a flat limit of about 65 to 80, fewer than
-  before. Most of the time went into drawing, so it has to be measured again when enemies are drawn differently. To lower the limit,
-  change `AliveFirst`, `AlivePerWave` and `AlivePerPlayer` in `SiegeTuning`.
+  before. Most of the time went into drawing. The themes' baked models draw 108 in a sixth of the time theirs took with
+  skeletons (the table under the themes); the larger numbers have not been measured with them. To lower the limit, change
+  `AliveFirst`, `AlivePerWave` and `AlivePerPlayer` in `SiegeTuning`.
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids, ability and attribute ranks; every machine works out the
