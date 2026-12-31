@@ -74,6 +74,8 @@ namespace Anathema.Siege
 
         // Server: how much harder everything this hero does hits (SiegeHero.DealtScale).
         public float DealtScale => Commanded ? 1f + A.CommandDamage : 1f;
+        // The part of it this hero never loses, being its own.
+        public float StandingDealtScale => Wears(C.RingOfCommand) ? 1f + A.CommandDamage : 1f;
 
         // On every machine for itself, and only while there is something to fight.
         void ShowCommand()

@@ -77,6 +77,27 @@ namespace Anathema.Player
             foreach (var field in values) helper.SetField(key, target, field.Key, field.Value);
         }
 
+        static readonly Dictionary<string, Dictionary<string, object>> read = new Dictionary<string, Dictionary<string, object>>();
+
+        // A number of one of `character`'s abilities as it is at spawn, before anything improves it: this file's, or the
+        // prefab's if the file doesn't list the field. Read once.
+        public static float OwnValue(string character, Type ability, string field)
+        {
+            if (!read.TryGetValue(character, out var abilities))
+            {
+                var asset = Resources.Load<TextAsset>(ResourcePath + character);
+                try { abilities = asset != null && (MiniJson.Parse(asset.text) as Dictionary<string, object>)?.TryGetValue("abilities", out var a) == true ? a as Dictionary<string, object> : null; }
+                catch (FormatException) { abilities = null; }
+                read[character] = abilities ??= new Dictionary<string, object>();
+            }
+            FieldInfo own = Anathema.Siege.SiegeRankTable.FindField(ability, field);
+            if (own == null) throw new ArgumentException($"{ability.Name} has no field {field}");
+            if (abilities.TryGetValue(ability.Name, out var v) && v is Dictionary<string, object> values && values.TryGetValue(field, out var value) && value is double d)
+                return own.FieldType == typeof(int) ? (int)Math.Round(d) : (float)d;
+            var prefab = Resources.Load<GameObject>("Net/Player_" + character);
+            return Convert.ToSingle(own.GetValue(prefab.GetComponent(ability)));
+        }
+
         string Identify() => Identify(gameObject);
 
         void Awake()

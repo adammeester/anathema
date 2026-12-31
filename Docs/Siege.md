@@ -491,6 +491,21 @@ The Bullgryn has nothing on F: his ultimate is Living Wall, on R. What a rank is
 A renamed ability field has to be renamed there too; `SiegeRankTests` checks every champion.
 Upgrade cards for an ability the hero hasn't learned come last, and appear only if nothing else is left.
 
+### What the tooltip shows
+
+Hold Alt and point at an ability. In a run its tooltip gives what the ability does for this hero now: its rank, the upgrade
+cards taken, hero levels and equipment, for the Shift version too. A number that differs from the ability's own is green.
+An ability that isn't learned shows its first rank and says so. The line for the next rank gives the same kind of numbers.
+
+- Damage is what an enemy without armour takes. Healing, shields and cooldowns are what is really restored, soaked up and
+  waited. Critical hits and bonuses that come and go (Faith, Rage, a card that needs a condition) are left out.
+- The texts are in `CharacterSelectView.Roster`, but their numbers are read from the ability's fields through `KitNumbers`:
+  `n.Damage("damage")`, `n.Heal(...)`, `n.Cooldown()`. The hero's multipliers come from the functions the hits themselves use.
+- Outside a run the same texts are written with the values of the stats file. A line only Siege shows is the text's last part.
+- `TooltipNumberTests` fails on a number typed by hand, on a rank or card the tooltip doesn't show, and on any changed arena
+  text (`Assets/Tests/PlayMode/Data/RosterTexts.txt` holds them; after a balance change, update the line there).
+  `TooltipHitTests` compares the printed numbers with real hits, heals, shields and cooldowns.
+
 ## Upgrades
 
 Upgrades improve the basic attack or an ability, and only killing a boss or a gate warden earns them. Every boss that falls gives each player

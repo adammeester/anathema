@@ -11,7 +11,7 @@ namespace Anathema.Abilities.Hospitaller
     // between two casts; `rechargeTime` is how long a spent charge takes to come back.
     public class SanctusPulse : Ability
     {
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
 
         [SerializeField] float range = 10f;
         [SerializeField] float radius = 2.2f;

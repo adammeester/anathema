@@ -40,7 +40,7 @@ namespace Anathema.Abilities.SanguinaryGuard
         [Header("Charges")]
         [SerializeField] float rechargeTime = 12f;   // each spent charge comes back on its own after this long
 
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
         readonly float[] chargeReady = new float[MaxCharges];
         protected override float[] ChargeTimers => chargeReady;
 

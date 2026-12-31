@@ -11,7 +11,7 @@ namespace Anathema.Abilities.Sorcerer
     // Form sets it off at once). Shifting Dunes (talent): Sinking Sands hits add bonus charges that don't recharge.
     public class MendingSands : Ability
     {
-        const int MaxCharges = 3;
+        public const int MaxCharges = 3;
 
         [SerializeField] float heal = 12f;
         [SerializeField] float mendHeal = 6f;

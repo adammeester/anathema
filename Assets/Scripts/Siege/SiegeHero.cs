@@ -221,8 +221,16 @@ namespace Anathema.Siege
         {
             SiegeHero hero = Of(source);
             if (hero == null) return 1f;
-            return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim) * hero.trinkets.DealtScale;
+            bool basic = victim.ResolvingBasic;
+            return hero.GrownScale(basic, basic ? hero.trinkets.AttackDamage : 0f) * hero.Passives.DealtScale(victim) * hero.trinkets.DealtScale;
         }
+
+        // What attributes, levels and equipment make of damage; `more` joins them for as long as it lasts.
+        float GrownScale(bool basic, float more = 0f) => 1f + (basic ? Stats.AttackDamage : Stats.AbilityDamage) + more;
+
+        // The part of DealtScale, here and in SiegeBoons, that always holds: for numbers shown before there is a victim.
+        public float StandingDealtScale(bool basic) => GrownScale(basic) * trinkets.StandingDealtScale
+            * (TryGetComponent(out SiegeBoons boons) ? boons.StandingDealtScale(basic) : 1f);
 
         static Func<float> luck = () => UnityEngine.Random.value; // the tests decide it themselves
 
