@@ -251,7 +251,8 @@ namespace Anathema.Tests
             yield return StartWith(C.Skybreaker);
             SiegeStats stats = Item(C.Skybreaker).Stats;
             float strike = A.SkyDamage * (1f + stats.AbilityDamage), leaps = A.SkyStep * 8f + 0.1f;
-            var line = Enumerable.Range(0, 8).Select(i => Enemy(Vector3.forward * (3f + i * 2f))).ToList();
+            // All eight within SiegeReach.Strikes, so only the count ends it (SiegeReachTests has the range).
+            var line = Enumerable.Range(0, 8).Select(i => Enemy(Vector3.forward * (1.5f + i * 1.8f))).ToList();
             SiegeEnemy far = Enemy(Vector3.back * 9f);
 
             Strike(line[0], 10f, basic: false);

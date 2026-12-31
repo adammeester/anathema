@@ -35,40 +35,39 @@ namespace Anathema.Net
             bool enter = size != 1 && EnterInField();
 
             // Joining stands beside the sizes, not behind one of them: a player who was invited has no size to choose.
-            const float gap = 14f, join = 210f, high = 64f;
-            float x = panel.x + 30f, inner = panel.width - 60f, y = panel.y + 54f;
-            float sizes = inner - join - 40f, each = (sizes - gap * (SiegeTuning.MaxPlayers - 1)) / SiegeTuning.MaxPlayers;
+            float x = panel.x + 30f, inner = panel.width - 60f, y = panel.y + 50f, sizes = SiegePartySizes;
             SiegeLabel(new Rect(x, panel.y + 14f, sizes, 30f), "START A RUN", 20, SiegeMuted);
             for (int n = 1; n <= SiegeTuning.MaxPlayers; n++)
-                if (MenuChoice(new Rect(x + (n - 1) * (each + gap), y, each, high), n == 1 ? "SOLO" : $"{n} PLAYERS", size == n)) ChooseSiegeParty(n);
+                if (MenuChoice(SiegePartyOption(w, n), n == 1 ? "SOLO" : $"{n} PLAYERS", size == n)) ChooseSiegeParty(n);
             Rect(new Rect(x + sizes + 19f, panel.y + 20f, 2f, 98f), DarkGold);
-            SiegeLabel(new Rect(x + inner - join, panel.y + 14f, join, 30f), "ENTER A LOBBY", 20, SiegeMuted);
-            if (MenuChoice(new Rect(x + inner - join, y, join, high), "JOIN", size == 0))
+            SiegeLabel(new Rect(x + inner - SiegeJoinWide, panel.y + 14f, SiegeJoinWide, 30f), "ENTER A LOBBY", 20, SiegeMuted);
+            if (MenuChoice(SiegePartyOption(w, 0), "JOIN", size == 0))
             {
                 siegeJoining = true;
                 notice = "";
             }
 
-            SiegeParagraph(new Rect(x + 10f, y + 80f, inner - 20f, 84f), PartyText(size), 22, 16, SiegeText, TextAnchor.MiddleCenter);
-            MenuArt.Draw(new Rect(panel.center.x - 280f, y + 164f, 560f, 26f), "rule", 0.8f);
+            SiegeParagraph(new Rect(x + 10f, y + 68f, inner - 20f, 60f), PartyText(size), 21, 16, SiegeText, TextAnchor.MiddleCenter);
+            // Whoever joins has nothing to set: the leader of that lobby does.
+            if (size == 0) MenuArt.Draw(new Rect(panel.center.x - 280f, y + 160f, 560f, 26f), "rule", 0.8f);
+            else DrawSiegePageSettings(w);
 
             // The same place for the button whatever is chosen, with what it needs above it.
-            const float bw = 480f;
-            float bx = panel.center.x - bw * 0.5f, top = y + 196f;
+            float bw = SiegeStartButton(w).width;
+            float bx = SiegeStartButton(w).x, top = y + 220f;
             if (size == 1) DrawRunFacts(new Rect(x + 10f, top, inner - 20f, OnlineFieldsHeight));
             else DrawOnlineFields(bx, top, bw);
 
-            var main = new Rect(bx, top + OnlineFieldsHeight + 22f, bw, 84f);
-            bool go = MenuButton(main, size == 1 ? "PLAY SOLO" : size == 0 ? "JOIN LOBBY" : "HOST LOBBY", MenuButtonKind.Primary) || enter;
+            bool go = MenuButton(SiegeStartButton(w), size == 1 ? "PLAY SOLO" : size == 0 ? "JOIN LOBBY" : "HOST LOBBY", MenuButtonKind.Primary) || enter;
             if (size == 1) DrawKeyHints(w, "ESC", "Back");
             else DrawKeyHints(w, "ENTER", size == 0 ? "Join lobby" : "Host lobby", "ESC", "Back");
 
-            Rect(new Rect(x, panel.yMax - 72f, inner, 2f), DarkGold);
+            Rect(new Rect(x, panel.yMax - 66f, inner, 2f), DarkGold);
             string record = SiegeProfile.BestWave > 0 || SiegeProfile.Victories > 0
                 ? $"Best wave {SiegeProfile.BestWave}   ·   {(SiegeProfile.Victories == 1 ? "1 victory" : SiegeProfile.Victories + " victories")}"
                 : "No runs recorded yet";
-            SiegeLabel(new Rect(x, panel.yMax - 58f, inner - 200f, 44f), record, 21, SiegeMuted, TextAnchor.MiddleLeft, false);
-            if (MenuButton(new Rect(x + inner - 180f, panel.yMax - 58f, 180f, 44f), "UNLOCKS", MenuButtonKind.Quiet)) siegeScreen = SiegeScreen.Record;
+            SiegeLabel(new Rect(x, panel.yMax - 56f, inner - 200f, 44f), record, 21, SiegeMuted, TextAnchor.MiddleLeft, false);
+            if (MenuButton(new Rect(x + inner - 180f, panel.yMax - 56f, 180f, 44f), "UNLOCKS", MenuButtonKind.Quiet)) siegeScreen = SiegeScreen.Record;
 
             if (!go) return;
             if (size == 1) StartSolo();
@@ -76,6 +75,18 @@ namespace Anathema.Net
             else HostGame(GameMode.Siege);
             FocusMissingField();
         }
+
+        const float SiegeJoinWide = 210f, SiegePartySizes = 860f - SiegeJoinWide - 40f; // the sizes' width together
+
+        // Party sizes from 1 on, and for 0 the way into someone else's lobby.
+        static Rect SiegePartyOption(float w, int size)
+        {
+            const float gap = 14f, each = (SiegePartySizes - gap * (SiegeTuning.MaxPlayers - 1)) / SiegeTuning.MaxPlayers;
+            float x = w * 0.5f - 430f;
+            return size == 0 ? new Rect(x + 860f - SiegeJoinWide, 268f, SiegeJoinWide, 64f) : new Rect(x + (size - 1) * (each + gap), 268f, each, 64f);
+        }
+
+        static Rect SiegeStartButton(float w) => new Rect(w * 0.5f - 240f, 688f, 480f, 84f);
 
         static string PartyText(int size)
         {
@@ -91,7 +102,9 @@ namespace Anathema.Net
             string[] facts =
             {
                 $"Waves grow stronger until you win or lose. Every {SiegeTuning.BossEvery}th brings a boss.",
-                $"Each gate you destroy makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. With all {SiegeMap.Lanes} down the final bosses come, always at full strength. Only beating them wins the run.",
+                SiegeProfile.Lanes == 1
+                    ? $"Destroying the gate makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger and brings the final bosses, always at full strength. Only beating them wins the run."
+                    : $"Each gate you destroy makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. With all {SiegeProfile.Lanes} down the final bosses come, always at full strength. Only beating them wins the run.",
                 "Kills give experience and gold. The merchant on the map sells equipment.",
                 $"If you fall, you return after {SiegeTuning.RespawnSeconds:0} seconds. The run is lost when the shrine's health reaches 0."
             };
@@ -102,13 +115,16 @@ namespace Anathema.Net
 
         // --- The party in champion select -----------------------------------------------------------------------------------
 
+        // Is there room for the party between the side panels? Only from 16:9 on.
+        static bool PartyStripFits(float w) => w >= 1866f;
+
         // Who is here, in the strip between the side panels that ends at `end`. On a narrow screen (4:3 leaves it 134 wide) the
         // players stand in a row under the panels instead, in every mode. Returns false if the ordinary chips are to be drawn.
         bool DrawLobbyParty(float w, float end)
         {
             if (solo) return true;
             const float left = 620f;
-            bool wide = end - left >= 560f;
+            bool wide = PartyStripFits(w);
             int players = UsedSeats(), places = SiegeMode ? Mathf.Max(partySize, players) : players;
             bool fits = SiegeMode && players <= SiegeTuning.MaxPlayers;
             if (wide && !fits) return false;

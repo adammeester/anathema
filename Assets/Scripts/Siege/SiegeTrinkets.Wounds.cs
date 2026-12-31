@@ -29,7 +29,8 @@ namespace Anathema.Siege
                 pending.Add(() =>
                 {
                     Fx(SiegeFxKind.Burst, Fire, at, burn.Spread, 0.35f);
-                    foreach (SiegeEnemy e in Near(at, burn.Spread)) Wound(burning, e, burn.Damage, M.BurnSeconds, Fire);
+                    // One death leads to the next, so it ends where the hero's own reach does.
+                    foreach (SiegeEnemy e in Near(at, burn.Spread)) if (SiegeReach.Within(gameObject, e)) Wound(burning, e, burn.Damage, M.BurnSeconds, Fire);
                 });
                 return;
             }

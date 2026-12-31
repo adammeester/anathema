@@ -482,9 +482,9 @@ namespace Anathema.Siege
                 case C.DuellingGauntlets:
                 case C.RiposteGauntlets: return Riposte(item);
                 case C.StarweaversWraps:
-                    return $"Q, E and R call down a star on the enemy nearest your aim point (within {N(StarReach)} m): {N(Of(Stars, item).Damage)} damage to enemies within {N(StarRadius)} m of it. Once every {N(StarGap)} s.";
+                    return $"Q, E and R call down a star on the enemy nearest your aim point (within {N(StarReach)} m of it and {SiegeReach.Words}): {N(Of(Stars, item).Damage)} damage to enemies within {N(StarRadius)} m of it. Once every {N(StarGap)} s.";
                 case C.CometfallWraps:
-                    return $"Q, E and R call down a star on each of the {Of(Stars, item).Stars} enemies nearest your aim point (within {N(StarReach)} m): {N(Of(Stars, item).Damage)} damage, once each, to enemies within {N(StarRadius)} m of them. Once every {N(StarGap)} s. {Burn(item)}";
+                    return $"Q, E and R call down a star on each of the {Of(Stars, item).Stars} enemies nearest your aim point (within {N(StarReach)} m of it and {SiegeReach.Words}): {N(Of(Stars, item).Damage)} damage, once each, to enemies within {N(StarRadius)} m of them. Once every {N(StarGap)} s. {Burn(item)}";
 
                 case C.EmberLocket:
                 case C.PhoenixHeart: return Rebirth(item, "");
@@ -502,7 +502,7 @@ namespace Anathema.Siege
             static string Storm(int item, string also = "")
             {
                 StormEffect e = Of(Storms, item);
-                return $"Every {e.Every} LMB uses{also}, lightning strikes the {e.Targets} enemies nearest your aim point (within {N(T.ChimeRadius)} m): {N(e.Damage)} damage.";
+                return $"Every {e.Every} LMB uses{also}, lightning strikes the {e.Targets} enemies nearest your aim point (within {N(T.ChimeRadius)} m of it and {SiegeReach.Words}): {N(e.Damage)} damage.";
             }
 
             static string Riposte(int item)
@@ -546,7 +546,7 @@ namespace Anathema.Siege
             static string Burn(int item)
             {
                 BurnEffect e = Of(Burns, item);
-                return BurnText(e.Damage) + (e.Spread > 0f ? $" An enemy that dies burning sets fire to those within {N(e.Spread)} m." : "");
+                return BurnText(e.Damage) + (e.Spread > 0f ? $" An enemy that dies burning sets fire to those within {N(e.Spread)} m of it and {SiegeReach.Words}." : "");
             }
 
             static string Bleed(int item)
