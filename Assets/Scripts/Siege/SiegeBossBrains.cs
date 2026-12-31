@@ -128,7 +128,7 @@ namespace Anathema.Siege
 
         protected override void Think()
         {
-            NetPlayer player = Nearest(Notice);
+            NetPlayer player = Opponent(Notice);
             if (TurnsOnShrine(player))
             {
                 if (!Me.WalkTo(ShrineAt, LanceReach - 4f) || !MayAct) return;

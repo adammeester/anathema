@@ -409,7 +409,7 @@ only seen here. Breaking the gates early therefore skips no boss.
   stop at 165 for these bosses (`FinaleMostScale`). Every blow but the basic attacks is marked and can be walked out of: the red ring gives at least 1.8 s on
   every tier. While one of them channels, the ground within 5.5 m of it is free (`ChannelSafe`), and so is everything too far off
   to walk back from, so nobody needs a stun. Two bosses never channel at once.
-- **They turn on the shrine for hitting a hero with a marked blow**, not every 24 s as ordinary bosses do, and while nobody is near them. Their blows then do
+- **They turn on the shrine for hitting a hero with a marked blow**, not every 24 s as ordinary bosses do, and while nobody is near them. Whoever a wall or a storm has sent away still counts as near, and for 4 s after it (`WalkBack`). Their blows then do
   twice* the usual damage to it (`FinaleShrine`). A blow meant for a hero doesn't hurt the shrine beside them, nor does the channel.
   So whoever leaves every mark can take as long as they need, as long as they keep what the bosses call away from the shrine.
 - On tier 5 the boss before it returns beside each of them, except beside the Breaker.
@@ -964,7 +964,7 @@ Only one thing at a time may cover the whole arena (`SiegeHazard.ArenaTaken`).
 
 One of five, picked at random. If the last gate falls before that wave, it comes in the finale instead (`RunFinalBoss`). It is never the one this player (online, the host) met at the end of their last
 run (`SiegeGame.FinalBoss`, `SiegeFinalBosses.Order`). All have the same health, change below half of it, and turn on the shrine
-now and then. The break before it says which one is coming. Only the Tyrant has a basic attack so far.
+now and then. The break before it says which one is coming. All of them have a basic attack (below).
 
 | Boss | The fight | Its whole-arena blow | Below half health |
 | --- | --- | --- | --- |
@@ -986,12 +986,18 @@ feet and a pale streak runs to whoever it is for. Then it lands on them, if they
 | Herald | A bolt that turns after its target, from up to 13 m | 4 | 11 | 20, 13 (14 before) |
 | Tyrant | Steps in and cuts, 4.6 m; throws an ember from 6.5 to 13 m | 3 | 11 | 23, 14 (23 before) |
 | Gate warden | Strikes in passing, 4.4 m on any side; nothing from a distance | 3.5 | 8 on wave 8 | 27, 12 (14 before) |
+| Colossus | The back of its hand, slow and heavy, 4.8 m; throws a stone from 6.5 to 13 m | 4 | 15 | 18, 12 (16 before) |
+| Weaver | A thread of light that turns after its target, from up to 13 m | 4 | 15 | 27, 12 (15 before) |
+| Tempest | The quickest: a lash of wind as it darts in, 4.4 m; throws two sparks in a row from 6.5 to 13 m | 3 | 11 | 27, 16 (18 before) |
+| Matriarch | Bites, 4.3 m; spits from 6 to 13 m, which leaves no pool | 3.5 | 13 | 23, 14 (21 before) |
 | Gatemaster | A lash with a chain, 6.5 m; throws a link from 7 to 14 m | 3 | 2% of maximum health, as all of them in the finale | 16, 17 (22 before) |
 
 - **What answers it:** i-frames, a counter, a shield or a block, being out of its reach as it lands, something solid in a bolt's way, and a stun or
   silence on the boss. Walking doesn't. Turning one aside doesn't stagger the boss.
 - **What it costs:** the frailest champion, without equipment, who stands in fighting range, leaves every mark and answers no basic loses 78 to 95% of maximum
   health a minute, and to the final bosses 35 to 55%. What is thrown deals 60%* (`ThrownDamage`) of a swing.
+- **Arena effects:** none comes while a wall, a storm or a whole-arena blow is under way; the marked blows go on. Pools only hold one back until they
+  have landed. The rates of the last four bosses are for the time in between: 15 to 20 in a whole minute.
 - **It never blurs the marked blows.** None begins while the boss recovers or is staggered, nor while anything it has marked is still to strike,
   and it neither slows nor shoves. None comes in the first 2 s (`BasicGrace`) after a boss has appeared. A boss steps in no closer than it would for a marked blow.
 - **In the finale** one takes at most 2%* of its target's maximum health (`FinaleBasicShare`), or an early finale would be lost to hits that are hard to

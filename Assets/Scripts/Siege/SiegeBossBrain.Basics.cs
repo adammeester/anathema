@@ -15,6 +15,7 @@ namespace Anathema.Siege
         public int Between;   // how many come between two of its other attacks, as long as somebody is near enough
         public bool Bolt;     // shot rather than swung
         public float Throws;  // metres: how far it throws something at whoever keeps out of its swing's way; 0: it doesn't
+        public bool Twice;    // two of those in a row rather than one
     }
 
     // The basic attack: what a boss does between its marked blows, and more often than any of them. Those are left by walking, so
@@ -56,13 +57,15 @@ namespace Anathema.Siege
         bool thrown;    // the basic on its way is
 
         // Called by each boss with whoever it fights, before it chooses another attack. Begins a basic if one is due, and holds the next
-        // marked blow back as long as some are. Nobody within its reach: nothing is held back. What it throws holds one back once only:
-        // most of what a boss does from a distance is marked, and has to keep coming.
+        // marked blow back as long as some are. Nobody within its reach: nothing is held back. What it throws holds one back once only,
+        // or twice for a boss that says so: most of what a boss does from a distance is marked, and has to keep coming.
         protected void BasicTurn(NetPlayer player, bool hold = true)
         {
             fighting = player;
+            // A wall or a storm goes on for seconds in which no basic comes. Waiting for one would leave it standing there all that time.
+            if (SiegeHazard.ArenaTaken) return;
             if (hold && owed <= 0 || !Within(player, out bool throws)) return;
-            if (hold && throws && owed < Basic.Between) return;
+            if (hold && throws && owed < Basic.Between - (Basic.Twice ? 1 : 0)) return;
             holding = hold;
             if (!Me.Ready || Time.time < nextBasic || StillToStrike) return;
             BeginBasic(player, throws);
@@ -92,15 +95,15 @@ namespace Anathema.Siege
         }
 
         // The second half of a volley, or the marks laid down beside a blow.
-        bool StillToStrike
+        bool StillToStrike => timed.Count > 0 || followUp != null || Time.time < marksUntil || SiegeHazard.ArenaTaken;
+        float marksUntil;
+
+        // Until when a mark counts as one still to strike. A wall or a storm does for as long as it goes on. A pool only until it has
+        // landed: it stays where it is, in plain sight, and the next one comes before it dries up. A nest hurts nobody.
+        void AwaitMark(HazardSpec spec)
         {
-            get
-            {
-                if (timed.Count > 0 || followUp != null) return true;
-                foreach (System.Collections.Generic.KeyValuePair<int, float> e in extras)
-                    if (e.Value > Time.time) return true;
-                return false;
-            }
+            if (spec.Tint == CallTint) return;
+            marksUntil = Mathf.Max(marksUntil, Time.time + 0.1f + spec.Windup + (spec.Shape == HazardShape.Pool ? 0f : spec.Seconds));
         }
 
         void BeginBasic(NetPlayer player, bool throws)
