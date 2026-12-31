@@ -220,10 +220,11 @@ namespace Anathema.Tests
             SetSiege("BreachMask", SiegeTuning.OpenGates(SiegeTuning.BossEvery + 1));
             CallSiege("StartWave");
             int planned = Siege<List<SiegeSpawn>>("queue").Count;
+            int watched = Mathf.Min(planned, lanes * SiegeTuning.PackSize); // they come in packs: one from every gate
             var from = new int[SiegeMap.MaxLanes];
             var seen = new HashSet<SiegeEnemy>();
             Time.timeScale = 4f;
-            for (float end = Time.realtimeSinceStartup + 40f; seen.Count < Mathf.Min(planned, 18) && Time.realtimeSinceStartup < end;)
+            for (float end = Time.realtimeSinceStartup + 40f; seen.Count < watched && Time.realtimeSinceStartup < end;)
             {
                 foreach (SiegeEnemy e in SiegeEnemy.All)
                 {
@@ -235,7 +236,7 @@ namespace Anathema.Tests
                 KillEverything();
                 yield return null;
             }
-            Assert.GreaterOrEqual(seen.Count, Mathf.Min(planned, 18));
+            Assert.GreaterOrEqual(seen.Count, watched);
             for (int lane = 0; lane < lanes; lane++) Assert.That(from[lane], Is.InRange(seen.Count / lanes - 1, seen.Count / lanes + 2), SiegeMap.LaneName(lane));
         }
 

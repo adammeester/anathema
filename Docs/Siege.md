@@ -40,8 +40,17 @@ the fight. Nothing of such a run is saved: no Sigils, records, unlocks or first 
 
 ### Game settings
 
-GAME SETTINGS, at the top right of champion select, holds two choices about the coming run. The leader makes them (alone, that is
-the player); everyone else can read them there. Without a change a run has three lanes and duels.
+Two choices about the coming run, made by the leader (alone, that is the player). Without a change a run has three lanes and duels.
+They are in two places, which always show the same choice:
+
+- **On the Siege page of the main menu**, between the party size and PLAY SOLO or HOST LOBBY, with every option in sight. JOIN shows none:
+  the leader of that lobby has set them.
+- **In champion select**, as GAME SETTINGS to the left of START RUN or READY. The button says what is set and opens a panel that explains
+  it. Whoever joined can read the panel but change nothing. For a party on a screen narrower than 16:9 the button is at the top right
+  instead, as the party's places need the room.
+
+Settings that are not the default are marked as such in both places, and named under the title as the run begins ("1 LANE", "NO DUELS").
+The menu during a run (Esc) lists the difficulty, the lanes and duels.
 
 | Setting | Choices | What it does |
 | --- | --- | --- |

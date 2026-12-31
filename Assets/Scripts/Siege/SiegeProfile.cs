@@ -93,13 +93,21 @@ namespace Anathema.Siege
                 int lanes = PlayerPrefs.GetInt(LanesKey, SiegeRules.DefaultLanes);
                 return lanes >= SiegeRules.MinLanes && lanes <= SiegeMap.MaxLanes ? lanes : SiegeRules.DefaultLanes;
             }
-            set => PlayerPrefs.SetInt(LanesKey, Mathf.Clamp(value, SiegeRules.MinLanes, SiegeMap.MaxLanes));
+            set
+            {
+                PlayerPrefs.SetInt(LanesKey, Mathf.Clamp(value, SiegeRules.MinLanes, SiegeMap.MaxLanes));
+                PlayerPrefs.Save(); // kept even if the game is ended the hard way
+            }
         }
 
         public static bool Duels
         {
             get => PlayerPrefs.GetInt(DuelsKey, SiegeRules.DefaultDuels ? 1 : 0) != 0;
-            set => PlayerPrefs.SetInt(DuelsKey, value ? 1 : 0);
+            set
+            {
+                PlayerPrefs.SetInt(DuelsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
         }
 
         // --- Per difficulty tier (SiegeDifficulty) ------------------------------------------------------------------------
