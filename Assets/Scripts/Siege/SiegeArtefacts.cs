@@ -68,7 +68,7 @@ namespace Anathema.Siege
             switch (item)
             {
                 case C.Skybreaker:
-                    return $"Every {N(SkyGap)} s, an LMB hit releases lightning that strikes the target and jumps on from enemy to enemy, up to {N(SkyReach)} m at a time: "
+                    return $"Every {N(SkyGap)} s, an LMB hit releases lightning that strikes the target and jumps on from enemy to enemy, up to {N(SkyReach)} m at a time and within {SiegeReach.Words}: "
                         + $"{SkyStrikes} strikes of {N(SkyDamage)} damage, one for each enemy. A strike that kills does not count towards the {SkyStrikes}.";
                 case C.RingOfCommand:
                     return $"You and allies within {N(CommandRadius)} m of you deal {P(CommandDamage)} more damage and have {P(CommandGuard)} additional damage reduction and {P(CommandSpeed)} additional movement speed. "

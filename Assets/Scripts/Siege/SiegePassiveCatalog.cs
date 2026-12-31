@@ -247,7 +247,7 @@ namespace Anathema.Siege
             Own(CursedWake, T.Medium, "DustForm", "Cursed Wake",
                 $"Using Space curses every enemy within {N(T.WakeRadius)} m of where you start, as an LMB hit does.");
             Own(WanderingCurse, T.Large, "SandsOfProspero", "Wandering Curse",
-                $"When your curse bursts on an enemy, the nearest enemy within {N(T.PassOnRadius)} m of it that has no curse is cursed too. Once every {N(T.PassOnGap)} s.");
+                $"When your curse bursts on an enemy, the nearest enemy without one within {N(T.PassOnRadius)} m of it and {SiegeReach.Words}, is cursed too. Once every {N(T.PassOnGap)} s.");
 
             Of("SanguinaryGuard", new Color(1f, 0.4f, 0.35f));
             Own(FullChalice, T.Medium, "ChaliceOffering", "Full Chalice",

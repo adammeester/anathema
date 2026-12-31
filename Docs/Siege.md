@@ -201,7 +201,7 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 
 | Artefact | Duel | Numbers | Effect |
 | --- | --- | --- | --- |
-| Skybreaker | 1 | +10% LMB damage, +6% ability damage | Every 4 s an LMB hit releases lightning: five strikes of 30 on different enemies, each up to 6 m from the last. A strike that kills doesn't count |
+| Skybreaker | 1 | +10% LMB damage, +6% ability damage | Every 4 s an LMB hit releases lightning: five strikes of 30 on different enemies, each up to 6 m from the last and within 14 m* of the wearer. A strike that kills doesn't count |
 | Ring of Command | 1 | +25 health, +5% LMB and ability damage | You and allies within 10 m deal 10% more damage, take 8% less and move 8% faster. Two don't add up |
 | Answering Shield | 1 | +40 health, 4% damage reduction | Every 8 s the next hit on you deals nothing, and whoever dealt it takes three times as much |
 | Horn of Echoes | 2 | +16% ability damage | A second after abilities other than LMB deal damage, 40% of the most any enemy took strikes it and everyone within 4 m again. Healing is repeated alike |
@@ -630,6 +630,20 @@ forged item gives all its parts' numbers and more, and takes one place where its
 A run pays about 5,500 gold a hero: one or two tier 1 recipes by wave 3, tier 2 around wave 5, tier 3 from wave 8, and one
 unique item with a modest set around it, or two of tier 3.
 
+### How far effects strike
+
+Effects that look for enemies by themselves strike no further than 14 m* from the hero (`SiegeReach.Strikes`), measured to the
+edge of the enemy's body. A champion whose LMB reaches further has that range instead, which is only the Skitarii Ranger with 22 m.
+
+- **What is called down at the aim point:** the Storm Chime's lightning and everything forged from it, the stars of
+  Starweaver's and Cometfall Wraps, and Skyfall. An aim beyond the range counts as at its edge in that direction, and the enemies
+  nearest to there are struck. A star still hurts whoever stands within 2.5 m of the enemy it falls on.
+- **What goes on from enemy to enemy without an end of its own:** Skybreaker, the chain of Volatile Remains and Wandering Curse.
+  An enemy that an ability itself kills further off still explodes; that explosion's victims don't.
+- With nobody to strike, lightning and stars aren't spent. The lightning's count stays full, and the next LMB use with an enemy in
+  range releases it. Lightning called by Space and Skyfall have no charge to keep: they strike nobody.
+- Everything else has a fixed reach around the hero, or around an enemy the hero hit.
+
 ## Reading attacks
 
 Every enemy attack marks the ground before it lands.
@@ -646,7 +660,7 @@ A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more d
 
 Some general cards answer an enemy's death. The kill belongs to whoever lands the killing blow. Killing Spree and Momentum
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
-boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain.
+boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain, within 14 m* of the player (How far effects strike).
 
 A lone hero kills about 40 enemies on the first wave and 80 near the end, so what one kill gives is small. A Volatile Remains
 explosion takes about a quarter of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
@@ -713,7 +727,7 @@ don't.
 | Bullgryn | Shrine Cover | 120 | The shrine takes 40% less damage while Space is held within 6 m of it |
 | Bullgryn | Stored Impact | 200 | 50% of the damage blocked with Space is stored, up to 40; the next LMB hit deals it to every enemy within 3.5 m of the target |
 | Sorcerer | Cursed Wake | 120 | Space curses enemies within 4 m of the start (10 damage after 3.5 s, as LMB does) |
-| Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one; once every 3 s |
+| Sorcerer | Wandering Curse | 200 | A curse that bursts moves to the nearest enemy within 4 m without one, no further than 14 m* from the player; once every 3 s |
 | Sanguinary Guard | Full Chalice | 120 | Start each wave with a full Blood Chalice |
 | Sanguinary Guard | Crowded Arc | 200 | An Exsanguinating Arc that hits 5 or more enemies grants a 15 health barrier for 5 s |
 | Ork Nob | Loaded Guard | 120 | 10% less damage taken while LMB is fully charged |
@@ -769,6 +783,7 @@ needs one first.
 | `Siege/SiegeStats.cs`, `SiegeStatKind.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are, and how they are written; what levels cost and give; what kills pay |
 | `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
+| `Siege/SiegeReach.cs` | How far from the hero lightning, stars and chains may strike |
 | `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoonCatalog.Champions.cs` | General upgrade cards, their numbers and the draw; each champion's own cards |
 | `Siege/SiegeBoons.cs` | The upgrades a player has taken, and what the general ones do |
