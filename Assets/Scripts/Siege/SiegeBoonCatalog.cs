@@ -109,7 +109,7 @@ namespace Anathema.Siege
         // The delay is what makes a chain of explosions ripple through a crowd instead of landing as one. It takes four
         // of them to fell a fresh swarmer, or any few kills would empty the field: a crowd has to be worn down first.
         public const float RemainsDamage = 3f, RemainsRadius = 2.5f, RemainsDelay = 0.15f;
-        public const float MomentumSeconds = 0.25f;
+        public const float MomentumSeconds = 0.15f; // late waves have about 170 kills in them
     }
 
     // Every upgrade there is, and the drawing of a player's cards.
