@@ -76,7 +76,7 @@ namespace Anathema.Tests
                 Assert.AreEqual(PaidBefore(wave), gold, 0.05f, "wave " + wave);
                 Assert.AreEqual(PaidBefore(wave) * 0.95f, xp, 0.05f, "wave " + wave);
             }
-            Assert.AreEqual(5384.4f, run, 0.5f, "bosses included");
+            Assert.AreEqual(5516.4f, run, 0.5f, "bosses included");
         }
 
         [Test]

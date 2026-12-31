@@ -103,21 +103,35 @@ their level, gold, equipment and upgrades, and can still choose and vote. Only a
 
 ### The crowd
 
-A wave is mostly swarmers: weak melee enemies that fall to one or two hits, three for each point of the wave's budget
-(`SwarmersPerPoint`). Marksmen and brutes stay few, so that their marks can still be read. Enemies come in packs of six
-(`PackSize`), side by side through one gate at a time, spread evenly over the time the wave takes to arrive. At most 60* are
-alive at once (`MaxAlive`); the rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd follows
-over a minute (`EscortSeconds`).
+A wave is mostly swarmers: weak melee enemies that fall to one or two hits. Every ordinary wave brings ten more enemies than the one
+before for each player's share (`CrowdFirst`, `CrowdPerWave`), four times as many on wave 14 as on wave 1. Marksmen and brutes stay
+few, so that their marks can still be read. Enemies come in packs, side by side through one gate at a time, spread evenly over the
+time the wave takes to arrive. A pack is 6 on wave 1 and one more each wave up to 18 (`PackSize`), in rows of six at most. No more than
+108* are alive at once (`MaxAlive`); the rest wait at the gates until a whole pack has room. A boss walks in alone, and its crowd
+follows over a minute (`EscortSeconds`).
 
 | Ordinary enemies* | Wave 1 | Wave 14 | With the bosses | Whole run | For each player |
 | --- | --- | --- | --- | --- | --- |
-| Alone | 42 | 81 | 24, 34, 58 | 824 | 824 |
-| Two players | 67 | 133 | 34, 56, 83 | 1,311 | 656 |
-| Three players | 92 | 190 | 58, 83, 118 | 1,837 | 612 |
+| Alone | 42 | 172 | 49, 79, 109 | 1,521 | 1,521 |
+| Two players | 67 | 275 | 79, 127, 175 | 2,433 | 1,217 |
+| Three players | 92 | 378 | 108, 174, 240 | 3,342 | 1,114 |
 
-A swarmer has 11 health on wave 1 and about 31 on wave 14, does 4 damage a hit before growth, and hurts the shrine a third as
-much as it would if a point bought only one. More swarmers for a point, each with less of everything, makes a larger crowd
-without making the wave harder.
+The size of a crowd is set apart from what a wave is worth. The budget (`BudgetFirst`, `BudgetPerWave`) decides the marksmen, the brutes
+and the pay, and the swarmers share what is left of it (`ShareOf`), so more of them pay the same together. They also share their strength:
+each wave they have 10% less health and damage than their growth would give them, down to 55% from wave 6 on (`SwarmerStrength`). A
+swarmer has 11 health on wave 1 and about 17 on wave 14, and hits for 4 and about 8. A wave takes 0 to 16% more killing for a lone
+player, and up to 21% more for a party, than it did with 42 to 85 enemies.
+
+What stands on the field at once, measured with a stand-in that hits up to three enemies every 0.45 s, for one player on three lanes,
+the average of five seeds (`SiegeHordeWaveTests` plays the same waves):
+
+| Wave | 1 | 4 | 6 | 8 | 9 | 11 | 12 | 13 | 14 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Usually, before → now | 12 → 12 | 13 → 19 | 14 → 25 | 17 → 29 | 17 → 32 | 20 → 37 | 17 → 33 | 17 → 38 | 22 → 42 |
+| At most, before → now | 13 → 13 | 18 → 29 | 20 → 35 | 25 → 44 | 24 → 48 | 27 → 53 | 28 → 49 | 27 → 58 | 32 → 62 |
+
+A hero who never steps aside loses about as much health as before up to wave 10. On waves 11 to 14 they lose two to three times as much,
+nearly all of it to marksmen and brutes, who live longer behind a larger crowd. The less a hero hits at once, the more they feel it.
 
 Enemies stand round whoever they are after. A blow reaches only so far, so about fifteen swarmers find a place round the shrine and
 ten round a hero; the others go round to a free side or wait behind them. Swarmers let a brute through. Enemies never block a
@@ -181,9 +195,9 @@ Before it marks anything it works out whether every player can still walk to saf
 noticing, whatever else is on the ground (`WayOut`). If somebody can't, it does something else.
 
 **The stragglers** of Gold Rush have at most 60% of a swarmer's health, run at the nearest player from every side and step back after
-a blow. There are 60 for one player, or one and a half times the wave before if that is more (`FarmingCount`), and more for a larger
-party. They arrive over 36 s, and as many can stand at once as in a wave. Somebody who hits one at a time gets about three quarters
-of them.
+a blow. There are 60 for one player, or a tenth more than in the wave before if that is more (`FarmingCount`), and more for a larger
+party. They arrive over 36 s, and at most 60 stand at once (`FarmingAlive`). Somebody who hits one at a time gets about three quarters
+of them, somebody who hits two gets all.
 
 **The champion and the image**, whom a player meets alone, fight one player as another player would (`DuelBrain`): they circle at the edge of their reach, aim ahead of
 somebody who runs in a straight line and punish somebody who stands still for 1.5 s. Every blow is marked for at least 0.65 s, and
@@ -680,8 +694,8 @@ Some general cards answer an enemy's death. The kill belongs to whoever lands th
 count every kill, Grim Harvest only those of LMB, and Volatile Remains only those of abilities. Enemies that fall with their
 boss count for nobody. Elsewhere an upgrade's damage never sets off another upgrade; its kills do, so exploding enemies chain, within 14 m* of the player (How far effects strike).
 
-A lone hero kills about 40 enemies on the first wave and 80 near the end, so what one kill gives is small. A Volatile Remains
-explosion takes about a quarter of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
+A lone hero kills about 40 enemies on the first wave and 170 near the end, so what one kill gives is small. A Volatile Remains
+explosion takes a sixth to a third of a fresh swarmer's health: one kill doesn't empty a crowd, but a crowd that has been worn
 down goes up together.
 
 ## Account
@@ -840,11 +854,11 @@ needs one first.
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
 - **Snapshots are split.** An unreliable message can't be larger than about 1,260 bytes, and a crowd is. `SiegeSnapshot` takes 9
   bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
-  lost one only delays the enemies in it. Health travels as a share of the maximum that the spawn message gave.
+  lost one only delays the enemies in it. A full field of 108 fits in one, everybody hurt included: 15 to 18 kB a second for each player. Health travels as a share of the maximum that the spawn message gave.
 - **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
   through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
   `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
-  than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. Measured in a development build without a window, drawing 1920 x 1080
+  than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. A full field of 108 takes 1.2 to 1.4 times as long as sixty (tests in batch mode, both in the same run: 3.3 to 3.8 ms against 2.8 to 3.2, drawing included). Measured in a development build without a window, drawing 1920 x 1080
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
@@ -864,7 +878,7 @@ needs one first.
   reach it.
 - **On-kill upgrades are allowed here, and only here.** The arena's "no on-kill triggers" rule exists because the first kill
   decides a round. A champion's own kit is played in both, so it still follows that rule; put on-kill effects in
-  `SiegeBoons.Killed`, or in a trinket. Size them for two or three kills a second.
+  `SiegeBoons.Killed`, or in a trinket. Size them for three or four kills a second.
 - **A killed enemy is gone in the same frame.** Whatever counts the enemies an attack has hit must count those it killed too.
 - **What a wave is made of doesn't depend on luck** (`SiegeTuning.Plan`), only the order does, because what it pays follows
   from it.
@@ -932,6 +946,7 @@ needs one first.
 ## Known limits
 
 - Events have been fought by test scripts and never by people. How hard the giant and the duels feel needs a playtest.
+- The results under Balance so far are from before crowds grew with the waves (`CrowdPerWave`), and nobody has played those yet.
 - Items, upgrades and passives of Siege were never balanced against each other for a fight between players.
 - Two opponents start a duel with the energy they came with, which can be more for one of them.
 - Runs on one or two lanes and runs without duels are neither balanced nor playtested. All numbers were set with three lanes and duels.
