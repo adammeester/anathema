@@ -243,9 +243,9 @@ about level 15 (`FinaleLevel`).
 | 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
 
 - Each theme has its own health and speed (`SiegeThemes.HealthScale`, `SpeedScale`), against the Ashen Choir's: the Rift Brood is slow
-  and tough (swarmers 15 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
+  and tough (swarmers 14 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
   (swarmers 8 at 5.3 m/s, faster than a champion walks; the others 15% less health and 20% faster), and the Fell Court has tougher
-  swarmers (13) at the usual speed.
+  swarmers (12) at the usual speed.
 - How a common enemy fights goes by its theme too (`SiegeBrain.ForGrunt`); see the next table.
 - Width, the height attacks hit, how many come and what a kill pays go by the kind alone.
 - An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
@@ -255,7 +255,9 @@ about level 15 (`FinaleLevel`).
 - Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
   message: a joined machine may not know yet that a gate has fallen.
 
-**How each theme fights.** Each tests something else, for about the same damage to whoever dodges nothing and to the shrine.
+**How each theme fights.** Each tests something else. One enemy with nobody near wears the shrine down as fast as the Choir's of its kind.
+Against a hero they are meant to cost about as much health as the Choir's to somebody who fights and dodges, so not all of them do
+as much to somebody who only stands there (see "What a bot lost to each theme" below).
 
 | Theme | Swarmers | Marksmen | Brutes | Elites |
 | --- | --- | --- | --- | --- |
@@ -270,7 +272,32 @@ about level 15 (`FinaleLevel`).
 - **A charge strikes as the brute arrives,** not as the lane fills, so a counter is timed on the brute itself. A root before it sets off
   calls off a spring or a charge.
 - **A Court slam aimed at the shrine has no ring** while no hero is near.
+- **Court brutes and elites take turns.** None begins a slam at a hero while another's slam and rings are still running within 7.9 m of where it
+  would strike (`Outer + Slam`), because the safe ground of one would lie under the other's ring. Of those who wait, the one that struck longest ago
+  goes first. A pattern cut short by a stun, a shove, a counter or death frees the others at once. Slams at the shrine neither wait nor
+  hold anybody up.
 - A stun, silence or shove, or the owner's death, ends everything it had begun, the marks that lie apart from it included.
+
+**Damage before growth.** An elite's blows do another 1.3 times as much (`EliteDamage`). Swarmers and shrine damage are left out.
+
+| | Marksman | Brute | Elite |
+| --- | --- | --- | --- |
+| The Ashen Choir | 12 | 30 | 30 |
+| The Rift Brood | 7, every 3.1 s (the Choir's every 2.5 s) | 30 | 15, then 24 |
+| The Wild Hunt | 7 and 7 | 28 for a charge, 30 for a gore | 18 for each charge, 30 for a gore |
+| The Fell Court | 7 a bolt; 12 for the lines of a fan aimed at the shrine | 28, then 16 for the ring | 26, 14 for the ring, 26 |
+
+**What a bot lost to each theme.** Alone against the same waves with four champions, health lost compared with the Choir:
+
+| | Rift Brood | Wild Hunt | Fell Court |
+| --- | --- | --- | --- |
+| As the themes were first built (768 waves) | +57% | +27% | +48% |
+| With today's numbers, but before the Court's brutes took turns (193 waves) | -12% | -6% | -5% |
+
+- The second row rests on few waves, and its margins for the Hunt and the Court are wide: read it as "about the same", not as an order.
+- Waves with the turns weren't compared in this way, and co-op wasn't measured at all.
+- **Still open:** the Hospitaller loses clearly more to the Court than to the Choir, and the Brood's waves do about 16 to 25% more damage to the shrine.
+- It is a bot. Whether each theme feels fair needs a playtest.
 
 **The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet, in that order, and then the Gatemaster, who is
 only seen here. Breaking the gates early therefore skips no boss.
