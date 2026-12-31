@@ -24,7 +24,7 @@ namespace Anathema.Siege
         public const float GlassSeconds = 1.5f, GlassUseGap = 0.5f;
 
         // The cap is the upgrades' own: barriers share one pool, and a grant with a lower cap would cut down a bigger one.
-        public const float CharmBarrier = 2f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
+        public const float CharmBarrier = 1.2f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
 
         public const float FeatherBelow = 0.3f, FeatherHeal = 0.35f, FeatherGap = 60f;
 
@@ -106,7 +106,7 @@ namespace Anathema.Siege
         readonly List<Action> pending = new List<Action>(); // for the next Update: see OnDamageResolved
 
         int attacks, uses, kills, reaped;
-        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil, guardUntil, pathsUntil, graceReadyAt, starReadyAt, wardReadyAt, slamReadyAt, thornReadyAt;
+        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil, guardUntil, pathsUntil, graceReadyAt, starReadyAt, wardReadyAt, slamReadyAt, thornReadyAt, reapFrom, boneFrom;
         float quickBonus, guard;
 
         static bool Authority => !NetGame.Online || NetGame.IsHost;
@@ -366,9 +366,14 @@ namespace Anathema.Siege
         void OnKill(Vector3 at)
         {
             if (health.IsDead) return;
-            if (Best(M.Reaps, out ReapEffect reap) && ++reaped % reap.Every == 0 && !health.IsReplica) pending.Add(() => Hasten(reap.Seconds));
+            if (Best(M.Reaps, out ReapEffect reap) && Time.time >= reapFrom && ++reaped % reap.Every == 0)
+            {
+                reapFrom = Time.time + M.ReapRest;
+                if (!health.IsReplica) pending.Add(() => Hasten(reap.Seconds));
+            }
             if (!Best(M.Bones, out BonesEffect bones)) return;
-            bool wave = Wears(C.BoneKingsCrown) && ++kills % M.BoneKills == 0;
+            bool wave = Wears(C.BoneKingsCrown) && Time.time >= boneFrom && ++kills % M.BoneKills == 0;
+            if (wave) boneFrom = Time.time + M.BoneRest;
             if (!Authority) return;
             Fx(SiegeFxKind.Beam, Bone, at + Vector3.up, 0.15f, 0.25f, transform.position + Vector3.up);
             Barrier.Grant(gameObject, bones.Barrier, bones.Seconds, T.CharmCap, gameObject);

@@ -617,7 +617,10 @@ with the best of tier 3.
   and so do their recipes. A hero wears one at most.
 - The same effect from two worn items never adds up: the stronger one counts. No finished item and no trinket can be worn
   twice; basic rings can.
-- Damage from items sets nothing on fire.
+- **Nothing that answers a kill can bring about the next answer,** because hordes come in hundreds. Damage from items sets nothing on
+  fire, and fire caught from a dying enemy goes no further. After Bone King's Crown's wave no kill counts for 1 s* (`BoneRest`), which
+  is when the wave's own fall, and after the Raven Talisman or the Talon of the Pack none counts for 2 s* (`ReapRest`). Barriers from
+  kills stop at 40 in total (`CharmCap`).
 
 **Basic items** (who they are for, price: numbers)
 
@@ -641,7 +644,7 @@ with the best of tier 3.
 | Storm Chime | S A | 280 | Every 6 LMB uses, lightning strikes the 5 enemies nearest your aim point: 24 damage. |
 | Fencer's Token | S A | 260 | After Q, E or R, your next LMB hit within 5 s deals 35 additional damage. Once every 2 s. |
 | Sand Glass | I | 290 | Every 5 uses of RMB, Q, E, R or Space, the remaining cooldowns of all of them are reduced by 1.5 s. |
-| Bone Charm | S A | 260 | Each kill grants you a barrier of 2 health for 6 s, up to 40 in total. |
+| Bone Charm | S A | 260 | Each kill grants you a barrier of 1.2 health for 6 s, up to 40 in total. |
 | Ember Feather | S A I | 300 | A hit that leaves you below 30% health restores 35% of your maximum health. Once every 60 s. |
 | Keeper's Candle | S I | 260 | Every 2 s within 6 m of the shrine restores 5 healable health to you and mends the shrine by 2. |
 | Lucky Coin | S A I | 220 | Enemies award you 12% more gold. |
@@ -694,7 +697,7 @@ with the best of tier 3.
 | Emberweave Gloves | Gloves | I | Runed Wraps, Cinder Vial | 370 | 1,080 | Ability damage sets enemies on fire |
 | Ember Locket | Necklace | I | Twin Locket, Ember Feather | 370 | 1,110 | Restores more health, sooner again |
 | Pilgrim's Chain | Necklace | S I | Twin Locket, Prayer Beads | 380 | 940 | Q, E and R heal the wearer and nearby allies |
-| Raven Talisman | Necklace | A | Hunter's Talisman, Silver Pendant | 390 | 940 | Every 6 kills shorten cooldowns |
+| Raven Talisman | Necklace | A | Hunter's Talisman, Silver Pendant | 390 | 940 | Every 12 kills shorten cooldowns |
 | Lionheart Gorget | Necklace | S | Soldier's Gorget, Ember Feather | 370 | 1,100 | The same, for Strength |
 | Gilded Ring | Ring | S | Braided Ring, Lucky Coin | 350 | 970 | More gold from enemies |
 | Conduit Ring | Ring | I | Amethyst Ring, Sparkstone | 360 | 1,030 | Ability uses restore more energy |
@@ -713,7 +716,7 @@ with the best of tier 3.
 | --- | --- | --- | --- | --- | --- | --- |
 | Tempest Blade | Weapon | S A | Thunder Falchion, Copper Band | 640 | 1,900 | Lightning on more enemies, more often and harder |
 | Staff of Hours | Weapon | I | Sundial Staff, Garnet Amulet | 640 | 1,930 | Cooldowns shortened more often |
-| Pyre Staff | Weapon | I | Cinder Rod, Garnet Amulet | 640 | 1,900 | Hotter fire, which spreads from enemies that die burning |
+| Pyre Staff | Weapon | I | Cinder Rod, Garnet Amulet | 640 | 1,900 | Hotter fire, which spreads once from enemies that die burning |
 | Mountainbreaker | Weapon | S | Quake Maul, Iron Torc | 640 | 1,900 | The strongest shaking |
 | Crown of Bone | Helmet | S | Boneset Helm, Stone Ring | 640 | 1,810 | Kills also restore health |
 | Vigil Hood | Helmet | I | Votive Cowl, Prayer Beads | 640 | 1,830 | Q, E and R heal the wearer and nearby allies; the candle's healing |
@@ -727,7 +730,7 @@ with the best of tier 3.
 | Bloodletter Claws | Gloves | S A | Butcher's Grips, Whetstone | 640 | 1,830 | The most damage to enemies below 35% health, and bleeding |
 | Phoenix Heart | Necklace | I | Ember Locket, Quartz Ring | 640 | 1,850 | Restores more, and burns enemies nearby |
 | Rosary of Mercy | Necklace | S I | Pilgrim's Chain, Keeper's Candle | 640 | 1,840 | The strongest healing with Q, E and R; the candle's healing |
-| Talon of the Pack | Necklace | A | Raven Talisman, Swift Anklet | 640 | 1,820 | Every 5 kills shorten cooldowns more; speed after Space |
+| Talon of the Pack | Necklace | A | Raven Talisman, Swift Anklet | 640 | 1,820 | Every 10 kills shorten cooldowns more; speed after Space |
 | Ring of Two Paths | Ring | A I | Duelist's Band, Amethyst Ring | 610 | 1,410 | RMB, Q, E and R raise LMB damage for a moment |
 | Miser's Signet | Ring | S | Gilded Ring, Stone Ring | 610 | 1,680 | More gold, and damage reduction for gold that is carried |
 | Deepwell Ring | Ring | I | Conduit Ring, Jade Ring | 610 | 1,740 | Energy more often |
@@ -741,7 +744,7 @@ with the best of tier 3.
 | --- | --- | --- | --- | --- | --- | --- |
 | Worldsplitter | Weapon | S A | Tempest Blade, Thunderstep Anklet | 900 | 3,670 | The strongest lightning, also with Space, which gives speed |
 | Endless Hour | Weapon | I | Staff of Hours, Amethyst Ring | 950 | 3,280 | The ultimate makes the other abilities ready at once |
-| Bone King's Crown | Helmet | S A | Crown of Bone, Hawk Cap | 950 | 3,200 | Every 25 kills send out a wave of bone |
+| Bone King's Crown | Helmet | S A | Crown of Bone, Hawk Cap | 950 | 3,200 | Every 50 kills send out a wave of bone |
 | Sanctuary Plate | Armour | S | Shrinewarden's Plate, Lined Helm | 950 | 3,210 | Heals further and more; the shrine takes less damage while the wearer is near |
 | Astral Vestments | Armour | I | Mantle of Nine Wards, Frostweave Robe | 950 | 3,780 | The strongest barrier, for allies too, and Space slows further |
 | Cometfall Wraps | Gloves | I | Starweaver's Wraps, Emberweave Gloves | 950 | 3,600 | Three stars, each on an enemy of its own, and fire |

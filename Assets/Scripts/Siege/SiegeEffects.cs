@@ -85,7 +85,8 @@ namespace Anathema.Siege
         public CoinEffect(int item, float share) { Item = item; Share = share; }
     }
 
-    // Fire on whoever the hero's abilities hurt: Damage over BurnSeconds. Spread: whoever dies burning passes it on that far.
+    // Fire on whoever the hero's abilities hurt: Damage over BurnSeconds. Spread: whoever dies burning passes it on that far, once: fire that was
+    // caught from another enemy goes no further, or one spell would burn down a horde by itself.
     public readonly struct BurnEffect : ISiegeEffect
     {
         public int Item { get; }
@@ -210,11 +211,11 @@ namespace Anathema.Siege
 
         public static readonly BonesEffect[] Bones =
         {
-            new BonesEffect(C.BoneKingsCrown, 5f, 8f, 1.5f),
-            new BonesEffect(C.CrownOfBone, 3.5f, 8f, 1f),
-            new BonesEffect(C.BonesetHelm, 3f, 7f, 0f),
-            new BonesEffect(C.ColossusHeart, 3f, 7f, 0f),
-            new BonesEffect(C.GravediggersPurse, 2.5f, 7f, 0f),
+            new BonesEffect(C.BoneKingsCrown, 3f, 8f, 0.9f),
+            new BonesEffect(C.CrownOfBone, 2.1f, 8f, 0.6f),
+            new BonesEffect(C.BonesetHelm, 1.8f, 7f, 0f),
+            new BonesEffect(C.ColossusHeart, 1.8f, 7f, 0f),
+            new BonesEffect(C.GravediggersPurse, 1.5f, 7f, 0f),
             new BonesEffect(C.BoneCharm, T.CharmBarrier, T.CharmSeconds, 0f),
         };
 
@@ -336,10 +337,12 @@ namespace Anathema.Siege
         };
         public const float CullBelow = 0.35f;
 
+        // After that many kills none count for ReapRest seconds: one cast into a horde shortens cooldowns once, however many it fells.
+        public const float ReapRest = 2f;
         public static readonly ReapEffect[] Reaps =
         {
-            new ReapEffect(C.TalonOfThePack, 5, 1.2f),
-            new ReapEffect(C.RavenTalisman, 6, 1f),
+            new ReapEffect(C.TalonOfThePack, 10, 1.2f),
+            new ReapEffect(C.RavenTalisman, 12, 1f),
         };
 
         public static readonly FrostEffect[] Frosts =
@@ -365,8 +368,10 @@ namespace Anathema.Siege
         public const float SignetStep = 0.01f, SignetMost = 0.1f;
         public const int SignetGold = 100;
 
-        // Bone King's Crown: every so many kills, a wave of bone around the hero.
-        public const int BoneKills = 25;
+        // Bone King's Crown: every so many kills, a wave of bone around the hero. What it kills falls within the rest and doesn't
+        // count, or a dense horde would call the next wave by itself.
+        public const int BoneKills = 50;
+        public const float BoneRest = 1f;
         public const float BoneDamage = 80f, BoneRadius = 6f;
 
         // Sunheart: what allies near the fire get back, as a share of their own health.
@@ -469,7 +474,7 @@ namespace Anathema.Siege
 
                 case C.BonesetHelm:
                 case C.CrownOfBone: return Bone(item);
-                case C.BoneKingsCrown: return Bone(item) + $" Every {BoneKills} kills, a wave of bone deals {N(BoneDamage)} damage to enemies within {N(BoneRadius)} m.";
+                case C.BoneKingsCrown: return Bone(item) + $" Every {BoneKills} kills, a wave of bone deals {N(BoneDamage)} damage to enemies within {N(BoneRadius)} m. Kills in the {N(BoneRest)} s after it don't count.";
 
                 case C.VotiveCowl:
                 case C.VotiveMail:
@@ -546,7 +551,7 @@ namespace Anathema.Siege
             static string Burn(int item)
             {
                 BurnEffect e = Of(Burns, item);
-                return BurnText(e.Damage) + (e.Spread > 0f ? $" An enemy that dies burning sets fire to those within {N(e.Spread)} m of it and {SiegeReach.Words}." : "");
+                return BurnText(e.Damage) + (e.Spread > 0f ? $" An enemy that dies burning sets fire to those within {N(e.Spread)} m of it and {SiegeReach.Words}. Fire caught this way doesn't spread." : "");
             }
 
             static string Bleed(int item)
@@ -584,7 +589,7 @@ namespace Anathema.Siege
             static string Reap(int item)
             {
                 ReapEffect e = Of(Reaps, item);
-                return $"Every {e.Every} kills, the remaining cooldowns of RMB, Q, E, R and Space are reduced by {N(e.Seconds)} s.";
+                return $"Every {e.Every} kills, the remaining cooldowns of RMB, Q, E, R and Space are reduced by {N(e.Seconds)} s. Kills in the {N(ReapRest)} s after it don't count.";
             }
 
             static string Frost(int item)

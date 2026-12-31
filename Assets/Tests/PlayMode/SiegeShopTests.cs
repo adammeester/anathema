@@ -627,7 +627,7 @@ namespace Anathema.Tests
             var boons = me.GetComponent<SiegeBoons>();
             boons.Killed(me.transform.position);
             Assert.AreEqual(T.CharmBarrier, Shield, 0.01f);
-            for (int i = 0; i < 20; i++) boons.Killed(me.transform.position);
+            for (float up = T.CharmBarrier; up < T.CharmCap; up += T.CharmBarrier) boons.Killed(me.transform.position);
             Assert.AreEqual(T.CharmCap, Shield, 0.01f);
 
             hero.Award(100, 1);
@@ -983,6 +983,65 @@ namespace Anathema.Tests
             yield return Wait(wind.Seconds + 0.1f);
             Assert.AreEqual(1f - armour, hero.TakenScale(null), 0.001f);
             Assert.AreEqual(1f, me.GetComponent<SiegeTrinkets>().MoveSpeedMultiplier);
+        }
+
+        // Hordes come in hundreds and a swarmer dies of a scratch, so nothing that answers a kill may bring about the next answer.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheWaveOfBone_CantFeedItself_InAHorde()
+        {
+            yield return StartRun(champion: "Psyker");
+            var boons = me.GetComponent<SiegeBoons>();
+            var trinkets = me.GetComponent<SiegeTrinkets>();
+            Vector3 Around(int i, float radius) => Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * radius;
+
+            // A pack that could pay for the next wave.
+            Wear(SiegeItemCatalog.BoneKingsCrown);
+            SiegeEnemy sturdy = Enemy(Vector3.forward * 3f, 2000f);
+            var pack = new List<SiegeEnemy>();
+            for (int i = 0; i < M.BoneKills + 10; i++) pack.Add(Enemy(Around(i, 2f + i % 4), 10f));
+            for (int i = 0; i < M.BoneKills; i++) boons.Killed(me.transform.position);
+            yield return Wait(0.5f);
+            Assert.IsTrue(pack.All(e => e == null || e.Health.IsDead), "the wave fells the whole pack");
+            Assert.AreEqual(M.BoneDamage, Lost(sturdy), 0.01f, "one wave and no second");
+            Assert.AreEqual($"0/{M.BoneKills}", trinkets.Readout(SiegeItemCatalog.BoneKingsCrown));
+            yield return Wait(M.BoneRest);
+            boons.Killed(me.transform.position);
+            Assert.AreEqual($"1/{M.BoneKills}", trinkets.Readout(SiegeItemCatalog.BoneKingsCrown), "and then it counts again");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator KillsShortenCooldowns_OnceForAWholeCrowd()
+        {
+            yield return StartRun(champion: "Psyker");
+            var boons = me.GetComponent<SiegeBoons>();
+            foreach (int id in new[] { SiegeItemCatalog.RavenTalisman, SiegeItemCatalog.TalonOfThePack })
+            {
+                Wear(id);
+                ReapEffect reap = M.Of(M.Reaps, id);
+                yield return Wait(M.ReapRest + 0.1f);
+                Ability q = me.GetComponents<Ability>().First(x => SiegeBoons.SlotOf(x) == "Q");
+                typeof(Ability).GetField("nextUseTime", Any).SetValue(q, Time.time + 10f);
+                for (int i = 0; i < 108; i++) boons.Killed(me.transform.position);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(10f - reap.Seconds, q.CooldownRemaining, 0.3f, SiegeItemCatalog.Get(id).Name);
+                Assert.Less(reap.Seconds / M.ReapRest, 1f, "less time saved than has to pass before the next");
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator CaughtFire_GoesNoFurther()
+        {
+            yield return StartRun(champion: "Psyker");
+            Wear(SiegeItemCatalog.PyreStaff);
+            var row = new List<SiegeEnemy>();
+            for (int i = 0; i < 4; i++) row.Add(Enemy(new Vector3(-4.5f + i * 3.5f, 0f, -5f), 12f));
+            row[0].Health.Strike(Hit.Direct(1f), me.gameObject);
+            yield return Wait(M.BurnSeconds * 4f);
+            Assert.IsTrue(row[0] == null || row[0].Health.IsDead);
+            Assert.IsTrue(row[1] == null || row[1].Health.IsDead, "it spreads");
+            Assert.AreEqual(0f, Lost(row[2]), "caught fire goes no further");
+            Assert.AreEqual(0f, Lost(row[3]));
         }
 
         [UnityTest, Timeout(120000)]
