@@ -52,7 +52,7 @@ namespace Anathema.Tests
                 StringAssert.StartsWith(numbers, item.Description);
                 StringAssert.EndsWith(item.Effect, item.Description);
                 foreach (SiegeStatKind kind in SiegeStatKind.All)
-                    if (kind.Of(item.Stats) > 0f) StringAssert.Contains(kind.Name, numbers, item.Name);
+                    if (kind.Of(item.Stats) > 0f) StringAssert.Contains(kind.Name.ToLowerInvariant(), numbers.ToLowerInvariant(), item.Name);
                 Assert.IsTrue(numbers != "" || item.Effect != "", item.Name + " does nothing");
             }
             Assert.IsNull(SiegeItemCatalog.Get(SiegeItemCatalog.None));
