@@ -751,6 +751,12 @@ namespace Anathema.Tests
             SiegeHero hero = SiegeHero.Of(NetPlayer.Local.gameObject);
             int gold = hero.Gold;
             Kill(swarmer);
+            // One of so many is worth less than a coin: what is left over is paid with the next ones.
+            for (int more = 0; more < 4; more++)
+            {
+                yield return UntilOneIs(e => e.Kind == SiegeEnemyKind.Swarmer && !e.Health.IsDead);
+                Kill(SiegeEnemy.All.Find(e => e.Kind == SiegeEnemyKind.Swarmer && !e.Health.IsDead));
+            }
             Assert.Greater(hero.Gold, gold);
             yield return Until(SiegeStage.Vote);
             Assert.AreEqual(Last + 1, Run.Result.WavesCleared);

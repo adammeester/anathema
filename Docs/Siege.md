@@ -441,7 +441,7 @@ Tier 0 again with six seeds and two more champions, averages of 30 runs:
 
 **Late hordes, a strong and a weak hero.** A bot alone on tier 0, started on the wave with the level and gold a run gives by then; averages
 of two runs. Strong is a Haldren with all of that gold and upgrades that hit many. Weak is the same hero with a third of the gold and upgrades for one
-target, and a Rook who only uses basic attacks. 
+target, and a Rook who only uses basic attacks.
 
 | Solo wave | Hero | Enemies that reached the shrine | Shrine lost | Before: reached, lost |
 | --- | --- | --- | --- | --- |
