@@ -108,6 +108,7 @@ namespace Anathema.Siege
             channelling = false;
             leapEnds = 0f;
             swinging = false;
+            marksUntil = 0f;
             if (Game != null)
                 foreach (KeyValuePair<int, float> e in extras)
                     if (e.Value > Time.time - 0.1f) Game.CancelHazard(e.Key);
@@ -141,6 +142,7 @@ namespace Anathema.Siege
             extras.RemoveAll(e => e.Value < Time.time - 0.1f);
             // A wall on its way is called off with everything else it had going, too.
             extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup + attack.Spec.Seconds));
+            AwaitMark(attack.Spec);
         }
 
         // Several at once: the first holds the boss in place, and it stands open for `recovery` once that has struck. False if
@@ -187,6 +189,16 @@ namespace Anathema.Siege
             (victim, hit) => hit.WithKnockback(victim.transform.position - from, distance, 0.25f);
 
         // --- The shrine ----------------------------------------------------------------------------------------------------
+
+        // Whoever is near enough to fight. Walls and storms send players a long way, to the one gap there is. In the finale, where
+        // whoever makes no mistake loses nothing, having gone there must not leave the shrine to the boss, nor the walk back.
+        protected NetPlayer Opponent(float notice)
+        {
+            if (SiegeHazard.ArenaTaken) sentAwayUntil = Time.time + WalkBack;
+            return Nearest(Game.InFinale && Time.time < sentAwayUntil ? 2f * SiegeMap.PlazaRadius : notice);
+        }
+        const float WalkBack = 4f;
+        float sentAwayUntil;
 
         // Every so often, and whenever nobody is near enough to fight, it goes for the shrine: a boss nobody deals with ends
         // the run in two to three minutes, which leaves a lone player time to fall and come back. Out in a lane the shrine is a
