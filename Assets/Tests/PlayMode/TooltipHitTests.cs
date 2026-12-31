@@ -115,14 +115,10 @@ namespace Anathema.Tests
             int xp = 0;
             for (int i = 1; i < 11; i++) xp += SiegeLevels.Cost(i);
             Hero.Award(0f, xp - Hero.Xp);
-            foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.RingOfCommand })
-                Hero.Items.Put(Array.IndexOf(SiegeInventory.Places, SiegeItemCatalog.Get(id).Slot), id);
-            Hero.Changed();
+            TooltipNumberTests.Equip(Hero);
             var boons = Me.GetComponent<SiegeBoons>();
             boons.Take(SiegeBoonCatalog.GlassOath);
             foreach (SiegeBoon card in SiegeBoonCatalog.All.Where(b => b.Champion == champion)) boons.Take(card.Id);
-            Assert.Greater(Hero.Stats.AbilityDamage, 0.1f);
-            Assert.Greater(Hero.Stats.AttackDamage, 0.1f);
         }
 
         // Aim is the mouse seen through the camera, which means nothing in a headless run: hold it straight ahead.

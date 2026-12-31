@@ -158,10 +158,31 @@ namespace Anathema.Tests
             int xp = 0;
             for (int i = 1; i < 11; i++) xp += SiegeLevels.Cost(i);
             hero.Award(0f, xp - hero.Xp);
-            foreach (int id in new[] { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.RingOfCommand })
-                hero.Items.Put(Array.IndexOf(SiegeInventory.Places, SiegeItemCatalog.Get(id).Slot), id);
+            Equip(hero);
             hero.GetComponent<SiegeBoons>().Take(SiegeBoonCatalog.GlassOath);
             hero.Changed();
+        }
+
+        // Something for each number an item can raise, whatever the shop sells: the best for it that has no effect of its own.
+        // The Ring of Command is the one item that always raises everything the hero does.
+        public static void Equip(SiegeHero hero)
+        {
+            var worn = new HashSet<SiegeItemSlot>();
+            void Wear(SiegeItem item)
+            {
+                worn.Add(item.Slot);
+                hero.Items.Put(Array.IndexOf(SiegeInventory.Places, item.Slot), item.Id);
+            }
+            Wear(SiegeItemCatalog.Get(SiegeItemCatalog.RingOfCommand));
+            foreach (Func<SiegeStats, float> stat in new Func<SiegeStats, float>[] { s => s.AttackDamage, s => s.AbilityDamage, s => s.CooldownReduction, s => s.AttackSpeed + s.Agility })
+            {
+                SiegeItem best = SiegeItemCatalog.All.Where(i => i.Effect == "" && !worn.Contains(i.Slot)).OrderByDescending(i => stat(i.Stats)).First();
+                Assert.Greater(stat(best.Stats), 0f, "no plain item raises one of the numbers");
+                Wear(best);
+            }
+            hero.Changed();
+            foreach (float raised in new[] { hero.Stats.AttackDamage, hero.Stats.AbilityDamage, hero.Stats.CooldownReduction, hero.Stats.AttackSpeed })
+                Assert.Greater(raised, 0f);
         }
 
         static float Expected(SiegeHero hero, Ability on, KitNumbers.Reading r)

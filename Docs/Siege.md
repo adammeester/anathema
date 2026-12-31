@@ -841,6 +841,7 @@ needs one first.
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
 | `Player/PlayerHud.Ranks.cs` | Rank pips, padlocks and the plus buttons on the ability bar |
+| `Player/KitNumbers.cs` | The numbers in an ability's texts: the field, times what the hero makes of it |
 | `Siege/SiegeShrine.cs` | The shrine's health, and how it shows: crystal, votive fires, light |
 | `Art/siege_shop.py` | Models of the counter, the shopkeeper and the goods in the room |
 | `Art/siege_shrine.py` | Model of the shrine. `SiegeShrine` finds the parts that move by their names |
