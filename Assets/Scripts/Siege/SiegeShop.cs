@@ -40,57 +40,81 @@ namespace Anathema.Siege
             return off.magnitude <= distance;
         }
 
-        // Why this hero can't buy this item right now, or None. The panel asks the same question the server does, so what it
-        // offers is what the server accepts.
+        // Why this hero can't buy this item or recipe right now, or None. The panel asks the same question the server does, so what
+        // it offers is what the server accepts.
         public SiegeRefusal Check(SiegeHero hero, int item, out SiegeDeal deal) => Check(hero, item, Reach, out deal);
 
         SiegeRefusal Check(SiegeHero hero, int item, float reach, out SiegeDeal deal)
         {
-            deal = default;
+            deal = hero != null ? hero.Items.DealFor(SiegeItemCatalog.Get(item)) : new SiegeDeal();
             if (hero == null || !hero.TryGetComponent(out Health health) || health.IsDead) return SiegeRefusal.Dead;
-            deal = hero.Items.DealFor(SiegeItemCatalog.Get(item));
             if (deal.Refusal != SiegeRefusal.None) return deal.Refusal;
             if (Locked(SiegeItemCatalog.Get(item))) return SiegeRefusal.Locked;
             if (!Within(hero.transform.position, reach)) return SiegeRefusal.TooFar;
             return deal.Cost > hero.Gold ? SiegeRefusal.TooPoor : SiegeRefusal.None;
         }
 
-        // Does the merchant still wait for a boss to fall before making this?
+        // Does the merchant still wait for a boss to fall before selling this, or the recipe for it?
         public static bool Locked(SiegeItem item) => item.Bosses > (SiegeGame.Current != null ? SiegeGame.Current.BossesDown : 0);
 
-        // Is there anything this hero could buy that is a step up from what they wear? Asked from anywhere.
-        public static bool Worthwhile(SiegeHero hero)
+        // What the merchant would sell this hero next, or null: something meant for their champion's primary attribute, that they
+        // can pay for now and that is better than what they wear in its place. Finishing what they have parts of comes
+        // before starting on something new. Asked from anywhere.
+        public static SiegeItem Advice(SiegeHero hero)
         {
+            SiegeItem best = null;
+            float most = 0f;
             foreach (SiegeItem item in SiegeItemCatalog.All)
             {
-                if (Locked(item)) continue;
+                if (item.Artefact || !item.Suits(hero.Primary) || Locked(item)) continue;
                 SiegeDeal deal = hero.Items.DealFor(item);
-                if (deal.Refusal == SiegeRefusal.None && deal.Cost <= hero.Gold && (deal.Replaces == null || deal.Upgrade || item.Price > deal.Replaces.Price)) return true;
+                if (deal.Refusal != SiegeRefusal.None || deal.Cost > hero.Gold || !StepUp(hero.Items, item, deal)) continue;
+                // What has gone into it already counts again.
+                float worth = item.Price + (item.Price - deal.Cost);
+                if (worth <= most) continue;
+                most = worth;
+                best = item;
             }
+            return best;
+        }
+
+        static bool StepUp(SiegeInventory items, SiegeItem item, SiegeDeal deal)
+        {
+            for (int i = 0; i < SiegeInventory.Bag; i++)
+                if (items.At(i) != null && items.At(i).Includes(item)) return false;
+            for (int i = 0; i < SiegeInventory.Bag; i++)
+                if (SiegeInventory.Places[i] == item.Slot && (items.At(i) == null || deal.Uses(i) || items.At(i).Price < item.Price)) return true;
             return false;
         }
 
-        // Server: `hero` asks for an item, or to sell what is in a place of their inventory. Refuses anything that isn't allowed.
+        // Server: `hero` asks for an item, to sell what is in a place of their inventory, or to put it somewhere else. Refuses
+        // anything that isn't allowed, whatever the asking machine believes.
         public void ServerBuy(SiegeHero hero, int item)
         {
-            if (Check(hero, item, Reach + Grace, out SiegeDeal deal) != SiegeRefusal.None) return;
-            if (deal.Cost >= 0) hero.TrySpend(deal.Cost);
-            else hero.Refund(-deal.Cost);
-            for (int place = 0; place < SiegeInventory.Places.Length; place++)
-                if (deal.Uses(place)) hero.Items.Put(place, SiegeItemCatalog.None);
-            hero.Items.Put(deal.Place, item);
+            if (Check(hero, item, Reach + Grace, out SiegeDeal deal) != SiegeRefusal.None || !hero.TrySpend(deal.Cost)) return;
+            hero.Items.Accept(deal);
             hero.Changed();
         }
 
+        // Worn or in the bag, a part or a recipe: all of it is bought back.
         public void ServerSell(SiegeHero hero, int place)
         {
-            if (hero == null || place < 0 || place >= SiegeInventory.Places.Length) return;
+            if (hero == null) return;
             SiegeItem item = hero.Items.At(place);
             // An artefact can't be won twice, so it can't be given away for nothing either.
             if (item == null || item.Artefact || !hero.TryGetComponent(out Health health) || health.IsDead || !Within(hero.transform.position, Reach + Grace)) return;
             hero.Items.Put(place, SiegeItemCatalog.None);
             hero.Refund(item.SellValue);
             hero.Changed();
+        }
+
+        // Between the bag and what is worn, anywhere in the arena. It doesn't heal: health comes with what is bought, or taking a
+        // plate off and on would be a potion.
+        public static void ServerMove(SiegeHero hero, int from, int to)
+        {
+            if (hero == null || !hero.TryGetComponent(out Health health) || health.IsDead || hero.Items.CanMove(from, to) != SiegeRefusal.None) return;
+            hero.Items.Move(from, to);
+            hero.Changed(grants: false);
         }
     }
 }

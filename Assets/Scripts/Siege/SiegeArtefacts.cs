@@ -36,7 +36,7 @@ namespace Anathema.Siege
     // The numbers behind what artefacts do; their texts are written from them, and SiegeTrinkets carries them out. Their damage
     // and healing count as ability damage and healing, like every item's.
     //
-    // What they are measured against: the first three against what a forged item of tier 3 does beside its numbers, the other
+    // What they are measured against: the first three against what a finished item of tier 3 does beside its numbers, the other
     // three against a unique one's.
     public static class SiegeArtefactTuning
     {

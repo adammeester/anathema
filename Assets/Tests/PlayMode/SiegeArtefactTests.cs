@@ -77,26 +77,29 @@ namespace Anathema.Tests
         // --- The catalogue and the shop ---------------------------------------------------------------------------------------
 
         // Runs send these numbers and nothing else, so an item's number is its name for good.
+        // An item's number is what travels, so whatever is still sold kept the one it had when the artefacts were added.
         [Test]
-        public void TheOldNumbers_AreWhatTheyWere_AndArtefactsFollow()
+        public void TheOldNumbers_AreWhatTheyWere_AndArtefactsKeepTheirs()
         {
-            string now = string.Join(" ", C.All.Take(81).Select(i => i.Line + i.Tier));
-            Assert.AreEqual(Before, now);
+            foreach (string item in Before.Split(new[] { "; " }, StringSplitOptions.None))
+            {
+                int space = item.IndexOf(' ');
+                Assert.AreEqual(item.Substring(space + 1), C.Get(int.Parse(item.Substring(0, space))).Name);
+            }
             CollectionAssert.AreEqual(Enumerable.Range(81, 6), C.All.Where(i => i.Artefact).Select(i => i.Id));
-            Assert.AreEqual(87, C.All.Count);
             CollectionAssert.AreEqual(new[] { 81, 82, 83, 84, 85, 86 }, new[] { C.Skybreaker, C.RingOfCommand, C.AnsweringShield, C.HornOfEchoes, C.UndyingMask, C.WellspringOrb });
         }
 
-        // As they were before there were artefacts: picture and tier, in order.
         const string Before =
-            "sword1 sword2 sword3 staff1 staff2 staff3 helm1 helm2 helm3 hood1 hood2 hood3 plate1 plate2 plate3 leather1 leather2 " +
-            "leather3 gloves1 gloves2 gloves3 wraps1 wraps2 wraps3 amulet1 amulet2 amulet3 pendant1 pendant2 pendant3 ring_blade1 " +
-            "ring_blade2 ring_blade3 ring_sage1 ring_sage2 ring_sage3 ring_stone1 ring_stone2 ring_stone3 chime1 token1 glass1 charm1 " +
-            "feather1 candle1 coin1 anklet1 tempered_sabre1 bound_staff1 lined_helm1 studded_coat1 corded_grips1 twin_locket1 " +
-            "braided_ring1 thunder_falchion2 sundial_staff2 boneset_helm2 votive_cowl2 votive_mail2 courier_coat2 duelling_gauntlets2 " +
-            "ember_locket2 gilded_ring2 thunderstep2 tempest_blade3 staff_hours3 crown_bone3 vigil_hood3 shrine_plate3 wind_leather3 " +
-            "riposte3 star_wraps3 phoenix_heart3 ring_paths3 ring_miser3 worldsplitter4 endless_hour4 bone_king4 sanctuary_plate4 " +
-            "sunheart4 cometfall4";
+            "0 Militia Sword; 3 Ashwood Staff; 6 Iron Helm; 9 Woollen Hood; 12 Iron Plate; 15 Hide Jerkin; 18 Leather Gloves; " +
+            "21 Linen Wraps; 24 Garnet Amulet; 27 Silver Pendant; 30 Copper Band; 33 Quartz Ring; 36 Stone Ring; 39 Storm Chime; " +
+            "40 Fencer's Token; 41 Sand Glass; 42 Bone Charm; 43 Ember Feather; 44 Keeper's Candle; 45 Lucky Coin; " +
+            "46 Swift Anklet; 47 Tempered Sabre; 48 Bound Staff; 49 Lined Helm; 50 Studded Coat; 51 Corded Grips; 52 Twin Locket; " +
+            "53 Braided Ring; 54 Thunder Falchion; 55 Sundial Staff; 56 Boneset Helm; 57 Votive Cowl; 58 Votive Mail; " +
+            "59 Courier's Coat; 60 Duelling Gauntlets; 61 Ember Locket; 62 Gilded Ring; 63 Thunderstep Anklet; 64 Tempest Blade; " +
+            "65 Staff of Hours; 66 Crown of Bone; 67 Vigil Hood; 68 Shrinewarden's Plate; 69 Windrunner's Leathers; " +
+            "70 Riposte Gauntlets; 71 Starweaver's Wraps; 72 Phoenix Heart; 73 Ring of Two Paths; 74 Miser's Signet; " +
+            "75 Worldsplitter; 76 Endless Hour; 77 Bone King's Crown; 78 Sanctuary Plate; 79 Sunheart; 80 Cometfall Wraps";
 
         [Test]
         public void EachDuel_HasThreePrizesOfItsOwn()
@@ -113,7 +116,7 @@ namespace Anathema.Tests
                 {
                     SiegeItem item = Item(id);
                     Assert.AreEqual(Array.IndexOf(Duels, duel) + 1, item.Tier, item.Name);
-                    Assert.IsTrue(!item.Forged && !item.Unique && item.Into.Count == 0, item.Name);
+                    Assert.IsTrue(!item.Built && !item.Basic && !item.Unique && item.Into.Count == 0, item.Name);
                     Assert.IsNotEmpty(item.Effect, item.Name);
                     Assert.IsTrue(SiegeStatKind.All.Any(kind => kind.Of(item.Stats) > 0f), item.Name + " has no numbers");
                     Assert.IsNotNull(Resources.Load<Texture2D>("SiegeItems/" + item.Line), "no picture of " + item.Name);
@@ -136,25 +139,26 @@ namespace Anathema.Tests
                 game.SiegeSendBuy(item.Id);
                 Assert.IsFalse(Hero.Items.Wears(item.Id), item.Name + " was bought for nothing");
             }
-            Assert.IsFalse(SiegeShop.Worthwhile(Hero), "the merchant recommends something that isn't for sale");
+            Assert.IsNull(SiegeShop.Advice(Hero), "the merchant recommends something that isn't for sale");
             Hero.Refund(5000);
 
             // Worn, they are in the way of nothing, count towards nothing, and can't be sold.
             Wear(C.Skybreaker, C.HornOfEchoes);
             int[] worn = Hero.Items.ToArray();
-            for (int place = 0; place < SiegeInventory.Places.Length; place++) game.SiegeSendSell(place);
+            for (int place = 0; place < SiegeInventory.Size; place++) game.SiegeSendSell(place);
+            for (int place = 0; place < SiegeInventory.Size; place++) { game.SiegeSendMove(9, place); game.SiegeSendMove(place, 10); }
             CollectionAssert.AreEqual(worn, Hero.Items.ToArray());
             Assert.AreEqual(5000, Hero.Gold);
             var bare = new SiegeInventory();
             foreach (SiegeItem item in C.All)
             {
                 SiegeDeal with = Hero.Items.DealFor(item), without = bare.DealFor(item);
-                Assert.AreEqual((without.Refusal, without.Place, without.Cost, without.Replaces), (with.Refusal, with.Place, with.Cost, with.Replaces), item.Name);
+                Assert.AreEqual((without.Refusal, without.Place, without.Cost), (with.Refusal, with.Place, with.Cost), item.Name);
             }
             game.SiegeSendBuy(0);
             Assert.IsTrue(Hero.Items.Wears(0) && Hero.Items.Wears(C.Skybreaker) && Hero.Items.Wears(C.HornOfEchoes));
 
-            // No tab of the shop lists one, the forge's included, whose number is that of their slot.
+            // No tab of the shop lists one, whatever number it is opened by.
             var shelf = (List<SiegeItem>)Field("shelf");
             for (int tab = 0; tab <= (int)SiegeItemSlot.Artefact; tab++)
             {
@@ -182,7 +186,7 @@ namespace Anathema.Tests
         public IEnumerator OneThatIsGiven_TakesAPlaceOfItsOwn()
         {
             yield return StartWith();
-            for (int place = 0; place < 9; place++) Hero.Items.Put(place, C.All.First(i => i.Slot == SiegeInventory.Places[place] && !i.Forged).Id);
+            for (int place = 0; place < 9; place++) Hero.Items.Put(place, C.All.First(i => i.Slot == SiegeInventory.Places[place] && i.Basic).Id);
             Hero.Items.Put(4, C.Sunheart); // the unique one
             Hero.Changed();
             float health = Me.Health.Max;

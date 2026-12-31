@@ -93,7 +93,7 @@ namespace Anathema.Net
         const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11,
                    OpPassives = 12, OpEndless = 13;
         const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8,
-                   AskPassives = 9, AskEndless = 10;
+                   AskPassives = 9, AskEndless = 10, AskMove = 11;
 
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {
@@ -428,11 +428,18 @@ namespace Anathema.Net
             else SiegeAskInt(AskBuy, item);
         }
 
-        // `place`: an index into SiegeInventory.Places.
+        // `place`: one of SiegeInventory's, the bag's included.
         public void SiegeSendSell(int place)
         {
             if (manager.IsServer) SiegeGame.Current.ServerSell(manager.LocalClientId, place);
             else SiegeAskInt(AskSell, place);
+        }
+
+        // Puts what is in one place of the inventory into another, and what is there back.
+        public void SiegeSendMove(int from, int to)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerMove(manager.LocalClientId, from, to);
+            else SiegeAskInt(AskMove, from | to << 8);
         }
 
         // An ability point to spend (SiegeRanks.Request). A host's own hero never asks: its copy is the one that decides.
@@ -487,6 +494,7 @@ namespace Anathema.Net
                     case AskUnlocks: game.ServerUnlocks(sender, unchecked((uint)value)); break;
                     case AskBuy: game.ServerBuy(sender, value); break;
                     case AskSell: game.ServerSell(sender, value); break;
+                    case AskMove: game.ServerMove(sender, value & 0xff, value >> 8 & 0xff); break;
                     case AskReady: game.ServerReady(sender, value != 0); break;
                     case AskLearn: game.ServerLearn(sender, value); break;
                     case AskPassives: SiegePassives.ServerReceive(sender, value); break;

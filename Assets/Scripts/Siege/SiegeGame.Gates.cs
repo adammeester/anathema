@@ -208,7 +208,7 @@ namespace Anathema.Siege
         string ClearedTitle() => InFinale ? $"FINAL BOSS {FinaleNumber} OF {FinaleBosses} DEFEATED" : $"WAVE {Wave} CLEARED";
 
         string ClearedLine() =>
-            BossesBy(Wave) >= SiegeItemCatalog.UniqueBosses && BossesBy(Wave - 1) < SiegeItemCatalog.UniqueBosses ? "The merchant can now forge unique items"
+            BossesBy(Wave) >= SiegeItemCatalog.UniqueBosses && BossesBy(Wave - 1) < SiegeItemCatalog.UniqueBosses ? "The merchant now sells the recipes for unique items"
             : FinaleAhead ? $"Next: {SiegeBosses.Name(FinaleBossOf(Wave + 1))}"
             // Somebody who expects the run to end here has to hear what it takes.
             : Wave == SiegeTuning.WaveCount && !Victory ? $"Enemies now gain {Mathf.RoundToInt(SiegeTuning.EndlessPerWave * 100f)}% health and damage with each wave. Destroy the gates and beat the final bosses to win"
