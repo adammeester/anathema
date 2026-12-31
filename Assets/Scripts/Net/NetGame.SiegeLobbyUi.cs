@@ -103,8 +103,8 @@ namespace Anathema.Net
             {
                 $"Waves grow stronger until you win or lose. Every {SiegeTuning.BossEvery}th brings a boss.",
                 SiegeProfile.Lanes == 1
-                    ? $"Destroying the gate makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger and brings the final bosses, always at full strength. Only beating them wins the run."
-                    : $"Each gate you destroy makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. With all {SiegeProfile.Lanes} down the final bosses come, always at full strength. Only beating them wins the run.",
+                    ? $"Destroying the gate closes the lane, makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger and brings the final bosses, always at full strength. Only beating them wins the run."
+                    : $"Destroying a gate closes its lane but makes enemies {Percent(SiegeGateTuning.EnemyGrowth)}% stronger. Once every lane is closed the final bosses come, always at full strength. Only beating them wins the run.",
                 "Kills give experience and gold. The merchant on the map sells equipment.",
                 $"If you fall, you return after {SiegeTuning.RespawnSeconds:0} seconds. The run is lost when the shrine's health reaches 0."
             };

@@ -14,6 +14,8 @@ namespace Anathema.Siege
         public IReadOnlyList<SiegeGate> Gates => breakable;
         readonly List<SiegeGate> breakable = new List<SiegeGate>(); // by lane
 
+        readonly List<SiegeLaneClosure> closures = new List<SiegeLaneClosure>(); // likewise
+
         public int FallenMask { get; private set; }  // a bit per lane whose gate is down; none once they are rebuilt after a victory
         public int GatesDown { get; private set; }   // destroyed in this run, whether or not they were rebuilt since
         public int FinaleFrom { get; private set; }  // the wave the first of the final bosses counts as; 0 until the last gate falls
@@ -77,13 +79,19 @@ namespace Anathema.Siege
                 gate.Fell += GateFell;
                 gate.Hurt += GateHurt;
                 breakable.Add(gate);
+                closures.Add(SiegeLaneClosure.Build(i, transform));
             }
             ShowGates(); // in the frame they are built, or they would stand there sealed for one
         }
 
         void ShowGates()
         {
-            foreach (SiegeGate gate in breakable) gate.Show(GateState(gate.Lane));
+            foreach (SiegeGate gate in breakable)
+            {
+                SiegeGateState state = GateState(gate.Lane);
+                gate.Show(state);
+                closures[gate.Lane].Show(state == SiegeGateState.Fallen);
+            }
         }
 
         // --- The run (server) -----------------------------------------------------------------------------------------------
@@ -119,20 +127,35 @@ namespace Anathema.Siege
             // Ground to hold in this lane moves to one that enemies still use, and what has been held of it counts.
             if (HoldActive && BreachMask != 0 && Vector3.Angle(HoldPoint, SiegeMap.Path(gate.Lane)[1]) < 1f) HoldPoint = SiegeMap.HoldPoint(random, BreachMask);
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
+            // What it was done for comes first; what it costs after that.
             if (GatesDown < SiegeMap.Lanes)
-                Announce("GATE DESTROYED", $"A gate warden heads for the shrine. Enemies gain {Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage"
-                    + (GatesDown == SiegeMap.Lanes - 1 ? ". The last gate holds back the final bosses" : $". The {LaneInText(gate.Lane)} is shut"));
+                Announce(SiegeMap.LaneName(gate.Lane) + " CLOSED", "No more enemies come out of it. A gate warden heads for the shrine, and enemies gain "
+                    + $"{Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage");
             else
             {
                 FinaleFrom = Wave + 1;
                 CallOffTheRest(at);
-                Announce("ALL GATES DESTROYED", "The final bosses follow this wave, at full strength. A last gate warden heads for the shrine");
+                Announce(SiegeMap.Lanes == 1 ? SiegeMap.LaneName(gate.Lane) + " CLOSED" : "ALL LANES CLOSED",
+                    $"The final bosses follow this wave, at full strength. A {(SiegeMap.Lanes == 1 ? "" : "last ")}gate warden heads for the shrine");
             }
             ShowGates();
             SendState();
         }
 
-        public static string LaneInText(int lane) => SiegeMap.LaneName(lane).ToLowerInvariant();
+        // Where the boss of this wave of the finale appears, or the one that returns beside it.
+        public Vector3 FinalePlace(bool second = false) => SiegeMap.FinalePlace(Wave + (second ? 1 : 0));
+
+        // The final bosses, once they are due. Not out of a lane: those are closed.
+        void TickFinale()
+        {
+            if (queue.Count == 0 || Time.time < nextSpawn) return;
+            nextSpawn = Time.time + spawnGap;
+            SiegeSpawn next = queue[0];
+            queue.RemoveAt(0);
+            Vector3 at = FinalePlace(next.Returning);
+            Fx(SiegeFxKind.Burst, new Color(1f, 0.42f, 0.1f), at, 5f, 0.6f);
+            Bring(next, at);
+        }
 
         // No gate is left for the enemies still to come. Each player is paid for them as if they had fallen, so a wave is worth the
         // same however it ends. A boss or an elite isn't let off: it comes out with the warden.
@@ -164,11 +187,11 @@ namespace Anathema.Siege
             return true;
         }
 
-        // The final bosses come out of the ruins of the gates, each from another one.
-        // Other waves use as many lanes as they always do: while not all are in use yet, another one takes the place of a shut lane.
+        // As many lanes as the wave always uses: while not all are in use yet, another one takes the place of a closed lane. None in
+        // the finale: it only begins once all of them are closed (FinalePlace).
         int GatesFor(int wave)
         {
-            if (IsFinale(wave)) return 1 << wave % SiegeMap.Lanes;
+            if (IsFinale(wave)) return 0;
             int planned = SiegeTuning.OpenGates(wave), open = planned & ~FallenMask, missing = 0;
             for (int i = 0; i < SiegeMap.Lanes; i++) if ((planned & ~open & 1 << i) != 0) missing++;
             for (int i = 0; i < SiegeMap.Lanes && missing > 0; i++)
@@ -189,6 +212,9 @@ namespace Anathema.Siege
             if (!Victory || FallenMask == 0) return;
             FallenMask = 0;
             foreach (SiegeGate gate in breakable) gate.Rebuild();
+            // The one time a closed lane is used again, so nobody should have to find out from the enemies.
+            if (SiegeMap.Lanes == 1) Announce("THE LANE OPENS AGAIN", "The gate is rebuilt and can't be destroyed any more");
+            else Announce("ALL LANES OPEN AGAIN", "The gates are rebuilt and can't be destroyed any more");
         }
 
         float HealthNow(SiegeEnemyKind kind) =>

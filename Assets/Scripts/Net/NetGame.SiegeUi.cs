@@ -387,6 +387,7 @@ namespace Anathema.Net
                         lane.a = 0.65f + 0.35f * SiegePulse(5f);
                         SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), lane, false);
                     }
+            DrawClosedLanes(w, h, game);
             if (game.EventFighting) DrawEventPointer(w, h, game);
             if (game.Stage != SiegeStage.Wave) return;
             DrawGatePointers(w, h, game);

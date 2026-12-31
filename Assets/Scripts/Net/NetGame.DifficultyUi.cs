@@ -275,7 +275,7 @@ namespace Anathema.Net
 
             int chosen = CardKey(2);
             Card(SiegeGame.GoOn, "GO ON", Ember, "WHAT COMES",
-                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and damage with each wave past {SiegeTuning.WaveCount}, and keep the {Percent(SiegeGateTuning.EnemyScale(game.GatesDown) - 1f)}% from the gates. The gates are rebuilt for good.",
+                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and damage with each wave past {SiegeTuning.WaveCount}, and keep the {Percent(SiegeGateTuning.EnemyScale(game.GatesDown) - 1f)}% from the gates. The gates are rebuilt for good, and every lane is used again.",
                 "WHAT YOU GAIN", $"{UpgradesAfterVictory(game)} upgrades now and {SiegeTuning.BoonPicks} for every further boss. Every further wave adds to what the run pays your account.");
             Card(SiegeGame.EndRun, "END THE RUN", SiegeGreen, "WHAT COMES", "The run ends here and pays your account.",
                 "EITHER WAY", $"The victory is recorded. If you go on, the run lasts until the shrine falls, and that doesn't take the victory back.");

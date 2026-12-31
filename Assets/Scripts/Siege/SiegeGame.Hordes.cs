@@ -8,6 +8,7 @@ namespace Anathema.Siege
         // Server: the next pack, once it is due and there is room for all of it. The gates that are open take turns.
         void TickSpawns()
         {
+            if (InFinale) TickFinale();
             if (queue.Count == 0 || BreachMask == 0 || Time.time < nextSpawn) return;
             int pack = PackLength();
             if (AliveEnemies() + pack > SiegeTuning.MaxAlive) return;
