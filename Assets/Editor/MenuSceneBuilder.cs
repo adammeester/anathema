@@ -34,8 +34,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Rebuild Menu Scene")]
         public static void Build()
         {
-            // Run from the command line, Unity starts in an untitled scene, and none can be made beside that.
-            if (Application.isBatchMode) EditorSceneManager.OpenScene(ScenePath);
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             Scene previous = SceneManager.GetActiveScene();
             BuildScene();
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
