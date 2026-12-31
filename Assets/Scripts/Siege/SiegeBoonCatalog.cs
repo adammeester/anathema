@@ -101,8 +101,8 @@ namespace Anathema.Siege
         public const int FlowEvery = 3;
         public const float FlowSeconds = 1.2f;
 
-        // Answers to a kill. A lone hero kills about 40 enemies in the first wave, 80 near the end and 25 to 60 beside a boss,
-        // two or three in a second when it goes well: what one kill gives has to be small.
+        // Answers to a kill. A lone hero kills about 40 enemies in the first wave, 170 near the end and 50 to 110 beside a boss,
+        // three or four in a second when it goes well: what one kill gives has to be small.
         public const float HarvestHeal = 1.5f, HarvestStack = 0.75f;
         public const float SpreeBonus = 0.02f, SpreeSeconds = 3f;
         public const int SpreeMost = 15;

@@ -115,7 +115,8 @@ namespace Anathema.Siege
 
         // It has to feel like more than any wave does: as many at once, and clearly more in all than the wave it follows.
         const int FarmingFewest = 60;           // for one player; more for a larger party, as in a wave
-        const float FarmingOverWave = 1.5f;
+        // Not by much: in the time there is, a hero who fells one at a time gets about three quarters of them, and is paid by the head.
+        const float FarmingOverWave = 1.1f;
         public const int FarmingAlive = SiegeTuning.MaxAlive; // at once; the rest wait
         public const float FarmingArrive = 36f; // they come in evenly over this long, so the last can still be reached
 

@@ -229,8 +229,9 @@ namespace Anathema.Siege
                     Recovery = 1.2f,
                     Struck = () =>
                     {
-                        for (int n = 0; n < SiegeTuning.SwarmersPerPoint; n++)
-                            Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Keep(at + Quaternion.Euler(0f, 360f * n / SiegeTuning.SwarmersPerPoint, 0f) * spoke * 0.5f, 0.4f));
+                        int many = SiegeTuning.SwarmersCalled(Game.StrengthWave);
+                        for (int n = 0; n < many; n++)
+                            Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Keep(at + Quaternion.Euler(0f, 360f * n / many, 0f) * spoke * 0.5f, 0.4f));
                     },
                 };
                 if (i == 0) Act(mark, Pause);
