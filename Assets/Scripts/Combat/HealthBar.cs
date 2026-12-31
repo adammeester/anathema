@@ -97,7 +97,7 @@ namespace Anathema.Combat
             // Online teammates get a blue bar.
             bool online = health.Net != null && health.Net.IsSpawned;
             bool friendly = online ? health.IsMine : health.Team == 1;
-            bool ally = online && !friendly && NetPlayer.Local != null && NetPlayer.Local.Health.Team == health.Team;
+            bool ally = online && !friendly && Siege.SiegeGame.FriendHere(health);
             int look = friendly ? 1 : ally ? 2 : 0;
             if (look != lastLook)
             {

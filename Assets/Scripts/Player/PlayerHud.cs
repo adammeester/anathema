@@ -175,24 +175,49 @@ namespace Anathema.Player
         Net.CharacterSelectView.CharacterInfo rosterEntry;
         bool rosterLooked;
 
-        // Same text as the champion-select tooltip, found in the roster by the slot's name (or key, if an upgrade renamed it).
+        // Same text as the champion-select tooltip, found in the roster by the slot's name (or key, if an upgrade renamed it),
+        // but in a Siege run with the numbers the hero has at the moment.
         void DrawAbilityTooltip(Ability ability, Rect slotRect)
         {
             bool ex = Input.GetKey(KeyCode.LeftShift) && (ability.ExSibling != null || ability.ExCost > 0f);
+            DrawTooltip(TipFor(ability, ex), slotRect, Screen.width, Screen.height);
+        }
+
+        public struct AbilityTip
+        {
+            public string Title, Tag, Description, Stats, Ranks;
+            public Color Accent;
+            public Texture2D Icon;
+        }
+
+        // What the tooltip of a slot says, its EX version with `ex`.
+        public AbilityTip TipFor(Ability ability, bool ex)
+        {
             Ability shown = ex && ability.ExSibling != null ? ability.ExSibling : ability;
             string name = ex ? shown.ExName : shown.DisplayName;
             string key = ex ? "Shift+" + shown.KeyLabel : shown.KeyLabel;
             Net.CharacterSelectView.AbilityInfo info = FindAbilityInfo(name, key, ex);
 
             Color accent = ex ? new Color(0.8f, 0.6f, 1f) : (rosterEntry != null ? rosterEntry.accent : Gold);
+            _ = InSiege; // finds the hero of the run, if there is one
             string tag = (ex ? "EX ABILITY" : info != null && info.ultimate ? "ULTIMATE" : "ABILITY") + RankTag(ability);
             string ranks = RankText(ability);
-            string description = info != null ? info.description : "";
-            string stats = info != null ? StatsTag(ability) + info.stats : "";
+            AbilityTexts(info, out string description, out string stats);
             string siege = shown.SiegeRules ? Siege.SiegeKitText.For(shown.GetType().Name, ex) : "";
             if (siege.Length > 0) description += (description.Length > 0 ? "\n\n" : "") + siege;
+            return new AbilityTip
+            {
+                Title = string.IsNullOrEmpty(key) ? name : $"{name}  [{key}]", Tag = tag, Description = description, Stats = stats, Ranks = ranks,
+                Accent = accent, Icon = IconFor(shown, ex)
+            };
+        }
 
-            float ts = scale * TooltipScale;
+        // On a screen of `width` by `height`, only measured unless `draw`. Returns where it is.
+        public Rect DrawTooltip(in AbilityTip info, Rect slotRect, float width, float height, bool draw = true)
+        {
+            Color accent = info.Accent;
+            string description = info.Description, stats = info.Stats, ranks = info.Ranks;
+            float ts = height / 1080f * TooltipScale;
             float tipW = 460f * ts, pad = 14f * ts, textW = tipW - pad * 2f;
             var nameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(24f * ts), fontStyle = FontStyle.Bold, wordWrap = false };
             nameStyle.normal.textColor = accent;
@@ -212,15 +237,15 @@ namespace Anathema.Player
 
             // Above the slot, centred on it, kept on screen.
             var tip = new Rect(slotRect.center.x - tipW * 0.5f, slotRect.y - tipH - 36f * ts, tipW, tipH); // clears the frame's top spike
-            tip.x = Mathf.Clamp(tip.x, 10f * ts, Screen.width - tipW - 10f * ts);
+            tip.x = Mathf.Clamp(tip.x, 10f * ts, width - tipW - 10f * ts);
             tip.y = Mathf.Max(10f * ts, tip.y);
+            if (!draw) return tip;
 
             DrawRect(new Rect(tip.x - 2f * ts, tip.y - 2f * ts, tip.width + 4f * ts, tip.height + 4f * ts), accent);
             DrawRect(tip, new Color(0.04f, 0.05f, 0.08f, 0.98f));
-            string title = string.IsNullOrEmpty(key) ? name : $"{name}  [{key}]";
 
             // The ability's icon beside the name, in a ring of the tooltip's colour.
-            Texture2D icon = IconFor(shown, ex);
+            Texture2D icon = info.Icon;
             float iconW = 0f;
             if (icon != null)
             {
@@ -234,8 +259,8 @@ namespace Anathema.Player
                 GUI.color = previous;
                 iconW = d + 12f * ts;
             }
-            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 8f * ts, textW - iconW, 32f * ts), title, nameStyle);
-            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 38f * ts, textW - iconW, 24f * ts), tag, tagStyle);
+            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 8f * ts, textW - iconW, 32f * ts), info.Title, nameStyle);
+            GUI.Label(new Rect(tip.x + pad + iconW, tip.y + 38f * ts, textW - iconW, 24f * ts), info.Tag, tagStyle);
             float y = tip.y + 66f * ts;
             if (descH > 0f) GUI.Label(new Rect(tip.x + pad, y, textW, descH), description, descStyle);
             if (statH > 0f)
@@ -252,6 +277,7 @@ namespace Anathema.Player
                 DrawRect(new Rect(tip.x + pad, y, textW, Mathf.Max(1f, ts)), DarkGold);
                 GUI.Label(new Rect(tip.x + pad, y + 6f * ts, textW, rankH), ranks, rankStyle);
             }
+            return tip;
         }
 
         // Which character a player is ("Torvald", ...). Judged from its abilities, not its UpgradeState: a character
@@ -350,7 +376,7 @@ namespace Anathema.Player
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {
                 if (p == null || p.Health == null || p.Health == health) continue;
-                bool ally = p.Health.Team == health.Team;
+                bool ally = p.Health.Team == health.Team || Siege.SiegeGame.FriendHere(p.Health);
 
                 string name = Net.NetGame.Online ? Net.NetGame.NameOf(p.OwnerClientId)
                     : CharacterKey(p.gameObject) ?? p.name;

@@ -129,8 +129,11 @@ namespace Anathema.Net
         public bool TalentsOpen => phase == Phase.Prep && !SiegeMode;
         public bool ChoosingWholeBuild => matchIntro;
         // Mouse/keys belong to the UI right now (menu open, or the pointer is on the vote panel's buttons).
-        public static bool BlocksInput => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
+        public static bool BlocksInput => PointerTaken || (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.HoldsFire);
+        static bool PointerTaken => Instance != null && (Instance.menuOpen || Instance.pointerOverVote
             || (Siege.SiegeGame.Current != null && (Siege.SiegeGame.Current.Choosing || SiegePanelOpen)));
+        // Siege: this player looks on at a duel between two others, and their own character stands still meanwhile.
+        public static bool Watching => Instance != null && Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Watching;
 
         bool dedicated;
 
@@ -226,6 +229,7 @@ namespace Anathema.Net
             }
 
             Instance = this;
+            Siege.SiegeRules.Reset(); // static: what is left there was the last session's, perhaps someone else's lobby
             manager = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
             Application.runInBackground = true;
@@ -322,6 +326,7 @@ namespace Anathema.Net
             if (SceneManager.GetActiveScene().name == MenuScene)
             {
                 phase = Phase.Lobby;
+                Siege.SiegeRules.Reset();
             }
             else
             {
@@ -368,7 +373,7 @@ namespace Anathema.Net
             try { PlayerPrefs.SetString(PlayerNamePref, playerName); } catch { }
 
             transport.SetConnectionData(address, port);
-            manager.NetworkConfig.ConnectionData = ConnectionPayload(host, playerName, hostMode, Siege.SiegeProfile.PartySize);
+            manager.NetworkConfig.ConnectionData = ConnectionPayload(host, playerName, hostMode, Siege.SiegeProfile.PartySize, Siege.SiegeProfile.Lanes, Siege.SiegeProfile.Duels);
             manager.OnClientConnectedCallback += OnClientConnected;
             manager.OnClientDisconnectCallback += OnClientDisconnected;
 
@@ -384,6 +389,7 @@ namespace Anathema.Net
             {
                 mode = hostMode;
                 partySize = Siege.SiegeProfile.PartySize;
+                UseMySiegeRules();
             }
             phase = Phase.Connecting;
         }
@@ -1218,6 +1224,8 @@ namespace Anathema.Net
             writer.WriteValueSafe((int)mode);
             writer.WriteValueSafe(partySize);
             writer.WriteValueSafe(siegeTier);
+            writer.WriteValueSafe(Siege.SiegeRules.Lanes);
+            writer.WriteValueSafe(Siege.SiegeRules.Duels);
             manager.CustomMessagingManager.SendNamedMessageToAll("lobby", writer);
         }
 
@@ -1240,6 +1248,9 @@ namespace Anathema.Net
             partySize = Mathf.Clamp(size, 1, Siege.SiegeTuning.MaxPlayers);
             reader.ReadValueSafe(out int tier);
             siegeTier = Siege.SiegeDifficulty.Clamp(tier);
+            reader.ReadValueSafe(out int lanes);
+            reader.ReadValueSafe(out bool duels);
+            Siege.SiegeRules.Set(lanes, duels);
 
             int mine = MySeat();
             if (mine >= 0)
@@ -1300,6 +1311,7 @@ namespace Anathema.Net
         }
 
         // --- Spectating: once you're down, the camera follows a living fighter (teammates first); click to switch ---
+        // So it does for a player who watches a duel in Siege, though they are standing.
 
         NetPlayer spectateTarget;
         TopDownCamera spectateCamera;
@@ -1310,7 +1322,7 @@ namespace Anathema.Net
         {
             NetPlayer me = NetPlayer.Local;
             bool inMatch = phase == Phase.Playing || phase == Phase.RoundEnd || phase == Phase.Over; // prep: everyone is back up
-            bool down = inMatch && me != null && me.Health.IsDead;
+            bool down = inMatch && me != null && (me.Health.IsDead || Watching);
 
             if (spectateCamera == null) spectateCamera = FindAnyObjectByType<TopDownCamera>();
             if (spectateCamera == null) return;
@@ -1325,7 +1337,7 @@ namespace Anathema.Net
                 return;
             }
 
-            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !BlocksInput && !TalentInspect.BlocksInput))
+            if (spectateTarget == null || spectateTarget.Health.IsDead || (Input.GetMouseButtonDown(0) && !PointerTaken && !TalentInspect.BlocksInput))
                 spectateTarget = NextSpectateTarget(me, spectateTarget);
 
             spectateCamera.SetTarget(spectateTarget != null ? spectateTarget.transform : me.transform);
@@ -1336,7 +1348,7 @@ namespace Anathema.Net
         {
             var candidates = new List<NetPlayer>();
             foreach (NetPlayer p in NetPlayer.All)
-                if (p != null && p != me && !p.Health.IsDead) candidates.Add(p);
+                if (p != null && p != me && !p.Health.IsDead && (Siege.SiegeGame.Current == null || Siege.SiegeGame.Current.WorthWatching(p))) candidates.Add(p);
             if (candidates.Count == 0) return null;
 
             int myTeam = me.Health.Team;
@@ -1364,6 +1376,7 @@ namespace Anathema.Net
                 roundsCompleted = 0;
                 frozen = false;
                 phase = Phase.Lobby;
+                if (UsedSeats() == 0) Siege.SiegeRules.Reset(); // an abandoned run was still on the map in ServerResetToLobby
                 BroadcastLobby();
                 return;
             }
@@ -1952,6 +1965,7 @@ namespace Anathema.Net
             // Header.
             GUI.Label(new Rect(0, 14, w, 70), "CHAMPION SELECT", new GUIStyle(headline) { fontSize = 46 });
             Rect(new Rect(w * 0.5f - 300, 86, 600, 3), DarkGold);
+            if (SiegeMode) DrawSiegeSettingsButton(w);
 
             // --- Centre: the full model of the chosen champion, drag to rotate -----------------------------------------
             float stageSize = 900f;
@@ -2310,7 +2324,7 @@ namespace Anathema.Net
                     if (screen.z <= 0f) continue;
 
                     bool mine = player.IsOwner;
-                    bool ally = !mine && NetPlayer.Local != null && player.Health.Team == NetPlayer.Local.Health.Team;
+                    bool ally = !mine && Siege.SiegeGame.FriendHere(player.Health);
                     var style = new GUIStyle(labelCentered) { fontSize = 22, fontStyle = FontStyle.Bold };
                     style.normal.textColor = mine ? new Color(0.4f, 1f, 0.5f) : ally ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.4f, 0.35f);
                     float x = screen.x / uiScale;
@@ -2646,13 +2660,14 @@ namespace Anathema.Net
             bool surrender = SurrenderAvailable;
             bool voting = surrender && voteActive && !iVoted;
             const float pw = 560f, rowH = 64f, gap = 20f;
-            float ph = 26f + 94f + 94f + (surrender ? rowH + gap + (voting ? 34f : 0f) : 0f) + (rowH + gap) * 2f + 44f;
+            float ph = 26f + 94f + 94f + (SiegeMode ? 12f : 0f) + (surrender ? rowH + gap + (voting ? 34f : 0f) : 0f) + (rowH + gap) * 2f + 44f;
             var panel = new Rect(w * 0.5f - pw * 0.5f, h * 0.5f - ph * 0.5f, pw, ph);
             MenuPanel(panel);
 
             float x = panel.x + 50f, bw = pw - 100f, y = panel.y + 26f;
             GUI.Label(new Rect(panel.x, y, pw, 60), "MENU", new GUIStyle(headline) { fontSize = 46 });
-            y += 70f;
+            if (SiegeMode) SiegeLabel(new Rect(panel.x, y + 54f, pw, 24f), SiegeRunSettings(), 18, SiegeText);
+            y += SiegeMode ? 82f : 70f;
             Rect(new Rect(x, y, bw, 2), DarkGold);
             y += 24f;
 

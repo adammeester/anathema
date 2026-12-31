@@ -54,6 +54,7 @@ namespace Anathema.Siege
         bool unsent;            // server: an award the other machines haven't been told of
         float lastSent;
         float boughtHealth;     // the part of the maximum health that ranks of Strength added
+        float wornHealth;       // and the part that equipment does
 
         void Awake()
         {
@@ -130,10 +131,11 @@ namespace Anathema.Siege
             return true;
         }
 
-        // Server: gold or equipment changed. Works the bonuses out again and tells the other machines.
-        public void Changed()
+        // Server: gold or equipment changed. Works the bonuses out again and tells the other machines. New equipment `grants` the
+        // health it adds; what only moved between the bag and its place doesn't.
+        public void Changed(bool grants = true)
         {
-            Refresh();
+            Refresh(grants);
             Send();
         }
 
@@ -141,17 +143,27 @@ namespace Anathema.Siege
         {
             unsent = false;
             lastSent = Time.time;
-            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.ToArray(), PackedRanks, PackedAttributes);
+            if (NetGame.Instance != null && player != null) NetGame.Instance.SiegeSendHero(player.OwnerClientId, Xp, Gold, Items.Held(), PackedRanks, PackedAttributes);
         }
 
         // Other machines: the server's numbers.
         public void Receive(int xp, int gold, int[] items, int packedRanks, int packedAttributes)
         {
+            int prizes = Artefacts();
             Items.Set(items);
+            // Bought or won, not put on from the bag: see Changed.
+            bool grants = gold < Gold || Artefacts() > prizes;
             for (int i = 0; i < SiegeRanks.Count; i++) SetRank(i, SiegeRanks.Unpack(packedRanks, i));
             for (int i = 0; i < SiegeAttributes.Count; i++) SetRank(SiegeAttributes.SlotOf(i), SiegeAttributes.Unpack(packedAttributes, i));
-            Refresh();
+            Refresh(grants);
             Set(xp, gold);
+        }
+
+        int Artefacts()
+        {
+            int count = 0;
+            for (int i = 0; i < SiegeInventory.Bag; i++) if (Items.At(i) != null && Items.At(i).Artefact) count++;
+            return count;
         }
 
         void Set(int xp, int gold)
@@ -183,19 +195,22 @@ namespace Anathema.Siege
         // --- What it adds up to -----------------------------------------------------------------------------------------
 
         // Also called when a taken upgrade changes a cooldown: RunCooldownScale is the product of both.
-        public void Refresh()
+        public void Refresh() => Refresh(true);
+
+        void Refresh(bool grants)
         {
             SiegeStats bought = default;
             for (int i = 0; i < SiegeAttributes.Count; i++) bought += SiegeAttributes.Worth(i, BoughtPoints(i), Primary);
             SiegeStats grown = SiegeLevels.Stats(Level, Primary) + bought;
             grown.AttackSpeed = Mathf.Min(grown.AttackSpeed, SiegeAttributes.MaxGrownAttackSpeed(Primary));
             Grown = grown;
-            SiegeStats all = grown + SiegeAttributes.Effects(Items.Total, Primary);
+            SiegeStats worn = SiegeAttributes.Effects(Items.Total, Primary), all = grown + worn;
             all.AttackSpeed = Mathf.Min(all.AttackSpeed, MaxAttackSpeed);
             Stats = all;
             // A new level grants the health it adds. A bought rank doesn't, or saved points would be a heal in mid-fight.
-            health.SetRunMaxHealth(Stats.Health, bought.Health - boughtHealth);
+            health.SetRunMaxHealth(Stats.Health, bought.Health - boughtHealth + (grants ? 0f : Mathf.Max(0f, worn.Health - wornHealth)));
             boughtHealth = bought.Health;
+            wornHealth = worn.Health;
             health.ShieldScale = 1f + Stats.AbilityDamage;
             TryGetComponent(out SiegeBoons boons);
             ApplyRanks();
@@ -235,19 +250,32 @@ namespace Anathema.Siege
         {
             SiegeHero hero = Of(source);
             if (hero == null) return 1f;
-            return (1f + (victim.ResolvingBasic ? hero.Stats.AttackDamage + hero.trinkets.AttackDamage : hero.Stats.AbilityDamage)) * hero.Passives.DealtScale(victim);
+            bool basic = victim.ResolvingBasic;
+            return hero.GrownScale(basic, basic ? hero.trinkets.AttackDamage : 0f) * hero.Passives.DealtScale(victim) * hero.trinkets.DealtScale * hero.trinkets.CullScale(victim);
         }
+
+        // What attributes, levels and equipment make of damage; `more` joins them for as long as it lasts.
+        float GrownScale(bool basic, float more = 0f) => 1f + (basic ? Stats.AttackDamage : Stats.AbilityDamage) + more;
+
+        // The part of DealtScale, here and in SiegeBoons, that always holds: for numbers shown before there is a victim.
+        public float StandingDealtScale(bool basic) => GrownScale(basic) * trinkets.StandingDealtScale
+            * (TryGetComponent(out SiegeBoons boons) ? boons.StandingDealtScale(basic) : 1f);
 
         static Func<float> luck = () => UnityEngine.Random.value; // the tests decide it themselves
 
         // Server: rolls whether `source`'s hit on `victim`, which is being hit right now, is a critical one, and shows it on every
         // machine. Only a basic hit can be. A swing rolls for each enemy it strikes and a beam each time it strikes; what
         // trinkets and upgrades add to a hit is damage of its own and never rolls.
-        public static float CriticalScale(GameObject source, SiegeEnemy victim)
+        public static float CriticalScale(GameObject source, SiegeEnemy victim) => CriticalScale(source, victim.Health, victim.Middle, victim.Radius);
+
+        // The same for whatever isn't an enemy of a wave: a gate, or the other player in a duel. `middle` and `radius` are its
+        // body's, for the effect.
+        public static float CriticalScale(GameObject source, Health victim, Vector3 middle, float radius)
         {
-            SiegeHero hero = victim.Health.ResolvingBasic ? Of(source) : null;
+            SiegeHero hero = victim.ResolvingBasic ? Of(source) : null;
             if (hero == null || hero.Stats.CriticalChance <= 0f || luck() >= hero.Stats.CriticalChance) return 1f;
-            if (SiegeGame.Current != null) SiegeGame.Current.Fx(SiegeFxKind.Critical, CriticalTint, victim.Middle, victim.Radius * 0.8f + 0.5f, 0.3f);
+            hero.trinkets.OnCritical(victim);
+            if (SiegeGame.Current != null) SiegeGame.Current.Fx(SiegeFxKind.Critical, CriticalTint, middle, radius * 0.8f + 0.5f, 0.3f);
             return CriticalDamage;
         }
 

@@ -103,6 +103,14 @@ namespace Anathema.Combat
             t.Vanish();
         }
 
+        // Ends it on this machine without the arrival: whoever was gone is back where they stand now.
+        public static void Clear(GameObject target)
+        {
+            if (target == null || !target.TryGetComponent(out Timeslipped t)) return;
+            t.endTime = float.MaxValue; // Destroy only lands at the end of the frame, and it could arrive before that
+            Destroy(t);
+        }
+
         public static bool IsActive(GameObject target) => target != null && target.TryGetComponent(out Timeslipped _);
 
         public static void ShowReplica(GameObject target)

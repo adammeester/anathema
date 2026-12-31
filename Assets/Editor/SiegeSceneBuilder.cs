@@ -13,6 +13,8 @@ namespace Anathema.EditorTools
     // Builds Siege's own map: a ruined causeway city over a chasm. A round plaza for the shrine, three lanes to the gates,
     // each in its own colour, and the merchant's lamplit room. Every measure that matters in play comes from SiegeMap.
     //
+    // - A run may use fewer lanes. So everything that is only there because of a lane is under a group of its own, beside a second
+    //   one with the plaza's edge as it is without that lane. SiegeLanes switches on the right one.
     // - The chasm is what tells players where they can't go, so the walls stay low: the camera looks down at 55 degrees from
     //   the bottom of the screen, and a wall there would hide whoever stands behind it (see Headroom). What really holds
     //   characters in is invisible and solid all the way out, so a leap can't find a landing spot beyond the edge either.
@@ -21,7 +23,7 @@ namespace Anathema.EditorTools
     //   prefabs made here.
     // - All stonework is collected by Masonry into one mesh per material and part of the map, saved inside the scene: over a
     //   thousand stones in a few dozen objects.
-    public static class SiegeSceneBuilder
+    public static partial class SiegeSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/" + SiegeMap.Scene + ".unity";
         const string MaterialDir = "Assets/Materials", ModelDir = "Assets/Models", StallPrefab = "Assets/Resources/" + SiegeStall.Prefab + ".prefab", ShrinePrefab = "Assets/Resources/" + SiegeShrine.Prefab + ".prefab";
@@ -31,6 +33,7 @@ namespace Anathema.EditorTools
 
         static System.Random random;
         static Transform root;
+        static Transform[] open, closed; // by lane: what belongs to it, and what is in its place on a map without it
         static Material pavingA, pavingB, pavingC, padA, padB, mortar, wall, wallDark, trim, rock, chasm, iron, fire, pool;
         static Material plankA, plankB, plankC, beam, rug;
         static Material[] inlay, cloth, flame;
@@ -54,8 +57,19 @@ namespace Anathema.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             SceneManager.SetActiveScene(scene);
             random = new System.Random(7); // the same ruins every time
-            root = new GameObject("Map").transform;
+            Transform map = root = new GameObject("Map").transform;
             MakeMaterials();
+            // All lanes are built, whatever the last game played in this editor was set to.
+            (int lanes, bool duels) = (SiegeRules.Lanes, SiegeRules.Duels);
+            SiegeRules.Reset();
+            open = new Transform[SiegeMap.MaxLanes];
+            closed = new Transform[SiegeMap.MaxLanes];
+            for (int lane = 0; lane < SiegeMap.MaxLanes; lane++)
+            {
+                open[lane] = Group(SiegeMap.LaneName(lane));
+                if (lane >= SiegeRules.MinLanes) closed[lane] = Group("NO " + SiegeMap.LaneName(lane));
+            }
+            map.gameObject.AddComponent<SiegeLanes>().Configure(Array.ConvertAll(open, g => g.gameObject), Array.ConvertAll(closed, g => g != null ? g.gameObject : null));
 
             var sun = new GameObject("Directional Light").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -71,12 +85,33 @@ namespace Anathema.EditorTools
 
             BuildPlaza();
             BuildShop();
-            for (int lane = 0; lane < SiegeMap.Lanes; lane++) BuildLane(lane);
+            for (int lane = 0; lane < SiegeMap.MaxLanes; lane++)
+            {
+                root = open[lane];
+                BuildLane(lane);
+            }
+            root = map;
             BuildChasm();
             BuildEdges();
+            for (int lane = SiegeRules.MinLanes; lane < SiegeMap.MaxLanes; lane++)
+            {
+                root = closed[lane];
+                SiegeRules.Set(lane, duels); // the lanes in use are the first ones: without this one there are `lane` of them
+                BuildClosedMouth(lane);
+            }
+            root = map;
+            SiegeRules.Set(lanes, duels);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorSceneManager.CloseScene(scene, true);
+        }
+
+        // Switched off, so that nothing of it is ever drawn or run into unless SiegeLanes wants it.
+        static Transform Group(string name)
+        {
+            GameObject group = Solid(name);
+            group.SetActive(false);
+            return group.transform;
         }
 
         // --- The plaza --------------------------------------------------------------------------------------------------------
@@ -84,9 +119,8 @@ namespace Anathema.EditorTools
         static void BuildPlaza()
         {
             // One part per lane, so that no part is lit by more lights than the camera draws properly.
-            var parts = new Masonry[SiegeMap.Lanes];
+            var parts = new Masonry[SiegeMap.MaxLanes];
             for (int lane = 0; lane < parts.Length; lane++) parts[lane] = new Masonry("Plaza " + SiegeMap.LaneName(lane));
-            const float Third = 360f / SiegeMap.Lanes;
             float first = AngleOf(LanePoint(0, 16f, 0f)) - Third * 0.5f;
             Masonry At(float angle) => parts[Mathf.FloorToInt(Mathf.Repeat(angle - first, 360f) / Third) % parts.Length];
 
@@ -108,40 +142,26 @@ namespace Anathema.EditorTools
             Ring(pavingB, pavingA, pavingB, 13.4f, 15.6f, 2.7f);
             Ring(wallDark, pavingB, wallDark, 15.6f, Plaza, 2.4f);
 
-            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+            for (int lane = 0; lane < SiegeMap.MaxLanes; lane++)
             {
                 Masonry stone = parts[lane];
                 Arc(stone, mortar, Vector3.zero, first + lane * Third, first + (lane + 1) * Third, 0f, Plaza + 0.1f, -0.04f, -0.04f, 0f, 24);
                 Arc(stone, wallDark, Vector3.zero, first + lane * Third, first + (lane + 1) * Third, 0f, 3f, 0f, 0.02f, 0f, 16);
                 // The lane's marks run on to the shrine: where its enemies come from can be read from the middle.
-                foreach (float at in new[] { 6.6f, 9.4f, 11.8f, 14.5f }) Chevron(stone, lane, at, 0.8f);
+                var marks = new Masonry("Plaza Marks");
+                foreach (float at in new[] { 6.6f, 9.4f, 11.8f, 14.5f }) Chevron(marks, lane, at, 0.8f);
+                marks.Emit(open[lane]);
 
-                float from = AngleOf(LanePoint(lane, 16f, 0f)) + MouthAngle, to = from + 360f / SiegeMap.Lanes - 2f * MouthAngle;
+                float from = AngleOf(LanePoint(lane, 16f, 0f)) + MouthAngle, to = from + BetweenMouths;
                 Arc(stone, wallDark, Vector3.zero, from - 2f, to + 2f, Plaza, Plaza + 0.85f, Depth, -0.1f, 0f, 24);
                 foreach ((float start, float stop) in Edge(from, to))
                 {
-                    for (float a = start + 3f; a < stop - 3f;)
-                    {
-                        float next = Mathf.Min(a + Between(5f, 9f), stop - 3f);
-                        Vector3 at = Polar(Vector3.zero, (a + next) * 0.5f, Plaza + 0.35f);
-                        Arc(At(a), wall, Vector3.zero, a + 0.1f, next - 0.1f, Plaza, Plaza + 0.7f, -0.2f, Headroom(at, 0.35f, Between(0.75f, 1.25f)), 0.08f, 3);
-                        Rubble(At(a), Polar(Vector3.zero, a + Between(0f, 4f), Plaza - 0.4f), 2);
-                        a = next;
-                    }
+                    Parapet(At, start + PostAngle, stop - PostAngle);
                     // The floor is darker along the wall, but not across the lanes' mouths and the shop's door.
-                    int steps = Mathf.CeilToInt((stop - start) / 5f);
-                    Vector3 Shade(int i, float radius) => Polar(Vector3.up * 0.05f, Mathf.Lerp(start, stop, i / (float)steps), radius);
-                    Color Dark(int i) => new Color(0f, 0f, 0f, 0.45f * Mathf.Clamp01(Mathf.Min(i, steps - i) / 3f));
-                    for (int i = 0; i < steps; i++) stone.Fade(pool, Shade(i, 14.8f), Shade(i + 1, 14.8f), Shade(i, Plaza), Shade(i + 1, Plaza), Dark(i), Dark(i + 1));
+                    int steps = ShadeSteps(start, stop);
+                    EdgeShade(stone, start, stop, steps, i => ShadeAt(Mathf.Min(i, steps - i)));
                 }
-                for (float a = from + 6f; a < to; a += 12.5f)
-                {
-                    stone = At(a);
-                    Vector3 at = Polar(Vector3.zero, a, Plaza + 1.35f);
-                    if (ByShop(at, 1.5f)) continue;
-                    stone.Block(wallDark, Polar(Vector3.zero, a, Plaza + 1.2f) + Vector3.up * (Depth * 0.5f - 0.6f), Facing(a), new Vector3(1.7f, -Depth - 1.2f, 1.4f), 0.15f);
-                    BrokenColumn(stone, at, 0.55f, -1f, Headroom(at, 0.6f, Between(1.4f, 5.2f)), wall);
-                }
+                for (float a = from + 6f; a < to; a += 12.5f) EdgeColumn(At(a), a);
 
                 // Two fallen drums near the edge: something to stand behind when bolts fly.
                 foreach (float off in new[] { -24f, 24f })
@@ -177,8 +197,84 @@ namespace Anathema.EditorTools
             Shine("Center Glow", new Vector3(0f, 4.5f, 0f), new Color(1f, 0.8f, 0.5f), 16f, 1.4f);
         }
 
-        // Half the angle a lane's mouth takes out of the plaza's edge.
-        static readonly float MouthAngle = Mathf.Asin(Half / Plaza) * Mathf.Rad2Deg;
+        const float Third = 360f / SiegeMap.MaxLanes;
+
+        // Half the angle a lane's mouth takes out of the plaza's edge, and how much of that is left between two of them.
+        static readonly float MouthAngle = Mathf.Asin(Half / Plaza) * Mathf.Rad2Deg, BetweenMouths = Third - 2f * MouthAngle;
+        const float PostAngle = 3f; // the parapet stops this short of an opening, for the pillar beside it
+
+        // The broken wall round the plaza.
+        static void Parapet(Func<float, Masonry> part, float start, float stop)
+        {
+            for (float a = start; a < stop;)
+            {
+                float next = Mathf.Min(a + Between(5f, 9f), stop);
+                Vector3 at = Polar(Vector3.zero, (a + next) * 0.5f, Plaza + 0.35f);
+                Arc(part(a), wall, Vector3.zero, a + 0.1f, next - 0.1f, Plaza, Plaza + 0.7f, -0.2f, Headroom(at, 0.35f, Between(0.75f, 1.25f)), 0.08f, 3);
+                Rubble(part(a), Polar(Vector3.zero, a + Between(0f, 4f), Plaza - 0.4f), 2);
+                a = next;
+            }
+        }
+
+        // The shadow at its foot: `dark` at each step of the way from `start` to `stop`.
+        static void EdgeShade(Masonry stone, float start, float stop, int steps, Func<int, float> dark)
+        {
+            Vector3 At(int i, float radius) => Polar(Vector3.up * 0.05f, Mathf.Lerp(start, stop, i / (float)steps), radius);
+            Color Dark(int i) => new Color(0f, 0f, 0f, dark(i));
+            for (int i = 0; i < steps; i++) stone.Fade(pool, At(i, 14.8f), At(i + 1, 14.8f), At(i, Plaza), At(i + 1, Plaza), Dark(i), Dark(i + 1));
+        }
+
+        static int ShadeSteps(float start, float stop) => Mathf.CeilToInt((stop - start) / 5f);
+        static float ShadeAt(int stepsFromOpening) => 0.45f * Mathf.Clamp01(stepsFromOpening / 3f);
+
+        // A broken column on a buttress of its own, just outside the parapet.
+        static void EdgeColumn(Masonry stone, float angle)
+        {
+            Vector3 at = Polar(Vector3.zero, angle, Plaza + 1.35f);
+            if (ByShop(at, 1.5f)) return;
+            stone.Block(wallDark, Polar(Vector3.zero, angle, Plaza + 1.2f) + Vector3.up * (Depth * 0.5f - 0.6f), Facing(angle), new Vector3(1.7f, -Depth - 1.2f, 1.4f), 0.15f);
+            BrokenColumn(stone, at, 0.55f, -1f, Headroom(at, 0.6f, Between(1.4f, 5.2f)), wall);
+        }
+
+        // The plaza's edge where a lane that is not in use would begin: as it is everywhere else, and rock in the chasm where the
+        // lane would run. What holds characters in there is made with the other edges.
+        static void BuildClosedMouth(int lane)
+        {
+            var stone = new Masonry("Edge");
+            float middle = AngleOf(LanePoint(lane, 16f, 0f)), from = middle - MouthAngle, to = middle + MouthAngle;
+            Arc(stone, wallDark, Vector3.zero, from + 2f, to - 2f, Plaza, Plaza + 0.85f, Depth, -0.1f, 0f, 12);
+            Parapet(a => stone, from - PostAngle, to + PostAngle); // over the places of the two pillars as well
+            foreach (float off in new[] { -12f, 0f, 12f }) EdgeColumn(stone, middle + off);
+
+            EdgeShade(stone, from, to, ShadeSteps(from, to), i => ShadeAt(3));
+            // The shadow on either side runs out towards the mouth. This makes up for what it lacks there.
+            foreach ((float start, float stop) in Edge(to, to + BetweenMouths)) { MakeUp(start, stop, false); break; }
+            (float start, float stop) before = default;
+            foreach ((float, float) part in Edge(from - BetweenMouths, from)) before = part;
+            MakeUp(before.start, before.stop, true);
+
+            void MakeUp(float start, float stop, bool mouthAtStop)
+            {
+                int steps = ShadeSteps(start, stop);
+                EdgeShade(stone, start, stop, steps, i =>
+                {
+                    int here = mouthAtStop ? steps - i : i, other = steps - here;
+                    if (here >= 3) return 0f;
+                    return 1f - (1f - ShadeAt(other)) / (1f - ShadeAt(Mathf.Min(here, other)));
+                });
+            }
+
+            float end = LaneLength(lane);
+            for (int placed = 0, tries = 0; placed < 9 && tries < 200; tries++)
+            {
+                Vector3 at = LanePoint(lane, Between(Plaza, end), Between(-Half - 1.5f, Half + 1.5f));
+                float size = Between(1.2f, 3.6f), away = Away(at);
+                if (away < size + 1.6f || away > ChasmReach) continue;
+                placed++;
+                stone.Crag(rock, at, size, Depth, Between(-9f, -3.5f), random);
+            }
+            stone.Emit(root);
+        }
 
         // The plaza's edge between two lanes, less the shop's door.
         static IEnumerable<(float start, float stop)> Edge(float from, float to)
@@ -367,6 +463,7 @@ namespace Anathema.EditorTools
             Model("SiegeShrine", shrine.transform);
             PrefabUtility.SaveAsPrefabAsset(shrine, ShrinePrefab);
             UnityEngine.Object.DestroyImmediate(shrine);
+            BuildArenas();
         }
 
         // The counter with the merchant behind it: the origin is on the floor at the middle of the counter's front, which faces +Z.
@@ -522,19 +619,39 @@ namespace Anathema.EditorTools
         static void BuildChasm()
         {
             var stone = new Masonry("Chasm");
+            // Rocks that only a lane is near to belong to it, or they would show where it was. A lane is only in use together with
+            // all before it, so that is the last of the lanes it takes for there to be floor near the rock.
+            var beside = new Masonry[SiegeMap.MaxLanes];
+            for (int lane = 0; lane < beside.Length; lane++) beside[lane] = lane < SiegeRules.MinLanes ? stone : new Masonry("Chasm");
+            Masonry Near(Vector3 at)
+            {
+                int lanes = SiegeRules.MinLanes;
+                for (; lanes < SiegeMap.MaxLanes; lanes++)
+                {
+                    SiegeRules.Set(lanes, SiegeRules.Duels);
+                    if (Away(at) <= ChasmReach) break;
+                }
+                SiegeRules.Set(SiegeMap.MaxLanes, SiegeRules.Duels);
+                return beside[lanes - 1];
+            }
             stone.Block(chasm, Vector3.up * (Depth - 0.5f), Quaternion.identity, new Vector3(260f, 1f, 260f), 0f);
             for (int placed = 0, tries = 0; placed < 130 && tries < 4000; tries++)
             {
                 Vector3 at = Polar(Vector3.zero, Between(0f, 360f), Between(18f, 72f));
-                float away = Vector3.Distance(at, SiegeMap.Keep(at, 0f));
+                float away = Away(at);
                 float size = Between(1.2f, 4f);
-                if (away < size + 1.6f || away > 17f) continue;
+                if (away < size + 1.6f || away > ChasmReach) continue;
                 placed++;
-                if (random.NextDouble() < 0.18) BrokenColumn(stone, at, Between(0.5f, 0.9f), Depth, Between(-7f, -2.5f), wallDark);
-                else stone.Crag(rock, at, size, Depth, Between(-9f, -3.5f), random);
+                if (random.NextDouble() < 0.18) BrokenColumn(Near(at), at, Between(0.5f, 0.9f), Depth, Between(-7f, -2.5f), wallDark);
+                else Near(at).Crag(rock, at, size, Depth, Between(-9f, -3.5f), random);
             }
             stone.Emit(root);
+            for (int lane = SiegeRules.MinLanes; lane < SiegeMap.MaxLanes; lane++) beside[lane].Emit(open[lane]);
         }
+
+        const float ChasmReach = 17f; // rocks stand no further from the floor than this
+
+        static float Away(Vector3 p) => Vector3.Distance(p, SiegeMap.Keep(p, 0f));
 
         // --- What holds characters in -------------------------------------------------------------------------------------------
 
@@ -566,7 +683,8 @@ namespace Anathema.EditorTools
             ground.center = Vector3.down * 0.5f;
             ground.size = new Vector3(180f, 1f, 180f);
 
-            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+            // Those beside a lane stay when it is not in use: there is no more floor there than there was.
+            for (int lane = 0; lane < SiegeMap.MaxLanes; lane++)
             {
                 IReadOnlyList<Vector3> path = SiegeMap.Path(lane);
                 for (int leg = 0; leg + 1 < path.Count; leg++)
@@ -594,15 +712,30 @@ namespace Anathema.EditorTools
 
                 // The plaza's edge as far as the next lane. Next to an opening the walls are only as wide as the edge itself.
                 float mouth = AngleOf(path[1]) + MouthAngle;
-                foreach ((float start, float stop) in Edge(mouth, mouth + 360f / SiegeMap.Lanes - 2f * MouthAngle))
+                foreach ((float start, float stop) in Edge(mouth, mouth + BetweenMouths)) Bow(start, stop, false);
+
+                if (lane < SiegeRules.MinLanes) continue;
+                // Without the lane the edge runs on across its mouth, and all of its floor is filled up, so what is solid round
+                // the map is as thick here as anywhere.
+                Transform map = root;
+                root = closed[lane];
+                Bow(mouth - 2f * MouthAngle, mouth, true);
+                for (int leg = 0; leg + 1 < path.Count; leg++)
                 {
-                    int pieces = Mathf.CeilToInt((stop - start) / 7.5f);
-                    float step = (stop - start) / pieces, slant = Mathf.Tan(step * 0.5f * Mathf.Deg2Rad);
-                    for (int i = 0; i < pieces; i++)
-                    {
-                        Vector3 outward = Polar(Vector3.zero, start + (i + 0.5f) * step, 1f);
-                        Wall(outward * Plaza, outward, -Plaza * slant, Plaza * slant, i == 0 || i == pieces - 1 ? 0f : slant);
-                    }
+                    Vector3 along = (path[leg + 1] - path[leg]).normalized;
+                    Wall(path[leg] + along * (leg == 0 ? Plaza : -1f), along, -Half, Half);
+                }
+                root = map;
+            }
+
+            void Bow(float start, float stop, bool closing)
+            {
+                int pieces = Mathf.CeilToInt((stop - start) / 7.5f);
+                float step = (stop - start) / pieces, slant = Mathf.Tan(step * 0.5f * Mathf.Deg2Rad);
+                for (int i = 0; i < pieces; i++)
+                {
+                    Vector3 outward = Polar(Vector3.zero, start + (i + 0.5f) * step, 1f);
+                    Wall(outward * Plaza, outward, -Plaza * slant, Plaza * slant, !closing && (i == 0 || i == pieces - 1) ? 0f : slant);
                 }
             }
 
@@ -855,10 +988,10 @@ namespace Anathema.EditorTools
             fire = Unlit("SiegeFire", new Color(1f, 0.78f, 0.4f), -1);
             pool = Unlit("SiegePool", Color.white, 2960); // under every marked attack and the drifting mist
 
-            inlay = new Material[SiegeMap.Lanes];
-            cloth = new Material[SiegeMap.Lanes];
-            flame = new Material[SiegeMap.Lanes];
-            for (int i = 0; i < SiegeMap.Lanes; i++)
+            inlay = new Material[SiegeMap.MaxLanes];
+            cloth = new Material[SiegeMap.MaxLanes];
+            flame = new Material[SiegeMap.MaxLanes];
+            for (int i = 0; i < SiegeMap.MaxLanes; i++)
             {
                 Color c = SiegeMap.LaneColor(i);
                 inlay[i] = Stone("SiegeInlay" + (i + 1), c * 0.5f, c * 0.24f);

@@ -197,11 +197,14 @@ namespace Anathema.Net
                 // narrow screen has no room for both.
                 bool cards = SiegeCardsUp(game), cramped = cards && CardRect(w, 0, 3).x < SidePanel + 14f;
                 DrawSiegePointers(w, h, game);
+                DrawGateBars(w, h, game);
                 DrawSiegeTop(w, game);
+                DrawSiegeGates(game);
                 if (!cramped) DrawSiegeHero(w, h, game);
                 if (!cramped && !(cards && SiegePanelOpen)) DrawSiegeShop(w, h, game);
                 if (game.Stage == SiegeStage.Boons) DrawBoons(w, h, game);
                 else if (cards && game.Stage == SiegeStage.GoOn) DrawGoOn(w, h, game);
+                else if (game.Stage == SiegeStage.Event) DrawSiegeEvent(w, h, game);
                 else if (cards) DrawVote(w, h, game);
                 DrawSiegeDown(w, game, cards); // over the shade the cards lay on the arena
                 DrawSiegeList(w, game); // over the cards' shade: what is already owned bears on the choice
@@ -212,7 +215,7 @@ namespace Anathema.Net
 
         // Cards are on screen: upgrades to choose from, or the vote. A player who has voted may shop while the others decide.
         static bool SiegeCardsUp(SiegeGame game) =>
-            game.Stage == SiegeStage.Boons ? game.MyOffers.Length > 0
+            game.Stage == SiegeStage.Boons ? game.MyOffers.Length > 0 : game.Stage == SiegeStage.Event ? game.ChoosingPrize
             : (game.Stage == SiegeStage.GoOn || (game.Stage == SiegeStage.Vote && game.VoteOptions.Count > 0)) && (game.Choosing || !SiegePanelOpen);
 
         // Notices what changed since the last frame: a new run, the shrine losing health, new cards.
@@ -249,13 +252,19 @@ namespace Anathema.Net
         // Wave, shrine, boss, the wave's risk and the break before it, stacked down from the top centre.
         void DrawSiegeTop(float w, SiegeGame game)
         {
+            if (game.Stage == SiegeStage.Event)
+            {
+                DrawEventTop(w, game);
+                return;
+            }
             float cx = w * 0.5f;
             var strip = new Rect(cx - 230f, 12f, 460f, 46f);
             Frame(strip, Panel, DarkGold);
             var inside = new Rect(strip.x + 18f, strip.y, strip.width - 36f, strip.height);
-            SiegeLabel(inside, game.Endless ? $"WAVE {game.Wave}" : $"WAVE {game.Wave} / {SiegeTuning.WaveCount}", 26, Gold, TextAnchor.MiddleLeft);
+            SiegeLabel(inside, SiegeWaveText(game), 26, Gold, TextAnchor.MiddleLeft);
             DrawSiegeTopTabs(strip, game);
-            string status = game.Stage == SiegeStage.Warmup ? $"{(game.Wave == 1 ? "FIRST" : "NEXT")} WAVE IN {Mathf.CeilToInt(game.StageRemaining)}"
+            string status = game.Stage == SiegeStage.Warmup ? $"{(game.InFinale ? "COMES" : game.Wave == 1 ? "FIRST WAVE" : "NEXT WAVE")} IN {Mathf.CeilToInt(game.StageRemaining)}"
+                : game.Stage == SiegeStage.Wave && game.InFinale ? "" // the boss's own bar says it
                 : game.Stage == SiegeStage.Wave ? (game.EnemiesLeft == 1 ? "1 ENEMY LEFT" : $"{game.EnemiesLeft} ENEMIES LEFT")
                 : game.Stage == SiegeStage.Boons || game.Stage == SiegeStage.GoOn ? "CLEARED" : "NEXT";
             SiegeLabel(inside, status, 22, game.Stage == SiegeStage.Warmup ? Ember : SiegeText, TextAnchor.MiddleRight);
@@ -283,7 +292,10 @@ namespace Anathema.Net
                 bool open = boss.Staggered;
                 string bossName = (boss.DisplayName ?? "").ToUpperInvariant();
                 string opening = siegeBosses.Count == 1 ? $"STAGGERED  (+{Percent(SiegeTuning.StaggerDamage - 1f)}% DAMAGE TAKEN)" : "STAGGERED";
-                SiegeWorldLabel(new Rect(bossBar.x - 50f, y, width + 100f, 28f), open ? $"{bossName}   ·   {opening}" : bossName, 22, open ? Gold : SiegeRed);
+                string heading = open ? $"{bossName}   ·   {opening}" : bossName;
+                int size = 22;
+                while (siegeBosses.Count > 1 && size > 12 && SiegeWidth(heading, size) > width) size--; // several in a row leave little room each
+                SiegeWorldLabel(new Rect(bossBar.x - 50f, y, width + 100f, 28f), heading, size, open ? Gold : SiegeRed);
                 SiegeBar(bossBar, boss.Health.Normalized, open ? Color.Lerp(Gold, Color.white, 0.4f * SiegePulse(10f)) : new Color(0.68f, 0.10f, 0.12f), open ? Gold : DarkGold);
                 SiegeWorldLabel(bossBar, $"{Mathf.CeilToInt(boss.Health.Current)} / {Mathf.CeilToInt(boss.Health.Max)}", 17, Color.white);
             }
@@ -322,9 +334,9 @@ namespace Anathema.Net
             Frame(box, Panel, ready ? SiegeGreen : DarkGold, 2f);
             string key = ready ? $"READY   ·   [{ReadyKey}] TO CANCEL" : players > 1 ? $"[{ReadyKey}]  READY" : $"[{ReadyKey}]  START THE WAVE NOW";
             SiegeLabel(new Rect(box.x + 14f, y, 330f, 36f), key, 20, ready ? SiegeGreen : Gold, TextAnchor.MiddleLeft);
-            int choice = SiegeTuning.NextUpgradeWave(game.Wave, game.Victory);
+            int choice = game.NextUpgradeWave(game.Wave);
             // On the boss wave itself the line above says so (SiegeRiskLine).
-            if (choice > game.Wave) SiegeLabel(new Rect(box.x, y, box.width - 14f, 36f), $"Upgrades: wave {choice} boss", 17, SiegeMuted, TextAnchor.MiddleRight, false);
+            if (choice > game.Wave) SiegeLabel(new Rect(box.x, y, box.width - 14f, 36f), "Upgrades: " + NextUpgradesText(game, choice), 17, SiegeMuted, TextAnchor.MiddleRight, false);
             if (players < 2) return;
 
             // One column per player: a full box once they are ready. Nobody waits for the fallen.
@@ -344,9 +356,9 @@ namespace Anathema.Net
         static string SiegeRiskLine(SiegeGame game, out Color tint)
         {
             tint = Gold;
+            if (FinaleRiskLine(game) is string finale) return finale;
             if (SiegeTuning.IsBossWave(game.Wave))
-                return game.Wave == SiegeTuning.WaveCount ? "FINAL WAVE"
-                    : $"BOSS WAVE   ·   Killing {(SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
+                return $"BOSS WAVE   ·   Killing {(SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";
             switch (game.Risk)
             {
                 case SiegeRisk.EliteHunt:
@@ -376,7 +388,10 @@ namespace Anathema.Net
                         lane.a = 0.65f + 0.35f * SiegePulse(5f);
                         SiegePointer(w, h, SiegeMap.Gate(i) + Vector3.up * 1.5f, SiegeMap.LaneName(i), lane, false);
                     }
+            DrawClosedLanes(w, h, game);
+            if (game.EventFighting) DrawEventPointer(w, h, game);
             if (game.Stage != SiegeStage.Wave) return;
+            DrawGatePointers(w, h, game);
 
             // Only until they stand on it, so the pointer going out is the all-clear.
             NetPlayer me = NetPlayer.Local;
@@ -434,10 +449,11 @@ namespace Anathema.Net
                 y += 8f;
             }
 
+            DrawEventRows(game, x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
             DrawPassiveRows(x, ref y, width, row, canHover, ref tipTitle, ref tipText, ref tipTint, ref tipY);
 
             SiegeBoons boons = CollectBoons(NetPlayer.Local);
-            int choice = SiegeTuning.NextUpgradeWave(game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave, game.Victory && game.Stage != SiegeStage.GoOn);
+            int choice = game.Stage == SiegeStage.GoOn ? 0 : game.NextUpgradeWave(game.Stage == SiegeStage.Boons ? game.Wave + 1 : game.Wave);
             if (siegeOwned.Count > 0 || choice > 0)
             {
                 SiegeWorldLabel(new Rect(x, y, width, 24f), "UPGRADES", 17, Gold);
@@ -460,7 +476,7 @@ namespace Anathema.Net
                     if (canHover && r.Contains(mouse)) { tipTitle = boon.Name; tipText = boon.Description; tipTint = boon.Tint; tipY = r.y; }
                     y += row;
                 }
-                if (choice > 0) SiegeWorldLabel(new Rect(x, y, width, 24f), $"Next upgrades: boss of wave {choice}", 16, SiegeMuted);
+                if (choice > 0) SiegeWorldLabel(new Rect(x, y, width, 24f), "Next upgrades: " + NextUpgradesText(game, choice), 16, SiegeMuted);
             }
 
             if (tipTitle == null || string.IsNullOrEmpty(tipText)) return;
@@ -487,13 +503,13 @@ namespace Anathema.Net
         void DrawSiegeDown(float w, SiegeGame game, bool cards)
         {
             NetPlayer me = NetPlayer.Local;
-            if (me == null || !me.Health.IsDead) return;
+            if (me == null || !me.Health.IsDead || game.EventPhase == SiegeEventPhase.Over && game.Stage == SiegeStage.Event) return;
             var box = new Rect(w * 0.5f - 300f, cards ? CardTop + CardHeight + 14f : 734f, 600f, cards ? 48f : 104f);
             Frame(box, Panel, DarkGold);
             int seconds = Mathf.CeilToInt(game.ReturnIn(LocalClientId));
-            SiegeLabel(new Rect(box.x, cards ? box.y : box.y + 8f, box.width, 48f), seconds > 0 ? $"YOU RETURN IN {seconds}" : "RETURNING", cards ? 28 : 36, Ember);
+            SiegeLabel(new Rect(box.x, cards ? box.y : box.y + 8f, box.width, 48f), game.Stage == SiegeStage.Event ? "YOU HAVE FALLEN" : seconds > 0 ? $"YOU RETURN IN {seconds}" : "RETURNING", cards ? 28 : 36, Ember);
             if (cards) return;
-            string line = "At the shrine, at full health   ·   the run continues while it stands";
+            string line = game.Stage == SiegeStage.Event ? "You return at full health when the event ends" : "At the shrine, at full health   ·   the run continues while it stands";
             if (spectateTarget != null)
             {
                 int standing = 0;
@@ -591,7 +607,7 @@ namespace Anathema.Net
                 return;
             }
 
-            DrawCardHeader(w, h, $"BOSS DEFEATED   ·   CHOOSE AN UPGRADE   {game.MyPicksTotal - game.MyPicksLeft + 1} / {game.MyPicksTotal}",
+            DrawCardHeader(w, h, $"{UpgradesEarnedText(game)}   ·   CHOOSE AN UPGRADE   {game.MyPicksTotal - game.MyPicksLeft + 1} / {game.MyPicksTotal}",
                 $"Lasts for the rest of the run   ·   chosen at random in {seconds} s", game.StageRemaining, SiegeTuning.BoonTime(game.MyPicksTotal), true);
 
             SiegeBoons owned = NetPlayer.Local != null ? NetPlayer.Local.GetComponent<SiegeBoons>() : null;
@@ -694,6 +710,16 @@ namespace Anathema.Net
                     tint = SiegeHold;
                     risk = $"A player must stand on a marked spot for {SiegeTuning.HoldSeconds:0} seconds in total before the wave ends. Otherwise the shrine loses {Percent(SiegeTuning.HoldPenalty)}% of its maximum health.";
                     reward = $"Once held, the shrine regains {Percent(SiegeTuning.HoldReward)}% of its maximum health.";
+                    break;
+                case SiegeRisk.Duel:
+                    name = "DUEL";
+                    tint = DuelTint;
+                    SiegeEventKind duel = SiegeEventTuning.DuelKind(game.DuelsHeld, NetPlayer.All.Count);
+                    bool versus = SiegeEventTuning.IsVersus(duel);
+                    risk = (versus ? NetPlayer.All.Count > 2 ? "Two players drawn at random fight each other in an arena, and the others watch." : "The two of you fight each other in an arena."
+                        : duel == SiegeEventKind.Mirror ? "You fight the image of your own champion in an arena." : "You fight a champion in an arena.") + " The wave that follows is unchanged.";
+                    reward = versus ? $"The winner takes 1 of {SiegeEventTuning.Prizes(duel).Count} artefacts. Everyone else gains {SiegeEventTuning.VersusGold(game.EventWave, game.RewardScale)} gold, and experience."
+                        : $"1 of {SiegeEventTuning.Prizes(duel).Count} artefacts, if you win. Losing costs nothing.";
                     break;
                 default:
                     name = "STEADY";
@@ -827,8 +853,8 @@ namespace Anathema.Net
 
         // --- Main menu and lobby -------------------------------------------------------------------------------------------------------------------
 
-        enum SiegeScreen { None, Record, Account, Passives }
-        SiegeScreen siegeScreen; // what is open over the main menu; the passives also open over champion select
+        enum SiegeScreen { None, Record, Account, Passives, Settings }
+        SiegeScreen siegeScreen; // what is open over the main menu; the passives also open over champion select, the settings only there
 
         // Esc closes whichever is open.
         bool SiegeScreenClosed()
@@ -848,6 +874,7 @@ namespace Anathema.Net
                 case SiegeScreen.Record: DrawSiegeRecord(w, h); break;
                 case SiegeScreen.Account: DrawAccountScreen(w, h); break;
                 case SiegeScreen.Passives: DrawPassivesScreen(w, h); break;
+                case SiegeScreen.Settings: DrawSiegeSettings(w); break;
             }
         }
 
@@ -863,7 +890,7 @@ namespace Anathema.Net
             int count = list != null ? list.Count : 0, done = 0;
             for (int i = 0; i < count; i++) if (list[i].Unlocked) done++;
             SiegeLabel(new Rect(panel.x, panel.y + 72f, panel.width, 30f),
-                $"{done} / {count} unlocked   ·   best wave {SiegeProfile.BestWave} / {SiegeTuning.WaveCount}   ·   victories {SiegeProfile.Victories}", 21, SiegeMuted, TextAnchor.MiddleCenter, false);
+                $"{done} / {count} unlocked   ·   best wave {SiegeProfile.BestWave}   ·   victories {SiegeProfile.Victories}", 21, SiegeMuted, TextAnchor.MiddleCenter, false);
             Rect(new Rect(panel.x + 30f, panel.y + 112f, panel.width - 60f, 2f), DarkGold);
 
             // Rows shrink rather than scroll when the list grows.

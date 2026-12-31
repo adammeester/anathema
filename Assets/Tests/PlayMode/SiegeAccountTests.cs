@@ -78,15 +78,16 @@ namespace Anathema.Tests
             float full = Pay(Won()) / (float)SiegeTuning.WaveCount;
             for (int wave = 1; wave < SiegeTuning.BossEvery; wave++) Assert.Less(Pay(Lost(wave + 1)) / (float)wave, full);
             int five = SiegeTuning.WaveCount + SiegeTuning.BossEvery;
-            Assert.GreaterOrEqual((Pay(Lost(five + 1)) - Pay(Won())) / (float)SiegeTuning.BossEvery, full);
+            Assert.GreaterOrEqual((Pay(Lost(five + 1)) - Pay(Lost(SiegeTuning.WaveCount + 1))) / (float)SiegeTuning.BossEvery, full);
         }
 
-        // An endless run that ends in defeat was won when its last ordinary wave fell.
+        // However many waves were cleared: only the final bosses' fall wins a run. Going on after that doesn't take it back.
         [Test]
-        public void Victory_IsPaid_ForARunThatWentOnAndWasLost()
+        public void Victory_IsPaid_OnlyForARunThatWasWon()
         {
             SiegeRunResult run = Lost(SiegeTuning.WaveCount + 3);
-            Assert.IsFalse(run.Won);
+            Assert.AreEqual(Pay(Won()) - SiegeAccountRewards.Victory + 2 * SiegeAccountRewards.WaveBeyond, Pay(run));
+            run.Won = true;
             Assert.AreEqual(Pay(Won()) + 2 * SiegeAccountRewards.WaveBeyond, Pay(run));
         }
 
@@ -113,6 +114,7 @@ namespace Anathema.Tests
             CollectionAssert.AreEqual(new[] { "1 wave cleared" }, SiegeAccountRewards.Itemise(Lost(2), false).Select(l => l.Label));
             CollectionAssert.AreEqual(new[] { "7 waves cleared", "1 boss defeated" }, SiegeAccountRewards.Itemise(Lost(8), false).Select(l => l.Label));
             SiegeRunResult run = Lost(SiegeTuning.WaveCount + 3);
+            run.Won = true;
             run.Curses = 1;
             CollectionAssert.AreEqual(new[] { "15 waves cleared", "2 waves past 15", "3 bosses defeated", "Victory", "1 curse (+10%)", "First win with this champion" },
                 SiegeAccountRewards.Itemise(run, true).Select(l => l.Label));

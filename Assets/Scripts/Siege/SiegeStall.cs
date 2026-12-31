@@ -30,7 +30,7 @@ namespace Anathema.Siege
         Vector3 coinAt;
         float look, nod, soldAt = -10f;
         readonly List<Material> materials = new List<Material>();
-        readonly Dictionary<SiegeHero, SiegeItem[]> worn = new Dictionary<SiegeHero, SiegeItem[]>();
+        readonly Dictionary<SiegeHero, int[]> owned = new Dictionary<SiegeHero, int[]>();
         Material ring;
 
         // The spot in front of the counter is where the shop itself stands, so the counter is this far behind it.
@@ -188,19 +188,20 @@ namespace Anathema.Siege
             if (t != null) t.position += Vector3.up * by;
         }
 
-        // Whether this hero wears something they didn't a moment ago. Equipment reaches every machine, so the merchant sees every
-        // customer's purchase and not just the local player's.
+        // Whether this hero owns something they didn't a moment ago, wherever they put it. Equipment reaches every machine, so the
+        // merchant sees every customer's purchase and not just the local player's.
         bool Bought(SiegeHero hero)
         {
-            bool known = worn.TryGetValue(hero, out SiegeItem[] before), bought = false;
-            if (!known) worn[hero] = before = new SiegeItem[SiegeInventory.Places.Length];
-            for (int i = 0; i < before.Length; i++)
-            {
-                SiegeItem now = hero.Items.At(i);
-                if (known && now != null && now != before[i]) bought = true;
-                before[i] = now;
-            }
+            bool known = owned.TryGetValue(hero, out int[] before), bought = false;
+            int[] now = hero.Items.Held();
+            if (known)
+                foreach (int item in now)
+                    if (item != SiegeItemCatalog.None && Times(now, item) > Times(before, item)) bought = true;
+            owned[hero] = now;
             return bought;
+
+            // Counted, so that moving something isn't a purchase.
+            static int Times(int[] items, int item) => System.Array.FindAll(items, i => i == item).Length;
         }
 
         void OnDestroy()

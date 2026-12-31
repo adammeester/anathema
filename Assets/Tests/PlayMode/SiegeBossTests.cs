@@ -36,8 +36,8 @@ namespace Anathema.Tests
                     float height = SiegeBosses.Build(kind, root.transform, out float radius, out string displayName);
                     Assert.That(height, Is.InRange(3f, 4f), kind.ToString());
                     Assert.That(radius, Is.InRange(0.6f, 1.4f), kind.ToString());
-                    // The final bosses that came later are still built from primitives.
-                    bool modelled = !SiegeFinalBosses.Adds(kind);
+                    // The final bosses that came later and the gates' own are still built from primitives.
+                    bool modelled = !SiegeFinalBosses.Adds(kind) && !SiegeGateTuning.Adds(kind);
                     Assert.AreEqual(modelled, root.GetComponent<SiegeMonsterAnimator>() != null, kind.ToString());
                     Assert.AreEqual(modelled, root.GetComponentInChildren<SkinnedMeshRenderer>() != null, kind.ToString());
                     foreach (Collider c in root.GetComponentsInChildren<Collider>()) Assert.IsFalse(c.enabled, "a body part would block shots");
@@ -621,7 +621,7 @@ namespace Anathema.Tests
             {
                 Assert.IsNotNull(boss);
                 foreach (SiegeHazard h in Hazards)
-                    seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : h.Spec.Tint == HazardSpec.Channel ? " channel" : h.Spec.HasRefuge ? " ruin"
+                    if (!h.Spec.OfBasic) seen.Add(h.Spec.Shape + (h.Spec.Tint == HazardSpec.Heavy ? " heavy" : h.Spec.Tint == HazardSpec.Channel ? " channel" : h.Spec.HasRefuge ? " ruin"
                         : h.Spec.Tint != HazardSpec.Danger ? " call" : ""));
                 foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) // what it calls would hurt the shrine for it
                     if (e != boss && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
@@ -709,6 +709,26 @@ namespace Anathema.Tests
             Assert.IsFalse(run.Finished, "one fall ended the run");
             Assert.IsFalse(me.IsDead);
             Assert.GreaterOrEqual(run.Shrine.Normalized, 0.15f);
+        }
+
+        // There is nearly always a crowd about by now, and he calls all the same, as many as are worth calling.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheHerald_CallsSwarmers_BesideAnEscort()
+        {
+            yield return StartRun();
+            SiegeEnemy boss = Face(10);
+            me.Invulnerable = true;
+            for (int i = 0; i < 2 * SiegeTuning.PackRow; i++) run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, SiegeMap.Gate(i % 3));
+            yield return null;
+            foreach (string other in new[] { "channelAt", "shockwaveAt", "bombardAt" }) typeof(HeraldBrain).GetField(other, Any).SetValue(boss.Brain, float.MaxValue);
+            typeof(HeraldBrain).GetField("callAt", Any).SetValue(boss.Brain, 0f);
+            int before = SiegeEnemy.All.Count, called = (2 + NetPlayer.All.Count) * SiegeTuning.SwarmersCalled(10);
+            Time.timeScale = 4f;
+            for (Func<bool> on = Within(20f, 10f); SiegeEnemy.All.Count == before && on();) yield return null;
+            for (Func<bool> on = Within(1f, 5f); on();) yield return null;
+            Assert.AreEqual(before + called, SiegeEnemy.All.Count);
+            foreach (SiegeEnemy e in SiegeEnemy.All.Skip(before))
+                Assert.IsTrue(SiegeMap.Inside(e.transform.position, 0.3f), "called into a wall at " + e.transform.position);
         }
 
         [UnityTest, Timeout(120000)]

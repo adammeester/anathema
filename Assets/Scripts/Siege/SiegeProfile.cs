@@ -43,6 +43,8 @@ namespace Anathema.Siege
         static string ChampionsKey => Prefix + "Champions"; // comma-separated
         static string PartySizeKey => Prefix + "PartySize";
         static string LastFinalBossKey => Prefix + "LastFinalBoss";
+        static string LanesKey => Prefix + "Lanes";
+        static string DuelsKey => Prefix + "Duels";
         static string TierWinsKey => Prefix + "TierWins";   // a bit per difficulty tier won on
         static string TierWaveKey(int tier) => Prefix + "TierWave" + tier; // the furthest wave on it, those past a victory included
 
@@ -74,7 +76,7 @@ namespace Anathema.Siege
         }
 
         // The furthest wave ever reached on the way to a victory, 0 before the first run.
-        public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, SiegeTuning.WaveCount);
+        public static int BestWave => Mathf.Clamp(PlayerPrefs.GetInt(BestWaveKey, 0), 0, MostWaves);
         public static int Victories => Mathf.Max(0, PlayerPrefs.GetInt(VictoriesKey, 0));
 
         // The number of players last chosen on the Siege page; alone until one is. Not progress, just not asked for twice.
@@ -93,6 +95,31 @@ namespace Anathema.Siege
                 return Array.IndexOf(SiegeFinalBosses.All, kind) >= 0 ? kind : (SiegeEnemyKind?)null;
             }
             set => PlayerPrefs.SetInt(LastFinalBossKey, value.HasValue ? (int)value.Value : 0);
+        }
+
+        // The game settings (SiegeRules) this player last chose, alone or as a lobby's leader: what the next one they open is set to.
+        public static int Lanes
+        {
+            get
+            {
+                int lanes = PlayerPrefs.GetInt(LanesKey, SiegeRules.DefaultLanes);
+                return lanes >= SiegeRules.MinLanes && lanes <= SiegeMap.MaxLanes ? lanes : SiegeRules.DefaultLanes;
+            }
+            set
+            {
+                PlayerPrefs.SetInt(LanesKey, Mathf.Clamp(value, SiegeRules.MinLanes, SiegeMap.MaxLanes));
+                PlayerPrefs.Save(); // kept even if the game is ended the hard way
+            }
+        }
+
+        public static bool Duels
+        {
+            get => PlayerPrefs.GetInt(DuelsKey, SiegeRules.DefaultDuels ? 1 : 0) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(DuelsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
         }
 
         // --- Per difficulty tier (SiegeDifficulty) ------------------------------------------------------------------------
@@ -140,7 +167,7 @@ namespace Anathema.Siege
         // follows a victory only counts for the furthest wave (RecordWave).
         public static List<string> RecordRun(SiegeRunResult result)
         {
-            int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, SiegeTuning.WaveCount);
+            int reached = Mathf.Clamp(result.Won ? result.WavesCleared : result.WavesCleared + 1, 1, MostWaves);
             RecordWave(result.Tier, reached);
             if (result.Won) PlayerPrefs.SetInt(TierWinsKey, TierWins | 1 << SiegeDifficulty.Clamp(result.Tier));
             PlayerPrefs.SetInt(BestWaveKey, Mathf.Max(BestWave, reached));
@@ -177,7 +204,7 @@ namespace Anathema.Siege
         // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
-            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey, LastFinalBossKey }) PlayerPrefs.DeleteKey(key);
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey, LanesKey, DuelsKey, LastFinalBossKey }) PlayerPrefs.DeleteKey(key);
             for (int tier = 0; tier <= SiegeDifficulty.Highest; tier++) PlayerPrefs.DeleteKey(TierWaveKey(tier));
             PlayerAccount.Clear();
         }

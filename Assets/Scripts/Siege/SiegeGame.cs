@@ -56,28 +56,30 @@ namespace Anathema.Siege
 
         public float ReturnIn(ulong clientId) => returnsAt.TryGetValue(clientId, out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
 
+        // The one leading this wave, which a gate warden never does.
         public SiegeEnemy Boss
         {
             get
             {
                 foreach (SiegeEnemy e in SiegeEnemy.All)
-                    if (e != null && e.IsBoss && !e.Health.IsDead) return e;
+                    if (e != null && e.LeadsWave && !e.Health.IsDead) return e;
                 return null;
             }
         }
 
         // A card or a vote is waiting on this player: the cursor shows and abilities hold still.
-        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0);
+        public bool Choosing => (Stage == SiegeStage.Boons && MyOffers.Length > 0) || ((Stage == SiegeStage.Vote || Stage == SiegeStage.GoOn) && MyVote < 0) || ChoosingPrize;
 
         // Bosses that have fallen in this run. While upgrades are chosen, or whether to go on, the wave they follow is over but
         // still counts as the current one.
-        public int BossesDown => SiegeTuning.BossesBy(Stage == SiegeStage.Boons || Stage == SiegeStage.GoOn ? Wave : WavesCleared);
+        public int BossesDown => BossesBy(Stage == SiegeStage.Boons || Stage == SiegeStage.GoOn ? Wave : WavesCleared);
 
         public SiegeRunResult Result => new SiegeRunResult
         {
             Won = Won,
             WavesCleared = WavesCleared,
             BossesKilled = BossesDown,
+            GatesDown = GatesDown,
             Curses = RelicCurses,
             Players = NetPlayer.All.Count,
             Deaths = MyDeaths,
@@ -111,7 +113,7 @@ namespace Anathema.Siege
         float nextSpawn, spawnGap, nextState, nextSnapshot;
         int nextEnemy = 1, nextHazard = 1, nextOrb = 100000, nextBreach;
 
-        public float EnemyDamageScale => SiegeTuning.DamageGrowth(Wave) * Modifiers.EnemyDamage;
+        public float EnemyDamageScale => SiegeTuning.DamageGrowth(StrengthWave) * GateScale * Modifiers.EnemyDamage;
 
         // --- Start and end ------------------------------------------------------------------------------------------------
 
@@ -150,11 +152,16 @@ namespace Anathema.Siege
             FogOfWar.Enabled = false;
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, true);
 
+            // The scene did this as it loaded. Once more, should its rules have come later than it did.
+            SiegeLanes map = FindAnyObjectByType<SiegeLanes>();
+            if (map != null) map.Show();
             Shrine = SiegeShrine.Build(SiegeMap.Shrine, SiegeTuning.ShrineHealth);
             Shrine.transform.SetParent(transform, true);
             Shop = SiegeShop.Build(SiegeMap.Shop);
             Shop.transform.SetParent(transform, true);
             for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
+            BuildGates();
+            SiegeArenas.Build(transform);
 
             SiegeHero.Gained += CountGold;
             foreach (NetPlayer p in NetPlayer.All)
@@ -164,13 +171,15 @@ namespace Anathema.Siege
                 foreach (SiegeBoons old in p.GetComponents<SiegeBoons>()) DestroyImmediate(old);
                 p.gameObject.AddComponent<SiegeBoons>();
                 SiegeHero hero = p.gameObject.AddComponent<SiegeHero>();
-                if (authority) p.Health.DamageScale = hero.TakenScale;
+                NetPlayer owner = p;
+                if (authority) p.Health.DamageScale = source => PlayerTakes(owner, hero, source);
             }
 
             if (!NetGame.IsDedicated) Account = new SiegeAccountRun();
             EnterStage(SiegeStage.Warmup, SiegeTuning.FirstBreakSeconds);
             BreachMask = SiegeTuning.OpenGates(Wave);
             NetGame.Instance.SiegeSendUnlocks(SiegeProfile.Unlocks);
+            AddTestKeys();
             if (authority)
             {
                 TakeStartingCurses();
@@ -197,6 +206,7 @@ namespace Anathema.Siege
             {
                 if (p == null) continue;
                 p.Health.DamageScale = null;
+                if (authority) p.ServerSetTeam(SiegeTuning.PlayerTeam); // the run can end in the middle of a duel
                 foreach (SiegeHero hero in p.GetComponents<SiegeHero>()) Destroy(hero);
                 foreach (SiegeBoons b in p.GetComponents<SiegeBoons>()) Destroy(b);
             }
@@ -272,6 +282,7 @@ namespace Anathema.Siege
                 bool open = (BreachMask & (1 << i)) != 0 && (Stage == SiegeStage.Warmup || Stage == SiegeStage.Wave);
                 gates[i].enabled = open;
             }
+            ShowGates();
             // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
             if (!authority || Finished || NetGame.Instance == null) return;
 
@@ -286,6 +297,7 @@ namespace Anathema.Siege
                     TickHold();
                     EnemiesLeft = queue.Count + AliveEnemies();
                     if (EnemiesLeft == 0) FinishWave();
+                    TickGates();
                     break;
                 case SiegeStage.Boons:
                     if (Time.time >= StageEnds) PickForTheSlow();
@@ -296,6 +308,9 @@ namespace Anathema.Siege
                     break;
                 case SiegeStage.GoOn:
                     if (Time.time >= StageEnds || Votes.Count >= NetPlayer.All.Count) SettleGoOn();
+                    break;
+                case SiegeStage.Event:
+                    TickEvent();
                     break;
             }
 
@@ -318,9 +333,10 @@ namespace Anathema.Siege
         void StartWave()
         {
             queue.Clear();
-            queue.AddRange(SiegeTuning.Plan(Wave, NetPlayer.All.Count, Modifiers.EnemyCount, random));
-            SiegeDifficulty.Apply(Tier, Wave, queue);
+            queue.AddRange(InFinale ? SiegeGateTuning.FinalePlan(FinaleFrom, Wave, Tier) : SiegeTuning.Plan(Wave, NetPlayer.All.Count, Modifiers.EnemyCount, random));
+            if (!InFinale) SiegeDifficulty.Apply(Tier, Wave, queue);
             CastFinalBoss(queue);
+            FitGates();
             vanguard = 0;
             if (Risk == SiegeRisk.EliteHunt)
                 queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
@@ -331,12 +347,12 @@ namespace Anathema.Siege
             }
             riskDone = false;
             nextSpawn = Time.time;
-            spawnGap = SiegeTuning.SpawnInterval(Wave, queue.Count) * SiegeDifficulty.ArrivalTime(Tier);
+            spawnGap = InFinale ? SiegeGateTuning.FinaleGap : SiegeTuning.SpawnInterval(Wave, queue.Count) * SiegeDifficulty.ArrivalTime(Tier);
             EnemiesLeft = queue.Count;
             EnterStage(SiegeStage.Wave, 0f);
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && p.TryGetComponent(out SiegeBoons boons)) boons.WaveStarted();
-            Announce("WAVE " + Wave, WaveLine() ?? RiskLine(Risk));
+            Announce(WaveTitle(), WaveLine() ?? RiskLine(Risk));
             SendState();
         }
 
@@ -350,58 +366,49 @@ namespace Anathema.Siege
             }
         }
 
-        void TickSpawns()
-        {
-            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive(Wave, NetPlayer.All.Count)) return;
-            nextSpawn = Time.time + spawnGap;
-            SiegeSpawn next = queue[0];
-            queue.RemoveAt(0);
-
-            do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
-            Vector3 at = SiegeMap.Gate(nextBreach);
-            at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
-            SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);
-            if (next.Vanguard) vanguard = enemy.Id;
-        }
-
         // Server: brings an enemy into play with `share` of its usual health. Bosses use this for their reinforcements too.
         public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {
             if (!authority) return null;
-            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealthScale(NetPlayer.All.Count) : 1f) * share;
+            float health = HealthNow(kind) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealthScale(NetPlayer.All.Count) : 1f) * share;
             int id = nextEnemy++;
             NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
-            return SiegeEnemy.Create(id, kind, elite, at, health, true);
+            SiegeEnemy enemy = SiegeEnemy.Create(id, kind, elite, at, health, true);
+            if (kind == SiegeEnemyKind.GateWarden) enemy.StrengthWave = SiegeGateTuning.WardenStrength(GatesDown, Wave);
+            return enemy;
         }
 
         // `killer`: whoever dealt the killing blow; null for an enemy that fell with its boss.
         public void ServerEnemyDied(SiegeEnemy enemy, GameObject killer)
         {
+            if (Stage == SiegeStage.Event)
+            {
+                EventEnemyDied(enemy, killer);
+                return;
+            }
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
             RemoveEnemy(enemy);
-            if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.IsBoss ? SiegeTuning.BossOrbs : SiegeTuning.EliteOrbs);
+            if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.LeadsWave ? SiegeTuning.BossOrbs : SiegeTuning.EliteOrbs);
             if (hunted)
             {
                 riskDone = true;
                 Announce("BOUNTY CLAIMED", $"Each player gains {Bounty} gold");
                 SendState();
             }
-            if (!enemy.IsBoss) return;
+            if (!enemy.IsBoss || WardenFell(enemy)) return;
             picksEarned += SiegeTuning.BoonPicks;
             if (BossesToCome) return;
-            // The attack breaks with its leader.
+            // The attack breaks with its leader. A gate warden isn't part of it, and still has to be fought.
             queue.Clear();
             foreach (SiegeEnemy e in SiegeEnemy.All.ToArray())
-                if (e != null && e != enemy && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
+                if (e != null && e != enemy && e.Kind != SiegeEnemyKind.GateWarden && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
         }
 
         void RemoveEnemy(SiegeEnemy enemy)
         {
-            SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
-            Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            SiegeFx.PlayDeath(enemy);
             enemy.PlayDeath();
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
@@ -450,7 +457,7 @@ namespace Anathema.Siege
         public void DamageShrine(float amount, bool fromBoss = false)
         {
             if (!authority || Finished || Stage != SiegeStage.Wave || amount <= 0f) return;
-            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(Wave, fromBoss) * Modifiers.ShrineDamage
+            Shrine.Set(Shrine.Current - amount * SiegeTuning.ShrineDamageScale(StrengthWave, fromBoss) * (InFinale && fromBoss ? SiegeGateTuning.FinaleShrine : 1f) * Modifiers.ShrineDamage
                 * SiegePassives.ShrineScale(Shrine.transform.position) * (1f - SiegeTrinkets.ShrineGuard(Shrine.transform.position)));
             if (Shrine.Current <= 0f) Finish(Victory);
         }
@@ -467,15 +474,14 @@ namespace Anathema.Siege
             // The fallen are not brought back by it: they return when their own time is up.
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && !p.Health.IsDead) p.Health.HealPermanent(p.Health.Max * SiegeTuning.WaveHeal * Modifiers.WaveHeal);
-            if (Wave == SiegeTuning.WaveCount)
+            if (!Victory && Wave == WonAt)
             {
                 WinRun();
                 return;
             }
 
             Risk = SiegeRisk.Steady;
-            Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? SiegeBosses.Name(BossOf(Wave + 1)) + " leads the next one"
-                : Wave == SiegeItemCatalog.UniqueBosses * SiegeTuning.BossEvery ? "The merchant can now forge unique items" : "");
+            Announce(ClearedTitle(), ClearedLine());
             if (picksEarned > 0) OfferUpgrades();
             else NextWave();
         }
@@ -567,25 +573,34 @@ namespace Anathema.Siege
             PlayersChoosing = 0;
         }
 
-        // On to the next wave: its risk is voted on first, then comes the break.
+        // On to the next wave, by way of a special event when it is time for one.
         void NextWave()
         {
             Wave++;
-            BreachMask = SiegeTuning.OpenGates(Wave);
+            RebuildGates();
+            if (!BeginEvent()) ToNextWave();
+        }
+
+        // Its risk is voted on first, then comes the break.
+        void ToNextWave()
+        {
+            BreachMask = GatesFor(Wave);
             Votes.Clear();
             VoteOptions.Clear();
-            if (SiegeTuning.IsBossWave(Wave))
+            if (InFinale || SiegeTuning.IsBossWave(Wave))
             {
-                EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier)); // a boss is risk enough
+                EnterStage(SiegeStage.Warmup, BreakBefore(Wave)); // a boss is risk enough
             }
             else
             {
                 // Playing it safe is always there; two of the three gambles join it.
                 var gambles = new List<SiegeRisk> { SiegeRisk.EliteHunt, SiegeRisk.HoldGround };
                 if (SiegeCurses.Roll(Curses, AllUnlocks(), new System.Random(0)) >= 0) gambles.Add(SiegeRisk.Relic);
-                while (gambles.Count > 2) gambles.RemoveAt(random.Next(gambles.Count));
+                bool duel = OffersDuel(); // in the place of one of them
+                while (gambles.Count > (duel ? 1 : 2)) gambles.RemoveAt(random.Next(gambles.Count));
                 VoteOptions.Add(SiegeRisk.Steady);
                 VoteOptions.AddRange(gambles);
+                if (duel) VoteOptions.Add(SiegeRisk.Duel);
                 EnterStage(SiegeStage.Vote, SiegeTuning.VoteSeconds);
             }
             SendState();
@@ -636,6 +651,17 @@ namespace Anathema.Siege
                     Announce(SiegeCurses.Name(curse).ToUpperInvariant(), SiegeCurses.Description(curse));
                 }
             }
+            if (Risk == SiegeRisk.Duel)
+            {
+                Risk = SiegeRisk.Steady; // the wave itself stays as it is
+                HoldEvent(SiegeEventTuning.DuelKind(DuelsHeld, NetPlayer.All.Count));
+                return;
+            }
+            StartBreak();
+        }
+
+        void StartBreak()
+        {
             EnterStage(SiegeStage.Warmup, SiegeDifficulty.BreakSeconds(Tier));
             SendState();
         }
@@ -678,7 +704,7 @@ namespace Anathema.Siege
         // Falling never ends the run: the shrine just stands with one defender fewer until they return.
         public void ServerPlayerDied(NetPlayer player)
         {
-            if (!authority || Finished) return;
+            if (!authority || Finished || EventPlayerDied(player)) return;
             returnsAt[player.OwnerClientId] = Time.time + SiegeTuning.RespawnSeconds * Modifiers.RespawnDelay;
             if (player == NetPlayer.Local) MyDeaths++;
             SendState();
@@ -710,6 +736,7 @@ namespace Anathema.Siege
             offers.Remove(client);
             picksLeft.Remove(client);
             CountChoosing();
+            if (authority) EventPlayerLeft(client);
         }
 
         public void ServerUnlocks(ulong client, uint mask) => unlocks[client] = mask;
@@ -746,6 +773,12 @@ namespace Anathema.Siege
         {
             SiegeHero hero = HeroOf(client);
             if (authority && !Finished && hero != null) Shop.ServerSell(hero, place);
+        }
+
+        public void ServerMove(ulong client, int from, int to)
+        {
+            SiegeHero hero = HeroOf(client);
+            if (authority && !Finished && hero != null) SiegeShop.ServerMove(hero, from, to);
         }
 
         static NetPlayer PlayerOf(ulong client)
@@ -795,7 +828,7 @@ namespace Anathema.Siege
         public void Shoot(SiegeEnemy shooter, Vector3 direction, float damage, float speed, float range, float radius)
         {
             if (shooter == null) return;
-            damage *= EnemyDamageScale;
+            damage *= DamageScaleOf(shooter);
             NetGame.Instance.SiegeSendShot(shooter.Id, direction, damage, speed, range, radius);
             LaunchShot(shooter, direction, damage, speed, range, radius);
         }
@@ -813,7 +846,8 @@ namespace Anathema.Siege
             go.transform.localScale = Vector3.one * radius * 2f;
             if (shotMaterial == null) shotMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.45f, 0.2f));
             go.GetComponent<Renderer>().sharedMaterial = shotMaterial;
-            go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
+            Projectile shot = go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
+            SiegeBossBrain.DressShot(go, shot, radius);
             Sfx.PlayAt(Sfx.BattlestaffShot, go.transform.position, 0.25f);
         }
 
@@ -870,6 +904,8 @@ namespace Anathema.Siege
                 w.WriteValueSafe(r.Key);
                 w.WriteValueSafe(r.Value - Time.time);
             }
+            WriteGates(ref w);
+            WriteEvents(ref w);
         }
 
         public void ReceiveState(Unity.Netcode.FastBufferReader r)
@@ -935,6 +971,8 @@ namespace Anathema.Siege
                 returnsAt[client] = Time.time + seconds;
             }
             if (!wasDown && returnsAt.ContainsKey(me)) MyDeaths++;
+            ReadGates(r);
+            ReadEvents(r);
 
             StageEnds = Time.time + remaining;
             Victory = victory;

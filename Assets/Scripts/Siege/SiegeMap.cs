@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // The ground a run is fought on: a round plaza with the shrine in its middle, three walled lanes leading out to the gates
+    // The ground a run is fought on: a round plaza with the shrine in its middle, up to three walled lanes leading out to the gates
     // the enemy comes through, and the merchant's room off its side. Everything beyond is a drop. The scene is built from the
     // same numbers (SiegeSceneBuilder), so what players see and what enemies walk on can't disagree.
     //
@@ -32,7 +32,8 @@ namespace Anathema.Siege
 
         // --- Lanes ----------------------------------------------------------------------------------------------------------
 
-        public const int Lanes = 3;
+        public const int MaxLanes = 3; // what the scene is built with
+        public static int Lanes => SiegeRules.Lanes; // what this run is fought on: always the first of them
         public const float LaneWidth = 9.5f;
         const float Half = LaneWidth * 0.5f;
         const float Straight = 27f, Bent = 24f; // from the shrine to the bend, and on from there to the gate
@@ -92,15 +93,20 @@ namespace Anathema.Siege
         static float Room(Vector3 p)
         {
             p.y = 0f;
+            int arena = SiegeArenas.At(p);
+            if (arena >= 0) return SiegeArenas.Room(arena, p);
             float room = PlazaRadius - p.magnitude;
-            foreach (Lane lane in lanes)
-                for (int leg = 0; leg < lane.Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lane, leg, p));
-            return Mathf.Max(room, RoomIn(ShopRoom, p), RoomIn(ShopDoor, p));
+            for (int i = 0; i < Lanes; i++) // where the others would be there is only the drop
+                for (int leg = 0; leg < lanes[i].Path.Length - 1; leg++) room = Mathf.Max(room, RoomInLeg(lanes[i], leg, p));
+            // Two at a time: given three or more, Mathf.Max and Min make an array, and a crowd on the march asks this thousands of
+            // times a frame.
+            return Mathf.Max(room, Mathf.Max(RoomIn(ShopRoom, p), RoomIn(ShopDoor, p)));
         }
 
         static readonly Rect[] shopFloor = { ShopRoom, ShopDoor };
 
-        static float RoomIn(Rect floor, Vector3 p) => Mathf.Min(p.x - floor.xMin, floor.xMax - p.x, p.z - floor.yMin, floor.yMax - p.z);
+        static float RoomIn(Rect floor, Vector3 p) =>
+            Mathf.Min(Mathf.Min(p.x - floor.xMin, floor.xMax - p.x), Mathf.Min(p.z - floor.yMin, floor.yMax - p.z));
 
         static float RoomInLeg(Lane lane, int leg, Vector3 p)
         {
@@ -121,13 +127,17 @@ namespace Anathema.Siege
         {
             p.y = 0f;
             if (Inside(p, radius)) return p;
+            int arena = SiegeArenas.At(p);
+            if (arena >= 0) return SiegeArenas.Keep(arena, p, radius);
             Vector3 best = Vector3.ClampMagnitude(p, PlazaRadius - radius);
             foreach (Rect floor in shopFloor)
             {
                 var kept = new Vector3(Mathf.Clamp(p.x, floor.xMin + radius, floor.xMax - radius), 0f, Mathf.Clamp(p.z, floor.yMin + radius, floor.yMax - radius));
                 if ((kept - p).sqrMagnitude < (best - p).sqrMagnitude) best = kept;
             }
-            foreach (Lane lane in lanes)
+            for (int i = 0; i < Lanes; i++)
+            {
+                Lane lane = lanes[i];
                 for (int leg = 0; leg < lane.Path.Length - 1; leg++)
                 {
                     Vector3 from = lane.Path[leg], along = lane.Path[leg + 1] - from;
@@ -141,6 +151,7 @@ namespace Anathema.Siege
                     Vector3 kept = middle + Vector3.ClampMagnitude(side, Half - radius);
                     if ((kept - p).sqrMagnitude < (best - p).sqrMagnitude) best = kept;
                 }
+            }
             return best;
         }
 
@@ -193,6 +204,9 @@ namespace Anathema.Siege
         {
             from.y = 0f;
             goal = Keep(goal, 0.4f);
+            // An event's arena is one open floor, with no way from it to anywhere else.
+            int arena = SiegeArenas.At(from);
+            if (arena >= 0) return SiegeArenas.At(goal) == arena ? goal : SiegeArenas.Centre(arena);
             if (Clear(from, goal)) return goal;
 
             Locate(from, out int here, out int leg);
@@ -232,7 +246,7 @@ namespace Anathema.Siege
             return route.Count > 0 ? route[0] : goal;
         }
 
-        const int InShop = Lanes; // where Locate finds a point that is in no lane but in the shop
+        const int InShop = MaxLanes; // where Locate finds a point that is in no lane but in the shop
 
         // Which lane (-1: the plaza) and which straight part of it a point is on.
         static void Locate(Vector3 p, out int lane, out int leg)
@@ -242,7 +256,7 @@ namespace Anathema.Siege
             if (InDoorway(p)) lane = InShop;
             if (InDoorway(p) || p.magnitude <= PlazaRadius) return;
             float best = float.MinValue;
-            for (int i = 0; i < lanes.Length; i++)
+            for (int i = 0; i < Lanes; i++)
                 for (int j = 0; j < lanes[i].Path.Length - 1; j++)
                 {
                     float room = RoomInLeg(lanes[i], j, p);
@@ -304,6 +318,13 @@ namespace Anathema.Siege
             Vector3 across = Vector3.Cross(Vector3.up, along).normalized;
             return middle + across * Mathf.Clamp(Vector3.Dot(from - middle, across), CornerRoom - Half, Half - CornerRoom);
         }
+
+        // --- The final bosses -----------------------------------------------------------------------------------------------------
+
+        // Where they appear, and the enemies the last one calls: on the plaza, between two lanes. By then every lane is
+        // closed, and nothing comes out of a closed lane. The same places however many lanes the map has.
+        public const int FinalePlaces = 3;
+        public static Vector3 FinalePlace(int index) => Round(30f + 120f * (index % FinalePlaces), PlazaRadius - 6f); // clear of the cover
 
         // --- The Hold Ground risk -----------------------------------------------------------------------------------------------
 

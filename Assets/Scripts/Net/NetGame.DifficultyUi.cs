@@ -156,7 +156,7 @@ namespace Anathema.Net
         {
             int best = SiegeProfile.BestWaveOn(tier);
             if (SiegeProfile.WonOn(tier)) return $"won, your best wave {best}";
-            return best > 0 ? $"your best wave {best} of {SiegeTuning.WaveCount}" : "not played yet";
+            return best > 0 ? $"your best wave {best}" : "not played yet";
         }
 
         // Everything about a tier: over the screen like the other pop-ups, ending at `y` or, with `below`, starting there.
@@ -206,14 +206,21 @@ namespace Anathema.Net
 
         // --- During a run -----------------------------------------------------------------------------------------------------
 
-        // Under the title before the run.
+        // Under the title before the run. Settings are named where they are not the default: they may have been chosen days ago, or
+        // by someone else.
         string SiegeTitleLine()
         {
-            string line = $"DEFEND THE SHRINE      ·      {SiegeTuning.WaveCount} WAVES";
-            return siegeTier > 0 ? $"{line}      ·      {SiegeDifficulty.Name(siegeTier).ToUpperInvariant()}" : line;
+            var parts = new System.Collections.Generic.List<string> { "DEFEND THE SHRINE", "DESTROY THE GATES" };
+            if (siegeTier > 0) parts.Add(SiegeDifficulty.Name(siegeTier).ToUpperInvariant());
+            if (SiegeRules.Lanes != SiegeRules.DefaultLanes) parts.Add(Plural(SiegeRules.Lanes, "lane").ToUpperInvariant());
+            if (SiegeRules.Duels != SiegeRules.DefaultDuels) parts.Add(SiegeRules.Duels ? "DUELS" : "NO DUELS");
+            return string.Join(parts.Count > 3 ? "   ·   " : "      ·      ", parts); // closer together, or a narrow screen would cut it off
         }
 
-        // Beside the wave's number: the tier on the left, and how far past the last wave on the right. An ordinary run has neither.
+        // In the menu during a run: everything the leader set for it.
+        string SiegeRunSettings() => $"{SiegeDifficulty.Name(siegeTier).ToUpperInvariant()}  ·  {SiegeSettingsLine(SiegeRules.Lanes, SiegeRules.Duels)}";
+
+        // Beside the wave's number: the tier on the left, and how far past the victory on the right. An ordinary run has neither.
         void DrawSiegeTopTabs(Rect strip, SiegeGame game)
         {
             if (game.Tier > 0)
@@ -245,8 +252,9 @@ namespace Anathema.Net
             string Text(string gap)
             {
                 string line = result.Tier > 0 ? SiegeDifficulty.Name(result.Tier).ToUpperInvariant() + gap : "";
-                line += game.Endless ? $"WON AT WAVE {SiegeTuning.WaveCount}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
-                    : $"WAVES CLEARED  {result.WavesCleared} / {SiegeTuning.WaveCount}";
+                line += game.Endless ? $"WON AT WAVE {game.WonAt}{gap}WAVES CLEARED  {result.WavesCleared}{gap}YOUR BEST  {SiegeProfile.BestWaveOn(result.Tier)}"
+                    : $"WAVES CLEARED  {result.WavesCleared}";
+                if (result.GatesDown > 0) line += $"{gap}GATES DESTROYED  {result.GatesDown}";
                 // Worded for what the account counts: a second boss and the starting curse are part of the tier.
                 string bosses = SiegeDifficulty.HasSecondBoss(result.Tier, SiegeTuning.BossEvery * 2) ? "BOSS WAVES" : "BOSSES DEFEATED";
                 string curses = SiegeDifficulty.StartingCurses(result.Tier) > 0 ? "CURSES TAKEN" : "CURSES";
@@ -254,7 +262,7 @@ namespace Anathema.Net
             }
         }
 
-        // --- After the last wave ------------------------------------------------------------------------------------------------
+        // --- After the victory --------------------------------------------------------------------------------------------------
 
         // The victory is safe by now, so both cards say what happens next and neither is the wrong one.
         void DrawGoOn(float w, float h, SiegeGame game)
@@ -267,8 +275,8 @@ namespace Anathema.Net
 
             int chosen = CardKey(2);
             Card(SiegeGame.GoOn, "GO ON", Ember, "WHAT COMES",
-                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and {Percent(SiegeTuning.EndlessPerWave)}% damage with each wave, on top of the wave before.",
-                "WHAT YOU GAIN", $"{SiegeTuning.BoonPicks * (SiegeDifficulty.HasSecondBoss(game.Tier, game.Wave) ? 2 : 1)} upgrades now and {SiegeTuning.BoonPicks} for every further boss. Every further wave adds to what the run pays your account.");
+                $"Waves without an end, and a boss every {SiegeTuning.BossEvery} waves. Enemies gain {Percent(SiegeTuning.EndlessPerWave)}% health and damage with each wave past {SiegeTuning.WaveCount}, and keep the {Percent(SiegeGateTuning.EnemyScale(game.GatesDown) - 1f)}% from the gates. The gates are rebuilt for good, and every lane is used again.",
+                "WHAT YOU GAIN", $"{UpgradesAfterVictory(game)} upgrades now and {SiegeTuning.BoonPicks} for every further boss. Every further wave adds to what the run pays your account.");
             Card(SiegeGame.EndRun, "END THE RUN", SiegeGreen, "WHAT COMES", "The run ends here and pays your account.",
                 "EITHER WAY", $"The victory is recorded. If you go on, the run lasts until the shrine falls, and that doesn't take the victory back.");
             if (chosen >= 0 && chosen != mine) game.CastGoOn(chosen);

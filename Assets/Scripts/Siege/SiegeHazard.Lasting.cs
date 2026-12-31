@@ -89,7 +89,7 @@ namespace Anathema.Siege
                 float ahead = Vector3.Dot(p.transform.position - Spec.Origin, forward);
                 if (ahead < before - Thick || ahead > travelled + Thick) continue;
                 passed.Add(p);
-                Hit hit = Hit.Direct(attack.Damage * SiegeGame.Current.EnemyDamageScale);
+                Hit hit = Hit.Direct(attack.Damage * SiegeGame.Current.DamageScaleOf(owner));
                 if (attack.Aoe) hit = hit.AsAoe();
                 if (attack.Riders != null) hit = attack.Riders(p.Health, hit);
                 p.Health.Strike(hit, source, null, true);
@@ -106,7 +106,7 @@ namespace Anathema.Siege
             {
                 if (p == null || p.Health.IsDead || !now.Contains(p.transform.position)) continue;
                 if (Spec.Shape == HazardShape.Pool && AnotherPool(p.transform.position)) continue;
-                p.Health.TakeDamage(attack.Damage * SiegeGame.Current.EnemyDamageScale, source, true, dot: true);
+                p.Health.TakeDamage(attack.Damage * SiegeGame.Current.DamageScaleOf(owner), source, true, dot: true);
             }
         }
 
@@ -216,7 +216,6 @@ namespace Anathema.Siege
                     if (t < 1f) break;
                     // Dark with a red rim, so it isn't taken for a blow about to land. It simmers, and dries up over its last second.
                     float left = Mathf.Clamp01(start + Spec.Windup + Spec.Seconds - Time.time);
-                    baseMaterial.color = Color.clear;
                     fillMaterial.color = new Color(0.3f, 0.03f, 0.07f, (0.72f + 0.08f * Mathf.Sin(Time.time * 4f + id)) * left);
                     postMaterial.color = new Color(Spec.Tint.r, Spec.Tint.g, Spec.Tint.b, 0.85f * left);
                     if (Time.time < nextBolt || left < 1f) break;

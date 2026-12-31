@@ -5,16 +5,16 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // What a difficulty tier adds to a run (SiegeDifficulty), and what comes after its last wave: the victory counts from the
-    // moment the last boss falls, and then the players may play on until the shrine does. Whatever happens after that, the run
+    // What a difficulty tier adds to a run (SiegeDifficulty), and what comes after a victory: it counts from the
+    // moment the last of the final bosses falls, and then the players may play on until the shrine does. Whatever happens after that, the run
     // stays a won one.
     public partial class SiegeGame
     {
         public const int GoOn = 0, EndRun = 1; // what a player can vote for in SiegeStage.GoOn
 
-        public bool Victory { get; private set; }                   // the last boss has fallen
-        public bool Endless => Wave > SiegeTuning.WaveCount;        // playing on after it
-        public int EndlessWave => Mathf.Max(0, Wave - SiegeTuning.WaveCount);
+        public bool Victory { get; private set; }                   // the last of the final bosses has fallen
+        public bool Endless => Victory && Wave > WonAt;             // playing on after it
+        public int EndlessWave => Endless ? Wave - WonAt : 0;
         public float BossTime => SiegeDifficulty.BossTime(Tier);
 
         // Each relic brought one curse, on top of any the run began with. Those pay nothing by themselves, neither here nor to the
@@ -43,6 +43,7 @@ namespace Anathema.Siege
         // The line under the wave's number: who leads it, or the curse the run begins with. Null for any other wave.
         string WaveLine()
         {
+            if (InFinale) return FinaleLine();
             if (SiegeTuning.IsBossWave(Wave))
             {
                 string leader = SiegeBosses.Title(BossOf(Wave));
@@ -54,7 +55,7 @@ namespace Anathema.Siege
             return null;
         }
 
-        // --- After the last wave ----------------------------------------------------------------------------------------------
+        // --- After the victory ------------------------------------------------------------------------------------------------
 
         // Recorded before anybody is asked: playing on can't lose it.
         void WinRun()
@@ -66,7 +67,7 @@ namespace Anathema.Siege
             SiegeHazard.ClearAll();
             EnterStage(SiegeStage.GoOn, SiegeTuning.GoOnSeconds);
             RecordRun();
-            Announce("VICTORY", $"The shrine stands after {SiegeTuning.WaveCount} waves");
+            Announce("VICTORY", "Every gate is destroyed and the final bosses have fallen");
             SendState();
         }
 
@@ -109,7 +110,7 @@ namespace Anathema.Siege
         // Once per run: at the victory, or when the shrine falls before it.
         void RecordRun()
         {
-            if (NetGame.IsDedicated || recorded) return;
+            if (NetGame.IsDedicated || recorded || TestRun) return;
             recorded = true;
             int open = SiegeProfile.OpenTier;
             List<string> unlocked = SiegeProfile.RecordRun(Result);
@@ -120,7 +121,7 @@ namespace Anathema.Siege
         // As each wave starts rather than when the run ends: leaving for the menu is the usual way out of a run without an end.
         void NoteEndlessWave()
         {
-            if (Endless && !NetGame.IsDedicated) SiegeProfile.RecordWave(Tier, Wave);
+            if (Endless && !NetGame.IsDedicated && !TestRun) SiegeProfile.RecordWave(Tier, Wave);
         }
     }
 }

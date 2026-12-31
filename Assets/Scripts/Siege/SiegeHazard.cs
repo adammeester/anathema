@@ -34,6 +34,9 @@ namespace Anathema.Siege
         public static readonly Color Danger = new Color(1f, 0.25f, 0.12f), Heavy = new Color(1f, 0.6f, 0.1f), Channel = new Color(0.65f, 0.35f, 1f);
         // Everything but one clear place. Darker than the others, so that ordinary marks still show on top of it.
         public static readonly Color Ruin = new Color(0.8f, 0.04f, 0.1f), Clear = new Color(0.6f, 1f, 0.95f);
+        // No ground to leave: the light at the feet of a boss about to use its basic attack. It goes where the boss goes.
+        public static readonly Color Basic = new Color(0.8f, 0.8f, 1f);
+        public bool OfBasic => Tint == Basic;
 
         public static HazardSpec Circle(Vector3 at, float radius, float windup) =>
             new HazardSpec { Shape = HazardShape.Circle, Origin = at, Length = radius, Windup = windup, Tint = Danger };
@@ -106,6 +109,7 @@ namespace Anathema.Siege
         public float Recovery = 0.5f;    // the attacker stands open for this long afterwards
         public Func<Health, Hit, Hit> Riders; // adds effects to the hit on this victim
         public Action Struck;            // runs as it strikes, before damage (fire a volley, call adds)
+        public HashSet<Health> Once;     // shared by the marks of one blow: where they cross, only the first one strikes
     }
 
     // Marks that move or stay after their warning are in SiegeHazard.Lasting.
@@ -119,11 +123,12 @@ namespace Anathema.Siege
         SiegeEnemy owner;
         SiegeAttack attack;
         int id;
-        float start;
-        Transform fill;
-        Material baseMaterial, fillMaterial, frontMaterial, clearMaterial, edgeMaterial;
-        Mesh mesh, frontMesh, clearMesh;
-        Transform[] closing; // the red edges that close in on the clear ground
+        float start, filled;
+
+        // One of a crowd's small blows. Its mark is drawn under all others and much fainter, and where many lie on each other they
+        // don't add up: ten swarmers round a hero must not hide the brute's slam that is worth dodging. Every machine can tell
+        // from whose attack it is, so nothing about it has to be sent.
+        public bool Faint { get; private set; }
 
         public static SiegeHazard Show(int id, SiegeEnemy owner, HazardSpec spec, SiegeAttack attack)
         {
@@ -134,12 +139,14 @@ namespace Anathema.Siege
             flat.y = 0f;
             go.transform.SetPositionAndRotation(at, flat.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(flat) : Quaternion.identity);
             var hazard = go.AddComponent<SiegeHazard>();
+            hazard.Faint = owner != null && owner.Kind == SiegeEnemyKind.Swarmer && !owner.Elite;
             hazard.id = id;
             hazard.owner = owner;
             hazard.Spec = spec;
             hazard.attack = attack;
             hazard.start = Time.time;
-            if (!NetGame.IsDedicated) hazard.Build();
+            SiegeCanvas.Ensure();
+            if (!NetGame.IsDedicated) hazard.BuildOwn();
             active[id] = hazard;
             return hazard;
         }
@@ -189,146 +196,64 @@ namespace Anathema.Siege
             return false;
         }
 
-        const float ClosesFrom = 12f, EdgeWidth = 0.3f;
-        float closingFrom; // where along the clear strip its edges begin
+        // --- Drawn ------------------------------------------------------------------------------------------------------------
 
-        // The floor turns red but stays readable, the clear ground is lit and outlined, and red edges close in on it: they arrive
-        // as the blow does, so the time left can be seen from the clear ground as well as from outside it. Only what is safe is blue.
-        void BuildRefuge()
+        // Strength of the marked ground and of the part of it that has filled, drawn over each other.
+        static readonly float Area = SiegeSheet.BothSides(0.2f), Fill = SiegeSheet.BothSides(0.42f);
+        const float FaintArea = 0.14f, FaintFill = 0.26f;
+
+        // Everything marked at the moment: a crowd's marks on sheets of their own, the others above them.
+        public static void Draw(SiegeSheet crowdArea, SiegeSheet crowdFill, SiegeSheet marks)
         {
-            Color c = Spec.Tint, clear = HazardSpec.Clear;
-            baseMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0.12f), 2993);
-            fillMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0f), 2994);
-            clearMaterial = VisualUtil.UnlitMaterial(new Color(clear.r, clear.g, clear.b, 0.09f), 2994);
-            edgeMaterial = VisualUtil.UnlitMaterial(new Color(clear.r, clear.g, clear.b, 0.6f), 2998);
-            frontMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.3f, 0.15f, 0.6f), 2997);
-            mesh = BuildMesh(Spec.Shape == HazardShape.Eye ? HazardSpec.Ring(default, Spec.Width, SiegeRefuge.Reach, 0f) : Spec);
-            Layer("Area", baseMaterial, mesh, 0f);
-            Layer("Fill", fillMaterial, mesh, 0.01f);
-
-            bool lee = Spec.Shape == HazardShape.Lee, path = lee || Spec.Shape == HazardShape.Path;
-            float half = Spec.Width * 0.5f, run = lee ? HazardSpec.LeeTo - HazardSpec.LeeFrom : Spec.Length * 2f;
-            clearMesh = path ? BuildMesh(HazardSpec.Line(default, Vector3.forward, run, Spec.Width, 0f)) : BuildMesh(HazardSpec.Circle(default, Spec.Width, 0f));
-            frontMesh = path ? BuildMesh(HazardSpec.Line(default, Vector3.forward, run, EdgeWidth, 0f)) : BuildMesh(HazardSpec.Ring(default, Spec.Width, Spec.Width + EdgeWidth, 0f));
-            Vector3 back = lee ? Vector3.forward * HazardSpec.LeeFrom : path ? Vector3.back * Spec.Length : Vector3.zero;
-            closingFrom = back.z;
-            Layer("Clear", clearMaterial, clearMesh, 0.01f).localPosition += back;
-            foreach (float side in path ? new[] { -1f, 1f } : new[] { 0f }) Layer("Edge", edgeMaterial, frontMesh, 0.02f).localPosition += back + Vector3.right * (half * side);
-            closing = new Transform[path ? 2 : 1];
-            for (int i = 0; i < closing.Length; i++) closing[i] = Layer("Closing", frontMaterial, frontMesh, 0.03f);
-            CloseIn(0f);
-        }
-
-        void CloseIn(float t)
-        {
-            Color c = Spec.Tint;
-            fillMaterial.color = new Color(c.r, c.g, c.b, 0.22f * t);
-            float away = ClosesFrom * (1f - t);
-            if (closing.Length == 2)
-                for (int i = 0; i < closing.Length; i++)
-                    closing[i].localPosition = new Vector3((Spec.Width * 0.5f + away) * (i == 0 ? -1f : 1f), 0.03f, closingFrom);
-            else
-            {
-                float scale = (Spec.Width + away) / Spec.Width;
-                closing[0].localScale = new Vector3(scale, 1f, scale);
-            }
-        }
-
-        void Build()
-        {
-            BuildArena();
-            if (Spec.HasRefuge)
-            {
-                BuildRefuge();
-                return;
-            }
-            if (Spec.Shape == HazardShape.Wall) return; // all of it is drawn as it goes (SiegeHazard.Lasting)
-            mesh = BuildMesh(Spec);
-            Color c = Spec.Tint;
-            // A blow the whole map is under has no edge to step over, so its mark is only a haze: the floor and everything on it
-            // must stay readable. A bright front sweeping outward shows the time left instead.
-            bool everywhere = Spec.Shape == HazardShape.Circle && Spec.Length > SiegeMap.PlazaRadius;
-            baseMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, everywhere ? 0.07f : 0.2f), 2995);
-            fillMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, everywhere ? 0.1f : 0.42f), 2996);
-            Layer("Area", baseMaterial, mesh, 0f);
-            fill = Layer("Fill", fillMaterial, mesh, 0.01f);
-            if (!everywhere) return;
-            frontMaterial = VisualUtil.UnlitMaterial(new Color(c.r, c.g, c.b, 0.7f), 2997);
-            frontMesh = BuildMesh(HazardSpec.Ring(Spec.Origin, Spec.Length * 0.97f, Spec.Length, Spec.Windup));
-            Layer("Front", frontMaterial, frontMesh, 0.02f).SetParent(fill, false);
-        }
-
-        Transform Layer(string layerName, Material material, Mesh shape, float y)
-        {
-            var go = new GameObject(layerName);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = Vector3.up * y;
-            go.AddComponent<MeshFilter>().sharedMesh = shape;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = material;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return go.transform;
-        }
-
-        // Drawn from both sides, so the winding order doesn't matter.
-        static Mesh BuildMesh(HazardSpec spec)
-        {
-            var points = new List<Vector3>();
-            var triangles = new List<int>();
-            void Quad(int a, int b, int c, int d) => triangles.AddRange(new[] { a, b, c, a, c, d, a, c, b, a, d, c });
-
-            if (spec.Shape == HazardShape.Line)
-            {
-                float half = spec.Width * 0.5f;
-                points.AddRange(new[] { new Vector3(-half, 0f, 0f), new Vector3(-half, 0f, spec.Length), new Vector3(half, 0f, spec.Length), new Vector3(half, 0f, 0f) });
-                Quad(0, 1, 2, 3);
-            }
-            else if (spec.Shape == HazardShape.Path || spec.Shape == HazardShape.Lee)
-            {
-                if (spec.Shape == HazardShape.Lee)
+            foreach (SiegeHazard h in active.Values)
+                if (h != null && h.OnSheet)
                 {
-                    // The strip itself, on this side of the boulder and beyond its shelter.
-                    float wide = spec.Width * 0.5f;
-                    foreach ((float from, float to) in new[] { (-spec.Length, HazardSpec.LeeFrom), (HazardSpec.LeeTo, spec.Length) })
-                    {
-                        int first = points.Count;
-                        points.AddRange(new[] { new Vector3(-wide, 0f, from), new Vector3(-wide, 0f, to), new Vector3(wide, 0f, to), new Vector3(wide, 0f, from) });
-                        Quad(first, first + 1, first + 2, first + 3);
-                    }
+                    if (h.Faint) h.Shape(crowdArea, 0f, 1f, FaintArea);
+                    else h.Shape(marks, 0f, 1f, h.Everywhere ? SiegeSheet.BothSides(0.07f) : Area);
                 }
-                // The two parts of the circle either side of the strip.
-                const int Steps = 32;
-                float half = spec.Width * 0.5f, end = Mathf.Sqrt(spec.Length * spec.Length - half * half);
-                foreach (float side in new[] { -1f, 1f })
-                    for (int i = 0; i <= Steps; i++)
-                    {
-                        float z = Mathf.Lerp(-end, end, i / (float)Steps);
-                        points.Add(new Vector3(half * side, 0f, z));
-                        points.Add(new Vector3(Mathf.Sqrt(Mathf.Max(half * half, spec.Length * spec.Length - z * z)) * side, 0f, z));
-                        int n = points.Count;
-                        if (i > 0) Quad(n - 4, n - 3, n - 1, n - 2);
-                    }
+            foreach (SiegeHazard h in active.Values)
+                if (h != null && h.OnSheet)
+                {
+                    float t = Mathf.Max(0.01f, h.filled);
+                    if (h.Faint) h.Shape(crowdFill, 0.01f, t, FaintFill);
+                    else if (h.Spec.Shape == HazardShape.Ring && h.Everywhere) h.Shape(marks, 0.01f, 1f, SiegeSheet.BothSides(0.12f * h.filled));
+                    else if (h.Spec.Shape == HazardShape.Ring) h.Shape(marks, 0.01f, 1f, SiegeSheet.BothSides(0.55f * h.filled));
+                    else h.Shape(marks, 0.01f, t, h.Everywhere ? SiegeSheet.BothSides(0.1f) : Fill);
+                }
+            foreach (SiegeHazard h in active.Values)
+                if (h != null && h.Everywhere) h.Front(marks);
+        }
+
+        // A blow the whole map is under has no edge to step over, so its mark is only a haze: the floor and everything on it
+        // must stay readable. A bright front sweeping outward shows the time left instead.
+        // The channel of a final boss is one too, but for the free circle in its middle, whose edge is drawn.
+        bool Everywhere => Spec.Shape == HazardShape.Circle && Spec.Length > SiegeMap.PlazaRadius || Spec.Shape == HazardShape.Ring && Spec.Tint == HazardSpec.Channel;
+
+        void Front(SiegeSheet sheet)
+        {
+            float at = Spec.Length * Mathf.Max(0.01f, filled);
+            if (Spec.Shape == HazardShape.Ring)
+            {
+                at = Mathf.Lerp(Spec.Width, Spec.Length, filled);
+                Color edge = Tint(SiegeSheet.BothSides(0.8f));
+                sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, Spec.Width, Spec.Width + 0.25f, edge);
+                sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, Spec.Length - 0.25f, Spec.Length, edge);
+            }
+            sheet.Fan(transform.position + Vector3.up * 0.02f, Vector3.forward, 360f, at * 0.97f, at, Tint(SiegeSheet.BothSides(0.7f)));
+        }
+
+        Color Tint(float alpha) => new Color(Spec.Tint.r, Spec.Tint.g, Spec.Tint.b, alpha);
+
+        void Shape(SiegeSheet sheet, float height, float share, float alpha)
+        {
+            Vector3 at = transform.position + Vector3.up * height, forward = transform.forward;
+            if (Spec.Shape == HazardShape.Line)
+            {
+                Vector3 aside = transform.right * (Spec.Width * 0.5f), end = at + forward * (Spec.Length * share);
+                sheet.Quad(at - aside, end - aside, end + aside, at + aside, Tint(alpha));
             }
             else
-            {
-                float degrees = spec.Shape == HazardShape.Cone ? spec.Width : 360f;
-                float inner = spec.Shape == HazardShape.Ring ? spec.Width : 0f;
-                int steps = Mathf.Max(8, Mathf.CeilToInt(degrees / 8f));
-                for (int i = 0; i <= steps; i++)
-                {
-                    float a = (-degrees * 0.5f + degrees * i / steps) * Mathf.Deg2Rad;
-                    var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                    points.Add(dir * inner);
-                    points.Add(dir * spec.Length);
-                    if (i > 0) Quad(i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2);
-                }
-            }
-            var built = new Mesh();
-            built.SetVertices(points);
-            built.SetTriangles(triangles, 0);
-            built.RecalculateBounds();
-            return built;
+                sheet.Fan(at, forward, Spec.Shape == HazardShape.Cone ? Spec.Width : 360f, Spec.Shape == HazardShape.Ring ? Spec.Width : 0f, Spec.Length * share, Tint(alpha));
         }
 
         void Update()
@@ -337,12 +262,8 @@ namespace Anathema.Siege
             float t = Spec.Windup > 0f ? Mathf.Clamp01((Time.time - start) / Spec.Windup) : 1f;
             if (closing != null) CloseIn(t);
             ShowArena(t);
-            if (fill != null)
-            {
-                if (Spec.Shape == HazardShape.Line) fill.localScale = new Vector3(1f, 1f, Mathf.Max(0.01f, t));
-                else if (Spec.Shape == HazardShape.Ring) fillMaterial.color = new Color(Spec.Tint.r, Spec.Tint.g, Spec.Tint.b, 0.55f * t);
-                else fill.localScale = new Vector3(Mathf.Max(0.01f, t), 1f, Mathf.Max(0.01f, t));
-            }
+            filled = t;
+            if (Spec.OfBasic && owner != null) Carry(owner.transform.position);
             if (t < 1f) return;
             if (Spec.Seconds > 0f)
             {
@@ -353,10 +274,19 @@ namespace Anathema.Siege
             }
 
             active.Remove(id);
-            if (!NetGame.IsDedicated) SiegeFx.PlayStrike(Spec);
+            if (!NetGame.IsDedicated) SiegeFx.PlayStrike(Spec, Faint);
             if (attack != null) Resolve();
             if (owner != null) owner.AttackLanded(id);
             Destroy(gameObject);
+        }
+
+        void Carry(Vector3 at)
+        {
+            at.y = Height;
+            transform.position = at;
+            HazardSpec spec = Spec;
+            spec.Origin = at;
+            Spec = spec;
         }
 
         // Server: the blow lands on everyone standing in the marked ground right now.
@@ -369,19 +299,21 @@ namespace Anathema.Siege
             else if (attack.Damage > 0f)
             {
                 GameObject source = owner != null ? owner.gameObject : game.gameObject;
-                float damage = attack.Damage * game.EnemyDamageScale * (owner != null && owner.Elite ? SiegeTuning.EliteDamage : 1f);
+                float damage = attack.Damage * game.DamageScaleOf(owner) * (owner != null && owner.Elite ? SiegeTuning.EliteDamage : 1f);
                 foreach (NetPlayer p in NetPlayer.All.ToArray())
                 {
                     if (p == null || p.Health.IsDead || !Spec.Contains(p.transform.position)) continue;
+                    if (attack.Once != null && !attack.Once.Add(p.Health)) continue;
                     Hit hit = Hit.Direct(damage);
                     if (attack.Aoe) hit = hit.AsAoe();
                     if (attack.Riders != null) hit = attack.Riders(p.Health, hit);
                     bool heavy = attack.Heavy;
                     SiegeEnemy attacker = owner;
+                    bool saved = p.Health.LastStandRunning;
                     p.Health.Strike(hit, source, landed =>
                     {
-                        // Countered, or passed through on i-frames: the timing is rewarded.
-                        if (!landed && heavy && attacker != null) attacker.Stagger();
+                        // Countered, or passed through on i-frames: the timing is rewarded. Being saved by an item takes none.
+                        if (!landed && heavy && !saved && attacker != null) attacker.Stagger();
                     }, true);
                 }
             }
@@ -404,19 +336,6 @@ namespace Anathema.Siege
                 try { p.Health.Strike(hit, source, null, true); }
                 finally { p.Health.DamageAlreadyScaled = false; }
             }
-        }
-
-        void OnDestroy()
-        {
-            DropArena();
-            if (clearMesh != null) Destroy(clearMesh);
-            if (clearMaterial != null) Destroy(clearMaterial);
-            if (edgeMaterial != null) Destroy(edgeMaterial);
-            if (mesh != null) Destroy(mesh);
-            if (baseMaterial != null) Destroy(baseMaterial);
-            if (fillMaterial != null) Destroy(fillMaterial);
-            if (frontMesh != null) Destroy(frontMesh);
-            if (frontMaterial != null) Destroy(frontMaterial);
         }
     }
 }

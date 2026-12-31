@@ -12,6 +12,7 @@ namespace Anathema.EditorTools
     public static class BuildTools
     {
         const string OutputExe = "Builds/Anathema/Anathema.exe";
+        const string PlaytestExe = "Builds/AnathemaPlaytest/Anathema.exe";
         const string ServerExe = "Builds/AnathemaServer/AnathemaServer.exe";
 
         // Menu first (it is the entry scene), then every online arena NetGame can pick, Siege's map and the offline training ground.
@@ -39,6 +40,20 @@ namespace Anathema.EditorTools
         {
             BuildWindows();
             EditorApplication.Exit(File.Exists(OutputExe) ? 0 : 1);
+        }
+
+        // The same game as a development build, which has the shortcuts for testing: F5 in Siege's first break goes to the final
+        // bosses. For playing on this machine, not for handing out.
+        [MenuItem("Anathema/Build Playtest")]
+        public static void BuildPlaytest() => PlaytestBuilt();
+
+        // A build that fails halfway leaves an exe behind, so that alone doesn't say it worked.
+        public static void BuildPlaytestBatch() => EditorApplication.Exit(PlaytestBuilt() ? 0 : 1);
+
+        static bool PlaytestBuilt()
+        {
+            NetSceneBuilder.BuildAll();
+            return Build(PlaytestExe, (int)StandaloneBuildSubtarget.Player, BuildOptions.Development);
         }
 
         // The dedicated server: a true headless Dedicated Server build when Unity's "Dedicated Server Build Support"
@@ -69,7 +84,7 @@ namespace Anathema.EditorTools
             EditorApplication.Exit(File.Exists(ServerExe) ? 0 : 1);
         }
 
-        static bool Build(string exe, int subtarget)
+        static bool Build(string exe, int subtarget, BuildOptions how = BuildOptions.None)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(exe));
             var options = new BuildPlayerOptions
@@ -78,7 +93,7 @@ namespace Anathema.EditorTools
                 locationPathName = exe,
                 target = BuildTarget.StandaloneWindows64,
                 subtarget = subtarget,
-                options = BuildOptions.None
+                options = how
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);

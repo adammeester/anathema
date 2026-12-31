@@ -306,8 +306,7 @@ namespace Anathema.Siege
         // --- Words ------------------------------------------------------------------------------------------------------------
 
         // What the next rank of this key changes: "Rank 2: damage 16 > 18.4, cooldown 5 s > 4.8 s". The numbers are the
-        // ability's own, as its tooltip gives them: without what hero levels and equipment add to every ability, but with
-        // what upgrade cards have made of them.
+        // tooltip's (KitNumbers): with what upgrade cards, attributes, levels and equipment make of them.
         public string DescribeNext(int slot)
         {
             int next = ranks[slot] + 1;
@@ -334,8 +333,8 @@ namespace Anathema.Siege
                 {
                     if (i.Slot != slot || !i.Ranked) continue;
                     text.Append(first ? "" : ", ").Append(i.Gain.Ex ? "EX " : "").Append(SiegeRanks.Words(i.Gain.Field)).Append(' ')
-                        .Append(SiegeRanks.Value(i.Gain.Field, ValueAt(i, next - 1))).Append(" > ")
-                        .Append(SiegeRanks.Value(i.Gain.Field, ValueAt(i, next)));
+                        .Append(SiegeRanks.Value(i.Gain.Field, ShownAt(i, next - 1))).Append(" > ")
+                        .Append(SiegeRanks.Value(i.Gain.Field, ShownAt(i, next)));
                     first = false;
                 }
             }
@@ -344,8 +343,13 @@ namespace Anathema.Siege
             return text.ToString();
         }
 
+        // The number at this rank as the tooltip would give it. A cooldown isn't written to its field: the run's scale of it has
+        // the rank of now in it, along with everything else that shortens it.
+        float ShownAt(Improved i, int rank) =>
+            (i.IsCooldown ? Read(i) * ScaleAt(i.Gain, rank) / ScaleAt(i.Gain, ranks[i.Slot]) : ValueAt(i, rank)) * KitNumbers.Scale(this, i.On, i.Field.Name);
+
         // What one more stack of a champion's own card would change, a line for each number: "max jumps 2 > 3". Empty for any
-        // other card.
+        // other card. The numbers are the tooltip's here too.
         public string DescribeCard(SiegeBoon boon)
         {
             var text = new StringBuilder();
@@ -353,9 +357,8 @@ namespace Anathema.Siege
                 foreach (Ability a in GetComponents<Ability>())
                 {
                     if (a.GetType().Name != change.Ability || !(SiegeRankTable.FindField(a.GetType(), change.Field) is FieldInfo field)) continue;
-                    // A cooldown is shown as it stands now, everything that shortens it included.
-                    float now = System.Convert.ToSingle(field.GetValue(a)) * (change.IsCooldown ? a.RunCooldownScale : 1f);
-                    float then = change.Share ? now * (1f + change.Amount) : now + change.Amount;
+                    float scale = KitNumbers.Scale(this, a, change.Field), now = System.Convert.ToSingle(field.GetValue(a)) * scale;
+                    float then = change.Share ? now * (1f + change.Amount) : now + change.Amount * scale;
                     text.Append(text.Length > 0 ? "\n" : "").Append(SiegeRanks.Words(change.Field)).Append(' ')
                         .Append(SiegeRanks.Value(change.Field, now)).Append(" > ").Append(SiegeRanks.Value(change.Field, then));
                 }

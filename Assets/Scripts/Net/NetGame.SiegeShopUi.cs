@@ -7,26 +7,22 @@ using UnityEngine;
 
 namespace Anathema.Net
 {
-    // Siege: the equipment this player wears (on the HUD and as a character sheet), and the shop's panel. It only reads
-    // SiegeHero; what a player wants goes to the server through SiegeSendBuy and SiegeSendSell, and nothing changes on screen
-    // before the server's answer has changed the hero. The forge's tab is in NetGame.SiegeForgeUi.cs.
+    // Siege: the equipment this player wears and their bag (on the HUD and as a character sheet), and asking the merchant. It only
+    // reads SiegeHero; what a player wants goes to the server through SiegeSendBuy, SiegeSendSell and SiegeSendMove, and nothing
+    // changes on screen before the server's answer has changed the hero. The shop's panel is in NetGame.SiegeBuildUi.cs.
     public partial class NetGame
     {
         enum SiegePanel { None, Shop, Inventory }
 
-        const KeyCode ShopKey = KeyCode.B, InventoryKey = KeyCode.I;
+        const KeyCode ShopKey = KeyCode.B, InventoryKey = KeyCode.I, FilterKey = KeyCode.R;
         const float AnswerWait = 1f;   // how long a purchase waits for the server before it counts as refused
         const float ConfirmTime = 3f;  // how long "press again" stands
         const float NoteTime = 3f;
 
-        static readonly string[] SlotNames = { "WEAPON", "HELMET", "ARMOUR", "GLOVES", "NECKLACE", "RING", "TRINKET" };
-        static readonly string[] SlotPictures = { "weapon", "helmet", "armour", "gloves", "necklace", "ring", "trinket" };
+        static readonly string[] SlotNames = { "WEAPON", "HELMET", "ARMOUR", "GLOVES", "NECKLACE", "RING", "TRINKET", "ARTEFACT" };
+        static readonly string[] SlotPictures = { "weapon", "helmet", "armour", "gloves", "necklace", "ring", "trinket", "artefact" };
 
-        // One tab per slot, and one after them for what is made of the others.
-        const SiegeItemSlot ForgeTab = (SiegeItemSlot)7;
-        const int ShopTabs = 8;
-
-        // The number row, as far as the fullest tab needs it.
+        // The number row. A slot shown for every kind of hero can have more items than that; the rest are clicked.
         static readonly KeyCode[] WareKeys =
         {
             KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7,
@@ -36,12 +32,12 @@ namespace Anathema.Net
 
         SiegePanel siegePanel;
         SiegeItemSlot shopTab;
-        int sheetPlace;                        // selected on the character sheet, an index into SiegeInventory.Places
-        int confirmBuy = -1, confirmSell = -1; // asked once; the same again within ConfirmTime does it
+        int sheetPlace;                        // selected in the shop or on the character sheet, one of SiegeInventory's
+        int confirmSell = -1;                  // asked once; the same again within ConfirmTime does it
         float confirmUntil;
-        int[] wornBefore;                      // what was worn when the open question to the server was asked; null: none open
-        SiegeHero wornBy;
-        string wornNote;                       // what to say if the answer is yes
+        int[] heldBefore;                      // what the hero had when the open question to the server was asked; null: none open
+        SiegeHero heldBy;
+        string heldNote;                       // what to say if the answer is yes
         float answerBy;
         string shopNote;
         Color shopNoteColor;
@@ -78,10 +74,11 @@ namespace Anathema.Net
             }
 
             if (siegePanel != SiegePanel.Shop) return false;
-            if (Input.GetKeyDown(KeyCode.Q)) StepShopTab(-1);
-            if (Input.GetKeyDown(KeyCode.E)) StepShopTab(1);
+            if (Input.GetKeyDown(KeyCode.Q)) OpenShopTab((int)shopTab - 1);
+            if (Input.GetKeyDown(KeyCode.E)) OpenShopTab((int)shopTab + 1);
+            if (Input.GetKeyDown(FilterKey)) FilterShop(Filters[(System.Array.IndexOf(Filters, shopFilter) + 1) % Filters.Length]);
             for (int i = 0; i < WareKeys.Length; i++)
-                if (Input.GetKeyDown(WareKeys[i]) || (i < 9 && Input.GetKeyDown(KeyCode.Keypad1 + i))) AskToBuy(i);
+                if (Input.GetKeyDown(WareKeys[i]) || (i < 9 && Input.GetKeyDown(KeyCode.Keypad1 + i))) PressWare(i);
             return false;
         }
 
@@ -91,59 +88,75 @@ namespace Anathema.Net
             CloseSiegePanel();
             if (!open) return;
             siegePanel = panel;
-            if (panel == SiegePanel.Shop) OpenShopTab((int)shopTab);
+            if (panel == SiegePanel.Shop) SetUpShop(MySiegeHero);
         }
 
         void CloseSiegePanel()
         {
             siegePanel = SiegePanel.None;
-            confirmBuy = confirmSell = -1;
+            confirmSell = -1;
             shopNote = null;
-        }
-
-        void OpenShopTab(int tab)
-        {
-            shopTab = (SiegeItemSlot)((tab + ShopTabs) % ShopTabs);
-            confirmBuy = confirmSell = -1;
-            shelf.Clear();
-            foreach (SiegeItem item in SiegeItemCatalog.All) if (item.Forged ? shopTab == ForgeTab && item.Tier == forgeTier : item.Slot == shopTab) shelf.Add(item);
         }
 
         // --- Buying and selling -----------------------------------------------------------------------------------------------
 
-        void AskToBuy(int index)
+        // The first press on an item shows it, the next one buys it.
+        void PressWare(int index)
+        {
+            if (index >= shelf.Count || !PanelLive) return;
+            if (shelf[index] == ShopPick) AskToBuy(ShopPick);
+            else shopPick = shelf[index].Id;
+        }
+
+        // An item with everything it lacks, or a recipe.
+        void AskToBuy(SiegeItem item)
         {
             SiegeHero hero = MySiegeHero;
-            if (index >= shelf.Count || wornBefore != null || hero == null) return;
-            SiegeItem item = shelf[index];
-            // The first press on something to be forged shows its recipe.
-            if (item.Forged && item != ForgePick)
-            {
-                ShowRecipe(item);
-                return;
-            }
+            if (heldBefore != null || hero == null) return;
             SiegeRefusal refusal = SiegeGame.Current.Shop.Check(hero, item.Id, out SiegeDeal deal);
             if (refusal != SiegeRefusal.None)
             {
                 Note(RefusalText(refusal, item, deal, hero), SiegeRed);
                 return;
             }
-            // Taking something else off costs half its price, so it is asked twice. An upgrade loses nothing.
-            if (deal.Replaces != null && !deal.Upgrade && !Confirmed(ref confirmBuy, item.Id))
+            string built = deal.Makes.Count > 0 ? deal.Makes[deal.Makes.Count - 1].Name : null, where = SiegeInventory.InBag(deal.Place) ? ". It is in your bag" : "";
+            Asked(hero, built != null ? $"Bought {item.Name} and built {built}" : (item.Built ? "Built " : "Bought ") + item.Name + where);
+            SiegeSendBuy(item.Id);
+        }
+
+        // On if it is in the bag, off if it is worn.
+        void AskToSwap(int place)
+        {
+            SiegeHero hero = MySiegeHero;
+            if (heldBefore != null || hero == null || !(hero.Items.At(place) is SiegeItem item)) return;
+            bool wear = SiegeInventory.InBag(place);
+            int to = hero.Items.Swap(place);
+            if (to < 0)
             {
-                Note($"Replaces your {deal.Replaces.Name} (+{deal.Replaces.SellValue} gold). Again to confirm.", Gold);
+                Note(SwapRefusal(hero.Items, place, item), SiegeRed);
                 return;
             }
-            Asked(hero, item.Forged ? $"Forged {item.Name}" : deal.Upgrade ? $"Upgraded to {item.Name}" : $"Bought {item.Name}");
-            SiegeSendBuy(item.Id);
+            Asked(hero, wear ? $"You wear {item.Name}" : $"{item.Name} is in your bag");
+            SiegeSendMove(place, to);
+            sheetPlace = to;
+        }
+
+        static string SwapRefusal(SiegeInventory items, int place, SiegeItem item)
+        {
+            if (item.IsRecipe) return "A recipe is not worn. It combines with its parts by itself";
+            if (item.Artefact) return "An artefact stays where it is";
+            if (!SiegeInventory.InBag(place)) return "Your bag is full";
+            for (int i = 0; i < SiegeInventory.Bag; i++)
+                if (items.CanMove(place, i) == SiegeRefusal.UniqueWorn) return "Only one unique item can be worn";
+            return $"You already wear {item.Name}";
         }
 
         void AskToSell(int place)
         {
             SiegeHero hero = MySiegeHero;
-            if (wornBefore != null || hero == null || hero.Items.At(place) == null) return;
+            if (heldBefore != null || hero == null || hero.Items.At(place) == null || hero.Items.At(place).Artefact) return;
             SiegeItem item = hero.Items.At(place);
-            if (!Confirmed(ref confirmSell, place))
+            if (!Confirmed(place))
             {
                 Note($"Sells {item.Name} for {item.SellValue} gold. Again to confirm.", Gold);
                 return;
@@ -152,37 +165,37 @@ namespace Anathema.Net
             SiegeSendSell(place);
         }
 
-        bool Confirmed(ref int asked, int what)
+        bool Confirmed(int place)
         {
-            bool yes = asked == what && Time.time < confirmUntil;
-            confirmBuy = confirmSell = -1;
+            bool yes = confirmSell == place && Time.time < confirmUntil;
+            confirmSell = -1;
             if (yes) return true;
-            asked = what;
+            confirmSell = place;
             confirmUntil = Time.time + ConfirmTime;
             return false;
         }
 
         void Asked(SiegeHero hero, string note)
         {
-            wornBy = hero;
-            wornBefore = hero.Items.ToArray();
-            wornNote = note;
+            heldBy = hero;
+            heldBefore = hero.Items.Held();
+            heldNote = note;
             answerBy = Time.time + AnswerWait;
         }
 
         // The answer is the hero itself, changed.
         void FollowPurchase()
         {
-            if (Time.time >= confirmUntil) confirmBuy = confirmSell = -1;
-            if (wornBefore == null) return;
+            if (Time.time >= confirmUntil) confirmSell = -1;
+            if (heldBefore == null) return;
             bool changed = false;
-            if (wornBy != null)
-                for (int i = 0; i < wornBefore.Length; i++)
-                    changed |= wornBefore[i] != (wornBy.Items.At(i)?.Id ?? SiegeItemCatalog.None);
-            if (!changed && Time.time < answerBy && wornBy != null) return;
-            wornBefore = null;
+            if (heldBy != null)
+                for (int i = 0; i < heldBefore.Length; i++)
+                    changed |= heldBefore[i] != (heldBy.Items.At(i)?.Id ?? SiegeItemCatalog.None);
+            if (!changed && Time.time < answerBy && heldBy != null) return;
+            heldBefore = null;
             if (changed) Sfx.Play(Sfx.HitMarker, 0.5f, 1.25f, 1.35f);
-            if (siegePanel != SiegePanel.None) Note(changed ? wornNote : "The merchant did not accept that", changed ? SiegeGreen : SiegeRed);
+            if (siegePanel != SiegePanel.None) Note(changed ? heldNote : "The merchant did not accept that", changed ? SiegeGreen : SiegeRed);
         }
 
         void Note(string text, Color color)
@@ -192,16 +205,14 @@ namespace Anathema.Net
             shopNoteUntil = Time.time + NoteTime;
         }
 
-        static string RefusalText(SiegeRefusal refusal, SiegeItem item, in SiegeDeal deal, SiegeHero hero)
+        static string RefusalText(SiegeRefusal refusal, SiegeItem item, SiegeDeal deal, SiegeHero hero)
         {
             switch (refusal)
             {
                 case SiegeRefusal.TooPoor: return $"{item.Name} costs {deal.Cost - hero.Gold} gold more than you have";
-                case SiegeRefusal.AlreadyWorn: return $"You already wear {item.Name}";
-                case SiegeRefusal.BetterWorn: return $"You wear a higher tier of {item.Name}";
-                case SiegeRefusal.Included: return $"Your {hero.Items.At(deal.Place).Name} already includes {item.Name}";
-                case SiegeRefusal.UniqueWorn: return $"Only one unique item can be worn. Sell your {hero.Items.At(deal.Place).Name} first";
-                case SiegeRefusal.Locked: return $"{item.Name} can be forged once the boss of wave {LockedUntil(item)} has fallen";
+                case SiegeRefusal.Owned: return $"You already own {item.Name}";
+                case SiegeRefusal.BagFull: return "Your bag is full. Sell something or wear it first";
+                case SiegeRefusal.Locked: return $"{item.Name} is sold once {LockedUntil(item)}";
                 case SiegeRefusal.TooFar: return "Out of reach of the merchant";
                 case SiegeRefusal.Dead: return "You are down";
                 default: return "Not for sale";
@@ -227,37 +238,42 @@ namespace Anathema.Net
             SiegeLabel(r, text, size, color, anchor);
         }
 
-        // An item in its tier's frame, or the outline of what goes in an empty place.
+        // An item in its tier's frame, or the outline of what goes in an empty place. A recipe is a scroll with what it is for in
+        // the corner.
         void ItemIcon(Rect r, SiegeItem item, SiegeItemSlot slot, float alpha = 1f)
         {
-            string tier = item == null ? "empty" : item.Forged ? "forged" + item.Tier : slot == SiegeItemSlot.Trinket ? "trinket" : item.Tier.ToString();
+            string tier = item == null ? "empty" : item.Artefact ? "artefact" : item.Built ? "built" + item.Tier : item.IsRecipe ? "recipe" : slot == SiegeItemSlot.Trinket ? "trinket" : "basic";
             float inset = r.width * (item == null ? 0.2f : 0.1f);
             var white = new Color(1f, 1f, 1f, alpha);
             ItemPicture(r, "back_" + tier, white);
             ItemPicture(new Rect(r.x + inset, r.y + inset, r.width - inset * 2f, r.height - inset * 2f),
                 item == null ? "slot_" + SlotPictures[(int)slot] : item.Line, item == null ? new Color(1f, 1f, 1f, 0.22f * alpha) : white);
             ItemPicture(r, "frame_" + tier, white);
+            if (item != null && item.IsRecipe) ItemPicture(new Rect(r.x + r.width * 0.46f, r.y + r.height * 0.46f, r.width * 0.5f, r.height * 0.5f), item.Makes.Line, white);
         }
 
-        // By the tier of the recipe; the first is nobody's.
-        static readonly Color[] ForgeColors = { Color.white, new Color(0.74f, 0.86f, 0.44f), new Color(0.47f, 0.68f, 1f), new Color(0.4f, 0.93f, 0.95f), new Color(1f, 0.52f, 0.3f) };
+        // By tier; the first is nobody's.
+        static readonly Color[] BuiltColors = { Color.white, new Color(0.74f, 0.86f, 0.44f), new Color(0.47f, 0.68f, 1f), new Color(0.4f, 0.93f, 0.95f), new Color(1f, 0.52f, 0.3f) };
+        static readonly Color BasicColor = new Color(0.87f, 0.64f, 0.44f), TrinketColor = new Color(0.78f, 0.62f, 1f), RecipeColor = new Color(0.93f, 0.86f, 0.68f);
         static readonly Color GoldText = new Color(1f, 0.85f, 0.42f);
 
-        static Color TierColor(SiegeItem item) => item.Forged ? ForgeColors[item.Tier] : item.Slot == SiegeItemSlot.Trinket ? new Color(0.78f, 0.62f, 1f)
-            : item.Tier == 1 ? new Color(0.87f, 0.64f, 0.44f) : item.Tier == 2 ? new Color(0.75f, 0.85f, 0.97f) : new Color(1f, 0.82f, 0.4f);
+        static readonly Color ArtefactColor = new Color(1f, 0.68f, 0.73f); // nothing else a hero wears is rose
+
+        static Color TierColor(SiegeItem item) => item.Artefact ? ArtefactColor : item.Built ? BuiltColors[item.Tier] : item.IsRecipe ? RecipeColor
+            : item.Slot == SiegeItemSlot.Trinket ? TrinketColor : BasicColor;
 
         // "WEAPON · TIER 2", or only the slot when that says it all.
-        static string KindOf(SiegeItemSlot slot, SiegeItem item) =>
-            SlotNames[(int)slot] + (item == null || (slot == SiegeItemSlot.Trinket && !item.Forged) ? "" : "   ·   " + TierName(item).ToUpperInvariant());
+        static string KindOf(SiegeItemSlot slot, SiegeItem item) => slot == SiegeItemSlot.Artefact ? SiegeRules.Duels ? "ARTEFACT, WON IN A DUEL" : "ARTEFACT, NONE WITHOUT DUELS" :
+            SlotNames[(int)slot] + (item == null ? "" : "   ·   " + TierName(item).ToUpperInvariant());
 
-        static string TierName(SiegeItem item) => item.Unique ? "Unique" : item.Forged ? "Forged tier " + item.Tier : item.Slot == SiegeItemSlot.Trinket ? "Trinket" : "Tier " + item.Tier;
+        static string TierName(SiegeItem item) => item.Artefact ? "Artefact" : item.IsRecipe ? "Recipe" : item.Unique ? "Unique" : item.Built ? "Tier " + item.Tier : "Basic";
 
-        // A coin and an amount, starting at the left of the rect; below zero it is what the player gets back. Returns its width.
+        // A coin and an amount, starting at the left of the rect. Returns its width.
         float Coins(Rect r, int amount, int size, Color color)
         {
             float coin = size * 1.15f;
             ItemPicture(new Rect(r.x, r.y + (r.height - coin) * 0.5f, coin, coin), "gold", Color.white);
-            string text = (amount < 0 ? "+" : "") + Mathf.Abs(amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            string text = amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             SiegeLabel(new Rect(r.x + coin + 6f, r.y, 200f, r.height), text, size, color, TextAnchor.MiddleLeft);
             return coin + 6f + SiegeWidth(text, size);
         }
@@ -274,7 +290,7 @@ namespace Anathema.Net
             bool live = GUI.enabled;
             // Clear of the shrine and the wave at the top (and of a boss's bar), of the ability bar below, and of the frames,
             // the hero's numbers and the equipment at the sides.
-            float top = game.Boss != null ? 172f : 112f, width = Mathf.Min(1180f, w - 640f);
+            float top = siegeBosses.Count > 0 ? 172f : 112f, width = Mathf.Min(1180f, w - 640f);
             var panel = new Rect((w - width) * 0.5f, top, width, 832f - top);
             if (siegePanel == SiegePanel.Shop) DrawShopPanel(panel, game, hero);
             else if (siegePanel == SiegePanel.Inventory) DrawSheet(panel, game, hero);
@@ -297,7 +313,7 @@ namespace Anathema.Net
             if (box.yMax > (Screen.height - hood.y) / uiScale) box.x = Mathf.Min(hood.x / uiScale + 62f, w - 320f - width);
             if (!game.Shop.InReach(hero.transform.position))
             {
-                if (game.Stage == SiegeStage.Wave || !SiegeShop.Worthwhile(hero)) return;
+                if (game.Stage == SiegeStage.Wave || game.Stage == SiegeStage.Event || Advice(hero) == null) return;
                 Color sign = new Color(1f, 0.82f, 0.4f, 0.7f + 0.3f * SiegePulse(4f));
                 Vector3 counter = game.Shop.transform.position + Vector3.up;
                 Vector3 seen = cam.WorldToScreenPoint(counter);
@@ -321,24 +337,29 @@ namespace Anathema.Net
 
         // --- Worn equipment on the HUD (right edge) ------------------------------------------------------------------------------
 
-        // Which place each cell of the grid shows: weapon, helmet, necklace / gloves, armour, ring / trinket, trinket, ring.
-        static readonly int[] GridPlaces = { 0, 1, 4, 3, 2, 5, 7, 8, 6 };
+        // Which place each cell of the grid shows: weapon, helmet, necklace / gloves, armour, ring / trinket, trinket, ring, and in
+        // a shorter row of their own underneath the artefacts.
+        static readonly int[] GridPlaces = { 0, 1, 4, 3, 2, 5, 7, 8, 6, 9, 10 };
 
         void DrawWornGrid(float w, SiegeGame game, SiegeHero hero)
         {
-            const float cell = 82f, gap = 8f, size = cell * 3f + gap * 2f;
+            // The artefacts are as large as fits above the energy bar.
+            const float cell = 82f, gap = 8f, size = cell * 3f + gap * 2f, small = 66f;
             float x = w - 26f - size, y = 566f;
             // On a narrow screen the outer card reaches over it.
             if (game.Choosing && CardRect(w, 2, 3).xMax > x - 12f) return;
             SiegeLabel(new Rect(x, 540f, size, 24f), "EQUIPMENT", 17, Gold, TextAnchor.MiddleLeft);
             SiegeLabel(new Rect(x, 540f, size, 24f), $"[ {InventoryKey} ]", 17, SiegeMuted, TextAnchor.MiddleRight);
+            if (hero.Items.BagUsed > 0) SiegeLabel(new Rect(x, 541f, size - 44f, 24f), $"BAG {hero.Items.BagUsed}/{SiegeInventory.BagSize}", 14, SiegeText, TextAnchor.MiddleRight);
 
             hero.TryGetComponent(out SiegeTrinkets trinkets);
             bool canHover = Cursor.visible && !menuOpen && siegePanel == SiegePanel.None && !game.Choosing;
             int hovered = -1;
+            Rect Cell(int i) => i < 9 ? new Rect(x + i % 3 * (cell + gap), y + i / 3 * (cell + gap), cell, cell)
+                : new Rect(x + size * 0.5f + (i == 9 ? -small - gap * 0.5f : gap * 0.5f), y + 3f * (cell + gap) - 1f, small, small);
             for (int i = 0; i < GridPlaces.Length; i++)
             {
-                var r = new Rect(x + i % 3 * (cell + gap), y + i / 3 * (cell + gap), cell, cell);
+                Rect r = Cell(i);
                 SiegeItem item = hero.Items.At(GridPlaces[i]);
                 ItemIcon(r, item, SiegeInventory.Places[GridPlaces[i]]);
                 string readout = item != null && trinkets != null ? trinkets.Readout(item.Id) : "";
@@ -349,7 +370,7 @@ namespace Anathema.Net
 
             int place = GridPlaces[hovered];
             SiegeItem worn = hero.Items.At(place);
-            var tip = new Rect(x - 12f - 330f, y + hovered / 3 * (cell + gap), 330f, worn == null ? 74f : worn.Forged && worn.Effect != "" ? 236f : 176f);
+            var tip = new Rect(x - 12f - 330f, Cell(hovered).y, 330f, worn == null ? 74f : worn.Artefact ? 264f : worn.Built && worn.Effect != "" ? 250f : 176f);
             tip.y = Mathf.Min(tip.y, 832f - tip.height);
             Frame(tip, new Color(0.05f, 0.05f, 0.07f, 0.97f), worn != null ? TierColor(worn) : DarkGold, 2f);
             var inside = new Rect(tip.x + 14f, tip.y + 10f, tip.width - 28f, tip.height - 20f);
@@ -377,7 +398,7 @@ namespace Anathema.Net
         }
 
         // A click made while the game menu is up, or while the server is still answering, does nothing.
-        bool PanelLive => GUI.enabled && !menuOpen && wornBefore == null;
+        bool PanelLive => GUI.enabled && !menuOpen && heldBefore == null;
 
         bool PanelButton(Rect r, string text, int size, Color color)
         {
@@ -395,201 +416,41 @@ namespace Anathema.Net
             SiegeLabel(r, shopNote, 18, c);
         }
 
-        // --- The shop -----------------------------------------------------------------------------------------------------------
-
-        void DrawShopPanel(Rect p, SiegeGame game, SiegeHero hero)
-        {
-            DrawPanelHead(p, "MERCHANT", ShopKey, hero);
-            if (siegePanel != SiegePanel.Shop) return; // closed by the button just now
-
-            bool narrow = p.width < 1000f;
-            float tabs = narrow ? 152f : 196f;
-            const float foot = 108f, pad = 14f;
-            float top = p.y + PanelHead + pad, bottom = p.yMax - foot;
-            shopHint = null;
-            DrawShopTabs(new Rect(p.x + pad, top, tabs, bottom - top), hero);
-            var ware = new Rect(p.x + pad * 2f + tabs, top, p.width - pad * 3f - tabs, bottom - top);
-            if (shopTab == ForgeTab) DrawForge(ware, game, hero, narrow);
-            else DrawShelf(ware, game, hero, narrow);
-            DrawShopFoot(new Rect(p.x + pad, bottom + 6f, p.width - pad * 2f, foot - pad - 2f), hero);
-        }
-
-        void DrawShopTabs(Rect area, SiegeHero hero)
-        {
-            const float gap = 6f;
-            float height = (area.height - gap * (ShopTabs - 1)) / ShopTabs;
-            for (int i = 0; i < ShopTabs; i++)
-            {
-                var slot = (SiegeItemSlot)i;
-                var r = new Rect(area.x, area.y + i * (height + gap), area.width, height);
-                bool open = slot == shopTab, over = PanelLive && r.Contains(Event.current.mousePosition);
-                Frame(r, open ? new Color(0.20f, 0.16f, 0.09f, 1f) : over ? new Color(0.13f, 0.13f, 0.15f, 1f) : new Color(0.08f, 0.085f, 0.11f, 1f), open ? Gold : DarkGold, 2f);
-                float icon = height - 16f, x = r.x + 8f;
-                // Two rings and two trinkets are worn: both show, side by side.
-                bool pair = slot == SiegeItemSlot.Ring || slot == SiegeItemSlot.Trinket;
-                if (pair) icon = Mathf.Min(icon, 36f);
-                for (int place = 0; place < SiegeInventory.Places.Length; place++)
-                {
-                    if (SiegeInventory.Places[place] != slot) continue;
-                    ItemIcon(new Rect(x, r.y + (r.height - icon) * 0.5f, icon, icon), hero.Items.At(place), slot);
-                    x += icon + (pair ? 3f : 0f);
-                }
-                bool forge = slot == ForgeTab;
-                if (forge)
-                {
-                    var anvil = new Rect(x, r.y + (r.height - icon) * 0.5f, icon, icon);
-                    ItemPicture(anvil, "back_forged3", Color.white);
-                    ItemPicture(new Rect(anvil.x + icon * 0.12f, anvil.y + icon * 0.12f, icon * 0.76f, icon * 0.76f), "forge", Color.white);
-                    ItemPicture(anvil, "frame_forged3", Color.white);
-                    x += icon;
-                }
-                x += pair ? 4f : 8f;
-                SiegeFit(new Rect(x, r.y, r.xMax - x - 6f, r.height), forge ? "FORGE" : SlotNames[i] + (pair ? "S" : ""), 17,
-                    open ? Color.white : forge ? ForgeColors[3] : SiegeText, TextAnchor.MiddleLeft);
-                if (PanelLive && GUI.Button(r, GUIContent.none, GUIStyle.none)) OpenShopTab(i);
-            }
-        }
-
-        // One row per line and one column per tier; trinkets, which are all sentences, in two wide columns.
-        void DrawShelf(Rect area, SiegeGame game, SiegeHero hero, bool narrow)
-        {
-            const float gap = 10f;
-            bool trinkets = shopTab == SiegeItemSlot.Trinket;
-            int columns = trinkets ? 2 : 3, rows = (shelf.Count + columns - 1) / columns;
-            float width = (area.width - gap * (columns - 1)) / columns, height = (area.height - gap * (rows - 1)) / rows;
-            SiegeItem asked = null;
-            for (int i = 0; i < shelf.Count; i++)
-                asked = DrawWare(new Rect(area.x + i % columns * (width + gap), area.y + i / columns * (height + gap), width, height), i, game, hero, narrow) ?? asked;
-            if (asked != null) ShowRecipe(asked);
-        }
-
-        // Returns the recipe whose picture on this card was clicked, if one was.
-        SiegeItem DrawWare(Rect r, int index, SiegeGame game, SiegeHero hero, bool narrow)
-        {
-            SiegeItem item = shelf[index];
-            SiegeRefusal refusal = game.Shop.Check(hero, item.Id, out SiegeDeal deal);
-            bool worn = hero.Items.Wears(item.Id), sold = deal.Refusal == SiegeRefusal.None;
-            bool asking = confirmBuy == item.Id, over = PanelLive && r.Contains(Event.current.mousePosition);
-            if (over) HintNumbers(item, hero);
-            Color tint = TierColor(item);
-            Color edge = asking ? Color.Lerp(Gold, Color.white, SiegePulse(8f)) : worn ? SiegeGreen : over && sold ? tint : new Color(tint.r * 0.42f, tint.g * 0.42f, tint.b * 0.42f);
-            Frame(r, over && sold ? new Color(0.13f, 0.14f, 0.19f, 1f) : new Color(0.085f, 0.09f, 0.125f, 1f), edge, asking || worn ? 3f : 2f);
-
-            bool trinket = item.Slot == SiegeItemSlot.Trinket, tall = r.height > 220f;
-            const float pad = 11f, foot = 32f;
-            float icon = trinket ? Mathf.Min(66f, r.height - 58f) : tall ? (narrow ? 66f : 100f) : 56f;
-            // Something better of its kind is worn: nothing to buy here.
-            float alpha = sold || worn ? 1f : 0.4f;
-            ItemIcon(new Rect(r.x + pad, r.y + pad, icon, icon), item, item.Slot, alpha);
-            float textX = r.x + pad + icon + 10f, textWidth = r.xMax - pad - textX;
-            Color nameTint = tint;
-            nameTint.a = alpha;
-
-            if (trinket)
-            {
-                SiegeLabel(new Rect(textX, r.y + 7f, textWidth, 24f), item.Name, narrow ? 17 : 19, nameTint, TextAnchor.MiddleLeft);
-                SiegeParagraph(new Rect(textX, r.y + 32f, textWidth, r.height - 32f - foot), item.Description, 16, 12, SiegeText);
-            }
-            else
-            {
-                int size = narrow ? 16 : tall ? 23 : 19;
-                float title = Mathf.Max(38f, tall ? icon - 40f : 0f), under = r.y + pad + (tall && !narrow ? 10f : -2f);
-                string name = SiegeWidth(item.Name, size) > textWidth ? item.Name.Replace(' ', '\n') : item.Name;
-                SiegeLabel(new Rect(textX, under, textWidth, title), name, size, nameTint, TextAnchor.MiddleLeft);
-                SiegeFit(new Rect(textX, under + title + 1f, textWidth, 18f), TierName(item) + (worn && sold ? "  ·  WORN" : ""), 14,
-                    worn && sold ? SiegeGreen : new Color(SiegeMuted.r, SiegeMuted.g, SiegeMuted.b, alpha), TextAnchor.MiddleLeft);
-                DrawGains(new Rect(r.x + pad, r.y + pad + icon + 8f, r.width - pad * 2f, r.yMax - foot - (r.y + pad + icon + 8f)), item.Stats, hero.Items.Loses(deal),
-                    deal.Replaces != null, alpha, narrow ? 19f : tall ? 29f : 23f, narrow ? 13 : tall ? 19 : 16);
-            }
-
-            // The price: what it costs this hero, after what comes off.
-            var bottom = new Rect(r.x + 3f, r.yMax - foot, r.width - 6f, foot - 3f);
-            Rect(bottom, new Color(0f, 0f, 0f, 0.35f));
-            var line = new Rect(bottom.x + pad - 3f, bottom.y, bottom.width - pad * 2f + 6f, bottom.height);
-            float after = line.x;
-            if (sold)
-            {
-                bool poor = refusal == SiegeRefusal.TooPoor;
-                after += Coins(line, deal.Cost, narrow ? 17 : 19, poor ? SiegeRed : deal.Cost < 0 ? SiegeGreen : GoldText) + (narrow ? 5f : 10f);
-            }
-            string mark = asking ? "CONFIRM" : !sold ? (worn ? "WORN" : deal.Refusal == SiegeRefusal.Included ? "INCLUDED" : "") : deal.Upgrade ? "UPGRADE" : deal.Replaces != null ? $"trade-in {deal.Back}" : "";
-            const float keyWidth = 30f, into = 27f;
-            // What it goes into, as far as there is room.
-            SiegeItem asked = null;
-            float right = line.xMax - keyWidth;
-            for (int i = 0; i < item.Into.Count && i < (narrow ? 1 : 3); i++)
-            {
-                SiegeItem forged = item.Into[i];
-                right -= into;
-                var small = new Rect(right, line.y + (line.height - into) * 0.5f, into, into);
-                ItemIcon(small, forged, forged.Slot, alpha);
-                right -= 3f;
-                if (PanelLive && small.Contains(Event.current.mousePosition)) shopHint = $"Goes into {forged.Name}. Click to see its recipe";
-                if (PanelLive && GUI.Button(small, GUIContent.none, GUIStyle.none)) asked = forged;
-            }
-            // On a narrow screen the word alone has to do.
-            if (sold && !asking && deal.Replaces != null && !deal.Upgrade && SiegeWidth(mark, 10) > right - after) mark = "trade-in";
-            SiegeFit(new Rect(after, line.y, right - after, line.height), mark, 14, asking ? Color.white : deal.Upgrade || !sold ? SiegeGreen : SiegeMuted, TextAnchor.MiddleLeft);
-            if (sold) SiegeLabel(line, $"[{WareKeyNames[index]}]", 16, over ? Color.white : SiegeMuted, TextAnchor.MiddleRight);
-            if (PanelLive && GUI.Button(r, GUIContent.none, GUIStyle.none)) AskToBuy(index);
-            return asked;
-        }
-
-        // What an item gives, one line each, then what only the items it takes off gave. In green and red what changes, if
-        // anything comes off. Returns the height it took.
-        float DrawGains(Rect area, SiegeStats all, SiegeStats before, bool compare, float alpha, float row, int size)
+        // What an item gives, one line each, then what only the items it takes the place of gave. In green and red what changes, if
+        // it does take one's place. In two columns where there is little height for many lines. Returns the height it took.
+        float DrawGains(Rect area, SiegeStats all, SiegeStats before, bool compare, float row, int size, bool pairs = false)
         {
             int lines = 0;
             foreach (SiegeStatKind kind in SiegeStatKind.All)
                 if (!SiegeStatKind.Nothing(kind.Of(all)) || !SiegeStatKind.Nothing(kind.Of(before))) lines++;
             if (lines == 0) return 0f;
-            row = Mathf.Min(row, area.height / lines);
+            int columns = pairs && lines > 3 ? 2 : 1, rows = (lines + columns - 1) / columns, at = 0;
+            row = Mathf.Min(row, area.height / rows);
             size = Mathf.Min(size, Mathf.FloorToInt(row * 0.8f));
-            float y = area.y;
+            float width = (area.width - (columns - 1) * 12f) / columns;
             for (int i = 0; i < SiegeStatKind.All.Count * 2; i++)
             {
                 SiegeStatKind kind = SiegeStatKind.All[i % SiegeStatKind.All.Count];
                 float gives = kind.Of(all), had = kind.Of(before);
                 bool lost = i >= SiegeStatKind.All.Count;
                 if (SiegeStatKind.Nothing(gives) != lost || (lost && SiegeStatKind.Nothing(had))) continue;
-                var line = new Rect(area.x, y, area.width, row);
-                y += row;
-                Color text = lost ? SiegeMuted : SiegeText;
-                text.a = alpha;
-                SiegeLabel(line, lost ? kind.Name : $"{kind.Signed(gives)} {kind.Name}", size, text, TextAnchor.MiddleLeft, false);
-                float change = gives - had;
-                if (!compare || SiegeStatKind.Nothing(change)) continue;
-                SiegeLabel(line, kind.Signed(change), size, change > 0f ? SiegeGreen : SiegeRed, TextAnchor.MiddleRight);
+                var line = new Rect(area.x + at % columns * (width + 12f), area.y + at / columns * row, width, row);
+                at++;
+                float change = gives - had, room = 0f;
+                if (compare && !SiegeStatKind.Nothing(change))
+                {
+                    room = SiegeWidth(kind.Signed(change), size) + 6f;
+                    SiegeLabel(line, kind.Signed(change), size, change > 0f ? SiegeGreen : SiegeRed, TextAnchor.MiddleRight);
+                }
+                string text = lost ? kind.Name : $"{kind.Signed(gives)} {kind.Name}";
+                int fits = size;
+                while (fits > 9 && SiegeWidth(text, fits, false) > width - room) fits--;
+                SiegeLabel(line, text, fits, lost ? SiegeMuted : SiegeText, TextAnchor.MiddleLeft, false);
             }
-            return y - area.y;
+            return rows * row;
         }
 
-        // What is worn in the open tab's slot, with what it sells for.
-        void DrawShopFoot(Rect r, SiegeHero hero)
-        {
-            Rect(new Rect(r.x, r.y - 4f, r.width, 2f), DarkGold);
-            if (shopTab == ForgeTab)
-            {
-                DrawForgeFoot(r);
-                return;
-            }
-            int count = 0;
-            foreach (SiegeItemSlot slot in SiegeInventory.Places) if (slot == shopTab) count++;
-            const float gap = 12f, height = 62f;
-            float width = count == 1 ? Mathf.Min(r.width, 640f) : (r.width - gap) * 0.5f, x = r.x;
-            for (int place = 0; place < SiegeInventory.Places.Length; place++)
-            {
-                if (SiegeInventory.Places[place] != shopTab) continue;
-                DrawWornRow(new Rect(x, r.y + 4f, width, height), place, hero);
-                x += width + gap;
-            }
-            DrawNote(new Rect(r.x, r.y + height + 5f, r.width, 24f));
-            if (shopNote != null && Time.time < shopNoteUntil) return;
-            DrawHelp(new Rect(r.x, r.y + height + 5f, r.width, 24f),
-                $"Q / E  change slot      1 - {shelf.Count}  buy      Selling returns {Percent(SiegeItemCatalog.SellShare)}%, upgrading costs the difference");
-        }
-
-        // The cards only have room for the numbers: what attribute points come to for this hero, what a critical hit is, and when more attack speed
+        // There is only room for the numbers: what attribute points come to for this hero, what a critical hit is, and when more attack speed
         // would be wasted.
         void HintNumbers(SiegeItem item, SiegeHero hero)
         {
@@ -613,22 +474,6 @@ namespace Anathema.Net
             SiegeLabel(r, text, size, shopHint != null ? SiegeText : SiegeMuted, TextAnchor.MiddleCenter, false);
         }
 
-        void DrawWornRow(Rect r, int place, SiegeHero hero)
-        {
-            SiegeItem item = hero.Items.At(place);
-            Rect(r, new Color(0.08f, 0.085f, 0.11f, 1f));
-            var icon = new Rect(r.x + 5f, r.y + 5f, r.height - 10f, r.height - 10f);
-            ItemIcon(icon, item, shopTab);
-            const float sell = 100f;
-            float x = icon.xMax + 10f, width = r.xMax - x - (item != null ? sell + 14f : 8f);
-            SiegeLabel(new Rect(x, r.y + (item != null ? 6f : 20f), width, 22f), item != null ? item.Name : "Nothing worn", 17, item != null ? TierColor(item) : SiegeMuted, TextAnchor.MiddleLeft);
-            if (item == null) return;
-            // A trinket's sentence is on its card, right above; a forged item's is too long for here.
-            if (item.Slot != SiegeItemSlot.Trinket) SiegeParagraph(new Rect(x, r.y + 27f, width, r.height - 28f), SiegeStatKind.Describe(item.Stats, true) + ".", 14, 11, SiegeText);
-            else SiegeLabel(new Rect(x, r.y + 28f, width, 22f), TierName(item), 14, SiegeMuted, TextAnchor.MiddleLeft, false);
-            if (SellButton(new Rect(r.xMax - sell - 7f, r.y + 12f, sell, r.height - 24f), place, item)) AskToSell(place);
-        }
-
         bool SellButton(Rect r, int place, SiegeItem item)
         {
             bool asking = confirmSell == place;
@@ -638,11 +483,11 @@ namespace Anathema.Net
         // --- The character sheet --------------------------------------------------------------------------------------------------
 
         // Where each place sits round the hero, as (column, row): one side from the head down, the other the jewellery, what is
-        // held and carried along the bottom.
+        // held and carried along the bottom, with the artefacts next to the weapon.
         static readonly Vector2Int[] SheetCells =
         {
-            new Vector2Int(1, 3), new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(2, 0),
-            new Vector2Int(2, 1), new Vector2Int(2, 2), new Vector2Int(0, 3), new Vector2Int(2, 3),
+            new Vector2Int(2, 3), new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2), new Vector2Int(4, 0),
+            new Vector2Int(4, 1), new Vector2Int(4, 2), new Vector2Int(0, 3), new Vector2Int(4, 3), new Vector2Int(1, 3), new Vector2Int(3, 3),
         };
 
         void DrawSheet(Rect p, SiegeGame game, SiegeHero hero)
@@ -653,7 +498,12 @@ namespace Anathema.Net
             const float pad = 14f;
             float top = p.y + PanelHead + pad, height = p.yMax - pad - top;
             float left = Mathf.Round(p.width * 0.52f);
-            DrawWornFigure(new Rect(p.x + pad, top, left - pad * 1.5f, height), hero);
+            const float bag = 78f;
+            DrawWornFigure(new Rect(p.x + pad, top, left - pad * 1.5f, height - bag), hero);
+            var strip = new Rect(p.x + pad, top + height - bag + 6f, left - pad * 1.5f, bag - 6f);
+            float cell = Mathf.Min(strip.height - 19f, (strip.width - 25f) / SiegeInventory.BagSize), wide = SiegeInventory.BagSize * (cell + 5f) - 5f;
+            SiegeLabel(new Rect(strip.x, strip.y - 2f, strip.width, 18f), $"BAG  {hero.Items.BagUsed}/{SiegeInventory.BagSize}", 13, Gold);
+            DrawBag(new Rect(strip.center.x - wide * 0.5f, strip.y + 18f, cell, cell), 5f, hero);
             var side = new Rect(p.x + left + pad * 0.5f, top, p.width - left - pad * 1.5f, height);
             float table = DrawBonuses(side, hero);
             DrawSelected(new Rect(side.x, side.y + table + 12f, side.width, side.height - table - 12f), game, hero);
@@ -676,18 +526,38 @@ namespace Anathema.Net
             for (int place = 0; place < SiegeInventory.Places.Length; place++)
             {
                 Vector2Int at = SheetCells[place];
-                float cx = at.x == 0 ? area.x + column * 0.5f : at.x == 2 ? area.xMax - column * 0.5f : area.center.x;
-                var cell = new Rect(cx - column * 0.5f, area.y + at.y * row, column, row);
-                float size = Mathf.Min(row - 66f, 96f);
+                // Five share the bottom row. On a narrow screen they need all of its width to be of any size.
+                float step = (area.width - column) * 0.25f, wide = column;
+                if (at.y == 3)
+                {
+                    if (step < 100f) step = area.width * 0.2f;
+                    wide = step;
+                }
+                bool tight = wide < 100f;
+                float cx = area.center.x + (at.x - 2) * step;
+                var cell = new Rect(cx - wide * 0.5f, area.y + at.y * row, wide, row);
+                float size = Mathf.Min(row - 66f, 96f, wide - 12f);
                 var icon = new Rect(cx - size * 0.5f, cell.y + 24f, size, size);
                 SiegeItem item = hero.Items.At(place);
                 bool over = PanelLive && cell.Contains(Event.current.mousePosition);
                 if (place == sheetPlace) Rect(new Rect(icon.x - 4f, icon.y - 4f, icon.width + 8f, icon.height + 8f), Gold);
                 else if (over) Rect(new Rect(icon.x - 3f, icon.y - 3f, icon.width + 6f, icon.height + 6f), DarkGold);
-                SiegeLabel(new Rect(cell.x, cell.y + 3f, cell.width, 18f), SlotNames[(int)SiegeInventory.Places[place]], 13, SiegeMuted);
+                SiegeFit(new Rect(cell.x, cell.y + 3f, cell.width, 18f), SlotNames[(int)SiegeInventory.Places[place]], 13, SiegeMuted);
                 ItemIcon(icon, item, SiegeInventory.Places[place]);
-                SiegeFit(new Rect(cell.x + 2f, icon.yMax + 4f, cell.width - 4f, 19f), item != null ? item.Name : "Empty", 15, item != null ? TierColor(item) : SiegeMuted);
-                if (item != null && (item.Forged || item.Slot != SiegeItemSlot.Trinket)) SiegeLabel(new Rect(cell.x, icon.yMax + 21f, cell.width, 16f), TierName(item), 12, SiegeMuted);
+                string name = item != null ? item.Name : "Empty";
+                Color tint = item != null ? TierColor(item) : SiegeMuted;
+                // Where a name doesn't fit on one line it takes two.
+                if (tight) SiegeParagraph(new Rect(cell.x + 1f, icon.yMax + 3f, cell.width - 2f, 34f), name, 14, 10, tint, TextAnchor.UpperCenter);
+                else SiegeFit(new Rect(cell.x + 2f, icon.yMax + 4f, cell.width - 4f, 19f), name, 15, tint);
+                if (item != null && !item.Artefact)
+                    SiegeFit(new Rect(cell.x, icon.yMax + (tight ? 37f : 21f), cell.width, 16f), TierName(item), 12, SiegeMuted);
+                if (over && item != null && Event.current.type == EventType.MouseDown && Event.current.button == 1)
+                {
+                    sheetPlace = place;
+                    Event.current.Use();
+                    AskToSwap(place);
+                    return;
+                }
                 if (!PanelLive || !GUI.Button(cell, GUIContent.none, GUIStyle.none)) continue;
                 sheetPlace = place;
                 confirmSell = -1;
@@ -750,72 +620,70 @@ namespace Anathema.Net
             }
         }
 
-        // The selected place: what is worn there, what comes after it, and at the stall a button to sell it.
+        // The selected place: what it holds, what that is built into, and what can be done with it.
         void DrawSelected(Rect r, SiegeGame game, SiegeHero hero)
         {
             SiegeItem item = hero.Items.At(sheetPlace);
-            SiegeItemSlot slot = SiegeInventory.Places[sheetPlace];
+            bool bag = SiegeInventory.InBag(sheetPlace);
             Frame(r, new Color(0.08f, 0.085f, 0.11f, 1f), item != null ? Color.Lerp(Color.black, TierColor(item), 0.6f) : DarkGold, 2f);
-            var icon = new Rect(r.x + 14f, r.y + 14f, 74f, 74f);
-            ItemIcon(icon, item, slot);
+            var icon = new Rect(r.x + 14f, r.y + 12f, 66f, 66f);
+            if (item == null && bag) ItemPicture(icon, "back_empty", Color.white);
+            SiegeItemSlot slot = item != null ? item.Slot : bag ? SiegeItemSlot.Trinket : SiegeInventory.Places[sheetPlace];
+            if (item != null || !bag) ItemIcon(icon, item, slot);
             float x = icon.xMax + 14f, width = r.xMax - 14f - x;
-            SiegeLabel(new Rect(x, r.y + 16f, width, 30f), item != null ? item.Name : "Empty", 23, item != null ? TierColor(item) : SiegeMuted, TextAnchor.MiddleLeft);
-            SiegeLabel(new Rect(x, r.y + 48f, width, 20f), KindOf(slot, item), 14, SiegeMuted, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(x, r.y + 12f, width, 30f), item != null ? item.Name : "Empty", 23, item != null ? TierColor(item) : SiegeMuted, TextAnchor.MiddleLeft);
+            SiegeFit(new Rect(x, r.y + 44f, width, 20f), item == null && bag ? "BAG" : KindOf(slot, item) + (bag ? "   ·   IN YOUR BAG" : ""), 14, SiegeMuted, TextAnchor.MiddleLeft);
 
-            var body = new Rect(r.x + 16f, icon.yMax + 12f, r.width - 32f, r.yMax - 62f - (icon.yMax + 12f));
+            var body = new Rect(r.x + 16f, icon.yMax + 8f, r.width - 32f, r.yMax - 58f - (icon.yMax + 8f));
             if (item == null)
             {
-                SiegeParagraph(body, "The merchant beside the shrine sells equipment for this place.", 18, 14, SiegeMuted);
+                SiegeParagraph(body, bag ? "Holds what you don't wear: parts, recipes and items to change to. Nothing in it counts, but parts combine from here as well."
+                    : slot == SiegeItemSlot.Artefact && !SiegeRules.Duels
+                    ? "Artefacts are only won in duels, and duels are off in this run."
+                    : slot == SiegeItemSlot.Artefact
+                    ? $"Won in a duel. Never sold. Each of the {SiegeEventTuning.Duels} duels of a run lets you choose one of three artefacts to fight for."
+                    : "The merchant beside the shrine sells equipment for this place.", 18, 13, SiegeMuted);
                 return;
             }
-            SiegeItem next = SiegeItemCatalog.Get(item.Id + 1);
-            if (next != null && next.Line != item.Line) next = null;
-            // What it goes into, along the bottom.
-            if (item.Into.Count > 0)
+            if (item.Into.Count > 0 && !item.IsRecipe && body.height > 90f)
             {
-                const float small = 30f;
+                const float small = 26f;
                 body.height -= small + 4f;
-                DrawInto(new Rect(body.x, body.yMax + 4f, body.width, small), item, "Goes into", body.width < 420f ? 2 : 3);
+                SiegeItem go = null;
+                DrawInto(new Rect(body.x, body.yMax + 4f, body.width, small), item, ref go);
             }
-            if (slot != SiegeItemSlot.Trinket) body.yMin = DrawTiers(body, item, next) + 6f;
-            if (item.Effect != "") SiegeParagraph(body, item.Effect, 18, 12, SiegeText);
+            body.yMin += DrawGains(new Rect(body.x, body.y, body.width, body.height * (item.Effect == "" ? 1f : 0.5f)), item.Stats, default, false, 24f, 16, item.Effect != "") + 4f;
+            string text = item.IsRecipe ? Contents(item.Makes) : item.Effect;
+            if (text != "") SiegeParagraph(body, text, 17, 10, SiegeText);
 
-            var foot = new Rect(r.x + 14f, r.yMax - 52f, r.width - 28f, 38f);
-            if (game.Shop != null && game.Shop.InReach(hero.transform.position))
+            var foot = new Rect(r.x + 12f, r.yMax - 48f, r.width - 24f, 36f);
+            if (item.Artefact)
             {
-                if (SellButton(new Rect(foot.x, foot.y, 130f, foot.height), sheetPlace, item)) AskToSell(sheetPlace);
-                if (shopNote == null || Time.time >= shopNoteUntil) return;
-                SiegeParagraph(new Rect(foot.x + 142f, foot.y, foot.width - 142f, foot.height), shopNote, 15, 11, shopNoteColor, TextAnchor.MiddleLeft);
+                SiegeLabel(foot, "Won in a duel. Never sold", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+                return;
             }
-            else SiegeLabel(foot, $"Sells for {item.SellValue} gold at the merchant", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
+            float at = foot.x;
+            if (!item.IsRecipe)
+            {
+                if (PanelButton(new Rect(at, foot.y, 104f, foot.height), bag ? "WEAR" : "TAKE OFF", 16, Gold)) AskToSwap(sheetPlace);
+                at += 112f;
+            }
+            bool stall = game.Shop != null && game.Shop.InReach(hero.transform.position);
+            if (stall)
+            {
+                if (SellButton(new Rect(at, foot.y, 104f, foot.height), sheetPlace, item)) AskToSell(sheetPlace);
+                at += 112f;
+            }
+            var rest = new Rect(at, foot.y, foot.xMax - at, foot.height);
+            if (shopNote != null && Time.time < shopNoteUntil) SiegeParagraph(rest, shopNote, 15, 10, shopNoteColor, TextAnchor.MiddleLeft);
+            else if (!stall) SiegeParagraph(rest, $"Sells for {item.SellValue} gold at the merchant", 14, 10, SiegeMuted, TextAnchor.MiddleLeft);
         }
 
-        // What an item gives now, and beside it what its next tier would. Returns where it ends.
-        float DrawTiers(Rect r, SiegeItem item, SiegeItem next)
+        static string Contents(SiegeItem item)
         {
-            // Closer together where there are many, or nothing would be left for what the item does.
-            int lines = 0;
-            foreach (SiegeStatKind kind in SiegeStatKind.All) if (!SiegeStatKind.Nothing(kind.Of(item.Stats))) lines++;
-            float row = lines > 5 ? 19f : lines > 4 ? 21f : 26f;
-            float column = Mathf.Min(200f, r.width * 0.46f), y = r.y + (next != null ? 28f : 0f);
-            var right = new Rect(r.xMax - column, r.y, column, 22f);
-            if (next != null)
-            {
-                SiegeFit(right, next.Name, 15, TierColor(next), TextAnchor.MiddleRight);
-                Rect(new Rect(r.x, r.y + 24f, r.width, 1f), DarkGold);
-            }
-            foreach (SiegeStatKind kind in SiegeStatKind.All)
-            {
-                if (SiegeStatKind.Nothing(kind.Of(item.Stats))) continue;
-                SiegeLabel(new Rect(r.x, y, r.width, row), $"{kind.Signed(kind.Of(item.Stats))} {kind.Name}", 17, SiegeText, TextAnchor.MiddleLeft, false);
-                if (next != null) SiegeLabel(new Rect(right.x, y, column, row), kind.Signed(kind.Of(next.Stats)), 17, SiegeGreen, TextAnchor.MiddleRight);
-                y += row;
-            }
-            if (next == null || y + row > r.yMax + 6f) return y;
-            string cost = (next.Price - item.Price).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            Coins(new Rect(r.xMax - SiegeWidth(cost, 17) - 17f * 1.15f - 6f, y + 2f, 120f, row), next.Price - item.Price, 17, new Color(1f, 0.85f, 0.42f));
-            SiegeLabel(new Rect(r.x, y + 2f, r.width, row), "Upgrade", 15, SiegeMuted, TextAnchor.MiddleLeft, false);
-            return y + row;
+            var names = new List<string>();
+            foreach (int part in item.Parts) names.Add(SiegeItemCatalog.Get(part).Name);
+            return $"{item.Name} is built from {string.Join(" and ", names)} with this recipe.";
         }
     }
 }

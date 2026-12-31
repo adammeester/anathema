@@ -49,6 +49,9 @@ namespace Anathema.Abilities.Varkesh
             Health.DamageResolved -= OnDamageResolved;
         }
 
+        // What is still owed is forgotten.
+        public void Clear() => pool = pendingTick = 0f;
+
         // Online: the server's pool, copied onto every other machine.
         public void FollowPool(float value)
         {

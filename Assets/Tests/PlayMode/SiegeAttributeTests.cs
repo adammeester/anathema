@@ -238,12 +238,13 @@ namespace Anathema.Tests
         static void Wear(SiegeHero hero, params int[] items)
         {
             hero.Items.Set(null);
-            foreach (int id in items) hero.Items.Put(hero.Items.DealFor(SiegeItemCatalog.Get(id)).Place, id);
+            foreach (int id in items) hero.Items.Put(Enumerable.Range(0, SiegeInventory.Bag).First(p => SiegeInventory.Places[p] == SiegeItemCatalog.Get(id).Slot && hero.Items.At(p) == null), id);
             hero.Refresh();
         }
 
         // The most attack speed there is to wear: the fastest item in every place, one unique among them.
-        static readonly int[] Fastest = { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets };
+        static readonly int[] Fastest = { SiegeItemCatalog.TempestBlade, SiegeItemCatalog.BoneKingsCrown, SiegeItemCatalog.WindrunnersLeathers, SiegeItemCatalog.RiposteGauntlets,
+            SiegeItemCatalog.TalonOfThePack, SiegeItemCatalog.HawkeyeRing };
 
         // Every level there is and every point put into Agility stop short of the limit; it takes equipment on top.
         [Test]
@@ -282,10 +283,11 @@ namespace Anathema.Tests
             }
 
             // What a hero wears without looking for attack speed still leaves one of Strength or Intelligence well short of it.
-            int Tier3(string line) => SiegeItemCatalog.All.Single(i => i.Line == line && i.Tier == 3).Id;
             if (!agile)
             {
-                Wear(hero, Tier3("sword"), Tier3("helm"), Tier3("plate"), Tier3("gloves"), Tier3("ring_blade"), Tier3("ring_blade"));
+                SiegeItem[] own3 = SiegeItemCatalog.All.Where(i => i.Tier == 3 && i.Suits(hero.Primary) && !i.Suits(SiegeAttribute.Agility)).GroupBy(i => i.Slot).Select(g => g.First()).ToArray();
+                Assert.GreaterOrEqual(own3.Length, 4);
+                Wear(hero, own3.Select(i => i.Id).ToArray());
                 Assert.Less(hero.Stats.AttackSpeed, SiegeHero.MaxAttackSpeed * 0.7f);
                 foreach (int without in Fastest)
                 {

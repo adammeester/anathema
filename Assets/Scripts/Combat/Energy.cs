@@ -70,6 +70,13 @@ namespace Anathema.Combat
             Changed?.Invoke(this);
         }
 
+        // Gives back what was put aside, whatever is there now. Unlike Gain this is no charge that was earned.
+        public void PutBack(float amount)
+        {
+            Current = Mathf.Clamp(amount, 0f, maxEnergy);
+            Changed?.Invoke(this);
+        }
+
         public void Gain(float amount)
         {
             if (inRun && amount > 0f && Suppressed == 0) amount *= RunWorth();

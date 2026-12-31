@@ -30,7 +30,7 @@ namespace Anathema.Siege
 
     // The numbers behind every passive; the texts are written from these, so a text and its effect can't disagree.
     //
-    // For scale: a hero at level 1 has about 200 health, a basic attack deals 10 to 20 about every 0.7 s, a swarmer has 32
+    // For scale: a hero at level 1 has about 200 health, a basic attack deals 10 to 20 about every 0.7 s, a swarmer has 11
     // health and a brute 180, the first wave pays about 150 gold and tier 1 equipment costs 100 to 150. Three passives
     // together are meant to be worth about a tenth of that hero, so each is small and asks for something: a place to stand,
     // a target to choose, a moment to wait for. None of them scales with the wave: levels and equipment do that.
@@ -42,7 +42,7 @@ namespace Anathema.Siege
         // Any champion.
         public const int StartGold = 120;     // one piece of the cheaper tier 1 equipment, a break earlier
         public const float WaveEnergy = 35f;  // an EX ability, or a third of an ultimate
-        public const float RestSeconds = 6f, RestBarrier = 15f, RestBarrierSeconds = 8f; // about one hit of a swarmer
+        public const float RestSeconds = 6f, RestBarrier = 15f, RestBarrierSeconds = 8f; // about four hits of a swarmer
         public const int ExtraPoints = 1;
 
         // Vesper.
@@ -57,8 +57,8 @@ namespace Anathema.Siege
         public const float PartingRadius = 4f;
         // Vael.
         public const float ArrivalRadius = 4f, ArrivalSeconds = 6f; // as long as Forked Sky leaves them Charged
-        public const float CurrentRadius = 8f, CurrentEach = 0.04f;
-        public const int CurrentMost = 4;
+        public const float CurrentRadius = 8f, CurrentEach = 0.02f;
+        public const int CurrentMost = 8;
         // Rook. Three rounds a shot, so six hits are two shots in a row.
         public const int PinningHits = 6;
         public const float PinningSlow = 0.4f, PinningSeconds = 1.5f;
@@ -77,7 +77,7 @@ namespace Anathema.Siege
         public const float WakeRadius = 4f, WakeDamage = 10f, WakeSeconds = 3.5f;
         public const float PassOnRadius = 4f, PassOnGap = 3f;
         // Caelith.
-        public const int CrowdSize = 3;
+        public const int CrowdSize = 5;
         public const float CrowdBarrier = 15f, CrowdSeconds = 5f;
         // Varkesh.
         public const float LoadedCut = 0.1f;
@@ -247,7 +247,7 @@ namespace Anathema.Siege
             Own(CursedWake, T.Medium, "Driftwind", "Cursed Wake",
                 $"Using Space curses every enemy within {N(T.WakeRadius)} m of where you start, as an LMB hit does.");
             Own(WanderingCurse, T.Large, "Duskbolt", "Wandering Curse",
-                $"When your curse bursts on an enemy, the nearest enemy within {N(T.PassOnRadius)} m of it that has no curse is cursed too. Once every {N(T.PassOnGap)} s.");
+                $"When your curse bursts on an enemy, the nearest enemy without one within {N(T.PassOnRadius)} m of it and {SiegeReach.Words}, is cursed too. Once every {N(T.PassOnGap)} s.");
 
             Of("Caelith", new Color(1f, 0.4f, 0.35f));
             Own(FullChalice, T.Medium, "BloodGift", "Full Chalice",

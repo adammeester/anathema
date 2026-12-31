@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
 using Anathema.Combat;
@@ -88,7 +89,8 @@ namespace Anathema.Tests
         [Test]
         public void ThreeLanes_EvenlySpread_AndTheShopOffAllOfThem()
         {
-            Assert.AreEqual(3, SiegeMap.Lanes);
+            Assert.AreEqual(3, SiegeMap.MaxLanes);
+            Assert.AreEqual(SiegeMap.MaxLanes, SiegeMap.Lanes, "unless the leader of a lobby says otherwise (SiegeLaneTests)");
             Assert.That(SiegeMap.LaneWidth, Is.InRange(9f, 10f));
             var names = new HashSet<string>();
             for (int i = 0; i < SiegeMap.Lanes; i++)
@@ -318,6 +320,7 @@ namespace Anathema.Tests
         {
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
+            SiegeRules.Reset();
             SiegeProfile.Clear();
             SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             if (manager != null) manager.Shutdown();
@@ -390,10 +393,11 @@ namespace Anathema.Tests
         }
 
         // Its colliders agree with SiegeMap everywhere: open where there is floor, solid for far longer than any leap where
-        // there is none.
+        // there is none. That includes the lanes that are not in use.
         [UnityTest]
-        public IEnumerator TheScene_IsOpenOnTheFloor_AndSolidRoundIt()
+        public IEnumerator TheScene_IsOpenOnTheFloor_AndSolidRoundIt([Values(1, 2, 3)] int lanes)
         {
+            SiegeRules.Set(lanes, true);
             yield return SceneManager.LoadSceneAsync(SiegeMap.Scene);
             Physics.SyncTransforms();
             var found = new Collider[8];
@@ -418,7 +422,7 @@ namespace Anathema.Tests
                     }
                 }
             Assert.IsEmpty(wrong, wrong.Count + ": " + string.Join("; ", wrong.GetRange(0, Mathf.Min(12, wrong.Count))));
-            Assert.Greater(open, 2000);
+            Assert.Greater(open, 1500 + 400 * lanes);
             Assert.Greater(solid, 5000);
             Assert.That(covered, Is.InRange(6, 120), "a few small covers, no more");
         }
@@ -557,6 +561,7 @@ namespace Anathema.Tests
             var corner = new Vector3(SiegeMap.ShopRoom.xMin + 0.6f, 0f, SiegeMap.ShopRoom.yMax - 0.6f);
             foreach (SiegeEnemyKind kind in Enum.GetValues(typeof(SiegeEnemyKind)))
             {
+                if (SiegeEventEnemies.Is(kind)) continue; // they never set foot on the map
                 Put(me, corner);
                 SiegeEnemy e = run.SpawnEnemy(kind, false, SiegeMap.Path(1)[1]);
                 var brain = new Follower();
@@ -699,6 +704,42 @@ namespace Anathema.Tests
                 }
             Assert.Greater(shoved, 100);
             Assert.IsEmpty(stuck, $"{stuck.Count} of {shoved} stay where they are:\n{string.Join("\n", stuck)}");
+        }
+
+        // The gaps between the drums and the plaza's wall are narrower than a brute likes: pressed in there, it finds no way that is
+        // clear for its whole step ahead.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator BetweenADrumAndTheWall_ABruteFindsItsWayOut([Values] bool elite)
+        {
+            yield return StartRun();
+            yield return KillMe();
+            SetSiege("Stage", SiegeStage.Wave);
+            Time.captureDeltaTime = 0.02f;
+            List<Vector3> drums = Object.FindObjectsByType<CapsuleCollider>().Where(c => c.name == "Cover").Select(c => c.transform.position).ToList();
+            Assert.AreEqual(6, drums.Count);
+            var stuck = new List<string>();
+            for (int turn = -12; turn <= 12; turn += 4)
+                foreach (float off in new[] { 0f, 0.15f, 0.3f })
+                {
+                    var from = new Dictionary<SiegeEnemy, Vector3>();
+                    foreach (Vector3 drum in drums)
+                    {
+                        SiegeEnemy e = run.SpawnEnemy(SiegeEnemyKind.Brute, elite, drum);
+                        Vector3 outward = Quaternion.Euler(0f, turn, 0f) * drum.normalized;
+                        e.transform.position = from[e] = SiegeMap.Keep(outward * (SiegeMap.PlazaRadius - e.Radius - off), e.Radius);
+                    }
+                    var left = new List<SiegeEnemy>(from.Keys);
+                    for (Func<bool> on = Within(5f, 20f); left.Count > 0 && on();)
+                    {
+                        run.Shrine.Set(run.Shrine.Max);
+                        left.RemoveAll(e => Vector3.Distance(e.transform.position, from[e]) > 2f);
+                        yield return null;
+                    }
+                    foreach (SiegeEnemy e in left) stuck.Add($"from {from[e]} only to {e.transform.position}");
+                    foreach (SiegeEnemy e in from.Keys) e.Health.TakeDamage(100000f, null, true);
+                    yield return null;
+                }
+            Assert.IsEmpty(stuck, $"{stuck.Count} stay there:\n{string.Join("\n", stuck)}");
         }
 
         [UnityTest, Timeout(180000)]

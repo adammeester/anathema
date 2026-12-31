@@ -27,7 +27,7 @@ namespace Anathema.Abilities.Ilyra
     // The server's copy holds the links, so the damage share happens where damage is resolved.
     public class Heartstring : Ability
     {
-        const int MaxCharges = 2;
+        public const int MaxCharges = 2;
 
         [SerializeField] float duration = 4f;
         [SerializeField] float range = 9f;

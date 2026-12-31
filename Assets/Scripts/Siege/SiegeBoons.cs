@@ -28,6 +28,7 @@ namespace Anathema.Siege
         float tranceUntil, quickUntil, bastionUntil;
         int spree;
         float spreeUntil;
+        bool exploding; // Volatile Remains is dealing its damage: what it kills goes off too, but only near the hero (SiegeReach)
 
         public IReadOnlyList<int> Taken => taken; // in the order taken, repeats for stacks
 
@@ -110,29 +111,35 @@ namespace Anathema.Siege
         }
 
         // Server: how much harder `source` hits this enemy, which is being hit right now.
-        public static float DealtScale(GameObject source, SiegeEnemy victim)
+        public static float DealtScale(GameObject source, SiegeEnemy victim) => victim != null ? DealtScale(source, victim.Health, victim) : 1f;
+
+        // The same for any victim. `enemy` is null for a player, whom two of them can make each other's in a duel, and
+        // for a gate: nothing slows, staggers or makes an elite of it, but what counts against anything counts against it.
+        public static float DealtScale(GameObject source, Health victim, SiegeEnemy enemy)
         {
-            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim) : 1f;
+            return source != null && victim != null && source.TryGetComponent(out SiegeBoons boons) ? boons.DealtTo(victim, enemy) : 1f;
         }
 
         // Some of these are for the basic attack and some for abilities, which here means everything else: damage over time
         // and what the upgrades deal themselves as well.
-        float DealtTo(SiegeEnemy victim)
+        float DealtTo(Health victim, SiegeEnemy enemy)
         {
             float scale = Time.time < tranceUntil ? 1f + T.TranceDealt : 1f;
-            if (victim.Health.ResolvingBasic)
+            if (victim.ResolvingBasic)
             {
-                if (Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
+                if (victim != null && Has(SiegeBoonCatalog.Opportunist) && Hindered(victim.gameObject)) scale *= 1f + Stacked(SiegeBoonCatalog.Opportunist, T.OpportunistBonus, T.OpportunistStack);
                 return scale * (1f + Spree * T.SpreeBonus);
             }
-            if (Has(SiegeBoonCatalog.BreakersEye))
+            if (enemy != null && Has(SiegeBoonCatalog.BreakersEye))
             {
-                if (victim.IsBoss && victim.Staggered) scale *= 1f + T.BreakerStaggered;
-                if (victim.Elite) scale *= 1f + T.BreakerElite;
+                if (enemy.IsBoss && enemy.Staggered) scale *= 1f + T.BreakerStaggered;
+                if (enemy.Elite) scale *= 1f + T.BreakerElite;
             }
-            if (Has(SiegeBoonCatalog.GlassOath)) scale *= 1f + T.OathDealt;
-            return scale;
+            return scale * StandingDealtScale(false);
         }
+
+        // The part of it that holds against anything, at any time (SiegeHero.StandingDealtScale).
+        public float StandingDealtScale(bool basic) => !basic && Has(SiegeBoonCatalog.GlassOath) ? 1f + T.OathDealt : 1f;
 
         static bool Hindered(GameObject enemy) =>
             Stunned.HasStun(enemy) || Rooted.IsRooted(enemy) || Slowed.Multiplier(enemy) < 0.999f;
@@ -273,7 +280,7 @@ namespace Anathema.Siege
             if (!Authority) return;
 
             if (basic && Has(SiegeBoonCatalog.GrimHarvest)) Healing.Apply(health, Stacked(SiegeBoonCatalog.GrimHarvest, T.HarvestHeal, T.HarvestStack), gameObject);
-            if (!basic && Has(SiegeBoonCatalog.VolatileRemains)) After(T.RemainsDelay, () => Explode(at));
+            if (!basic && Has(SiegeBoonCatalog.VolatileRemains) && (!exploding || SiegeReach.Within(gameObject, at))) After(T.RemainsDelay, () => Explode(at));
         }
 
         // --- What they do (server) ------------------------------------------------------------------------------------------
@@ -338,8 +345,7 @@ namespace Anathema.Siege
 
         void Strikes()
         {
-            Vector3 centre = transform.position + ToAim();
-            List<SiegeEnemy> near = Within(centre, T.SkyRadius);
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, transform.position + ToAim(), T.SkyRadius);
             for (int i = 0; i < near.Count && i < T.SkyTargets; i++)
             {
                 Vector3 at = near[i].transform.position;
@@ -402,7 +408,9 @@ namespace Anathema.Siege
         void Explode(Vector3 at)
         {
             Fx(SiegeBoonCatalog.VolatileRemains, SiegeFxKind.Burst, at, T.RemainsRadius, 0.35f);
-            foreach (SiegeEnemy e in Within(at, T.RemainsRadius)) Strike(e, Hit.Direct(T.RemainsDamage));
+            exploding = true;
+            try { foreach (SiegeEnemy e in Within(at, T.RemainsRadius)) Strike(e, Hit.Direct(T.RemainsDamage)); }
+            finally { exploding = false; }
         }
 
         // Runs in the middle of a hit being resolved, so damage in answer to it waits for the next Update: a second hit on

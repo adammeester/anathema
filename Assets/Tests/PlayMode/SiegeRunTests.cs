@@ -31,12 +31,13 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void TheNextUpgrades_AreAnnouncedForEveryBossButTheLast()
+        public void TheNextUpgrades_AreAnnouncedForEveryBoss()
         {
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(1));
             Assert.AreEqual(5, SiegeTuning.NextUpgradeWave(5));
             Assert.AreEqual(10, SiegeTuning.NextUpgradeWave(6));
-            Assert.AreEqual(0, SiegeTuning.NextUpgradeWave(11));
+            Assert.AreEqual(15, SiegeTuning.NextUpgradeWave(11));
+            Assert.AreEqual(20, SiegeTuning.NextUpgradeWave(16));
         }
 
         [Test]
@@ -74,19 +75,6 @@ namespace Anathema.Tests
                 before = plan.Count;
             }
             Assert.Greater(before, SiegeTuning.Plan(1, players, 1f, new System.Random(1)).Count * 1.5f);
-        }
-
-        [Test]
-        public void MoreMayBeAliveAtOnce_EveryWave_AndWithEveryPlayer()
-        {
-            Assert.AreEqual(26, SiegeTuning.MaxAlive(1, 1));
-            Assert.AreEqual(80, SiegeTuning.MaxAlive(SiegeTuning.WaveCount, 5));
-            for (int players = 1; players <= SiegeTuning.MaxPlayers; players++)
-                for (int wave = 1; wave <= SiegeTuning.WaveCount * 2; wave++)
-                {
-                    Assert.Greater(SiegeTuning.MaxAlive(wave + 1, players), SiegeTuning.MaxAlive(wave, players), $"wave {wave}, {players} players");
-                    Assert.Greater(SiegeTuning.MaxAlive(wave, players + 1), SiegeTuning.MaxAlive(wave, players), $"wave {wave}, {players} players");
-                }
         }
 
         // Every player who joins makes it harder by more than the one before did.
@@ -233,19 +221,24 @@ namespace Anathema.Tests
             var stages = new HashSet<SiegeStage>();
             var bosses = new HashSet<SiegeEnemyKind>();
             var picks = new List<int>(); // the wave each upgrade was chosen after
+            const int broken = SiegeTuning.WaveCount + 1; // a wave past the last boss: his fall alone wins nothing
             for (float end = Time.realtimeSinceStartup + 200f; !run.Finished && Time.realtimeSinceStartup < end;)
             {
                 stages.Add(run.Stage);
                 NetPlayer.Local.Health.Invulnerable = true;
                 if (run.Boss != null) bosses.Add(run.Boss.Kind);
                 run.Shrine.Set(run.Shrine.Max); // this test is about the flow, not about holding the line
+                if (run.Wave == broken)
+                    foreach (SiegeGate gate in run.Gates)
+                        if (run.GateState(gate.Lane) == SiegeGateState.Open) gate.Health.Strike(Hit.Direct(100000f), NetPlayer.Local.gameObject, null, true);
                 KillEverything();
+                int earned = run.Wave == broken ? SiegeMap.Lanes * SiegeGateTuning.WardenPicks : SiegeTuning.BoonPicks;
                 if (run.Stage == SiegeStage.Boons && run.Choosing)
                 {
                     Assert.AreEqual(SiegeTuning.BoonChoices, run.MyOffers.Length);
                     Assert.AreEqual(run.MyOffers.Length, new HashSet<int>(run.MyOffers).Count, "the same card twice");
-                    Assert.AreEqual(SiegeTuning.BoonPicks, run.MyPicksTotal);
-                    Assert.AreEqual(SiegeTuning.BoonPicks - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
+                    Assert.AreEqual(earned, run.MyPicksTotal);
+                    Assert.AreEqual(earned - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
                     if (SiegeTuning.RareChoice(run.MyPicksLeft))
                         Assert.IsTrue(System.Array.Exists(run.MyOffers, id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare));
                     int own = System.Array.FindAll(run.MyOffers, id => SiegeBoonCatalog.Get(id).Champion == "Varkesh").Length;
@@ -262,11 +255,11 @@ namespace Anathema.Tests
                 yield return null;
             }
             Assert.AreEqual(SiegeStage.Won, run.Stage);
-            Assert.AreEqual(SiegeTuning.WaveCount, run.Result.WavesCleared);
-            Assert.AreEqual(3, bosses.Count);
-            Assert.AreEqual(3, run.Result.BossesKilled);
-            CollectionAssert.AreEqual(new[] { 5, 5, 10, 10 }, picks);
-            Assert.AreEqual(4, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
+            Assert.AreEqual(broken + 1, run.Result.WavesCleared);
+            CollectionAssert.IsSupersetOf(bosses, new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossGatemaster });
+            Assert.AreEqual(4, run.Result.BossesKilled);
+            CollectionAssert.AreEqual(new[] { 5, 5, 10, 10, 15, 15, broken, broken, broken }, picks);
+            Assert.AreEqual(picks.Count, NetPlayer.Local.GetComponent<SiegeBoons>().Taken.Count);
             Assert.IsTrue(stages.Contains(SiegeStage.Vote));
             Assert.AreEqual("Over", Phase);
 
@@ -458,58 +451,6 @@ namespace Anathema.Tests
             Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "started with nobody standing");
         }
 
-        // Netcode refuses an unreliable message that is too long for one packet, so this throws if a part of the crowd is.
-        [UnityTest, Timeout(120000)]
-        public IEnumerator ACrowdOfAnySize_GoesOutWhole_InMessagesThatFit()
-        {
-            yield return StartRun("Vael");
-            yield return IntoTheWave();
-            while (SiegeEnemy.All.Count < 150) Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(9f, 0f, 9f));
-            MethodInfo write = typeof(NetGame).GetMethod("SiegeSnapshot", BindingFlags.Static | BindingFlags.NonPublic);
-            var sent = new List<int>();
-            int bytes = 0, messages = 0;
-            for (int from = 0; from < SiegeEnemy.All.Count; from += NetGame.SnapshotEnemies)
-            {
-                var w = (FastBufferWriter)write.Invoke(null, new object[] { from });
-                manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
-                var r = new FastBufferReader(w, Unity.Collections.Allocator.Temp);
-                r.ReadValueSafe(out byte count);
-                for (int i = 0; i < count; i++)
-                {
-                    r.ReadValueSafe(out int id);
-                    sent.Add(id);
-                    r.Seek(r.Position + 11); // where it is, its health and its statuses
-                }
-                Assert.AreEqual(w.Length, r.Position);
-                bytes += w.Length;
-                messages++;
-                r.Dispose();
-                w.Dispose();
-            }
-            CollectionAssert.AreEqual(SiegeEnemy.All.ConvertAll(e => e.Id), sent);
-            Debug.Log($"[report] {sent.Count} enemies: {messages} messages, {bytes} bytes");
-        }
-
-        // The crowd at the gates waits for room, and there is more of it on a later wave.
-        [UnityTest, Timeout(120000)]
-        public IEnumerator TheGates_HoldBackWhatIsOverTheLimit_WhichRisesWithTheWave()
-        {
-            yield return StartRun("Vael");
-            yield return IntoTheWave();
-            NetPlayer.Local.Health.Invulnerable = true;
-            var queue = (List<SiegeSpawn>)typeof(SiegeGame).GetField("queue", Any).GetValue(Run);
-            queue.Clear();
-            for (int i = 0; i < 60; i++) queue.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Swarmer });
-            typeof(SiegeGame).GetField("spawnGap", Any).SetValue(Run, 0f);
-            typeof(SiegeGame).GetField("nextSpawn", Any).SetValue(Run, 0f);
-            int Alive() => SiegeEnemy.All.FindAll(e => e != null && !e.Health.IsDead).Count;
-            for (int i = 0; i < 60; i++) yield return null;
-            Assert.AreEqual(SiegeTuning.MaxAlive(1, 1), Alive());
-            typeof(SiegeGame).GetProperty("Wave").SetValue(Run, 9);
-            for (int i = 0; i < 30; i++) yield return null;
-            Assert.AreEqual(SiegeTuning.MaxAlive(9, 1), Alive());
-        }
-
         // Paid through the run's own deaths. The scale and the bounty are measured against what a kill pays without them.
         // Whatever a run was about to send in the frame after its session went, there is nothing left to send it with.
         [UnityTest, Timeout(120000)]
@@ -688,8 +629,9 @@ namespace Anathema.Tests
                         ability.ReplayActivate(ex);
                         for (float until = Time.time + 1.5f; Time.time < until;)
                         {
+                            // One that is gone was killed: a swarmer falls to a single heavy swing, and leaves the field at once.
                             foreach (SiegeEnemy e in targets)
-                                if (e != null && e.Health.Current < e.Health.Max) hurt = true;
+                                if (e == null || e.Health.Current < e.Health.Max) hurt = true;
                             yield return null;
                         }
                         ability.ReplayCancel();

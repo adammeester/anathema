@@ -187,11 +187,15 @@ namespace Anathema.Player
             return siege.RankOf(slot) == 0 ? "  ·  NOT LEARNED" : $"  ·  RANK {siege.RankOf(slot)} OF {siege.MaxRankOf(slot)}";
         }
 
-        // The roster's numbers are the arena's, which are those of the first rank: say so once they no longer hold.
-        string StatsTag(Ability ability)
+        // Numbers that ranks, upgrade cards, attributes, levels or equipment have changed stand out from the champion's own.
+        public const string ChangedColour = "#9FE58B";
+
+        void AbilityTexts(Net.CharacterSelectView.AbilityInfo info, out string description, out string stats)
         {
-            int slot = siege != null ? SiegeRanks.IndexOf(SiegeBoons.SlotOf(ability)) : -1;
-            return slot >= 0 && siege.RankOf(slot) > 1 ? "Rank 1: " : "";
+            description = info != null && siege == null ? info.description : "";
+            stats = info != null && siege == null ? info.stats : "";
+            if (info != null && siege != null)
+                info.Write(KitNumbers.Live(siege, info.character, info.ability, (now, own) => now == own ? now : $"<color={ChangedColour}>{now}</color>"), out description, out stats);
         }
 
         string RankText(Ability ability)

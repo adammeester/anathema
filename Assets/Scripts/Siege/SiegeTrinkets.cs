@@ -6,7 +6,7 @@ using Anathema.Net;
 using Anathema.Player;
 using UnityEngine;
 using C = Anathema.Siege.SiegeItemCatalog;
-using M = Anathema.Siege.SiegeForgeTuning;
+using M = Anathema.Siege.SiegeEffectTuning;
 using T = Anathema.Siege.SiegeTrinketTuning;
 
 namespace Anathema.Siege
@@ -14,7 +14,7 @@ namespace Anathema.Siege
     // The numbers behind every trinket; the shop's texts are written from them. Their damage counts as ability damage.
     public static class SiegeTrinketTuning
     {
-        public const int ChimeEvery = 6, ChimeTargets = 3;
+        public const int ChimeEvery = 6, ChimeTargets = 5;
         public const float ChimeDamage = 24f, ChimeRadius = 7f;
 
         public const float TokenDamage = 35f, TokenSeconds = 5f, TokenGap = 2f;
@@ -24,7 +24,7 @@ namespace Anathema.Siege
         public const float GlassSeconds = 1.5f, GlassUseGap = 0.5f;
 
         // The cap is the upgrades' own: barriers share one pool, and a grant with a lower cap would cut down a bigger one.
-        public const float CharmBarrier = 6f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
+        public const float CharmBarrier = 1.2f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
 
         public const float FeatherBelow = 0.3f, FeatherHeal = 0.35f, FeatherGap = 60f;
 
@@ -34,12 +34,31 @@ namespace Anathema.Siege
 
         public const float AnkletBonus = 0.25f, AnkletSeconds = 3f;
 
+        public const float VialDamage = 18f;
+
+        public const float WhetstoneDamage = 24f;
+
+        public const float DrumShare = 0.1f, DrumGap = 5f, DrumRadius = 3f;
+
+        public const float IdolShare = 0.08f, IdolRadius = 3f, IdolGap = 1.5f;
+
+        public const float WardBarrier = 6f, WardSeconds = 5f, WardGap = 4f;
+
+        public const int SparkstoneEvery = 5;
+        public const float SparkstoneEnergy = 6f;
+
         public static string Describe(int item)
         {
             switch (item)
             {
+                case SiegeItemCatalog.CinderVial: return M.BurnText(VialDamage);
+                case SiegeItemCatalog.Whetstone: return M.BleedText(WhetstoneDamage, 0);
+                case SiegeItemCatalog.WarDrum: return M.SlamText(DrumShare, DrumGap, DrumRadius);
+                case SiegeItemCatalog.ThornIdol: return M.ThornText(IdolShare, IdolRadius);
+                case SiegeItemCatalog.WardStone: return M.WardText(WardBarrier, 0f);
+                case SiegeItemCatalog.Sparkstone: return M.ChargeText(SparkstoneEvery, SparkstoneEnergy);
                 case SiegeItemCatalog.StormChime:
-                    return $"Every {ChimeEvery} LMB uses, lightning strikes the {ChimeTargets} enemies nearest your aim point (within {N(ChimeRadius)} m): {N(ChimeDamage)} damage.";
+                    return $"Every {ChimeEvery} LMB uses, lightning strikes the {ChimeTargets} enemies nearest your aim point (within {N(ChimeRadius)} m of it and {SiegeReach.Words}): {N(ChimeDamage)} damage.";
                 case SiegeItemCatalog.FencersToken:
                     return $"After Q, E or R, your next LMB hit within {N(TokenSeconds)} s deals {N(TokenDamage)} additional damage. Once every {N(TokenGap)} s.";
                 case SiegeItemCatalog.SandGlass:
@@ -62,19 +81,19 @@ namespace Anathema.Siege
         }
     }
 
-    // The special effects of worn items, trinkets and forged ones alike, beside SiegeHero on every machine. Plain bonuses are
-    // SiegeStats and need nothing here.
+    // The special effects of worn items, trinkets and finished ones alike, beside SiegeHero on every machine. Plain bonuses are
+    // SiegeStats and need nothing here. What artefacts do is in SiegeTrinkets.Artefacts.cs.
     // The work is split as in SiegeBoons: the server's copy deals damage and heals; the owner's copy shortens
     // cooldowns; every copy counts uses and moves faster, which the owner's prediction and the server must agree on.
     //
-    // Two worn items can have the same effect (a recipe keeps its trinket's). They never add up: the strongest is the one that
-    // counts, which is the first one worn on that effect's ladder (SiegeForgeTuning).
+    // Two worn items can have the same effect (a finished item keeps its trinket's). They never add up: the strongest is the one that
+    // counts, which is the first one worn on that effect's ladder (SiegeEffectTuning).
     //
     // More gold is paid out where the gold is (SiegeHero.Award).
     //
     // Nothing here can run away. Trinkets answer uses, kills and basic hits, their own damage is never a basic hit, and
     // an enemy dies once. An upgrade that waits for any hit (Arc Lightning) may answer a trinket's, at most once per cooldown.
-    public class SiegeTrinkets : MonoBehaviour, IMoveSpeedModifier
+    public partial class SiegeTrinkets : MonoBehaviour, IMoveSpeedModifier
     {
         static readonly Color Storm = new Color(0.65f, 0.7f, 1f), Fire = new Color(1f, 0.55f, 0.2f), Gold = new Color(1f, 0.85f, 0.4f),
                               Bone = new Color(0.9f, 0.86f, 0.7f), Wind = new Color(0.7f, 1f, 0.8f), Star = new Color(0.55f, 0.85f, 1f),
@@ -86,8 +105,8 @@ namespace Anathema.Siege
         SiegeBoons boons;
         readonly List<Action> pending = new List<Action>(); // for the next Update: see OnDamageResolved
 
-        int attacks, uses, kills;
-        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil, guardUntil, pathsUntil, hoodReadyAt, starReadyAt;
+        int attacks, uses, kills, reaped;
+        float lastUse = -999f, primedUntil, tokenReadyAt, featherReadyAt, candleAt, quickUntil, guardUntil, pathsUntil, graceReadyAt, starReadyAt, wardReadyAt, slamReadyAt, thornReadyAt, reapFrom, boneFrom;
         float quickBonus, guard;
 
         static bool Authority => !NetGame.Online || NetGame.IsHost;
@@ -115,7 +134,7 @@ namespace Anathema.Siege
         public float GoldShare => Best(M.Coins, out CoinEffect coin) ? coin.Share : 0f;
 
         // Server: what the effects add to the hero's numbers right now, under the same caps (SiegeHero).
-        public float DamageReduction => (Time.time < guardUntil ? guard : 0f) + SignetGuard;
+        public float DamageReduction => (Time.time < guardUntil ? guard : 0f) + SignetGuard + (Commanded ? SiegeArtefactTuning.CommandGuard : 0f);
         public float AttackDamage => Time.time < pathsUntil ? M.PathsBonus : 0f;
         float SignetGuard => Wears(C.MisersSignet) ? Mathf.Min(M.SignetMost, hero.Gold / M.SignetGold * M.SignetStep) : 0f;
 
@@ -136,6 +155,7 @@ namespace Anathema.Siege
             if (TryGetComponent(out boons)) boons.Kill += OnKill;
             Ability.Used += OnUsed;
             Health.DamageResolved += OnDamageResolved;
+            ListenForArtefacts();
         }
 
         void OnDestroy()
@@ -143,22 +163,25 @@ namespace Anathema.Siege
             if (boons != null) boons.Kill -= OnKill;
             Ability.Used -= OnUsed;
             Health.DamageResolved -= OnDamageResolved;
+            ForgetArtefacts();
         }
 
-        public float MoveSpeedMultiplier => Time.time < quickUntil ? 1f + quickBonus : 1f;
+        public float MoveSpeedMultiplier => (Time.time < quickUntil ? 1f + quickBonus : 1f) * (Commanded ? 1f + SiegeArtefactTuning.CommandSpeed : 1f);
 
         // What the HUD writes on a worn item: how far it has counted, how long until it is ready again, or what it gives at the
         // moment. Nothing on one whose effect a stronger item has taken over. The rest of an Ember Feather is known to the
         // server's copy alone, so another machine shows nothing for it.
         public string Readout(int item)
         {
-            if (Best(M.Storms, out StormEffect storm) && storm.Item == item) return $"{attacks % storm.Every}/{storm.Every}";
+            if (Best(M.Storms, out StormEffect storm) && storm.Item == item) return $"{Mathf.Min(attacks, storm.Every)}/{storm.Every}";
             if (Best(M.Hastes, out HasteEffect haste) && haste.Item == item) return $"{uses % haste.Every}/{haste.Every}";
             if (Best(M.Rebirths, out RebirthEffect rebirth) && rebirth.Item == item) return Time.time < featherReadyAt ? Mathf.CeilToInt(featherReadyAt - Time.time) + " s" : "";
+            if (Best(M.Charges, out ChargeEffect charge) && charge.Item == item) return $"{uses % charge.Every}/{charge.Every}";
             if (item == C.BoneKingsCrown) return $"{kills % M.BoneKills}/{M.BoneKills}";
+            if (Best(M.Reaps, out ReapEffect reap) && reap.Item == item) return $"{reaped % reap.Every}/{reap.Every}";
             if (item == C.RingOfTwoPaths) return Time.time < pathsUntil ? "+" + SiegeBoonCatalog.P(M.PathsBonus) : "";
             if (item == C.MisersSignet) return SiegeBoonCatalog.P(SignetGuard);
-            return "";
+            return ArtefactReadout(item);
         }
 
         // --- Abilities ----------------------------------------------------------------------------------------------------
@@ -170,7 +193,8 @@ namespace Anathema.Siege
             if (slot == "LMB")
             {
                 // Counted per attack rather than per hit, so a swing through a crowd is one.
-                if (Best(M.Storms, out StormEffect storm) && ++attacks % storm.Every == 0 && Authority) Chime(storm);
+                // With nobody in range the lightning stays ready for the next attack.
+                if (Best(M.Storms, out StormEffect storm) && ++attacks >= storm.Every && Authority && Chime(storm)) StormSpent();
                 return;
             }
             // The Torvald's ultimate is on R, and pressing R again only shoves the wall it raised.
@@ -183,13 +207,18 @@ namespace Anathema.Siege
             else if (slot != "RMB")
             {
                 if (Time.time >= tokenReadyAt && Best(M.Ripostes, out _)) primedUntil = Time.time + T.TokenSeconds;
-                if (Authority && Time.time >= hoodReadyAt && Wears(C.VigilHood)) KeepVigil();
+                if (Authority && Time.time >= graceReadyAt && Best(M.Graces, out GraceEffect grace)) Bless(grace);
+                if (Authority && Time.time >= wardReadyAt && Best(M.Wards, out WardEffect ward)) RaiseWard(ward);
                 if (Authority && Time.time >= starReadyAt && Best(M.Stars, out StarEffect star)) CallStars(star);
             }
-            if (Time.time - lastUse < T.GlassUseGap || !Best(M.Hastes, out HasteEffect haste)) return;
+            bool hastens = Best(M.Hastes, out HasteEffect haste), charges = Best(M.Charges, out ChargeEffect charge);
+            if (Time.time - lastUse < T.GlassUseGap || !(hastens || charges)) return;
             lastUse = Time.time;
-            // Next frame: an ability may start its own cooldown only after it has been reported used.
-            if (++uses % haste.Every == 0 && !health.IsReplica) pending.Add(() => Hasten(haste.Seconds));
+            uses++;
+            if (health.IsReplica) return; // cooldowns and energy are the owner's
+            // Next frame: an ability may start its own cooldown, or be paid for, only after it has been reported used.
+            if (hastens && uses % haste.Every == 0) pending.Add(() => Hasten(haste.Seconds));
+            if (charges && uses % charge.Every == 0 && TryGetComponent(out Energy energy)) pending.Add(() => energy.Gain(charge.Energy));
         }
 
         const float Forever = 1000f; // longer than anything waits
@@ -213,30 +242,63 @@ namespace Anathema.Siege
                 guardUntil = quickUntil;
             }
             if (Authority && Leaping(out StormEffect storm)) Chime(storm);
+            if (Authority && Best(M.Frosts, out FrostEffect frost)) Freeze(frost);
         }
 
-        void Chime(StormEffect storm)
+        void Freeze(FrostEffect frost)
         {
-            List<SiegeEnemy> near = Near(AimPoint, T.ChimeRadius);
+            Fx(SiegeFxKind.Ring, Star, transform.position, frost.Radius, 0.35f);
+            foreach (SiegeEnemy e in Near(transform.position, frost.Radius))
+                e.ApplyStatus(NetPlayer.StatusKind.Slow, frost.Seconds, frost.Slow, Vector3.zero, gameObject);
+        }
+
+        // Only the server knows whether there was somebody to strike, so it tells the owner, whose HUD counts along.
+        void StormSpent()
+        {
+            attacks = 0;
+            if (!health.IsMine && health.Net != null) NetGame.Instance.SiegeSendStorm(health.Net.OwnerClientId);
+        }
+
+        // The owner's machine: the lightning has fallen.
+        public static void ReceiveStorm()
+        {
+            if (NetPlayer.Local != null && NetPlayer.Local.TryGetComponent(out SiegeTrinkets worn)) worn.attacks = 0;
+        }
+
+        // Was there anybody in range?
+        bool Chime(StormEffect storm)
+        {
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, AimPoint, T.ChimeRadius);
             for (int i = 0; i < near.Count && i < storm.Targets; i++)
             {
                 Vector3 at = near[i].transform.position;
                 Fx(SiegeFxKind.Beam, Storm, at + Vector3.up * 8f, 0.4f, 0.25f, at);
                 Strike(near[i], storm.Damage);
             }
+            return near.Count > 0;
         }
 
-        void KeepVigil()
+        void Bless(GraceEffect grace)
         {
-            hoodReadyAt = Time.time + M.HoodGap;
-            Fx(SiegeFxKind.Ring, Vigil, transform.position, M.HoodRadius, 0.35f);
-            HealAround(transform.position, M.HoodRadius, M.HoodHeal);
+            graceReadyAt = Time.time + M.GraceGap;
+            Fx(SiegeFxKind.Ring, Vigil, transform.position, M.GraceRadius, 0.35f);
+            HealAround(transform.position, M.GraceRadius, grace.Heal);
+        }
+
+        void RaiseWard(WardEffect ward)
+        {
+            wardReadyAt = Time.time + T.WardGap;
+            Fx(SiegeFxKind.Ring, Star, transform.position, ward.Radius > 0f ? ward.Radius : 1.4f, 0.3f);
+            Barrier.Grant(gameObject, ward.Barrier, T.WardSeconds, T.CharmCap, gameObject);
+            if (ward.Radius <= 0f) return;
+            foreach (NetPlayer ally in Allies(transform.position, ward.Radius))
+                Barrier.Grant(ally.gameObject, ward.Barrier, T.WardSeconds, T.CharmCap, gameObject);
         }
 
         // Waits for somebody to fall on, so an ability used far from any enemy doesn't waste it.
         void CallStars(StarEffect star)
         {
-            List<SiegeEnemy> near = Near(AimPoint, M.StarReach);
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, AimPoint, M.StarReach);
             if (near.Count == 0) return;
             starReadyAt = Time.time + M.StarGap;
             // Gathered first: where two stars fall close together, whoever is in between is struck once.
@@ -260,12 +322,19 @@ namespace Anathema.Siege
             if (!Authority || health.IsDead) return;
             if (victim == health)
             {
+                // A hit the mask has answered needs no other rescue.
+                if (Undied()) return;
+                Prick(dealt, source);
                 if (health.Normalized >= T.FeatherBelow || Time.time < featherReadyAt || !Best(M.Rebirths, out RebirthEffect rebirth)) return;
                 featherReadyAt = Time.time + rebirth.Gap;
                 pending.Add(() => Rekindle(rebirth));
                 return;
             }
-            if (source != gameObject || !victim.ResolvingBasic || Time.time >= primedUntil || !Best(M.Ripostes, out RiposteEffect riposte)) return;
+            if (source != gameObject) return;
+            ArtefactsOnDealt(victim, dealt);
+            WoundsOnDealt(victim, dealt);
+            Slam(victim);
+            if (!victim.ResolvingBasic || Time.time >= primedUntil || !Best(M.Ripostes, out RiposteEffect riposte)) return;
             if (!victim.TryGetComponent(out SiegeEnemy struck)) return;
             primedUntil = 0f;
             tokenReadyAt = Time.time + T.TokenGap;
@@ -296,12 +365,19 @@ namespace Anathema.Siege
         // other enemies waits.
         void OnKill(Vector3 at)
         {
-            if (health.IsDead || !Best(M.Bones, out BonesEffect bones)) return;
-            bool wave = Wears(C.BoneKingsCrown) && ++kills % M.BoneKills == 0;
+            if (health.IsDead) return;
+            if (Best(M.Reaps, out ReapEffect reap) && Time.time >= reapFrom && ++reaped % reap.Every == 0)
+            {
+                reapFrom = Time.time + M.ReapRest;
+                if (!health.IsReplica) pending.Add(() => Hasten(reap.Seconds));
+            }
+            if (!Best(M.Bones, out BonesEffect bones)) return;
+            bool wave = Wears(C.BoneKingsCrown) && Time.time >= boneFrom && ++kills % M.BoneKills == 0;
+            if (wave) boneFrom = Time.time + M.BoneRest;
             if (!Authority) return;
             Fx(SiegeFxKind.Beam, Bone, at + Vector3.up, 0.15f, 0.25f, transform.position + Vector3.up);
             Barrier.Grant(gameObject, bones.Barrier, bones.Seconds, T.CharmCap, gameObject);
-            if (bones.Heal > 0f) Healing.Apply(health, bones.Heal, gameObject);
+            if (bones.Heal > 0f) Mend(health, bones.Heal);
             if (wave) pending.Add(BoneWave);
         }
 
@@ -325,6 +401,7 @@ namespace Anathema.Siege
                 run();
             }
             if (Authority) TendCandle();
+            UpdateArtefacts();
         }
 
         void TendCandle()
@@ -334,7 +411,7 @@ namespace Anathema.Siege
             if (game == null || game.Shrine == null || Flat(transform.position, game.Shrine.transform.position) > vigil.Radius) return;
             candleAt = Time.time + T.CandleGap;
             if (vigil.Allies) HealAround(game.Shrine.transform.position, vigil.Radius, vigil.Heal);
-            else if (health.Recoverable > 0f) Healing.Apply(health, vigil.Heal, gameObject);
+            else if (health.Recoverable > 0f) Mend(health, vigil.Heal);
             // Only while it is being fought for: a fallen shrine stays fallen.
             if (game.Stage == SiegeStage.Wave && game.Shrine.Current > 0f) game.Shrine.Set(game.Shrine.Current + vigil.Mend);
         }
@@ -343,11 +420,20 @@ namespace Anathema.Siege
 
         // The wearer and their allies within the circle. Whoever has nothing to get back is left alone, or a heal that restores
         // nothing would still set off whatever answers healing.
-        void HealAround(Vector3 centre, float radius, float amount)
+        void HealAround(Vector3 centre, float radius, float amount, bool share = false)
         {
-            if (health.Recoverable > 0f && Flat(transform.position, centre) <= radius) Healing.Apply(health, amount, gameObject);
+            if (health.Recoverable > 0f && Flat(transform.position, centre) <= radius) Mend(health, amount, share);
             foreach (NetPlayer ally in Allies(centre, radius))
-                if (ally.Health.Recoverable > 0f) Healing.Apply(ally.Health, amount, gameObject);
+                if (ally.Health.Recoverable > 0f) Mend(ally.Health, amount, share);
+        }
+
+        // `share` as in Health.Heal.
+        void Mend(Health target, float amount, bool share = false)
+        {
+            bool before = ownDoing;
+            ownDoing = true;
+            try { Healing.Apply(target, amount, gameObject, share); }
+            finally { ownDoing = before; }
         }
 
         // The wearer's standing teammates within the circle, the wearer left out.
@@ -359,9 +445,15 @@ namespace Anathema.Siege
         }
 
         // Area damage that isn't an attack, as the upgrades deal it: it doesn't set off champion effects that wait for a hit.
-        void Strike(SiegeEnemy enemy, float damage)
+        void Strike(SiegeEnemy enemy, float damage) => Strike(enemy, Hit.Direct(damage));
+
+        void Strike(SiegeEnemy enemy, Hit hit)
         {
-            if (enemy != null && !enemy.Health.IsDead) enemy.Health.Strike(Hit.Direct(damage).AsAoe().AsDot(), gameObject, null, trusted: true);
+            if (enemy == null || enemy.Health.IsDead) return;
+            bool before = ownDoing;
+            ownDoing = true;
+            try { enemy.Health.Strike(hit.AsAoe().AsDot(), gameObject, null, trusted: true); }
+            finally { ownDoing = before; }
         }
 
         static List<SiegeEnemy> Near(Vector3 centre, float radius)

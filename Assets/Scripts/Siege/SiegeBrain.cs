@@ -69,22 +69,27 @@ namespace Anathema.Siege
     }
 
     // Runs at the shrine and hacks at it. A player who comes close is chased instead, so the shrine can be defended by
-    // standing in the way.
+    // standing in the way. It comes in crowds, so one blow is a scratch: standing among ten of them is what hurts.
     public class SwarmerBrain : SiegeBrain
     {
-        const float NoticeRange = 5f, Reach = 1.6f;
+        // It lets go a little further away than it notices: one that waits just there would turn to and fro between the player and
+        // the shrine otherwise.
+        const float NoticeRange = 5f, LetGoRange = 5.6f, Reach = 1.6f;
+        bool chasing;
 
         public override void Tick()
         {
-            NetPlayer player = Nearest(NoticeRange);
+            NetPlayer player = Nearest(chasing ? LetGoRange : NoticeRange);
+            chasing = player != null;
             Vector3 target = player != null ? player.transform.position : Game.Shrine.transform.position;
             float reach = player != null ? Reach : SiegeShrine.Radius + 0.9f;
             if (!Me.WalkTo(target, reach) || !Me.Ready) return;
+            float blow = 4f * SiegeTuning.SwarmerStrength(Game.StrengthWave);
             Me.Begin(new SiegeAttack
             {
                 Spec = HazardSpec.Cone(At, Toward(target), 2.1f, 80f, 0.45f),
-                Damage = 10f,
-                ShrineDamage = 4f,
+                Damage = blow,
+                ShrineDamage = blow / SiegeTuning.SwarmersPerPoint,
                 Recovery = 0.75f,
             });
         }

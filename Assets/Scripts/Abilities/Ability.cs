@@ -381,6 +381,7 @@ namespace Anathema.Abilities
         }
 
         Energy exEnergy;
+        static System.Func<bool> exKey = () => Input.GetKey(KeyCode.LeftShift); // the tests hold it themselves
 
         // True when the EX menu (Shift) is held and this ability has an EX version the character can't afford:
         // pressing the key then does nothing at all (no normal-version fallback).
@@ -388,7 +389,7 @@ namespace Anathema.Abilities
         {
             get
             {
-                if (ExCost <= 0f || !Input.GetKey(KeyCode.LeftShift)) return false;
+                if (ExCost <= 0f || !exKey()) return false;
                 if (!ExReady) return true;
                 if (exEnergy == null) exEnergy = GetComponent<Energy>();
                 return exEnergy == null || exEnergy.Current < ExCost;
@@ -398,7 +399,7 @@ namespace Anathema.Abilities
         // True when the EX modifier is held and enough energy was spent. Owner only; replicas read ExActivation.
         protected bool TrySpendEx(Energy energy, float cost)
         {
-            if (!Input.GetKey(KeyCode.LeftShift) || energy == null) return false;
+            if (!exKey() || energy == null) return false;
             return energy.TrySpend(cost);
         }
 
@@ -545,6 +546,12 @@ namespace Anathema.Abilities
             if (!Health.IsAuthority || Health.Net == null) return;
             Health.Net.ForwardStatusToOwner(Anathema.Net.NetPlayer.StatusKind.CooldownRefund, seconds,
                 System.Array.IndexOf(GetComponents<Ability>(), this), Vector3.zero, null);
+        }
+
+        // Every spent charge is there again at once. Owner only.
+        public virtual void RefillCharges()
+        {
+            for (int i = 0; ChargeTimers != null && i < ChargeTimers.Length; i++) ChargeTimers[i] = 0f;
         }
 
         protected void StartCooldown()

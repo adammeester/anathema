@@ -55,6 +55,7 @@ namespace Anathema.Net
             myReady = false;
             mode = GameMode.Siege;
             partySize = 1;
+            UseMySiegeRules();
             phase = Phase.Lobby;
         }
 
@@ -87,16 +88,17 @@ namespace Anathema.Net
 
         // --- Messages -------------------------------------------------------------------------------------------------------
         // "siege": server -> clients, "siegeAsk": client -> server; both start with one of these. Enemy snapshots go
-        // unreliably on "siegeSnap", since the next one replaces a lost one.
+        // unreliably on "siegeSnap", since the next one replaces a lost one (NetGame.SiegeSnapshots).
 
         const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11,
-                   OpPassives = 12, OpEndless = 13;
+                   OpPassives = 12, OpEndless = 13, OpStorm = 14;
         const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8,
-                   AskPassives = 9, AskEndless = 10;
+                   AskPassives = 9, AskEndless = 10, AskMove = 11;
 
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {
             msg.RegisterNamedMessageHandler("party", OnPartyMessage);
+            RegisterSiegeRulesHandlers(msg);
             msg.RegisterNamedMessageHandler("siege", OnSiegeMessage);
             msg.RegisterNamedMessageHandler("siegeAsk", OnSiegeAsk);
             msg.RegisterNamedMessageHandler("siegeSnap", OnSiegeSnapshot);
@@ -265,6 +267,13 @@ namespace Anathema.Net
             return w;
         }
 
+        // A player's lightning has fallen: to them alone, whose HUD counts the attacks until the next.
+        public void SiegeSendStorm(ulong client)
+        {
+            using FastBufferWriter w = SiegeWriter(OpStorm);
+            manager.CustomMessagingManager.SendNamedMessage("siege", client, w);
+        }
+
         public void SiegeSendReturn(ulong client)
         {
             using FastBufferWriter w = SiegeWriter(OpReturn);
@@ -370,63 +379,14 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int passiveValue);
                     SiegePassives.Receive(passiveClient, passive, passiveValue);
                     break;
+                case OpStorm: SiegeTrinkets.ReceiveStorm(); break;
+                case OpRefit:
+                    r.ReadValueSafe(out bool entering);
+                    SiegeGame.Refit(entering);
+                    break;
                 case OpReturn:
                     if (NetPlayer.Local != null) NetPlayer.Local.ResetForRematch();
                     break;
-            }
-        }
-
-        public void SiegeSendSnapshot()
-        {
-            if (!SiegeListeners) return;
-            for (int from = 0; from < SiegeEnemy.All.Count; from += SnapshotEnemies)
-            {
-                using FastBufferWriter w = SiegeSnapshot(from);
-                manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
-            }
-        }
-
-        // An unreliable message has to fit one network packet (about 1,300 bytes) and an enemy takes 15, so a large crowd goes
-        // out as several. Each stands alone: losing one leaves only its own enemies to the next update.
-        public const int SnapshotEnemies = 64;
-
-        // The enemies from this place in the list on, as many as go into one message.
-        static FastBufferWriter SiegeSnapshot(int from)
-        {
-            int to = Mathf.Min(from + SnapshotEnemies, SiegeEnemy.All.Count);
-            var w = new FastBufferWriter(8 + (to - from) * 16, Allocator.Temp);
-            int count = 0;
-            for (int i = from; i < to; i++) if (SiegeEnemy.All[i] != null) count++;
-            w.WriteValueSafe((byte)count);
-            for (int i = from; i < to; i++)
-            {
-                SiegeEnemy e = SiegeEnemy.All[i];
-                if (e == null) continue;
-                Vector3 p = e.transform.position;
-                w.WriteValueSafe(e.Id);
-                w.WriteValueSafe((short)Mathf.RoundToInt(p.x * 100f));
-                w.WriteValueSafe((short)Mathf.RoundToInt(p.z * 100f));
-                w.WriteValueSafe((byte)Mathf.RoundToInt(Mathf.Repeat(e.transform.eulerAngles.y, 360f) / 360f * 255f));
-                w.WriteValueSafe(e.Health.Current);
-                w.WriteValueSafe((ushort)e.ReadFlags());
-            }
-            return w;
-        }
-
-        void OnSiegeSnapshot(ulong sender, FastBufferReader r)
-        {
-            if (manager.IsServer || SiegeGame.Current == null) return;
-            r.ReadValueSafe(out byte count);
-            for (int i = 0; i < count; i++)
-            {
-                r.ReadValueSafe(out int id);
-                r.ReadValueSafe(out short x);
-                r.ReadValueSafe(out short z);
-                r.ReadValueSafe(out byte yaw);
-                r.ReadValueSafe(out float health);
-                r.ReadValueSafe(out ushort flags);
-                SiegeEnemy e = SiegeEnemy.Find(id);
-                if (e != null) e.ReceiveSnapshot(new Vector3(x / 100f, 0f, z / 100f), yaw / 255f * 360f, health, flags);
             }
         }
 
@@ -463,7 +423,7 @@ namespace Anathema.Net
             else SiegeAskInt(AskVote, option);
         }
 
-        // Whether to play on after the last wave: SiegeGame.GoOn or EndRun.
+        // Whether to play on after the victory: SiegeGame.GoOn or EndRun.
         public void SiegeSendGoOn(int choice)
         {
             if (manager.IsServer) SiegeGame.Current.ServerGoOn(manager.LocalClientId, choice);
@@ -476,11 +436,18 @@ namespace Anathema.Net
             else SiegeAskInt(AskBuy, item);
         }
 
-        // `place`: an index into SiegeInventory.Places.
+        // `place`: one of SiegeInventory's, the bag's included.
         public void SiegeSendSell(int place)
         {
             if (manager.IsServer) SiegeGame.Current.ServerSell(manager.LocalClientId, place);
             else SiegeAskInt(AskSell, place);
+        }
+
+        // Puts what is in one place of the inventory into another, and what is there back.
+        public void SiegeSendMove(int from, int to)
+        {
+            if (manager.IsServer) SiegeGame.Current.ServerMove(manager.LocalClientId, from, to);
+            else SiegeAskInt(AskMove, from | to << 8);
         }
 
         // An ability point to spend (SiegeRanks.Request). A host's own hero never asks: its copy is the one that decides.
@@ -524,6 +491,7 @@ namespace Anathema.Net
             SiegeGame game = SiegeGame.Current;
             if (!manager.IsServer || game == null) return;
             r.ReadValueSafe(out byte op);
+            if (OnGateAsk(op, sender, r)) return;
             if (op != AskHit && op != AskStatus)
             {
                 r.ReadValueSafe(out int value);
@@ -534,10 +502,12 @@ namespace Anathema.Net
                     case AskUnlocks: game.ServerUnlocks(sender, unchecked((uint)value)); break;
                     case AskBuy: game.ServerBuy(sender, value); break;
                     case AskSell: game.ServerSell(sender, value); break;
+                    case AskMove: game.ServerMove(sender, value & 0xff, value >> 8 & 0xff); break;
                     case AskReady: game.ServerReady(sender, value != 0); break;
                     case AskLearn: game.ServerLearn(sender, value); break;
                     case AskPassives: SiegePassives.ServerReceive(sender, value); break;
                     case AskEndless: game.ServerGoOn(sender, value); break;
+                    case AskPrize: game.ServerPrize(sender, value); break;
                 }
                 return;
             }

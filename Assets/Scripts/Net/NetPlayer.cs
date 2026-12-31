@@ -327,6 +327,12 @@ namespace Anathema.Net
             slot.Value = seat;
             team.Value = teamId;
         }
+        // Server only: which side this character is on from now on. Applied here at once, and everywhere else as it arrives.
+        public void ServerSetTeam(int teamId)
+        {
+            if (IsSpawned && team.Value != teamId) team.Value = teamId;
+            if (health.Team != teamId) health.SetTeam(teamId);
+        }
         public void ServerAddKill() => kills.Value += 1;
         public void ServerResetKills() => kills.Value = 0;
 

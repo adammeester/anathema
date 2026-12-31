@@ -59,7 +59,7 @@ namespace Anathema.Siege
     }
 
     // The numbers behind every upgrade. The cards are written from these, so card and effect can't disagree.
-    // For scale: a champion's basic attack deals 10 to 20 about every 0.7 s, a swarmer has 32 health and a brute 180.
+    // For scale: a champion's basic attack deals 10 to 20 about every 0.7 s, a swarmer has 11 health and a brute 180.
     // These are the numbers of a hero at level 1: ability damage from levels and equipment raises the damage, the healing,
     // the barriers and what the shrine is mended by. Shares (of damage, of cooldowns) stay as they are.
     public static class SiegeBoonTuning
@@ -80,7 +80,7 @@ namespace Anathema.Siege
         public const int WaveEvery = 3;
         public const float WaveDamage = 12f, WaveStack = 6f, WaveLength = 7f, WaveWidth = 2f;
         public const float ArcGap = 4f, ArcDamage = 12f, ArcRadius = 5f;
-        public const int ArcTargets = 3, ArcStack = 2;
+        public const int ArcTargets = 5, ArcStack = 3; // most of them swarmers, which one arc is more than enough for
         public const float OpportunistBonus = 0.2f, OpportunistStack = 0.1f;
         public const float BreakerStaggered = 0.4f, BreakerElite = 0.2f;
         public const float RiteBelow = 0.5f, RiteShare = 0.15f, RiteStack = 0.1f;
@@ -91,23 +91,25 @@ namespace Anathema.Siege
         public const float DreadRadius = 8f, DreadSeconds = 2.5f;
 
         public const float SkyDamage = 25f, SkyStun = 0.6f, SkyRadius = 8f;
-        public const int SkyTargets = 4;
+        public const int SkyTargets = 8;
         public const float GraspDamage = 10f, GraspRadius = 5f, GraspSeconds = 1.5f, GraspGap = 5f;
         public const float EchoDelay = 1f, EchoDamage = 35f, EchoRadius = 3f, EchoReach = 12f;
         public const int ReapEvery = 5;
-        public const float ReapDamage = 22f, ReapRadius = 4.5f, ReapHeal = 4f, ReapHealMax = 20f;
+        public const float ReapDamage = 22f, ReapRadius = 4.5f, ReapHeal = 2f, ReapHealMax = 20f;
         public const float CovenantMend = 12f, CovenantBarrier = 15f, CovenantRadius = 10f, CovenantSeconds = 4f, CovenantGap = 4f;
         public const float OathDealt = 0.4f, OathTaken = 0.25f;
         public const int FlowEvery = 3;
         public const float FlowSeconds = 1.2f;
 
-        // Answers to a kill. A solo wave holds about 10 enemies at first and 35 near the end; a boss brings few.
-        public const float HarvestHeal = 4f, HarvestStack = 2f;
-        public const float SpreeBonus = 0.05f, SpreeSeconds = 5f;
-        public const int SpreeMost = 5;
-        // The delay is what makes a chain of explosions ripple through a crowd instead of landing as one.
-        public const float RemainsDamage = 14f, RemainsRadius = 3f, RemainsDelay = 0.15f;
-        public const float MomentumSeconds = 0.7f;
+        // Answers to a kill. A lone hero kills about 40 enemies in the first wave, 170 near the end and 50 to 110 beside a boss,
+        // three or four in a second when it goes well: what one kill gives has to be small.
+        public const float HarvestHeal = 1.5f, HarvestStack = 0.75f;
+        public const float SpreeBonus = 0.02f, SpreeSeconds = 3f;
+        public const int SpreeMost = 15;
+        // The delay is what makes a chain of explosions ripple through a crowd instead of landing as one. It takes four
+        // of them to fell a fresh swarmer, or any few kills would empty the field: a crowd has to be worn down first.
+        public const float RemainsDamage = 3f, RemainsRadius = 2.5f, RemainsDelay = 0.15f;
+        public const float MomentumSeconds = 0.15f; // late waves have about 170 kills in them
     }
 
     // Every upgrade there is, and the drawing of a player's cards.
@@ -185,7 +187,7 @@ namespace Anathema.Siege
             Rare(Overflow, "F", Storm, "Overflow",
                 "F resets the cooldowns of RMB, Q, E, R and Space.");
             Rare(Skyfall, "R", Storm, "Skyfall",
-                $"R strikes the {SiegeBoonTuning.SkyTargets} enemies nearest your aim point (within {N(SiegeBoonTuning.SkyRadius)} m): {N(SiegeBoonTuning.SkyDamage)} damage and a {N(SiegeBoonTuning.SkyStun)} s stun.", SiegeProfile.Victory);
+                $"R strikes the {SiegeBoonTuning.SkyTargets} enemies nearest your aim (within {N(SiegeBoonTuning.SkyRadius)} m, and {SiegeReach.Words}): {N(SiegeBoonTuning.SkyDamage)} damage and a {N(SiegeBoonTuning.SkyStun)} s stun.", SiegeProfile.Victory);
             Rare(WintersGrasp, "E", Frost, "Winter's Grasp",
                 $"E roots enemies within {N(SiegeBoonTuning.GraspRadius)} m for {N(SiegeBoonTuning.GraspSeconds)} s and deals {N(SiegeBoonTuning.GraspDamage)} damage. Once every {N(SiegeBoonTuning.GraspGap)} s.");
             Rare(EchoingBlast, "RMB", Fire, "Echoing Blast",
@@ -205,7 +207,7 @@ namespace Anathema.Siege
             Common(KillingSpree, "LMB", 1, Fire, "Killing Spree",
                 $"Each kill increases LMB damage by {P(SiegeBoonTuning.SpreeBonus)}, up to {P(SiegeBoonTuning.SpreeBonus * SiegeBoonTuning.SpreeMost)}. The bonus ends {N(SiegeBoonTuning.SpreeSeconds)} s after your last kill.");
             Rare(VolatileRemains, SiegeBoon.Abilities, Fire, "Volatile Remains",
-                $"Enemies killed by your abilities explode: {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m. The explosions chain.");
+                $"Enemies your abilities kill explode for {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m, and chain within {SiegeReach.Words}.");
             Rare(Momentum, SiegeBoon.Abilities, Wind, "Momentum",
                 $"Each kill reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.MomentumSeconds)} s.");
 
