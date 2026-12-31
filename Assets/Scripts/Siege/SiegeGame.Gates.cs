@@ -18,6 +18,9 @@ namespace Anathema.Siege
 
         public int FallenMask { get; private set; }  // a bit per lane whose gate is down; none once they are rebuilt after a victory
         public int GatesDown { get; private set; }   // destroyed in this run, whether or not they were rebuilt since
+        // Of the enemies that come from now on. The gates destroyed count, not those that are down: rebuilding them after a victory
+        // doesn't bring the first theme back.
+        public SiegeTheme Theme => SiegeThemes.After(GatesDown);
         public int FinaleFrom { get; private set; }  // the wave the first of the final bosses counts as; 0 until the last gate falls
         bool gatesOpen;                              // enemies are still on their way through them, so they can be damaged
 
@@ -129,18 +132,21 @@ namespace Anathema.Siege
             SpawnEnemy(SiegeEnemyKind.GateWarden, false, at);
             // What it was done for comes first; what it costs after that.
             if (GatesDown < SiegeMap.Lanes)
-                Announce(SiegeMap.LaneName(gate.Lane) + " CLOSED", "No more enemies come out of it. A gate warden heads for the shrine, and enemies gain "
+                Announce(SiegeMap.LaneName(gate.Lane) + " CLOSED: " + ThemeAttacks, "No more enemies come out of it. A gate warden heads for the shrine, and enemies gain "
                     + $"{Mathf.RoundToInt(SiegeGateTuning.EnemyGrowth * 100f)}% health and damage");
             else
             {
                 BeginFinale(Wave + 1);
                 CallOffTheRest(at);
-                Announce(SiegeMap.Lanes == 1 ? SiegeMap.LaneName(gate.Lane) + " CLOSED" : "ALL LANES CLOSED",
+                Announce((SiegeMap.Lanes == 1 ? SiegeMap.LaneName(gate.Lane) + " CLOSED: " : "ALL LANES CLOSED: ") + ThemeAttacks,
                     $"The final bosses follow this wave, at full strength. A {(SiegeMap.Lanes == 1 ? "" : "last ")}gate warden heads for the shrine");
             }
             ShowGates();
             SendState();
         }
+
+        // In the banner's title: its second line is full already.
+        string ThemeAttacks => SiegeThemes.Name(Theme).ToUpperInvariant() + " ATTACKS";
 
         // Where the boss of this wave of the finale appears, or the one that returns beside it.
         public Vector3 FinalePlace(bool second = false) => SiegeMap.FinalePlace(Wave + (second ? 1 : 0));
@@ -219,7 +225,7 @@ namespace Anathema.Siege
 
         float HealthNow(SiegeEnemyKind kind) =>
             InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count)
-                : SiegeTuning.HealthOf(kind, kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenStrength(GatesDown, Wave) : StrengthWave, NetPlayer.All.Count) * GateScale;
+                : SiegeTuning.HealthOf(kind, kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenStrength(GatesDown, Wave) : StrengthWave, NetPlayer.All.Count, Theme) * GateScale;
 
         // --- Banners --------------------------------------------------------------------------------------------------------
 

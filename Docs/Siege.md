@@ -8,8 +8,9 @@ duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
 
-Enemies use 27 animated models. Their combat roles, attack warnings and collision sizes are independent of their appearance.
-See [Monster animation](SiegeMonsters.md) for the roster, playback timing and death previews.
+The common enemies have animated models and names (Themes), and so have the bosses of waves 5 and 10 and the Tyrant. The other final
+bosses, gate wardens and the enemies of events are still placeholders built from primitives. No names or text in this mode refer to
+the Warhammer setting. Two ways of drawing the common enemies are in the game until one is chosen: see Two drawings.
 
 Numbers marked * are being balanced: the constants named beside them are what counts.
 
@@ -38,6 +39,20 @@ straight to the final bosses. They work alone, during the break before wave 1 (`
 The gold and experience are what those waves, the gate wardens and the events between them pay. Artefacts are missing, since they are
 won in duels, so a hero of a full run is a little stronger. There are five minutes for the upgrades and five for the shop; `G` starts
 the fight. Nothing of such a run is saved: no Sigils, records, unlocks or first win.
+
+### Two drawings
+
+The common enemies are the same monsters at the same size in both; one of the two is to be removed once it is decided.
+
+| Drawing | What it is | Files |
+| --- | --- | --- |
+| `Baked` (the default) | No skeleton: every pose is read from a texture, and all enemies of a model are drawn in one go. A fallen enemy is gone at once | `SiegeModels`, `Resources/Siege/Enemies` |
+| `Skeletal` | A skeleton and its own mesh for each enemy. A fallen one collapses for three quarters of a second | `SiegeMonsterVisuals`, `SiegeMonsterAnimator`, `Resources/Siege/Monsters` |
+
+- `F10` switches in the middle of a run, in the editor and in playtest builds, for whoever plays alone or hosts.
+- `-siegeDrawing skeletal` on the command line, or `SIEGE_DRAWING=skeletal` in the environment, starts with the other one in any build.
+- It is `SiegeFigure.Drawing` in the code, changes only what this machine shows, and touches no hit, size or timing.
+- The Breaker, the Herald and the Tyrant have their skeletons in both.
 
 ### Game settings
 
@@ -285,6 +300,7 @@ about level 19 (`FinaleLevel`).
   as the next one or two waves would. Enemies already on the field keep their health, but deal the higher damage at once. It counts for
   gate wardens, ordinary bosses and the enemies of events, not for the final bosses, and not for damage to the shrine, which has to outlast a lone player's
   respawn. Kills pay the same.
+- **Another theme of enemies attacks from then on** (`SiegeThemes`); see below. The banner names it.
 - **A gate warden comes out.** It heads for the shrine and fights only those in its way. It is a boss with a bar of its own, but leads
   nothing: the wave goes on without it, it doesn't fall with the wave's boss, and the wave lasts until it has fallen. It pays each player 75%* of a boss's gold and experience
   (`WardenReward`) and one upgrade (`WardenPicks`), chosen when the wave is over, and drops an elite's orbs.
@@ -293,6 +309,72 @@ about level 19 (`FinaleLevel`).
   2,700, 3,700 and 4,900 for one player, with what the gates add: as much as a boss.
 - **The last gate** ends the attack: ordinary enemies still to come are called off and paid for in full, elites and bosses come out at
   once, together with the warden. When everything on the field has fallen, the final bosses follow.
+
+**Themes.** The common enemies belong to one of four themes, by how many gates have been destroyed in the run:
+
+| Gates destroyed | Theme | Swarmers | Marksmen | Brutes | Elites |
+| --- | --- | --- | --- | --- | --- |
+| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Iron Abbot | Veil Mother, Knife Saint, Toll Bastion |
+| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Tidecrusher, Furnace King, Bloom Regent |
+| 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart, Ashfang, Broodspire |
+| 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
+
+- Each theme has its own health and speed (`SiegeThemes.HealthScale`, `SpeedScale`), against the Ashen Choir's: the Rift Brood is slow
+  and tough (swarmers 14 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
+  (swarmers 8 at 5.3 m/s, faster than a champion walks; the others 15% less health and 20% faster), and the Fell Court has tougher
+  swarmers (12) at the usual speed.
+- How a common enemy fights goes by its theme too (`SiegeBrain.ForGrunt`); see the next table.
+- Width, the height attacks hit, how many come and what a kill pays go by the kind alone.
+- An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
+- After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
+  reinforcements and the endless waves after a victory. Its creatures also come as the elites of the other three themes.
+- Bosses, gate wardens and the enemies of events belong to no theme.
+- Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
+  message: a joined machine may not know yet that a gate has fallen.
+
+**How each theme fights.** Each tests something else. One enemy with nobody near wears the shrine down as fast as the Choir's of its kind.
+Against a hero they are meant to cost about as much health as the Choir's to somebody who fights and dodges, so not all of them do
+as much to somebody who only stands there (see "What a bot lost to each theme" below).
+
+| Theme | Swarmers | Marksmen | Brutes | Elites |
+| --- | --- | --- | --- | --- |
+| The Ashen Choir: the basics | A short swing | One bolt down a line | A slam that throws people back | The same slam |
+| The Rift Brood: holding ground | A slower, wider swing | Lob a blast at the hero's feet, over scenery | One wide claw that drags people up to them | The claw, then a slam all round where it has dragged them |
+| The Wild Hunt: dodging and reacting | Spring down a narrow lane | Two quick bolts, the second aimed anew, then on to another spot | Charge down a lane and through whoever is in it; close up they gore | Charge, turn round and charge again |
+| The Fell Court: reading patterns | The Choir's swing | A fan of three bolts with room between them | A slam, then a ring round it: out, then back in | The same, then a wider slam: out again |
+
+- **Every attack can be walked out of** at the slowest champion's pace, 4.8 m/s, though not every swing of a whole crowd. After its
+  attack a brute stands open for 1.3 s or longer, an elite of the last three themes for 1.5 to 2 s.
+- **Lobs never close the way out.** Blasts at heroes lie on the very same spot, three at most, or 5.2 m or more apart (`BroodLobberBrain.Spacing`).
+- **A charge strikes as the brute arrives,** not as the lane fills, so a counter is timed on the brute itself. A root before it sets off
+  calls off a spring or a charge.
+- **A Court slam aimed at the shrine has no ring** while no hero is near.
+- **Court brutes and elites take turns.** None begins a slam at a hero while another's slam and rings are still running within 7.9 m of where it
+  would strike (`Outer + Slam`), because the safe ground of one would lie under the other's ring. Of those who wait, the one that struck longest ago
+  goes first. A pattern cut short by a stun, a shove, a counter or death frees the others at once. Slams at the shrine neither wait nor
+  hold anybody up.
+- A stun, silence or shove, or the owner's death, ends everything it had begun, the marks that lie apart from it included.
+
+**Damage before growth.** An elite's blows do another 1.3 times as much (`EliteDamage`). Swarmers and shrine damage are left out.
+
+| | Marksman | Brute | Elite |
+| --- | --- | --- | --- |
+| The Ashen Choir | 12 | 30 | 30 |
+| The Rift Brood | 7, every 3.1 s (the Choir's every 2.5 s) | 30 | 15, then 24 |
+| The Wild Hunt | 7 and 7 | 28 for a charge, 30 for a gore | 18 for each charge, 30 for a gore |
+| The Fell Court | 7 a bolt; 12 for the lines of a fan aimed at the shrine | 28, then 16 for the ring | 26, 14 for the ring, 26 |
+
+**What a bot lost to each theme.** Alone against the same waves with four champions, health lost compared with the Choir:
+
+| | Rift Brood | Wild Hunt | Fell Court |
+| --- | --- | --- | --- |
+| As the themes were first built (768 waves) | +57% | +27% | +48% |
+| With today's numbers, but before the Court's brutes took turns (193 waves) | -12% | -6% | -5% |
+
+- The second row rests on few waves, and its margins for the Hunt and the Court are wide: read it as "about the same", not as an order.
+- Waves with the turns weren't compared in this way, and co-op wasn't measured at all.
+- **Still open:** the Hospitaller loses clearly more to the Court than to the Choir, and the Brood's waves do about 16 to 25% more damage to the shrine.
+- It is a bot. Whether each theme feels fair needs a playtest.
 
 **The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet (for wave 15 whichever of the five this run has, "Tyrant" in this table), in that order, and then the Gatemaster, who is
 only seen here. Breaking the gates early therefore skips no boss.
@@ -815,12 +897,13 @@ edge of the enemy's body. A champion whose LMB reaches further has that range in
 
 ## Reading attacks
 
-Every enemy attack marks the ground before it lands, except the basic attacks of bosses.
+Every enemy attack marks the ground before it lands, except the basic attacks of bosses. A common swarmer's mark is drawn fainter, so a crowd
+doesn't hide the blows worth dodging.
 
 | Colour | Meaning |
 | --- | --- |
 | Red | Leave it, or stop the attacker with a stun, silence or knockback |
-| Orange | A heavy blow. Can't be interrupted, but a counter or i-frames through it **stagger** a boss |
+| Orange | A heavy blow. A boss's can't be interrupted, a brute's can. A counter or i-frames through it **stagger** a boss and stun a brute |
 | Purple | A channel over the whole map. Stun or silence the boss to stop it and stagger it |
 | Dark red, everywhere | Get to the ground that is left clear and outlined in blue before the red edges close in on it. Nothing stops it, and no counter helps |
 | Green | Enemies come out of it |
@@ -1014,8 +1097,14 @@ needs one first.
 | `Siege/SiegeDuelist.cs`, `SiegeMirror.cs` | The two opponents of the duels |
 | `Siege/SiegeArtefacts.cs` | The artefacts: which duel offers which, their numbers and what they do |
 | `Net/NetGame.SiegeEvents.cs`, `NetGame.SiegeEventUi.cs` | The messages of events; everything they draw |
-| `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
+| `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; what all brains share, and how the Ashen Choir fights |
+| `Siege/SiegeBroodBrains.cs`, `SiegeHuntBrains.cs`, `SiegeCourtBrains.cs` | How the other three themes fight, with their numbers |
+| `Siege/SiegePatternBrain.cs` | For a common enemy whose attack is several marks, at once or one after another |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
+| `Siege/SiegeThemes.cs` | The themes of the common enemies: which one attacks, and the model and name each enemy has |
+| `Siege/SiegeFigure.cs` | The bodies of the common enemies: which model each wears, which of the two drawings shows it, and the width and height attacks hit |
+| `Siege/SiegeModels.cs`, `SiegeModel.cs` | The animated enemy models: `Show` puts one on a body, its handle walks and strikes with it. Baked into `Resources/Siege/Enemies` from `Assets/Art/SiegeEnemies` by **Anathema > Bake Siege Enemy Models** |
+| `Siege/SiegeMonsterVisuals.cs`, `SiegeMonsterAnimator.cs` | The same models with their skeletons, and the bosses that have one. From `Resources/Siege/Monsters`; see [Monster animation](SiegeMonsters.md) |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeFinalBosses.cs`, `SiegeFinalBossBrains.cs`, `SiegeGame.FinalBoss.cs` | The five a run can end with: names, bodies and order; how four of them fight (the Tyrant is with the other bosses); which one this run gets |
@@ -1075,7 +1164,8 @@ needs one first.
   bytes for an unhurt enemy and 11 for a hurt one, and starts another message at `MaxBytes`. Each message stands on its own, so a
   lost one only delays the enemies in it. A full field of 108 fits in one, everybody hurt included: 15 to 18 kB a second for each player. Health travels as a share of the maximum that the spawn message gave.
 - **A crowd is drawn as a handful of meshes.** Give an enemy no object, material or script of its own for its looks: a common body goes
-  through `SiegeMonsterVisuals`, a mark, effect or bar through `SiegeSheet`. Server code that asks about every other enemy goes through
+  through `SiegeFigure`, a mark, effect or bar through `SiegeSheet`. The baked models have no skeleton: the baker writes
+  every bone's place in every frame into a texture that their shader reads, so all enemies of a model are drawn in one go. Server code that asks about every other enemy goes through
   `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
   than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. A full field of 108 takes 1.2 to 1.4 times as long as sixty (tests in batch mode, both in the same run: 3.3 to 3.8 ms against 2.8 to 3.2, drawing included). Measured in a development build without a window, drawing 1920 x 1080
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
@@ -1158,6 +1248,8 @@ needs one first.
 - **A duel between players changes one player's team** (`NetPlayer.ServerSetTeam`) for as long as its fight lasts, and every ability,
   projectile, heal and hit check follows from that. `Reunite` puts it back when the fight ends, when players return, and when a run ends
   in the middle. Whatever remembers a team for longer than that is wrong afterwards, so both hold their fire until the change is made.
+- **`SiegeWireTests` checks the network leg of enemy attacks** with two Unity processes, a dedicated server and a joined player. How to
+  start them is at the top of the file.
 - **Marks of one blow that cross** share `SiegeAttack.Once`, so whoever stands where they meet is struck once.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.

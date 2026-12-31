@@ -1,15 +1,13 @@
 # Siege monster animation
 
-Siege assigns a cosmetic model by enemy kind, elite flag and spawn ID. Clients receive these values already.
-The model does not choose an attack, change collision or add a second enemy on death. The server runs the
-same brain and hit detection with no mesh or animation clips loaded on a dedicated instance.
+These are the enemy models with their skeletons: one of the two ways common enemies are drawn, and the only one for the bosses
+below. How to switch is under "Two drawings" in [Siege](Siege.md). Which model a common enemy wears, and its size, goes by
+its theme, kind, elite flag and spawn ID (`SiegeThemes`, the table under Themes in the same file). Every machine has those from the
+spawn message. The model does not change collision or add a second enemy on death. The server runs the same brain and hit
+detection with no mesh or animation clips loaded on a dedicated instance.
 
-| Combat role | Models |
+| Boss | Model |
 | --- | --- |
-| Swarmer | Cinder Knives, Tollguard, Coalreaver, Briarling, Cindermaw, Pitweaver |
-| Marksman | Rotshot, Frost Wick, Riftbloom, Spinebile, Veilskate, Rotwarden, Winter Oracle, Night Sail, Bile Crown, Bloom Regent |
-| Brute | Undertow, Goreplough, Rimehart |
-| Elite brute | Tidecrusher, Knife Saint, Toll Bastion, Broodspire, Ashfang |
 | Breaker | Iron Abbot |
 | Herald | Veil Mother |
 | Tyrant | Furnace King |

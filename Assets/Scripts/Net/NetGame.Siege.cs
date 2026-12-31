@@ -125,15 +125,11 @@ namespace Anathema.Net
             w.Dispose();
         }
 
-        public void SiegeSendSpawn(int id, SiegeEnemyKind kind, bool elite, Vector3 at, float health)
+        public void SiegeSendSpawn(SiegeSnapshot.Arrival arrival)
         {
             if (!SiegeListeners) return;
             using FastBufferWriter w = SiegeWriter(OpSpawn);
-            w.WriteValueSafe(id);
-            w.WriteValueSafe((byte)kind);
-            w.WriteValueSafe(elite);
-            w.WriteValueSafe(at);
-            w.WriteValueSafe(health);
+            arrival.Write(w);
             SiegeToAll(w);
         }
 
@@ -291,12 +287,8 @@ namespace Anathema.Net
                 case OpState: game.ReceiveState(r); break;
                 case OpSpawn:
                 {
-                    r.ReadValueSafe(out id);
-                    r.ReadValueSafe(out byte kind);
-                    r.ReadValueSafe(out bool elite);
-                    r.ReadValueSafe(out Vector3 at);
-                    r.ReadValueSafe(out float health);
-                    SiegeEnemy.Create(id, (SiegeEnemyKind)kind, elite, at, health, false);
+                    SiegeSnapshot.Arrival a = SiegeSnapshot.Arrival.Read(r);
+                    SiegeEnemy.Create(a.Id, a.Kind, a.Elite, a.Position, a.Health, false, a.Theme);
                     break;
                 }
                 case OpDeath:

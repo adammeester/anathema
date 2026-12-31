@@ -151,6 +151,9 @@ namespace Anathema.Siege
             return hazard;
         }
 
+        // Whether it is still filling: neither struck nor called off.
+        public static bool Pending(int id) => active.ContainsKey(id);
+
         public static void Cancel(int id)
         {
             if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null) hazard.StopWarning();

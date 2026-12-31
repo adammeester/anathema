@@ -372,8 +372,8 @@ namespace Anathema.Siege
             if (!authority) return null;
             float health = HealthNow(kind) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealthScale(NetPlayer.All.Count) : 1f) * share;
             int id = nextEnemy++;
-            NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
-            SiegeEnemy enemy = SiegeEnemy.Create(id, kind, elite, at, health, true);
+            NetGame.Instance.SiegeSendSpawn(new SiegeSnapshot.Arrival { Id = id, Kind = kind, Elite = elite, Theme = Theme, Position = at, Health = health });
+            SiegeEnemy enemy = SiegeEnemy.Create(id, kind, elite, at, health, true, Theme);
             if (kind == SiegeEnemyKind.GateWarden) enemy.StrengthWave = SiegeGateTuning.WardenStrength(GatesDown, Wave);
             return enemy;
         }

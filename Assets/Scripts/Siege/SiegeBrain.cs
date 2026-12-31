@@ -22,6 +22,9 @@ namespace Anathema.Siege
         public virtual void TickDuringAttack() { }
         // The attack in progress was stopped, or the enemy was staggered.
         public virtual void Interrupted() { }
+        // Called every frame it is held by a stun, silence, panic or shove while no attack of its own is winding up. A stunned or
+        // panicked enemy gets no Tick, so this is where whatever else it had begun has to end.
+        public virtual void Held() { }
 
         protected Vector3 At => Me.transform.position;
 
@@ -57,8 +60,15 @@ namespace Anathema.Siege
             return best;
         }
 
-        public static SiegeBrain ForGrunt(SiegeEnemyKind kind)
+        // How a common enemy fights goes by its theme; the brains below are the Ashen Choir's, the ones the players learn first.
+        public static SiegeBrain ForGrunt(SiegeTheme theme, SiegeEnemyKind kind, bool elite)
         {
+            switch (theme)
+            {
+                case SiegeTheme.Brood: return SiegeBroodBrains.For(kind, elite);
+                case SiegeTheme.Hunt: return SiegeHuntBrains.For(kind, elite);
+                case SiegeTheme.Court: return SiegeCourtBrains.For(kind, elite);
+            }
             switch (kind)
             {
                 case SiegeEnemyKind.Marksman: return new MarksmanBrain();

@@ -5,7 +5,7 @@ namespace Anathema.Siege
 {
     // Siege: one to five players defend a shrine against waves from the gates at the ends of the lanes. Between waves they
     // spend the gold their kills earned, and every boss that falls lets them choose upgrades for the rest of the run.
-    // SiegeMonsterVisuals assigns appearances independently of enemy combat rules.
+    // SiegeThemes assigns appearances independently of these rules.
     public enum SiegeStage : byte
     {
         Warmup, // the break before a wave: shopping, until the countdown ends or everyone is ready
@@ -210,6 +210,9 @@ namespace Anathema.Siege
         // An elite's health, in ordinary ones of its kind. The whole party turns on it as on a boss, so it grows like one.
         public static float EliteHealthScale(int players) => EliteHealth * BossHealthScale(players);
 
+        public static float HealthOf(SiegeEnemyKind kind, int wave, int players, SiegeTheme theme) => HealthOf(kind, wave, players) * SiegeThemes.HealthScale(theme, kind);
+
+        // The same without a theme, which is as the first one has it.
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
             if (SiegeGateTuning.Adds(kind)) return SiegeGateTuning.HealthOf(kind, wave, players);
@@ -244,6 +247,8 @@ namespace Anathema.Siege
         // How much of an attack's shrine damage goes through.
         public static float ShrineDamageScale(int wave, bool boss) =>
             (1f + ShrineDamagePerWave * (Sized(wave) - 1)) * EndlessGrowth(wave) * (boss ? 1f : GruntShrineDamage);
+
+        public static float SpeedOf(SiegeEnemyKind kind, SiegeTheme theme) => SpeedOf(kind) * SiegeThemes.SpeedScale(theme, kind);
 
         public static float SpeedOf(SiegeEnemyKind kind)
         {

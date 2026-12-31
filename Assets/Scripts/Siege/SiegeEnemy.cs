@@ -18,6 +18,8 @@ namespace Anathema.Siege
         public int Id { get; private set; }
         public SiegeEnemyKind Kind { get; private set; }
         public bool Elite { get; private set; }
+        public SiegeTheme Theme { get; private set; } // the one it came with, for good
+        public string Model { get; private set; }     // null for bosses, gate wardens and the enemies of events
         public bool IsBoss => SiegeTuning.IsBoss(Kind);
         public bool LeadsWave => SiegeTuning.LeadsWave(Kind);
         public Health Health { get; private set; }
@@ -61,7 +63,7 @@ namespace Anathema.Siege
             return null;
         }
 
-        public static SiegeEnemy Create(int id, SiegeEnemyKind kind, bool elite, Vector3 position, float maxHealth, bool simulated)
+        public static SiegeEnemy Create(int id, SiegeEnemyKind kind, bool elite, Vector3 position, float maxHealth, bool simulated, SiegeTheme theme = SiegeTheme.Choir)
         {
             position.y = 0f;
             var go = new GameObject("Siege " + kind) { layer = Layer };
@@ -71,16 +73,22 @@ namespace Anathema.Siege
             enemy.Id = id;
             enemy.Kind = kind;
             enemy.Elite = elite;
+            enemy.Theme = theme;
             enemy.simulated = simulated;
             enemy.targetPosition = position;
             enemy.targetYaw = go.transform.eulerAngles.y;
 
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
+            string model = null;
+            SiegeModelHandle figure = null;
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
                 : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Build(kind, enemy.Body, SiegeArenas.At(position), out radius, out bossName)
-                : BuildGrunt(kind, enemy.Body, id, elite, out radius, out bossName);
+                : SiegeFigure.Build(theme, kind, elite, id, enemy.Body, out radius, out model, out bossName, out figure);
             enemy.monsterAnimator = enemy.Body.GetComponent<SiegeMonsterAnimator>();
+            enemy.Model = model;
+            enemy.Figure = figure;
+            enemy.stoodAt = position; // or it would seem to have run here from the middle of the map
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
@@ -111,7 +119,7 @@ namespace Anathema.Siege
                 health.DamageScale = enemy.IncomingScale;
                 health.DamageTaken += enemy.CreditDamage;
                 health.Died += enemy.OnDied;
-                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Brain(kind) : SiegeBrain.ForGrunt(kind);
+                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Brain(kind) : SiegeBrain.ForGrunt(theme, kind, elite);
                 enemy.Brain.Attach(enemy);
             }
             else
@@ -122,20 +130,6 @@ namespace Anathema.Siege
             enemy.bareComponents = go.GetComponentCount();
             All.Add(enemy);
             return enemy;
-        }
-
-        // Gameplay dimensions stay identical across model variants and on headless servers.
-        static float BuildGrunt(SiegeEnemyKind kind, Transform body, int id, bool elite, out float radius, out string displayName)
-        {
-            float height;
-            switch (kind)
-            {
-                case SiegeEnemyKind.Marksman: radius = 0.42f; height = 2.1f; displayName = "Marksman"; break;
-                case SiegeEnemyKind.Brute: radius = 0.8f; height = 2.6f; displayName = "Brute"; break;
-                default: radius = 0.4f; height = 1.6f; displayName = "Swarmer"; break;
-            }
-            SiegeMonsterVisuals.Build(body, kind, id, elite);
-            return height;
         }
 
         void OnDestroy() => All.Remove(this);
@@ -258,6 +252,7 @@ namespace Anathema.Siege
             if (simulated) Simulate();
             else Follow();
             if (monsterAnimator != null) monsterAnimator.Tick(Staggered, Disabled);
+            if (Figure != null) PoseFigure();
         }
 
         void Simulate()
@@ -272,6 +267,7 @@ namespace Anathema.Siege
                 if (channel) Stagger();
                 Brain.Interrupted();
             }
+            if (!Attacking && Disabled) Brain.Held();
 
             moved = headed = false;
             bool clean = Untouched;
@@ -414,7 +410,7 @@ namespace Anathema.Siege
         {
             bool clean = Untouched;
             if (!clean && (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null) || Recovering) return false;
-            float speed = SiegeTuning.SpeedOf(Kind) * speedScale * ReflectDome.SlowMultiplier(gameObject)
+            float speed = SiegeTuning.SpeedOf(Kind, Theme) * speedScale * ReflectDome.SlowMultiplier(gameObject)
                           * (clean ? 1f : Slowed.Multiplier(gameObject) * (TryGetComponent(out Hamstrung maimed) ? maimed.SpeedMultiplier : 1f))
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = Mathf.Min(speed * Time.deltaTime, furthest);
@@ -493,11 +489,52 @@ namespace Anathema.Siege
         public void ShowWindup(int id, float seconds)
         {
             if (monsterAnimator != null) monsterAnimator.Windup(id, seconds);
+            if (Figure == null) return;
+            swing = id;
+            Figure.Attack(seconds);
         }
 
         public void CancelWindup(int id)
         {
             if (monsterAnimator != null) monsterAnimator.Cancel(id);
+            if (Figure != null && id == swing) Figure.Cancel();
+        }
+
+        // The baked model it wears, if it has one (SiegeModels.Show); set by whoever builds the body.
+        public SiegeModelHandle Figure;
+        Vector3 stoodAt;
+        float pace;
+        int swing; // the mark its model strikes with
+
+        void PoseFigure()
+        {
+            Vector3 gone = transform.position - stoodAt;
+            stoodAt = transform.position;
+            if (Time.deltaTime <= 0f) return;
+            gone.y = 0f;
+            // What it really covers, evened out: shoulder to shoulder in a crowd it gets on by fits and starts. A leap to where
+            // it belongs (a snapshot after a gap, or freed from a corner) isn't walking.
+            float now = gone.magnitude / Time.deltaTime;
+            pace = now > 20f ? 0f : Mathf.Lerp(pace, now, 1f - Mathf.Exp(-12f * Time.deltaTime));
+
+            bool dazed = !Untouched && (Stunned.HasStun(gameObject) || Petrified.IsActive(gameObject));
+            if (dazed) Figure.Cancel();
+            if (pace > 0.35f) Figure.Move(pace);
+            else if (pace < 0.2f) Figure.Idle();
+            Figure.Advance(Time.deltaTime * (dazed ? 0.15f : 1f));
+        }
+
+        // Its body drawn anew, after SiegeFigure.Drawing has changed. For comparing the two; nothing in a run does this.
+        public void Redraw()
+        {
+            if (Model == null || Body == null) return;
+            var fresh = new GameObject("Body").transform;
+            fresh.SetParent(transform, false);
+            fresh.localScale = Body.localScale;
+            Destroy(Body.gameObject);
+            Body = fresh;
+            Figure = SiegeFigure.Draw(SiegeThemes.LookOf(Theme, Kind, Elite, Id), Elite, Body);
+            monsterAnimator = Body.GetComponent<SiegeMonsterAnimator>();
         }
 
         public void PlayDeath()
