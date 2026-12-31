@@ -22,8 +22,8 @@ namespace Anathema.Tests
 
         static string RealAccount => PlayerPrefs.GetString(SiegeProfile.RealPrefix + "Account", "none");
         static SiegeRunResult Lost(int wave, int tier = 0) =>
-            new SiegeRunResult { WavesCleared = wave - 1, BossesKilled = SiegeTuning.BossesBy(wave - 1), Players = 1, Champion = "Psyker", Tier = tier };
-        static SiegeRunResult Won(string champion = "Psyker", int tier = 0) =>
+            new SiegeRunResult { WavesCleared = wave - 1, BossesKilled = SiegeTuning.BossesBy(wave - 1), Players = 1, Champion = "Vael", Tier = tier };
+        static SiegeRunResult Won(string champion = "Vael", int tier = 0) =>
             new SiegeRunResult { Won = true, WavesCleared = SiegeTuning.WaveCount, BossesKilled = 3, Players = 1, Champion = champion, Tier = tier };
         static int Pay(SiegeRunResult run, bool firstWin = false) => SiegeAccountRewards.Total(SiegeAccountRewards.Itemise(run, firstWin));
 
@@ -148,13 +148,13 @@ namespace Anathema.Tests
         [Test]
         public void TheFirstWin_PaysOnceForEachChampion()
         {
-            Assert.AreEqual(150, Paid(Won("Psyker")));
-            Assert.AreEqual(100, Paid(Won("Psyker")));
+            Assert.AreEqual(150, Paid(Won("Vael")));
+            Assert.AreEqual(100, Paid(Won("Vael")));
             Assert.AreEqual(38, Paid(Lost(8)));
-            Assert.AreEqual(150, Paid(Won("OrkNob")));
+            Assert.AreEqual(150, Paid(Won("Varkesh")));
             Assert.AreEqual(100, Paid(Won("")), "nobody to note it for");
-            Assert.IsTrue(PlayerAccount.HasWon("Psyker"));
-            Assert.IsFalse(PlayerAccount.HasWon("GreyKnight"));
+            Assert.IsTrue(PlayerAccount.HasWon("Vael"));
+            Assert.IsFalse(PlayerAccount.HasWon("Vesper"));
 
             static int Paid(SiegeRunResult result)
             {
@@ -173,7 +173,7 @@ namespace Anathema.Tests
             SiegeProfile.Prefix = TestPrefix + "Other.";
             run.Settle(Won());
             Assert.AreEqual(0, PlayerAccount.Xp);
-            Assert.IsFalse(PlayerAccount.HasWon("Psyker"));
+            Assert.IsFalse(PlayerAccount.HasWon("Vael"));
             SiegeProfile.Prefix = TestPrefix;
             Assert.AreEqual(Pay(Lost(3)), PlayerAccount.Balance);
         }
@@ -212,53 +212,53 @@ namespace Anathema.Tests
         public void TheAccount_IsKept()
         {
             PlayerAccount.Earn(1234, 200);
-            Assert.IsTrue(PlayerAccount.TryUnlock("Psyker", 3, 60));
-            PlayerAccount.SetEquipped("Psyker", new[] { 3 });
-            Assert.IsTrue(PlayerAccount.RecordWin("OrkNob"));
-            Assert.IsFalse(PlayerAccount.RecordWin("OrkNob"));
+            Assert.IsTrue(PlayerAccount.TryUnlock("Vael", 3, 60));
+            PlayerAccount.SetEquipped("Vael", new[] { 3 });
+            Assert.IsTrue(PlayerAccount.RecordWin("Varkesh"));
+            Assert.IsFalse(PlayerAccount.RecordWin("Varkesh"));
             Reload();
             Assert.AreEqual(1234, PlayerAccount.Xp);
             Assert.AreEqual(140, PlayerAccount.Balance);
-            Assert.IsTrue(PlayerAccount.Owns("Psyker", 3));
-            CollectionAssert.AreEqual(new[] { 3 }, PlayerAccount.Equipped("Psyker"));
-            Assert.IsTrue(PlayerAccount.HasWon("OrkNob"));
-            Assert.IsFalse(PlayerAccount.HasWon("Psyker"));
+            Assert.IsTrue(PlayerAccount.Owns("Vael", 3));
+            CollectionAssert.AreEqual(new[] { 3 }, PlayerAccount.Equipped("Vael"));
+            Assert.IsTrue(PlayerAccount.HasWon("Varkesh"));
+            Assert.IsFalse(PlayerAccount.HasWon("Vael"));
             SiegeProfile.Clear();
             Assert.AreEqual(0, PlayerAccount.Xp);
-            Assert.IsFalse(PlayerAccount.HasWon("OrkNob"));
+            Assert.IsFalse(PlayerAccount.HasWon("Varkesh"));
         }
 
         [Test]
         public void Unlocking_CostsItsPriceOnce_AndCountsForOneChampion()
         {
-            Assert.IsFalse(PlayerAccount.TryUnlock("Psyker", 1, 60), "nothing to pay with");
+            Assert.IsFalse(PlayerAccount.TryUnlock("Vael", 1, 60), "nothing to pay with");
             PlayerAccount.Earn(0, 100);
-            Assert.IsFalse(PlayerAccount.TryUnlock("Psyker", 1, 101));
-            Assert.IsFalse(PlayerAccount.TryUnlock("Psyker", 1, -1));
+            Assert.IsFalse(PlayerAccount.TryUnlock("Vael", 1, 101));
+            Assert.IsFalse(PlayerAccount.TryUnlock("Vael", 1, -1));
             Assert.IsFalse(PlayerAccount.TryUnlock("", 1, 10));
             Assert.IsFalse(PlayerAccount.TryUnlock(null, 1, 10));
             Assert.AreEqual(100, PlayerAccount.Balance);
-            Assert.IsTrue(PlayerAccount.TryUnlock("Psyker", 1, 60));
-            Assert.IsFalse(PlayerAccount.TryUnlock("Psyker", 1, 10), "bought twice");
+            Assert.IsTrue(PlayerAccount.TryUnlock("Vael", 1, 60));
+            Assert.IsFalse(PlayerAccount.TryUnlock("Vael", 1, 10), "bought twice");
             Assert.AreEqual(40, PlayerAccount.Balance);
-            Assert.IsTrue(PlayerAccount.Owns("Psyker", 1));
-            Assert.IsFalse(PlayerAccount.Owns("OrkNob", 1));
-            Assert.IsEmpty(PlayerAccount.Owned("OrkNob"));
+            Assert.IsTrue(PlayerAccount.Owns("Vael", 1));
+            Assert.IsFalse(PlayerAccount.Owns("Varkesh", 1));
+            Assert.IsEmpty(PlayerAccount.Owned("Varkesh"));
         }
 
         [Test]
         public void Equipping_TakesOnlyWhatThatChampionOwns_EachOnce()
         {
             PlayerAccount.Earn(0, 100);
-            PlayerAccount.TryUnlock("Psyker", 1, 10);
-            PlayerAccount.TryUnlock("Psyker", 2, 10);
-            PlayerAccount.TryUnlock("OrkNob", 5, 10);
-            PlayerAccount.SetEquipped("Psyker", new[] { 2, 5, 2, 1, 99 });
-            CollectionAssert.AreEqual(new[] { 2, 1 }, PlayerAccount.Equipped("Psyker"));
-            Assert.IsEmpty(PlayerAccount.Equipped("OrkNob"));
-            PlayerAccount.SetEquipped("Psyker", new int[0]);
-            Assert.IsEmpty(PlayerAccount.Equipped("Psyker"));
-            CollectionAssert.AreEqual(new[] { 1, 2 }, PlayerAccount.Owned("Psyker"));
+            PlayerAccount.TryUnlock("Vael", 1, 10);
+            PlayerAccount.TryUnlock("Vael", 2, 10);
+            PlayerAccount.TryUnlock("Varkesh", 5, 10);
+            PlayerAccount.SetEquipped("Vael", new[] { 2, 5, 2, 1, 99 });
+            CollectionAssert.AreEqual(new[] { 2, 1 }, PlayerAccount.Equipped("Vael"));
+            Assert.IsEmpty(PlayerAccount.Equipped("Varkesh"));
+            PlayerAccount.SetEquipped("Vael", new int[0]);
+            Assert.IsEmpty(PlayerAccount.Equipped("Vael"));
+            CollectionAssert.AreEqual(new[] { 1, 2 }, PlayerAccount.Owned("Vael"));
         }
 
         [Test]
@@ -270,14 +270,14 @@ namespace Anathema.Tests
                 LogAssert.ignoreFailingMessages = true;
                 Assert.AreEqual(0, PlayerAccount.Xp, save);
                 Assert.AreEqual(0, PlayerAccount.Balance, save);
-                Assert.IsFalse(PlayerAccount.HasWon("Psyker"), save);
+                Assert.IsFalse(PlayerAccount.HasWon("Vael"), save);
             }
 
-            Damage("{\"xp\":-50,\"balance\":-7,\"champions\":[{\"owned\":[1]},{\"key\":\"Psyker\",\"owned\":[1],\"equipped\":[1,2]},{\"key\":\"OrkNob\"}]}");
+            Damage("{\"xp\":-50,\"balance\":-7,\"champions\":[{\"owned\":[1]},{\"key\":\"Vael\",\"owned\":[1],\"equipped\":[1,2]},{\"key\":\"Varkesh\"}]}");
             Assert.AreEqual(0, PlayerAccount.Xp);
             Assert.AreEqual(0, PlayerAccount.Balance);
-            CollectionAssert.AreEqual(new[] { 1 }, PlayerAccount.Equipped("Psyker"), "equipped without owning it");
-            Assert.IsEmpty(PlayerAccount.Owned("OrkNob"));
+            CollectionAssert.AreEqual(new[] { 1 }, PlayerAccount.Equipped("Vael"), "equipped without owning it");
+            Assert.IsEmpty(PlayerAccount.Owned("Varkesh"));
 
             // It can be used again, and a total at its limit stays there.
             Damage("{\"xp\":2147483000,\"balance\":2147483000}");
@@ -341,7 +341,7 @@ namespace Anathema.Tests
         {
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
-            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Psyker")));
+            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Vael")));
             yield return null;
             Call("SetMyReady", true);
             yield return UntilPlaying();
@@ -465,7 +465,7 @@ namespace Anathema.Tests
             SetSiege("Wave", SiegeTuning.WaveCount);
             Finish(true);
             Assert.AreEqual(100 + SiegeAccountRewards.FirstWin, Run.Account.Sigils);
-            Assert.IsTrue(PlayerAccount.HasWon("Psyker"));
+            Assert.IsTrue(PlayerAccount.HasWon("Vael"));
             Assert.AreEqual(1, SiegeProfile.Victories);
 
             Call("ChooseRematch");

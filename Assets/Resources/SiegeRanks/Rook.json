@@ -1,0 +1,11 @@
+{
+  "primary": "agility",
+  "abilities": {
+    "Hexpiercer": { "minDamage": 0.15, "maxDamage": 0.15, "cooldown": -0.04 },
+    "Thornstorm": { "fieldDamagePerSecond": 0.15, "fieldRadius": 0.05, "cooldown": -0.04, "ex": { "blastDamage": 0.15 } },
+    "RavenVault": { "distance": 0.04, "cooldown": -0.07 },
+    "BriarTrap": { "damage": 0.18, "stunDuration": 0.08, "cooldown": -0.05 },
+    "HuntersReprisal": { "chargeFraction": 0.08, "cooldown": -0.05 },
+    "FourKnells": { "damage": 0.35, "slowDuration": 0.15 }
+  }
+}

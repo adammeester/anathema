@@ -137,7 +137,7 @@ namespace Anathema.Player
 
         Anathema.Abilities.Ability[] ownAbilities;
 
-        // A leap (Jump Pack, Winged Escape...) is moving the character over walls: no walking step, or the controller
+        // A leap (Cinderfall, Hollow Flight...) is moving the character over walls: no walking step, or the controller
         // would shove them back out of the wall they are crossing.
         bool CarriedByAbility()
         {

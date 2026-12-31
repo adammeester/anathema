@@ -258,7 +258,7 @@ namespace Anathema.Tests
             Assert.IsFalse(Rooted.IsRooted(victim.gameObject));
         }
 
-        // --- Grey Knight riders (root, silence, panic, burn) ----------------------------------------------------
+        // --- Vesper riders (root, silence, panic, burn) ----------------------------------------------------
 
         [Test]
         public void LandedHit_AppliesRoot()
@@ -293,7 +293,7 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void PurgatusStyleHit_AppliesAllThreeRiders()
+        public void NightfallStyleHit_AppliesAllThreeRiders()
         {
             Strike(Hit.Direct(10f).AsAoe().WithBurn(6f, 4f).WithKnockback(Vector3.forward, 2f, 0.2f).WithSilence(1f));
 
@@ -397,32 +397,32 @@ namespace Anathema.Tests
             Assert.AreEqual(0f, victim.RoundDamageTaken, 0.001f);
         }
 
-        // --- Berserker riders (bleed, maim) ---------------------------------------------------------------------
+        // --- Haldren riders (bleed, maim) ---------------------------------------------------------------------
 
         [Test]
-        public void LandedHit_AppliesBleedAndMaim()
+        public void LandedHit_AppliesBleedAndTendonCut()
         {
-            Strike(Hit.Direct(10f).WithMaim(2f, 0.3f).WithBleed(4f, 3f));
+            Strike(Hit.Direct(10f).WithTendonCut(2f, 0.3f).WithBleed(4f, 3f));
 
-            Assert.IsNotNull(victim.GetComponent<Maimed>());
+            Assert.IsNotNull(victim.GetComponent<Hamstrung>());
             Assert.IsNotNull(victim.GetComponent<Bleeding>());
         }
 
         [Test]
-        public void CounteredHit_AppliesNoBleedOrMaim()
+        public void CounteredHit_AppliesNoBleedOrTendonCut()
         {
             victim.DamageModifier = (amount, source) => 0f;
 
-            Strike(Hit.Direct(10f).WithMaim(2f, 0.3f).WithBleed(4f, 3f));
+            Strike(Hit.Direct(10f).WithTendonCut(2f, 0.3f).WithBleed(4f, 3f));
 
-            Assert.IsNull(victim.GetComponent<Maimed>());
+            Assert.IsNull(victim.GetComponent<Hamstrung>());
             Assert.IsNull(victim.GetComponent<Bleeding>());
         }
 
         [Test]
-        public void BleedAndMaim_SurviveNetworkSerialization()
+        public void BleedAndTendonCut_SurviveNetworkSerialization()
         {
-            Hit sent = Hit.Direct(5f).WithMaim(2f, 0.3f).WithBleed(4f, 3f).WithStun(1f);
+            Hit sent = Hit.Direct(5f).WithTendonCut(2f, 0.3f).WithBleed(4f, 3f).WithStun(1f);
             Hit received = default;
             using (var writer = new FastBufferWriter(256, Allocator.Temp))
             {

@@ -1,0 +1,12 @@
+{
+  "primary": "strength",
+  "abilities": {
+    "HuntingAxe": { "damage": 0.15, "bleedDamagePerSecond": 0.15, "cooldown": -0.04 },
+    "WolfRush": { "damage": 0.15, "cooldown": -0.05 },
+    "BladeTempest": { "ex": { "damagePerTick": 0.15, "cooldown": -0.04 } },
+    "SilencingHowl": { "damage": 0.2, "silenceDuration": 0.08, "cooldown": -0.05 },
+    "TendonCut": { "damage": 0.2, "maimDuration": 0.1, "ex": { "nailsDuration": 0.08 } },
+    "SavageReversal": { "retaliationDamage": 0.15, "healFraction": 0.1, "cooldown": -0.04 },
+    "CinderCharge": { "damage": 0.35, "bleedDamagePerSecond": 0.35, "stunDuration": 0.12 }
+  }
+}

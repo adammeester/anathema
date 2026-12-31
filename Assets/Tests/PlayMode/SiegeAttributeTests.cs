@@ -156,14 +156,14 @@ namespace Anathema.Tests
                     Assert.IsTrue(hero.ServerLearn(SiegeRanks.Request(slot, hero.RankOf(slot) + 1)));
                     spent++;
                 }
-            Assert.AreEqual(champion == "Bullgryn" ? 22 : 27, spent, "his F takes no ranks");
+            Assert.AreEqual(champion == "Torvald" ? 22 : 27, spent, "his F takes no ranks");
             foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(hero.CanLearn(Slot(attribute)));
         }
 
         [Test]
         public void ARank_CostsAPoint_AndNeedsNoHeroLevel()
         {
-            SiegeHero hero = Maxed("Psyker", 27);
+            SiegeHero hero = Maxed("Vael", 27);
             Assert.AreEqual(0, hero.Points, "the abilities have taken them all");
             Assert.IsFalse(Learn(hero, Intelligence, 1));
             SetLevel(hero, 32);
@@ -179,13 +179,13 @@ namespace Anathema.Tests
         [Test]
         public void ARank_AddsItsPointsAndNothingElse()
         {
-            SiegeHero hero = Maxed("Psyker", 31);
+            SiegeHero hero = Maxed("Vael", 31);
             SiegeStats before = hero.Stats;
             Assert.AreEqual(30, hero.PointsOf(Strength));
             Assert.AreEqual(60, hero.PointsOf(Intelligence));
             foreach (int attribute in new[] { Strength, Agility, Intelligence }) Assert.IsTrue(Learn(hero, attribute, 1));
             Assert.IsTrue(Learn(hero, Strength, 2));
-            float lmb = 4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence); // the Psyker's primary attribute
+            float lmb = 4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence); // the Vael's primary attribute
             AreEqual(before + new SiegeStats { Health = 32f, AttackSpeed = 0.03f, AbilityDamage = 0.06f, AttackDamage = lmb }, hero.Stats, "after four ranks");
             AreEqual(hero.Stats, hero.Grown, "there is no equipment");
             Assert.AreEqual(38, hero.PointsOf(Strength));
@@ -221,7 +221,7 @@ namespace Anathema.Tests
         [Test]
         public void ARequest_ThatIsLateRepeatedOrWrong_DoesNothing()
         {
-            SiegeHero hero = Maxed("OrkNob", 29);
+            SiegeHero hero = Maxed("Varkesh", 29);
             Assert.IsTrue(Learn(hero, Agility, 1));
             Assert.IsFalse(Learn(hero, Agility, 1), "the same request twice");
             Assert.IsFalse(Learn(hero, Agility, 3), "a rank skipped");
@@ -308,7 +308,7 @@ namespace Anathema.Tests
         [Test]
         public void BoughtStrength_RaisesMaximumHealthWithoutHealing()
         {
-            SiegeHero hero = Maxed("KhorneBerserker", 29);
+            SiegeHero hero = Maxed("Haldren", 29);
             Health health = hero.GetComponent<Health>();
             health.TakeDamage(80f, null);
             float max = health.Max, current = health.Current;
@@ -363,13 +363,13 @@ namespace Anathema.Tests
         [Test]
         public void TheNextRank_IsDescribedByItsNumbers()
         {
-            SiegeHero hero = Hero("Psyker");
+            SiegeHero hero = Hero("Vael");
             Assert.AreEqual("Rank 1: +4 Strength (+16 maximum health). Requires every ability at its highest rank.", hero.DescribeNext(Slot(Strength)));
             SetLevel(hero, 29);
             hero.GrantRanks();
             Assert.AreEqual("Rank 1: +2 Agility (+3% attack speed).", hero.DescribeNext(Slot(Agility)));
             Assert.IsTrue(Learn(hero, Intelligence, 1));
-            string lmb = Share(4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence)); // the Psyker's primary attribute
+            string lmb = Share(4f * SiegeAttributes.PrimaryDamage(SiegeAttribute.Intelligence)); // the Vael's primary attribute
             Assert.AreEqual($"Rank 2: +4 Intelligence ({lmb} LMB damage, +6% ability damage and healing).", hero.DescribeNext(Slot(Intelligence)));
 
             // Just below its own limit an attribute doesn't promise what the limit cuts off.

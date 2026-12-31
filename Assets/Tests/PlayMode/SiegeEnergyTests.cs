@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Bullgryn;
+using Anathema.Abilities.Torvald;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Siege;
@@ -77,7 +77,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator InARun_OneEnemyPaysHalf_AndTheRestOfACrowdLittle()
         {
-            yield return Stand("Net/Player_OrkNob", true);
+            yield return Stand("Net/Player_Varkesh", true);
             Health first = Enemy(), second = Enemy(), third = Enemy();
             const float Full = 8f * SiegeHero.EnergyShare, Extra = Full * SiegeHero.ExtraEnemyEnergy;
             Assert.AreEqual(Full, Paid(first), Tolerance);
@@ -99,7 +99,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator InARun_ACancelledUltimate_IsRefundedWhole()
         {
-            yield return Stand("Net/Player_OrkNob", true);
+            yield return Stand("Net/Player_Varkesh", true);
             energy.Restore(100f);
             Ability ultimate = Ultimate(me);
             Call(ultimate, "OnWindupStart");
@@ -131,12 +131,12 @@ namespace Anathema.Tests
             }
         }
 
-        // The Bullgryn presses the same key again to shove the wall he has just paid for.
+        // Torvald presses the same key again to shove the wall he has just paid for.
         [UnityTest]
         public IEnumerator InARun_TheWallCanBeShoved_WithoutStartingTheCooldownOver()
         {
-            yield return Stand("Net/Player_Bullgryn", true);
-            var wall = (LivingWall)Ultimate(me);
+            yield return Stand("Net/Player_Torvald", true);
+            var wall = (Oathwall)Ultimate(me);
             Call(wall, "StartCooldown"); // as the key press does
             Call(wall, "OnWindupStart");
             Call(wall, "Activate");

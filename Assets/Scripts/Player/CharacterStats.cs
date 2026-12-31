@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.GreyKnightInterceptor;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.KhorneBerserker;
-using Anathema.Abilities.Mandrake;
-using Anathema.Abilities.OrkNob;
-using Anathema.Abilities.PlagueSurgeon;
-using Anathema.Abilities.Psyker;
-using Anathema.Abilities.SkitariiRanger;
-using Anathema.Abilities.Sorcerer;
-using Anathema.Abilities.SanguinaryGuard;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Haldren;
+using Anathema.Abilities.Neth;
+using Anathema.Abilities.Varkesh;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Vael;
+using Anathema.Abilities.Rook;
+using Anathema.Abilities.Sahar;
+using Anathema.Abilities.Caelith;
 using Anathema.Combat;
 using UnityEngine;
 
@@ -23,7 +23,7 @@ namespace Anathema.Player
     //
     //   {
     //     "health": 150, "moveSpeed": 6.5, "maxEnergy": 100,
-    //     "abilities": { "Maim": { "damage": 8, "cooldown": 7 } }
+    //     "abilities": { "TendonCut": { "damage": 8, "cooldown": 7 } }
     //   }
     //
     // "abilities" is keyed by the ability's class name; each property is the name of one of its fields (the same names
@@ -44,17 +44,17 @@ namespace Anathema.Player
         // Which character this is, judged by the abilities it carries. Null if unknown (e.g. a bare test player).
         public static string Identify(GameObject player)
         {
-            if (player.GetComponent<BerserkerCounter>() != null) return "KhorneBerserker";
-            if (player.GetComponent<InterceptorCounter>() != null) return "GreyKnight";
-            if (player.GetComponent<PlagueSpit>() != null) return "PlagueSurgeon";
-            if (player.GetComponent<WarpBolt>() != null) return "Psyker";
-            if (player.GetComponent<GalvanicShot>() != null) return "SkitariiRanger";
-            if (player.GetComponent<SanctifiedTether>() != null) return "Hospitaller";
-            if (player.GetComponent<GlimmersteelBlade>() != null) return "Mandrake";
-            if (player.GetComponent<SlabMaul>() != null) return "Bullgryn";
-            if (player.GetComponent<SandsOfProspero>() != null) return "Sorcerer";
-            if (player.GetComponent<Chainsword>() != null) return "SanguinaryGuard";
-            if (player.GetComponent<BigChoppa>() != null) return "OrkNob";
+            if (player.GetComponent<SavageReversal>() != null) return "Haldren";
+            if (player.GetComponent<MirrorGuard>() != null) return "Vesper";
+            if (player.GetComponent<VenomPsalm>() != null) return "Morcant";
+            if (player.GetComponent<SparkLance>() != null) return "Vael";
+            if (player.GetComponent<GhostfireBurst>() != null) return "Rook";
+            if (player.GetComponent<Heartstring>() != null) return "Ilyra";
+            if (player.GetComponent<CrescentFang>() != null) return "Neth";
+            if (player.GetComponent<Forgehammer>() != null) return "Torvald";
+            if (player.GetComponent<Duskbolt>() != null) return "Sahar";
+            if (player.GetComponent<Tithe>() != null) return "Caelith";
+            if (player.GetComponent<FangRake>() != null) return "Varkesh";
             return null;
         }
 
@@ -147,7 +147,7 @@ namespace Anathema.Player
 
             foreach (var entry in abilities)
             {
-                if (entry.Key == nameof(GreyKnightArmament)) continue; // not an Ability; applied by ApplyTo when the weapon upgrade is added
+                if (entry.Key == nameof(VesperArmament)) continue; // not an Ability; applied by ApplyTo when the weapon upgrade is added
                 Ability target = null;
                 foreach (Ability a in GetComponents<Ability>())
                     if (a.GetType().Name == entry.Key) { target = a; break; }

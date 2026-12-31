@@ -8,7 +8,7 @@ namespace Anathema.Upgrades
         Armament,   // weapon transformations: replace the primary, secondary and passive
         Endurance,  // defensive upgrades
         Ferocity,   // ability enhancements
-        Remedy      // support: healing and protecting allies (the Plague Surgeon)
+        Remedy      // support: healing and protecting allies (Morcant)
     }
 
     // What one talent does to a character. `Bit` is its position in the player's upgrade mask (0-31), which is what is
@@ -21,7 +21,7 @@ namespace Anathema.Upgrades
         public readonly string Description;
         public readonly UpgradeCategory Category;
 
-        // Upgrades sharing a group are mutually exclusive (e.g. a Berserker only ever wields one weapon). The talent tree
+        // Upgrades sharing a group are mutually exclusive (e.g. Haldren only ever wields one weapon). The talent tree
         // guarantees this by its shape; the test panel uses the group.
         public string Group { get; private set; }
 
@@ -50,7 +50,7 @@ namespace Anathema.Upgrades
         public int Mask => 1 << Bit;
 
         // Optional character flavour for the category: the name and colour shown on the card instead of the generic
-        // ones (the Thousand Sons Sorcerer's cards show the Cults of Prospero). The category itself is unchanged.
+        // ones (Sahar's cards show the four paths of the sun). The category itself is unchanged.
         public string Theme { get; private set; }
         public Color? ThemeColor { get; private set; }
         public UpgradeDef Themed(string label, Color color) { Theme = label; ThemeColor = color; return this; }

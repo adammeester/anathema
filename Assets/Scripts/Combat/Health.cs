@@ -98,7 +98,7 @@ namespace Anathema.Combat
             tempArmorEnd = Mathf.Max(tempArmorEnd, Time.time + seconds);
         }
 
-        // A window in which healing received (Heal; orbs are unaffected) is cut by a share (Balefire's burst).
+        // A window in which healing received (Heal; orbs are unaffected) is cut by a share (WispBurn's burst).
         // Authority only; the stronger share and the later end win.
         float healCut;
         float healCutEnd = float.NegativeInfinity;
@@ -111,7 +111,7 @@ namespace Anathema.Combat
 
         public float HealingMultiplier => Time.time < healCutEnd ? 1f - healCut : 1f;
 
-        // A window in which this character takes extra damage from every source (Penance). Authority only; the
+        // A window in which this character takes extra damage from every source (RubyVerdict). Authority only; the
         // stronger share and the later end win.
         float exposed;
         float exposedEnd = float.NegativeInfinity;
@@ -124,14 +124,14 @@ namespace Anathema.Combat
 
         public float ExposedMultiplier => Time.time < exposedEnd ? 1f + exposed : 1f;
 
-        // Absolution: lifts any healing cut and extra damage taken (Penance, Holy Pyre, Balefire...). Authority only.
+        // ClearSkies: lifts any healing cut and extra damage taken (RubyVerdict, Holy Pyre, WispBurn...). Authority only.
         public void ClearAfflictions()
         {
             healCutEnd = float.NegativeInfinity;
             exposedEnd = float.NegativeInfinity;
         }
 
-        // Armour held by a passive that keeps refreshing it (the Hospitaller's Faith). Unlike GrantTemporaryArmor each
+        // Armour held by a passive that keeps refreshing it (Ilyra's Faith). Unlike GrantTemporaryArmor each
         // refresh replaces the value, so it can fall as well as rise; it lapses if the refreshes stop. Authority only.
         float heldArmor;
         float heldArmorEnd = float.NegativeInfinity;
@@ -174,7 +174,7 @@ namespace Anathema.Combat
         bool lastStandUsed;
         float lastStandUntil = float.NegativeInfinity;
 
-        // Sloughing Flesh (Plague Surgeon): once per round a lethal hit is offered to this handler (given the hit's
+        // Sloughing Flesh (Morcant): once per round a lethal hit is offered to this handler (given the hit's
         // source); returning true leaves the character at 1 health, with no immunity. Authority only.
         public Func<GameObject, bool> LethalSave;
         bool lethalSaveUsed;
@@ -209,7 +209,7 @@ namespace Anathema.Combat
         // Scales every hit taken here, area damage and damage over time included, by who dealt it (Siege: run upgrades and
         // PvE tuning). Authority only; null outside that mode. Receives the source, which may be null.
         public Func<GameObject, float> DamageScale;
-        // Set round damage that was already scaled when it was dealt, and only lands now (the Nob's 'Ard as Nails).
+        // Set round damage that was already scaled when it was dealt, and only lands now (the Varkesh's Ravenous Scales).
         [NonSerialized] public bool DamageAlreadyScaled; // only true for a moment, so it has no place in the prefabs
 
         // True while a hit from a basic attack is being resolved here, for DamageScale. Damage over time never counts as one.
@@ -219,7 +219,7 @@ namespace Anathema.Combat
         // equipment). Authority only; null outside that mode. Receives the source, which may be null.
         public Func<GameObject, float> HealScale;
 
-        // How much each point of any shield on this character soaks up, the Bullgryn's raised slabshield included (Siege:
+        // How much each point of any shield on this character soaks up, the Torvald's raised slabshield included (Siege:
         // shields keep pace with levels). The same on every copy.
         public float ShieldScale { get; set; } = 1f;
 
@@ -238,7 +238,7 @@ namespace Anathema.Combat
         // whatever is left over to go through to health. Receives (amount, source).
         public Func<float, GameObject, float> Absorber;
 
-        // A second, independent shield slot (e.g. the Psyker's teleport shield) so it never fights over `Absorber`
+        // A second, independent shield slot (e.g. Vael's teleport shield) so it never fights over `Absorber`
         // with an ability shield. It soaks first; whatever it leaves goes on to `Absorber`.
         public Func<float, GameObject, float> BonusAbsorber;
 
@@ -249,8 +249,8 @@ namespace Anathema.Combat
         public Func<float, GameObject, float> StatusAbsorber;
 
         // Each passes part of every hit (after armour, before shields) to someone else, in the order added. Receives
-        // (amount, source); returns the amount this character still takes. Added by the Hospitaller's Sanctified Tether
-        // and Martyrdom on allies; runs on the authority.
+        // (amount, source); returns the amount this character still takes. Added by Ilyra's Heartstring
+        // and LastLight on allies; runs on the authority.
         readonly System.Collections.Generic.List<Func<float, GameObject, float>> damageSharers =
             new System.Collections.Generic.List<Func<float, GameObject, float>>();
 
@@ -269,7 +269,7 @@ namespace Anathema.Combat
         // Raised on the victim's machine with the health actually lost (after modifiers/absorbs), for damage-report credit.
         public event Action<float, GameObject> DamageTaken;
         // Raised on the authority for every victim, with the health actually lost and the source: lets an attacker's
-        // own passive react to the damage it deals where that damage is resolved (the Ork Nob's 'Ard as Nails).
+        // own passive react to the damage it deals where that damage is resolved (Varkesh's Ravenous Scales).
         public static event Action<Health, float, GameObject> DamageResolved;
 
         void Awake()
@@ -417,9 +417,9 @@ namespace Anathema.Combat
             try { landed = ApplyDamageLocal(hit.Damage, source, hit.Aoe, hit.Pierce, hit.ShieldBreak, hit.Dot); }
             finally { ResolvingBasic = basicBefore; }
             if (!landed) return false;
-            // A landed hit from whoever lit this character's balefire sets it off (before this hit's own riders, so the
+            // A landed hit from whoever lit this character's wispfire sets it off (before this hit's own riders, so the
             // hit that lights it doesn't burst it).
-            if (!IsDead && !hit.Dot) Balefire.OnStruck(gameObject, source);
+            if (!IsDead && !hit.Dot) WispBurn.OnStruck(gameObject, source);
             if (!IsDead && !Structure) hit.ApplyRiders(gameObject, source);
 
             // A hit that killed or spent a last stand is final; anything else can still be taken back for a moment.
@@ -536,7 +536,7 @@ namespace Anathema.Combat
                 if (amount <= 0f) return false;
 
                 amount *= Irradiated.DamageMultiplier(gameObject); // Rad-Saturation: more damage from every source
-                amount *= ExposedMultiplier;                       // Penance: likewise
+                amount *= ExposedMultiplier;                       // RubyVerdict: likewise
                 if (DamageScale != null && !DamageAlreadyScaled) amount *= Mathf.Max(0f, DamageScale(source));
                 if (amount <= 0f) return false;
 
@@ -546,7 +546,7 @@ namespace Anathema.Combat
                 if ((aoe || dot) && areaResistance > 0f) amount *= 1f - areaResistance;
                 if (dot && Time.time < dotWardEnd) amount *= 1f - dotWardFraction;
 
-                // Shares of the hit carried by someone else (the Hospitaller); each returns what is left for this one.
+                // Shares of the hit carried by someone else (the Ilyra); each returns what is left for this one.
                 for (int i = 0; i < damageSharers.Count && amount > 0f; i++) amount = damageSharers[i](amount, source);
                 if (amount <= 0f) return true;
 
@@ -629,7 +629,7 @@ namespace Anathema.Combat
                 return 0f;
             }
 
-            // A healing cut (Balefire's burst) sours healing (orbs, below, are unaffected).
+            // A healing cut (WispBurn's burst) sours healing (orbs, below, are unaffected).
             amount *= HealingMultiplier;
             if (HealScale != null && !share) amount *= Mathf.Max(0f, HealScale(source));
             float healed = Mathf.Min(amount, Recoverable);
@@ -641,7 +641,7 @@ namespace Anathema.Combat
             return healed;
         }
 
-        // A character paying for an ability with their own health (the Sanguinary Guard's Blood Transfusion). Not an
+        // A character paying for an ability with their own health (Caelith's Lifethread). Not an
         // attack: no counter, shield, armour or sharer sees it, and it can never take them below 1 health. What is paid
         // stays healable (lifesteal can win it back) and the healable part only starts to fade as after a hit.
         // Returns how much was paid here (0 when sent to the server, which applies it).

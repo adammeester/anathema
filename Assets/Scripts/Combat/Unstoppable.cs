@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Implemented by a component that makes its character immune to crowd control for a while (e.g. the Bullgryn's
-    // Bull Charge). Checked wherever stuns, roots, slows, silences, panics, maims and knockbacks are applied, on the
+    // Implemented by a component that makes its character immune to crowd control for a while (e.g. Torvald's
+    // Stampede). Checked wherever stuns, roots, slows, silences, panics, maims and knockbacks are applied, on the
     // server and on the owner, so both copies agree.
     public interface IUnstoppable
     {

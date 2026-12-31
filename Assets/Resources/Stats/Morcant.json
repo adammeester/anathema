@@ -1,0 +1,76 @@
+{
+  "health": 210,
+  "moveSpeed": 5.0,
+  "maxEnergy": 100,
+  "abilities": {
+    "SummonKnellfly": {
+      "cooldown": 6,
+      "projectileSpeed": 16.2,
+      "range": 13,
+      "projectileRadius": 0.45,
+      "muzzleHeight": 1.1,
+      "attachDuration": 4,
+      "enemyDamagePerSecond": 7,
+      "allyHealPerSecond": 7,
+      "exEnergyCost": 35,
+      "splitRange": 5,
+      "energyPerTick": 2
+    },
+    "DreadToll": {
+      "cooldown": 15,
+      "projectileSpeed": 16.2,
+      "range": 13,
+      "projectileRadius": 0.45,
+      "muzzleHeight": 1.1,
+      "burstRadius": 3.5,
+      "burstDamage": 12,
+      "burstPanic": 1.25
+    },
+    "RotVial": {
+      "cooldown": 9,
+      "range": 10,
+      "flightTime": 0.5,
+      "arcHeight": 2.5,
+      "splashRadius": 2.5,
+      "damage": 8,
+      "stacks": 2,
+      "holdSeconds": 3
+    },
+    "MercifulIncense": {
+      "cooldown": 7,
+      "range": 10,
+      "radius": 3,
+      "lifetime": 5,
+      "damagePerSecond": 11,
+      "healCloudDamageMultiplier": 0.5,
+      "healPerSecond": 10,
+      "exEnergyCost": 35,
+      "energyPerTick": 2
+    },
+    "VenomPsalm": {
+      "cooldown": 0.9,
+      "damage": 6,
+      "rotDamagePerSecond": 2.5,
+      "range": 13,
+      "projectileSpeed": 19.8,
+      "projectileRadius": 0.3,
+      "muzzleHeight": 1.3,
+      "muzzleForward": 0.7,
+      "energyPerHit": 6
+    },
+    "AmberReliquary": {
+      "cooldown": 1,
+      "energyCost": 100,
+      "range": 14,
+      "pickRadius": 3,
+      "wardStrength": 60,
+      "wardDuration": 8
+    },
+    "HollowFlight": {
+      "cooldown": 8,
+      "range": 9,
+      "flightDuration": 0.4,
+      "wingSpan": 2.6
+    }
+  }
+}

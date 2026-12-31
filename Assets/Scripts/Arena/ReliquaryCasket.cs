@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Anathema.Abilities.Psyker;
+using Anathema.Abilities.Vael;
 using Anathema.Combat;
 using UnityEngine;
 
@@ -99,7 +99,7 @@ namespace Anathema.Arena
             trail = t.transform;
             UpdateTrail();
 
-            PsykerFx.Ring(transform.position, 0.3f, 2.2f, 0.3f, Frost, 0.25f);
+            VaelFx.Ring(transform.position, 0.3f, 2.2f, 0.3f, Frost, 0.25f);
             Sfx.PlayAt(Sfx.HammerSmash, transform.position, 0.55f, 0.7f, 0.8f, 0.6f);
             Sfx.PlayAt(Sfx.Fissure, transform.position, 0.35f, 1.5f, 1.65f, 1.2f); // the scrape of stone on ice
         }
@@ -137,8 +137,8 @@ namespace Anathema.Arena
                 Spawn(at + Vector3.up * Random.Range(0.3f, 1f), Random.Range(0.12f, 0.35f), shardMaterial,
                     d.normalized * Random.Range(3f, 7f) + Direction * 2f, Random.Range(0.6f, 1.1f), true);
             }
-            PsykerFx.Ring(at, 0.4f, 3.2f, 0.4f, Frost, 0.35f);
-            PsykerFx.Ring(at, 0.2f, 2f, 0.3f, new Color(1f, 1f, 1f, 0.9f), 0.2f);
+            VaelFx.Ring(at, 0.4f, 3.2f, 0.4f, Frost, 0.35f);
+            VaelFx.Ring(at, 0.2f, 2f, 0.3f, new Color(1f, 1f, 1f, 0.9f), 0.2f);
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.6f, 1.15f, 1.3f, 0.8f);
             Sfx.PlayAt(Sfx.Impact, transform.position, 0.6f, 0.8f, 0.9f);
         }
@@ -163,8 +163,8 @@ namespace Anathema.Arena
 
             growStart = Time.time;
             if (body != null) body.localScale = new Vector3(0.2f, 0.05f, 0.2f);
-            PsykerFx.Ring(restPosition, 2.4f, 0.4f, RegrowTime, Frost, 0.25f);   // frost drawn in onto the plinth
-            PsykerFx.Ring(restPosition, 0.3f, 2.6f, 0.45f, new Color(1f, 1f, 1f, 0.8f), 0.2f);
+            VaelFx.Ring(restPosition, 2.4f, 0.4f, RegrowTime, Frost, 0.25f);   // frost drawn in onto the plinth
+            VaelFx.Ring(restPosition, 0.3f, 2.6f, 0.45f, new Color(1f, 1f, 1f, 0.8f), 0.2f);
             Sfx.PlayAt(Sfx.MagicImpact, transform.position, 0.4f, 1.3f, 1.45f, 0.8f);
         }
 
@@ -209,7 +209,7 @@ namespace Anathema.Arena
                 transform.position = End;
                 Current = State.Stopped;
                 // The thud of hitting the wall; the shatter follows when the field resolves the impact.
-                PsykerFx.Ring(transform.position + Direction * HalfSize, 0.2f, 1.8f, 0.25f, Frost, 0.25f);
+                VaelFx.Ring(transform.position + Direction * HalfSize, 0.2f, 1.8f, 0.25f, Frost, 0.25f);
                 Sfx.PlayAt(Sfx.MeleeImpact, transform.position, 0.5f, 0.6f, 0.7f);
             }
             else transform.position += Direction * step;

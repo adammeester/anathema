@@ -1,0 +1,11 @@
+{
+  "primary": "intelligence",
+  "abilities": {
+    "DuskLance": { "damage": 0.15, "cooldown": -0.05 },
+    "VigilArc": { "damage": 0.15, "range": 0.05 },
+    "Veilstep": { "damage": 0.15, "burstRadius": 0.06, "cooldown": -0.05 },
+    "TwilightSeal": { "damage": 0.15, "rootDuration": 0.06, "cooldown": -0.04, "ex": { "domeDuration": 0.08 } },
+    "MirrorGuard": { "riposteDamage": 0.15, "cooldown": -0.06 },
+    "Nightfall": { "damage": 0.35, "silenceDuration": 0.15, "radius": 0.1 }
+  }
+}

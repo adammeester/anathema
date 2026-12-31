@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect: the Thousand Sons Sorcerer's Rubric's Touch turns its victims to dust-glass. It takes hold after
+    // Status effect: Sahar's Hourglass's Touch turns its victims to dust-glass. It takes hold after
     // `delay` seconds; from then on the victim is encased: unable to move or act (it counts as a stun, see
     // Stunned.IsStunned), but wrapped in a glass shell that soaks `shield` damage. Breaking the shell frees them early.
     //
@@ -79,8 +79,8 @@ namespace Anathema.Combat
                     health.Net.ForwardStatusToOwner(Anathema.Net.NetPlayer.StatusKind.PetrifyBreak, 0f, 0f, Vector3.zero, source);
                 Shatter();
                 // Brittle Glass: a shell that is broken (not one that runs out) leaves the Curse behind.
-                if (Anathema.Abilities.Sorcerer.SorcererUpgrade.Has(encasedBy, Anathema.Abilities.Sorcerer.SorcererUpgrade.BrittleGlass))
-                    RubricMark.Apply(gameObject, encasedBy, Anathema.Abilities.Sorcerer.SorcererUpgrade.CurseDamage, Anathema.Abilities.Sorcerer.SorcererUpgrade.CurseSeconds);
+                if (Anathema.Abilities.Sahar.SaharUpgrade.Has(encasedBy, Anathema.Abilities.Sahar.SaharUpgrade.BrittleGlass))
+                    HourglassMark.Apply(gameObject, encasedBy, Anathema.Abilities.Sahar.SaharUpgrade.CurseDamage, Anathema.Abilities.Sahar.SaharUpgrade.CurseSeconds);
             }
             return amount - taken;
         }
@@ -93,7 +93,7 @@ namespace Anathema.Combat
 
         public static void PlayShatter(Vector3 at)
         {
-            Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 0.3f, 1.6f, 0.3f, new Color(0.95f, 0.8f, 0.45f, 0.9f), 0.14f);
+            Anathema.Abilities.Vael.VaelFx.Ring(at + Vector3.up * 0.1f, 0.3f, 1.6f, 0.3f, new Color(0.95f, 0.8f, 0.45f, 0.9f), 0.14f);
             Sfx.PlayAt(Sfx.Impact, at, 0.4f, 1.3f, 1.5f, 0.4f);
         }
 

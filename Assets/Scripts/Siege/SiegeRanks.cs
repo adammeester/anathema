@@ -91,7 +91,7 @@ namespace Anathema.Siege
     // One champion's gains per rank. Keyed like the stats JSON, by ability class and field name, but each number is a share
     // of the ability's own value, so an arena balance change carries over by itself:
     //
-    //   { "abilities": { "Smite": { "damage": 0.15, "cooldown": -0.05, "ex": { "flameTotalDamage": 0.15 } } } }
+    //   { "abilities": { "DuskLance": { "damage": 0.15, "cooldown": -0.05, "ex": { "flameTotalDamage": 0.15 } } } }
     //
     // Every rank after the first adds the share once more: damage 0.15 is 100% at rank 1 and 160% at rank 5. "ex" holds
     // fields only the Shift version uses; it makes no difference to the values, only to how the text names them.

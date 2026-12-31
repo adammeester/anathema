@@ -1,0 +1,11 @@
+{
+  "primary": "intelligence",
+  "abilities": {
+    "Dawnwell": { "totalHeal": 0.15, "rechargeTime": -0.04 },
+    "Sunflare": { "damage": 0.4, "knockbackDistance": 0.08, "cooldown": -0.05 },
+    "VesperFlight": { "damage": 0.4, "rootSeconds": 0.06, "rechargeTime": -0.07, "ex": { "exDamage": 0.4 } },
+    "ClearSkies": { "radius": 0.06, "cooldown": -0.06 },
+    "ShelteringWings": { "heal": 0.15, "smiteDamage": 0.25, "cooldown": -0.04 },
+    "LastLight": { "burstBaseDamage": 0.5, "burstMaxDamage": 0.5, "duration": 0.15 }
+  }
+}

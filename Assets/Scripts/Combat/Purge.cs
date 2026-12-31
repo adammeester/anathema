@@ -1,11 +1,11 @@
-using Anathema.Abilities.PlagueSurgeon;
+using Anathema.Abilities.Morcant;
 using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Strips every crowd control effect and debuff off a character (the Hospitaller's Absolution): stun, root, silence,
-    // panic, slow, maim and petrify; bleed, burn, balefire and poison; the Curse of the Rubricae, Leech Draught,
-    // Rad-Saturation, and any healing cut or extra damage taken (Penance, Holy Pyre). Knockbacks already in flight and
+    // Strips every crowd control effect and debuff off a character (Ilyra's ClearSkies): stun, root, silence,
+    // panic, slow, maim and petrify; bleed, burn, wispfire and poison; the Curse of the Hourglass, Leech Draught,
+    // Rad-Saturation, and any healing cut or extra damage taken (RubyVerdict, Holy Pyre). Knockbacks already in flight and
     // effects the character chose (Timeslip, buffs, shields) are left alone.
     //
     // Online: control effects live on both the server's copy (it moves the character) and the owner's (it predicts
@@ -40,16 +40,16 @@ namespace Anathema.Combat
             Remove<Silenced>(target);
             Remove<Panicked>(target);
             Remove<Slowed>(target);
-            Remove<Maimed>(target);
+            Remove<Hamstrung>(target);
             Petrified.Break(target);
 
             if (!authority) return;
 
             if (Bleeding.IsBleedingForReal(target)) Object.Destroy(target.GetComponent<Bleeding>());
             if (Burning.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Burning>());
-            if (Balefire.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Balefire>());
+            if (WispBurn.IsBurningForReal(target)) Object.Destroy(target.GetComponent<WispBurn>());
             if (Poisoned.IsPoisonedForReal(target)) Object.Destroy(target.GetComponent<Poisoned>());
-            if (RubricMark.IsMarkedForReal(target)) Object.Destroy(target.GetComponent<RubricMark>());
+            if (HourglassMark.IsMarkedForReal(target)) Object.Destroy(target.GetComponent<HourglassMark>());
             Remove<Irradiated>(target);
             Remove<LeechMark>(target);
             if (target.TryGetComponent(out Health health)) health.ClearAfflictions();
@@ -57,9 +57,9 @@ namespace Anathema.Combat
 
         // What Shed removes, combined as flags.
         public const int Slows = 1;       // slows and maims
-        public const int DamageOverTime = 2; // bleeds and burns (Balefire included); poison and marks stay
+        public const int DamageOverTime = 2; // bleeds and burns (WispBurn included); poison and marks stay
 
-        // A partial purge a character uses on themselves (the Psyker's Slip the Chains, the Mandrake's Slip Free). It
+        // A partial purge a character uses on themselves (Vael's Slip the Chains, Neth's Slip Free). It
         // takes the same route as Apply.
         public static void Shed(GameObject target, int kinds)
         {
@@ -75,12 +75,12 @@ namespace Anathema.Combat
             if ((kinds & Slows) != 0)
             {
                 Remove<Slowed>(target);
-                Remove<Maimed>(target);
+                Remove<Hamstrung>(target);
             }
             if ((kinds & DamageOverTime) == 0 || !authority) return;
             if (Bleeding.IsBleedingForReal(target)) Object.Destroy(target.GetComponent<Bleeding>());
             if (Burning.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Burning>());
-            if (Balefire.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Balefire>());
+            if (WispBurn.IsBurningForReal(target)) Object.Destroy(target.GetComponent<WispBurn>());
         }
 
         static void Remove<T>(GameObject target) where T : Component

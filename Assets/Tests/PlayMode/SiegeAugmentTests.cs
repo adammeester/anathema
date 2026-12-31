@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Psyker;
+using Anathema.Abilities.Vael;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -164,12 +164,12 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator CardsAndRanks_Combine_InEitherOrder([Values] bool rankFirst)
         {
-            SiegeBoon card = CardsOf("GreyKnight").First(c => c.Slot == "RMB" && c.Changes[0].Field == "damage");
+            SiegeBoon card = CardsOf("Vesper").First(c => c.Slot == "RMB" && c.Changes[0].Field == "damage");
             SiegeBoons boons = null;
             SiegeHero hero = null;
-            yield return Hero("GreyKnight", (h, b) => (hero, boons) = (h, b));
-            Ability smite = On(hero.gameObject, "Smite");
-            float own = Read(smite, "damage"), share = SiegeRankTable.For(hero.gameObject).Abilities["Smite"].First(g => g.Field == "damage").Share;
+            yield return Hero("Vesper", (h, b) => (hero, boons) = (h, b));
+            Ability smite = On(hero.gameObject, "DuskLance");
+            float own = Read(smite, "damage"), share = SiegeRankTable.For(hero.gameObject).Abilities["DuskLance"].First(g => g.Field == "damage").Share;
 
             if (rankFirst) hero.GrantRanks(3);
             boons.Take(card.Id);
@@ -190,12 +190,12 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator ForkedLightning_StrikesOneMoreEnemy_PerStack()
         {
-            SiegeBoon card = CardsOf("Psyker").Single(c => c.Changes[0].Field == "maxJumps");
+            SiegeBoon card = CardsOf("Vael").Single(c => c.Changes[0].Field == "maxJumps");
             Assert.Greater(card.MaxStacks, 2);
             SiegeBoons boons = null;
             SiegeHero hero = null;
-            yield return Hero("Psyker", (h, b) => (hero, boons) = (h, b));
-            var lightning = hero.GetComponent<ChainLightning>();
+            yield return Hero("Vael", (h, b) => (hero, boons) = (h, b));
+            var lightning = hero.GetComponent<ForkedSky>();
             int jumps = (int)Read(lightning, "maxJumps");
 
             var enemies = new List<SiegeEnemy>();
@@ -206,7 +206,7 @@ namespace Anathema.Tests
                 spawned.Add(enemy.gameObject);
                 enemies.Add(enemy);
             }
-            MethodInfo strike = typeof(ChainLightning).GetMethod("Strike", Any, null, new[] { typeof(Vector3), typeof(Health) }, null);
+            MethodInfo strike = typeof(ForkedSky).GetMethod("Strike", Any, null, new[] { typeof(Vector3), typeof(Health) }, null);
             for (int stack = 0; stack <= card.MaxStacks; stack++)
             {
                 if (stack > 0) boons.Take(card.Id);

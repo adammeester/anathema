@@ -145,7 +145,7 @@ namespace Anathema.Arena
                 ownsLavaMaterial = true;
             }
             heatBlock = new MaterialPropertyBlock();
-            // Same look as the Psyker's fire pool: orange flames with brighter yellow tips.
+            // Same look as Vael's fire pool: orange flames with brighter yellow tips.
             flameMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.45f, 0.08f, 0.8f), 3002);
             tipMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.9f, 0.4f, 0.9f), 3003);
             emberMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.75f, 0.3f, 1f), 3004);
@@ -385,7 +385,7 @@ namespace Anathema.Arena
             pit.lava.SetPropertyBlock(heatBlock);
 
             float now = Time.time;
-            // Flames bob and swell like the Psyker's fire pool, so they read from the top-down camera.
+            // Flames bob and swell like Vael's fire pool, so they read from the top-down camera.
             for (int f = 0; f < pit.flames.Length; f++)
             {
                 float t = now * 7f + pit.flamePhase[f];

@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect: the Thousand Sons Sorcerer's Mending, a delayed heal. After `seconds` it restores `amount`
-    // (healable health only, like any heal), credited to the Sorcerer. Dust Form sets it off early (Bloom).
+    // Status effect: Sahar's Mending, a delayed heal. After `seconds` it restores `amount`
+    // (healable health only, like any heal), credited to the Sahar. Driftwind sets it off early (Bloom).
     // Re-applying refreshes the timer and keeps the larger heal.
     // Held on the server's copy (heals are resolved there); everyone else draws a visual-only copy from the server's
     // published state (NetPlayer.SyncServerFx).
@@ -68,7 +68,7 @@ namespace Anathema.Combat
             float heal = amount;
             endTime = 0f;
             Destroy(this);
-            Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position + Vector3.up * 0.1f, 0.2f, 1.3f, 0.35f, Glow, 0.14f);
+            Anathema.Abilities.Vael.VaelFx.Ring(transform.position + Vector3.up * 0.1f, 0.2f, 1.3f, 0.35f, Glow, 0.14f);
             if (health != null && heal > 0f) health.Heal(heal, source);
         }
 

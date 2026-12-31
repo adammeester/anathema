@@ -314,7 +314,7 @@ namespace Anathema.Net
                     r.ReadValueSafe(out s.Tint);
                     SiegeEnemy owner = SiegeEnemy.Find(ownerId);
                     SiegeHazard.Show(id, owner, s, null);
-                    if (owner != null) owner.ShowWindup(s.Windup);
+                    if (owner != null) owner.ShowWindup(id, s.Windup);
                     break;
                 }
                 case OpShot:

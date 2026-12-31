@@ -389,7 +389,7 @@ namespace Anathema.Tests
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
             Call("SetTier", tier);
             Assert.AreEqual(tier, Chosen);
-            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Psyker")));
+            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Vael")));
             yield return null;
             Call("SetMyReady", true);
             for (float end = Time.realtimeSinceStartup + 20f; Phase != "Playing" && Time.realtimeSinceStartup < end;)
@@ -455,7 +455,7 @@ namespace Anathema.Tests
         // Another player who isn't really there: the server only looks at who is in the list.
         void AddFriend(ulong id)
         {
-            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"), new Vector3(4f, 0f, 0f), Quaternion.identity);
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Varkesh"), new Vector3(4f, 0f, 0f), Quaternion.identity);
             go.SetActive(false);
             NetPlayer friend = go.GetComponent<NetPlayer>();
             typeof(NetworkBehaviour).GetProperty("OwnerClientId").SetValue(friend, id);

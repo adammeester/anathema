@@ -33,13 +33,13 @@ namespace Anathema.Abilities
         public virtual string ExDescription => "";
         public virtual string ExName => DisplayName;
 
-        // An EX that lives in a separate component on the same key (e.g. the Berserker's Whirling Carnage on Shift+Q):
+        // An EX that lives in a separate component on the same key (e.g. Haldren's Blade Tempest on Shift+Q):
         // the base ability names it here and the HUD draws it in this slot while Shift is held. The EX component itself
         // hides from the bar (ShownOnBar), so the key is not shown twice.
         public virtual Ability ExSibling => null;
         public virtual bool ShownOnBar => true;
 
-        // EX versions with charges of their own (e.g. the Bullgryn's Ration Break): pips drawn on the slot while Shift is
+        // EX versions with charges of their own (e.g. Torvald's Hearth Bread): pips drawn on the slot while Shift is
         // held, and the EX can't be used while none is ready (ExReady).
         public virtual int ExChargeCapacity => 0;
         public virtual int ExChargesReady => 0;
@@ -53,8 +53,8 @@ namespace Anathema.Abilities
         // reports it here, NetPlayer publishes it, and other machines are told through ShowReplicaEmpowered.
         public virtual bool ShowsEmpowered => false;
         public virtual void ShowReplicaEmpowered(bool on) { }
-        // A second, independent charge published the same way, for kits with two at once (e.g. the Bullgryn's Grit
-        // Slab Slam and his Haymaker).
+        // A second, independent charge published the same way, for kits with two at once (e.g. Torvald's IronResolve
+        // Anvil Crash and his Haymaker).
         public virtual bool ShowsPrimed => false;
         public virtual void ShowReplicaPrimed(bool on) { }
 
@@ -156,7 +156,7 @@ namespace Anathema.Abilities
         // How much faster this basic attack goes: its cooldown, wind-up and swing are all divided by it. 1 for everything else.
         protected float AttackSpeed => ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
         // The part of AttackSpeed that comes from a Siege run (levels and equipment); 1 in the arena. For what the arena's
-        // own bonuses leave alone: the Sanguinary Guard's swing timings, and the HUD's cooldown sweep.
+        // own bonuses leave alone: the Caelith's swing timings, and the HUD's cooldown sweep.
         public float RunAttackSpeed { get; set; } = 1f;
 
         // Raised once per use, when it takes effect: at the strike for anything with a wind-up, so a cancelled one never
@@ -491,8 +491,8 @@ namespace Anathema.Abilities
         }
 
         // True for basic attacks: their cooldown speeds up with attack speed bonuses such as Enraged. The wind-up and swing
-        // are the ability's own to divide by AttackSpeed. In the arena only the Berserker, the Sanguinary Guard and the Ork
-        // Nob ever have such a bonus; in Siege everyone does.
+        // are the ability's own to divide by AttackSpeed. In the arena only the Haldren, the Caelith and the Ork
+        // Varkesh ever have such a bonus; in Siege everyone does.
         protected virtual bool ScalesWithAttackSpeed => KeyLabel == "LMB";
 
         // True for abilities with a wind-up: the cooldown only begins when the ability calls StartCooldown().

@@ -108,7 +108,7 @@ namespace Anathema.Upgrades
         static Stored Load(string character)
         {
             if (loaded.TryGetValue(character, out Stored s)) return s;
-            try { s = JsonUtility.FromJson<Stored>(PlayerPrefs.GetString(Prefix + character, "")); }
+            try { s = JsonUtility.FromJson<Stored>(PlayerPrefs.GetString(SavedBuilds.ReadKey(Prefix, character), "")); }
             catch (ArgumentException) { s = null; } // unreadable: start again rather than break the screen
             if (s == null || s.presets == null) s = new Stored();
             return loaded[character] = s;

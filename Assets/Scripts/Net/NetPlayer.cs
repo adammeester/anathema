@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Anathema.Abilities;
-using Anathema.Abilities.PlagueSurgeon;
+using Anathema.Abilities.Morcant;
 using Anathema.CameraRig;
 using Anathema.Combat;
 using Anathema.Player;
@@ -23,7 +23,7 @@ namespace Anathema.Net
         {
             Stun,
             Silence,
-            Maim,
+            TendonCut,
             Knockback,
             Root,
             Bleed,
@@ -37,23 +37,23 @@ namespace Anathema.Net
             Barrier,    // a short damage-soaking barrier (a = amount, b = seconds, direction.x = cap), held by the server
             Cleanse,    // wash off bleeds and burns, dull other damage over time (a = reduction, b = seconds), on the server
             Poison,     // stacking toxin (a = damage per second per stack, b = seconds, direction.x = stacks), held by the server
-            Balefire,   // the Mandrake's burst-on-hit burn (a = damage per second, b = seconds), held by the server
+            WispBurn,   // Neth's burst-on-hit burn (a = damage per second, b = seconds), held by the server
             Armor,      // short extra armour (a = fraction, b = seconds), e.g. Hive Shell, held by the server
             Leech,      // Leech Draught's mark on a festering enemy (a = seconds), held by the server
             Irradiated, // Rad-Saturation's mark: takes more damage (a = extra fraction, b = seconds); a hit rider, held where damage resolves
-            FaithArmor, // the Hospitaller's Faith reduction on herself (a = fraction, b = seconds), replaced on every refresh, held by the server
+            FaithArmor, // Ilyra's Faith reduction on herself (a = fraction, b = seconds), replaced on every refresh, held by the server
             HealCut,    // less healing received (a = share cut, b = seconds), e.g. Holy Pyre; a hit rider, held where damage resolves
-            AllyHaul,   // a teammate dragged by the Bullgryn's Chain Haul: a knockback (a = distance, b = seconds) allowed on allies
-            RubricMark,      // the Sorcerer's time bomb (a = damage, b = seconds), held by the server
-            RubricBurst, // sets off a Curse of the Rubricae now, held by the server
-            Mending,        // the Sorcerer's delayed heal on a teammate (a = amount, b = seconds), held by the server
+            AllyHaul,   // a teammate dragged by Torvald's Iron Hook: a knockback (a = distance, b = seconds) allowed on allies
+            HourglassMark,      // Sahar's time bomb (a = damage, b = seconds), held by the server
+            HourglassBurst, // sets off a Curse of the Hourglass now, held by the server
+            Mending,        // Sahar's delayed heal on a teammate (a = amount, b = seconds), held by the server
             MendingBloom,   // a Mending heals now, held by the server
             Petrify,        // encased in dust-glass (a = seconds, b = shield, direction.x = delay): a control effect like a stun
             PetrifyBreak,   // server -> owner: the dust-glass shell broke
-            Timeslip,       // a teammate pulled out of time by Weaver of Fates (a = seconds, b = range, direction = Timeslipped.Arrival)
-            Purge,          // Absolution: strip every crowd control and debuff; held by the server, which tells the owner too
+            Timeslip,       // a teammate pulled out of time by Stolen Hour (a = seconds, b = range, direction = Timeslipped.Arrival)
+            Purge,          // ClearSkies: strip every crowd control and debuff; held by the server, which tells the owner too
             CasketCarry,    // pinned to a sliding Hoarfrost casket (a = distance, b = seconds, direction); server -> owner only
-            VitaeGain,      // server -> owner: the Sanguinary Guard's Spilled Blood (a = Vitae), decided where his damage is resolved
+            HeartstoneGain,      // server -> owner: Caelith's Spilled Blood (a = Heartstone), decided where his damage is resolved
             CooldownRefund, // server -> owner: time off a cooldown (a = seconds, b = ability index), decided where damage is resolved
             Haste           // a teammate moves faster (a = seconds, at Hasted's standard speed); held by the owner, passed on by the server
         }
@@ -87,11 +87,11 @@ namespace Anathema.Net
         readonly NetworkVariable<int> netUpgradeMask = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         readonly NetworkVariable<bool> netTalentsLocked = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        // Attack speed bonus from the Rage passive (owner machine). Synced so replicas replay swings at the same speed.
-        readonly NetworkVariable<float> netRageAttackBonus = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // Attack speed bonus from the HuntingFury passive (owner machine). Synced so replicas replay swings at the same speed.
+        readonly NetworkVariable<float> netHuntingFuryAttackBonus = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
-        // Rage display state (see Rage.NetState), so every client can draw the dots and rune.
-        readonly NetworkVariable<int> netRageState = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // HuntingFury display state (see HuntingFury.NetState), so every client can draw the dots and rune.
+        readonly NetworkVariable<int> netHuntingFuryState = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         // Energy (whole points) so teammates' frames can show it.
         readonly NetworkVariable<float> netEnergy = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -105,49 +105,49 @@ namespace Anathema.Net
 
         // Effects that do their work on the server's copy (the ward's absorbing, bleed and burn damage) are published
         // by the server; every other machine, the owner included, draws visual-only copies (see SyncServerFx).
-        const int ServerFxWard = 1, ServerFxBleed = 2, ServerFxBurn = 4, ServerFxBarrier = 8, ServerFxPoison = 16, ServerFxBalefire = 32,
-                  ServerFxRubric = 64, ServerFxMending = 128;
+        const int ServerFxWard = 1, ServerFxBleed = 2, ServerFxBurn = 4, ServerFxBarrier = 8, ServerFxPoison = 16, ServerFxWispBurn = 32,
+                  ServerFxHourglass = 64, ServerFxMending = 128;
         readonly NetworkVariable<int> netServerFx = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         int appliedServerFx;
 
-        // The Curse of the Rubricae's countdown (server time it bursts, its full length, who laid it), so the Sorcerer
-        // who laid it can draw its timer bar on their own screen (see RubricMark).
-        readonly NetworkVariable<double> netRubricBurstAt = new NetworkVariable<double>(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        readonly NetworkVariable<float> netRubricDuration = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        readonly NetworkVariable<ulong> netRubricSource = new NetworkVariable<ulong>(0UL, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // The Curse of the Hourglass's countdown (server time it bursts, its full length, who laid it), so the Sahar
+        // who laid it can draw its timer bar on their own screen (see HourglassMark).
+        readonly NetworkVariable<double> netHourglassBurstAt = new NetworkVariable<double>(0d, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<float> netHourglassDuration = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<ulong> netHourglassSource = new NetworkVariable<ulong>(0UL, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        // The Ork Nob's Pain pool ('Ard as Nails), held where his damage is resolved, so every screen can draw it.
+        // Varkesh's Pain pool (Ravenous Scales), held where his damage is resolved, so every screen can draw it.
         readonly NetworkVariable<float> netPain = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        Anathema.Abilities.OrkNob.ArdAsNails pain;
+        Anathema.Abilities.Varkesh.RavenousScales pain;
         bool painLooked;
 
-        Anathema.Abilities.OrkNob.ArdAsNails Pain
+        Anathema.Abilities.Varkesh.RavenousScales Pain
         {
             get
             {
-                if (!painLooked) { painLooked = true; pain = GetComponent<Anathema.Abilities.OrkNob.ArdAsNails>(); }
+                if (!painLooked) { painLooked = true; pain = GetComponent<Anathema.Abilities.Varkesh.RavenousScales>(); }
                 return pain;
             }
         }
 
-        void PublishRubricTimer()
+        void PublishHourglassTimer()
         {
-            if (!RubricMark.TryGetTimer(gameObject, out float left, out float total, out GameObject laidBy)) return;
+            if (!HourglassMark.TryGetTimer(gameObject, out float left, out float total, out GameObject laidBy)) return;
             double burstAt = NetworkManager.ServerTime.Time + left;
-            if (System.Math.Abs(netRubricBurstAt.Value - burstAt) > 0.05d) netRubricBurstAt.Value = burstAt;
-            if (!Mathf.Approximately(netRubricDuration.Value, total)) netRubricDuration.Value = total;
+            if (System.Math.Abs(netHourglassBurstAt.Value - burstAt) > 0.05d) netHourglassBurstAt.Value = burstAt;
+            if (!Mathf.Approximately(netHourglassDuration.Value, total)) netHourglassDuration.Value = total;
             ulong id = laidBy != null && laidBy.TryGetComponent(out NetworkObject no) && no.IsSpawned ? no.NetworkObjectId : 0UL;
-            if (netRubricSource.Value != id) netRubricSource.Value = id;
+            if (netHourglassSource.Value != id) netHourglassSource.Value = id;
         }
 
-        void FollowRubricTimer()
+        void FollowHourglassTimer()
         {
-            if (!TryGetComponent(out RubricMark mark) || netRubricDuration.Value <= 0f) return;
+            if (!TryGetComponent(out HourglassMark mark) || netHourglassDuration.Value <= 0f) return;
             GameObject laidBy = null;
-            if (netRubricSource.Value != 0UL && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(netRubricSource.Value, out NetworkObject no))
+            if (netHourglassSource.Value != 0UL && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(netHourglassSource.Value, out NetworkObject no))
                 laidBy = no.gameObject;
-            float left = Mathf.Max(0f, (float)(netRubricBurstAt.Value - NetworkManager.ServerTime.Time));
-            mark.SetReplicaTimer(left, netRubricDuration.Value, laidBy);
+            float left = Mathf.Max(0f, (float)(netHourglassBurstAt.Value - NetworkManager.ServerTime.Time));
+            mark.SetReplicaTimer(left, netHourglassDuration.Value, laidBy);
         }
 
         int ReadServerFx()
@@ -159,8 +159,8 @@ namespace Anathema.Net
             if (Burning.IsBurningForReal(gameObject)) m |= ServerFxBurn;
             if (Barrier.IsForReal(gameObject)) m |= ServerFxBarrier;
             if (Poisoned.IsPoisonedForReal(gameObject)) m |= ServerFxPoison;
-            if (Balefire.IsBurningForReal(gameObject)) m |= ServerFxBalefire;
-            if (RubricMark.IsMarkedForReal(gameObject)) m |= ServerFxRubric;
+            if (WispBurn.IsBurningForReal(gameObject)) m |= ServerFxWispBurn;
+            if (HourglassMark.IsMarkedForReal(gameObject)) m |= ServerFxHourglass;
             if (Mending.IsMendingForReal(gameObject)) m |= ServerFxMending;
             return m;
         }
@@ -177,8 +177,8 @@ namespace Anathema.Net
             ToggleFx<Burning>(changed, mask, ServerFxBurn, Burning.ShowReplica);
             ToggleFx<Barrier>(changed, mask, ServerFxBarrier, Barrier.ShowReplica);
             ToggleFx<Poisoned>(changed, mask, ServerFxPoison, Poisoned.ShowReplica);
-            ToggleFx<Balefire>(changed, mask, ServerFxBalefire, Balefire.ShowReplica);
-            ToggleFx<RubricMark>(changed, mask, ServerFxRubric, RubricMark.ShowReplica);
+            ToggleFx<WispBurn>(changed, mask, ServerFxWispBurn, WispBurn.ShowReplica);
+            ToggleFx<HourglassMark>(changed, mask, ServerFxHourglass, HourglassMark.ShowReplica);
             ToggleFx<Mending>(changed, mask, ServerFxMending, Mending.ShowReplica);
         }
 
@@ -269,11 +269,11 @@ namespace Anathema.Net
         // The build locked in for the coming round, where this machine is allowed to know it: the player's own, or a
         // teammate's. 0 otherwise.
         public int UpcomingMask { get; private set; }
-        public float RageAttackBonus => netRageAttackBonus.Value;
+        public float HuntingFuryAttackBonus => netHuntingFuryAttackBonus.Value;
         public float EnergyMax => energy != null ? energy.Max : 0f;
         public float EnergyCurrent => energy == null ? 0f : IsOwner ? energy.Current : netEnergy.Value;
-        // Rage display state published by the owner: stacks | max << 4 | expiring << 8 (0 = none).
-        public int RageState => netRageState.Value;
+        // HuntingFury display state published by the owner: stacks | max << 4 | expiring << 8 (0 = none).
+        public int HuntingFuryState => netHuntingFuryState.Value;
         // This fighter's upgrade state (cached; null for characters without upgrades).
         public UpgradeState Upgrades => upgrades != null ? upgrades : (upgrades = GetComponent<UpgradeState>());
 
@@ -310,7 +310,7 @@ namespace Anathema.Net
             foreach (Bleeding b in GetComponents<Bleeding>()) Destroy(b);
             foreach (Burning b in GetComponents<Burning>()) Destroy(b);
             foreach (Poisoned p in GetComponents<Poisoned>()) Destroy(p);
-            foreach (Balefire b in GetComponents<Balefire>()) Destroy(b);
+            foreach (WispBurn b in GetComponents<WispBurn>()) Destroy(b);
             foreach (PlagueWard w in GetComponents<PlagueWard>()) Destroy(w);
             foreach (Knockback k in GetComponents<Knockback>()) Destroy(k);
             // Back to the spawn point: the server owns position, so it places everyone and the owners snap there.
@@ -468,7 +468,7 @@ namespace Anathema.Net
                 if (!Mathf.Approximately(netHealed.Value, health.RoundHealed)) netHealed.Value = health.RoundHealed;
                 int serverFx = ReadServerFx();
                 if (netServerFx.Value != serverFx) netServerFx.Value = serverFx;
-                PublishRubricTimer();
+                PublishHourglassTimer();
                 if (Pain != null && Mathf.Abs(netPain.Value - Pain.Pool) > 0.25f) netPain.Value = Pain.Pool;
                 if ((netPosition.Value - transform.position).sqrMagnitude > 0.0004f) netPosition.Value = transform.position;
             }
@@ -476,7 +476,7 @@ namespace Anathema.Net
             {
                 health.SyncFromNetwork(netHealth.Value, netRecoverable.Value, netDamageTaken.Value, netHealed.Value);
                 SyncServerFx();
-                FollowRubricTimer();
+                FollowHourglassTimer();
                 if (Pain != null) Pain.FollowPool(netPain.Value);
             }
 
@@ -484,15 +484,15 @@ namespace Anathema.Net
             {
                 if (aim == null) aim = GetComponent<MouseAim>();
                 if (aim != null && (netAim.Value - aim.AimPoint).sqrMagnitude > 0.0004f) netAim.Value = aim.AimPoint;
-                float rageBonus = Rage.AttackSpeedMultiplier(gameObject) - 1f;
-                if (!Mathf.Approximately(netRageAttackBonus.Value, rageBonus)) netRageAttackBonus.Value = rageBonus;
+                float rageBonus = HuntingFury.AttackSpeedMultiplier(gameObject) - 1f;
+                if (!Mathf.Approximately(netHuntingFuryAttackBonus.Value, rageBonus)) netHuntingFuryAttackBonus.Value = rageBonus;
                 if (energy != null)
                 {
                     float e = Mathf.Floor(energy.Current);
                     if (!Mathf.Approximately(netEnergy.Value, e)) netEnergy.Value = e;
                 }
-                int rageState = Rage.NetState(gameObject);
-                if (netRageState.Value != rageState) netRageState.Value = rageState;
+                int rageState = HuntingFury.NetState(gameObject);
+                if (netHuntingFuryState.Value != rageState) netHuntingFuryState.Value = rageState;
                 int statusFx = ReadStatusFx();
                 if (netStatusFx.Value != statusFx) netStatusFx.Value = statusFx;
                 if (heldStatuses.Count > 0) ReleaseHeldStatuses();
@@ -906,7 +906,7 @@ namespace Anathema.Net
         }
 
         // --- Ability targets ---------------------------------------------------------------------------------------
-        // An ability that picks its own targets (the Hospitaller's tether) tells every other machine exactly whom it
+        // An ability that picks its own targets (Ilyra's tether) tells every other machine exactly whom it
         // picked, just before its cue, so their copies latch onto the same characters instead of guessing from the aim.
         // Characters that are not networked (the ready-room dummies, which every machine has its own of) arrive as null.
 
@@ -1085,7 +1085,7 @@ namespace Anathema.Net
             if (counter != null) counter.ResolveFromServer(Resolve(attacker, hasAttacker, enemyId), IsOwner);
         }
 
-        // Server: this character's Kine Shield caught `shot` on the server's copy, so it is his to throw back. Every
+        // Server: this character's Stillglass caught `shot` on the server's copy, so it is his to throw back. Every
         // machine (a dedicated server too, which runs no ClientRpcs) holds the same shot, so the owner's throw and every
         // replay of it fire the same thing.
         public void ServerKineCapture(ShotSpec shot)
@@ -1100,10 +1100,10 @@ namespace Anathema.Net
         void ApplyKineCapture(ShotSpec shot)
         {
             if (!shot.Plausible) return;
-            if (TryGetComponent(out Anathema.Abilities.Sorcerer.KineShield shield)) shield.ConfirmCapture(shot);
+            if (TryGetComponent(out Anathema.Abilities.Sahar.Stillglass shield)) shield.ConfirmCapture(shot);
         }
 
-        public enum ShieldKind { Kine, WarpWard }
+        public enum ShieldKind { Kine, CloudMantle }
 
         // Server: a shield on this character ran out of strength. Every machine removes its copy with the break effect.
         public void ServerShieldBroken(ShieldKind kind) => ShieldBrokenClientRpc((int)kind);
@@ -1115,7 +1115,7 @@ namespace Anathema.Net
             if (IsServer) PoisonBurstClientRpc(size);
         }
 
-        // Festering (the Plague Surgeon's rot) is held on the machine that laid it, usually the surgeon's. That machine
+        // Festering (Morcant's rot) is held on the machine that laid it, usually the surgeon's. That machine
         // reports this character's stack count here and every other machine draws a visual-only copy.
         public void SendRotStacks(int stacks, float seconds)
         {
@@ -1125,15 +1125,15 @@ namespace Anathema.Net
         [Rpc(SendTo.NotMe, InvokePermission = RpcInvokePermission.Everyone)]
         void RotStacksRpc(int stacks, float seconds) => Festering.ShowReplica(gameObject, stacks, seconds);
 
-        // Owner: this character stepped back in from Weaver of Fates with Fires of Tzeentch; every other machine draws the
+        // Owner: this character stepped back in from Stolen Hour with Fires of Midnight; every other machine draws the
         // warpfire there (the owner's copy deals the damage).
-        public void SendWarpfire(Vector3 at)
+        public void SendVioletFlame(Vector3 at)
         {
-            if (IsSpawned && IsOwner) WarpfireRpc(at);
+            if (IsSpawned && IsOwner) VioletFlameRpc(at);
         }
 
         [Rpc(SendTo.NotMe, InvokePermission = RpcInvokePermission.Everyone)]
-        void WarpfireRpc(Vector3 at) => Timeslipped.SpawnWarpfire(gameObject, at, false);
+        void VioletFlameRpc(Vector3 at) => Timeslipped.SpawnVioletFlame(gameObject, at, false);
 
         [ClientRpc]
         void PoisonBurstClientRpc(float size)
@@ -1142,27 +1142,27 @@ namespace Anathema.Net
             Poisoned.PlayBurst(transform.position, size);
         }
 
-        // Server: this (Mandrake) character's poison ticked on a low-health enemy; its owner refunds Shadow Veil
-        // (Abilities.Mandrake.SoulHarvest), which tracks the per-target allowance.
-        public void ServerSoulHarvest(GameObject victim)
+        // Server: this (Neth) character's poison ticked on a low-health enemy; its owner refunds Night Shroud
+        // (Abilities.Neth.ScentOfBlood), which tracks the per-target allowance.
+        public void ServerScentOfBlood(GameObject victim)
         {
             if (!IsServer) return;
             NetworkObjectReference reference = Reference(victim, out bool has);
             int enemyId = EnemyId(victim);
-            if (has || enemyId >= 0) SoulHarvestClientRpc(reference, has, enemyId, ToOwner);
+            if (has || enemyId >= 0) ScentOfBloodClientRpc(reference, has, enemyId, ToOwner);
         }
 
         [ClientRpc]
-        void SoulHarvestClientRpc(NetworkObjectReference victim, bool hasVictim, int enemyId, ClientRpcParams rpcParams = default)
+        void ScentOfBloodClientRpc(NetworkObjectReference victim, bool hasVictim, int enemyId, ClientRpcParams rpcParams = default)
         {
             GameObject victimObject = Resolve(victim, hasVictim, enemyId);
             if (!IsOwner || victimObject == null) return;
-            if (TryGetComponent(out Anathema.Abilities.Mandrake.SoulHarvest harvest) && victimObject.TryGetComponent(out Health victimHealth))
+            if (TryGetComponent(out Anathema.Abilities.Neth.ScentOfBlood harvest) && victimObject.TryGetComponent(out Health victimHealth))
                 harvest.Harvest(victimHealth);
         }
 
-        // Server: this (Bullgryn) character's slabshield blocked `amount` damage, and whether that broke his guard.
-        // The server's copy already counted it; every other machine counts it too (Grit stacks, stamina, the owner's
+        // Server: this (Torvald) character's ox shield blocked `amount` damage, and whether that broke his guard.
+        // The server's copy already counted it; every other machine counts it too (IronResolve stacks, stamina, the owner's
         // energy) and plays the spark, and on a guard break drops the shield.
         public void ServerShieldBlocked(float amount, bool guardBreak)
         {
@@ -1173,49 +1173,49 @@ namespace Anathema.Net
         void ShieldBlockedClientRpc(float amount, bool guardBreak)
         {
             if (IsServer) return;
-            if (TryGetComponent(out Anathema.Abilities.Bullgryn.Brace brace)) brace.BlockedFromServer(amount, guardBreak);
+            if (TryGetComponent(out Anathema.Abilities.Torvald.OxGuard brace)) brace.BlockedFromServer(amount, guardBreak);
         }
 
-        // Server: this character's Curse of the Rubricae burst (its time ran out, or the Sorcerer set it off). Every other machine
+        // Server: this character's Curse of the Hourglass burst (its time ran out, or the Sahar set it off). Every other machine
         // plays the burst.
-        public void ServerRubricBurst()
+        public void ServerHourglassBurst()
         {
-            if (IsServer) RubricBurstClientRpc();
+            if (IsServer) HourglassBurstClientRpc();
         }
 
         [ClientRpc]
-        void RubricBurstClientRpc()
+        void HourglassBurstClientRpc()
         {
             if (IsServer) return;
-            RubricMark.PlayBurst(transform.position);
+            HourglassMark.PlayBurst(transform.position);
         }
 
-        // Server: the Sorcerer's Echoes of Prospero sent sand from this (cursed) character's burst to heal `ally`. Every
+        // Server: Sahar's Last Grain sent sand from this (cursed) character's burst to heal `ally`. Every
         // other machine draws the stream.
-        public void ServerRubricEcho(GameObject ally)
+        public void ServerHourglassEcho(GameObject ally)
         {
             if (!IsServer || ally == null || !ally.TryGetComponent(out NetworkObject allyObject) || !allyObject.IsSpawned) return;
-            RubricEchoClientRpc(allyObject);
+            HourglassEchoClientRpc(allyObject);
         }
 
         [ClientRpc]
-        void RubricEchoClientRpc(NetworkObjectReference ally)
+        void HourglassEchoClientRpc(NetworkObjectReference ally)
         {
             if (IsServer || !ally.TryGet(out NetworkObject allyObject)) return;
-            Anathema.Abilities.Sorcerer.EchoesOfProspero.PlayEcho(transform.position, allyObject.transform);
+            Anathema.Abilities.Sahar.LastGrain.PlayEcho(transform.position, allyObject.transform);
         }
 
-        // Server: this character's balefire was set off by its caster's hit. Every other machine plays the burst.
-        public void ServerBalefireBurst()
+        // Server: this character's wispfire was set off by its caster's hit. Every other machine plays the burst.
+        public void ServerWispBurnBurst()
         {
-            if (IsServer) BalefireBurstClientRpc();
+            if (IsServer) WispBurnBurstClientRpc();
         }
 
         [ClientRpc]
-        void BalefireBurstClientRpc()
+        void WispBurnBurstClientRpc()
         {
             if (IsServer) return;
-            Balefire.PlayBurst(transform.position);
+            WispBurn.PlayBurst(transform.position);
         }
 
         [ClientRpc]
@@ -1225,11 +1225,11 @@ namespace Anathema.Net
             switch ((ShieldKind)kind)
             {
                 case ShieldKind.Kine:
-                    var barrier = GetComponent<Anathema.Abilities.Psyker.PsychicBarrier>();
+                    var barrier = GetComponent<Anathema.Abilities.Vael.GaleWard>();
                     if (barrier != null) barrier.BreakFromServer();
                     break;
-                case ShieldKind.WarpWard:
-                    Anathema.Abilities.Psyker.WarpWardShield.Break(gameObject);
+                case ShieldKind.CloudMantle:
+                    Anathema.Abilities.Vael.GaleWardShield.Break(gameObject);
                     break;
             }
         }
@@ -1264,7 +1264,7 @@ namespace Anathema.Net
             if (sender != NetworkManager.ServerClientId)
             {
                 if (status == StatusKind.PanicBreak || status == StatusKind.Enrage || status == StatusKind.Heal
-                    || status == StatusKind.CasketCarry || status == StatusKind.VitaeGain || status == StatusKind.CooldownRefund) return;
+                    || status == StatusKind.CasketCarry || status == StatusKind.HeartstoneGain || status == StatusKind.CooldownRefund) return;
                 NetPlayer from = PlayerOf(sender);
                 if (from == null || from.health.IsDead || NetGame.Frozen) return;
                 bool sameTeam = from.health.Team == health.Team;
@@ -1339,7 +1339,7 @@ namespace Anathema.Net
             {
                 case StatusKind.Stun: Stunned.Apply(gameObject, a); break;
                 case StatusKind.Silence: Silenced.Apply(gameObject, a, b > 0f); break;
-                case StatusKind.Maim: Maimed.Apply(gameObject, a, b); break;
+                case StatusKind.TendonCut: Hamstrung.Apply(gameObject, a, b); break;
                 case StatusKind.Knockback: Knockback.Apply(gameObject, direction, a, b); break;
                 case StatusKind.Root: Rooted.Apply(gameObject, a); break;
                 case StatusKind.Bleed: Bleeding.Apply(gameObject, attacker, a, b); break;
@@ -1352,23 +1352,23 @@ namespace Anathema.Net
                 case StatusKind.Barrier: Barrier.Grant(gameObject, a, b, direction.x, attacker); break;
                 case StatusKind.Cleanse: Cleanse.Apply(gameObject, a, b, attacker); break;
                 case StatusKind.Poison: Poisoned.Apply(gameObject, attacker, Mathf.RoundToInt(direction.x), a, b); break;
-                case StatusKind.Balefire: Balefire.Apply(gameObject, attacker, a, b); break;
+                case StatusKind.WispBurn: WispBurn.Apply(gameObject, attacker, a, b); break;
                 case StatusKind.Armor: if (health.IsAuthority) health.GrantTemporaryArmor(a, b); break;
                 case StatusKind.FaithArmor:
-                    if (health.IsAuthority && GetComponent<Anathema.Abilities.Hospitaller.SanctifiedTether>() != null)
-                        health.HoldArmor(Mathf.Min(a, Anathema.Abilities.Hospitaller.Faith.ReductionCeiling), Mathf.Min(b, 1f));
+                    if (health.IsAuthority && GetComponent<Anathema.Abilities.Ilyra.Heartstring>() != null)
+                        health.HoldArmor(Mathf.Min(a, Anathema.Abilities.Ilyra.Faith.ReductionCeiling), Mathf.Min(b, 1f));
                     break;
                 case StatusKind.Leech: LeechMark.Refresh(gameObject, attacker, a); break;
                 case StatusKind.AllyHaul: Knockback.Apply(gameObject, direction, a, b); break;
-                case StatusKind.RubricMark: RubricMark.Apply(gameObject, attacker, a, b); break;
-                case StatusKind.RubricBurst: RubricMark.Detonate(gameObject, attacker); break;
+                case StatusKind.HourglassMark: HourglassMark.Apply(gameObject, attacker, a, b); break;
+                case StatusKind.HourglassBurst: HourglassMark.Detonate(gameObject, attacker); break;
                 case StatusKind.Mending: Mending.Apply(gameObject, attacker, a, b); break;
                 case StatusKind.MendingBloom: Mending.Bloom(gameObject, attacker); break;
                 case StatusKind.Petrify: Petrified.Apply(gameObject, a, b, direction.x, attacker); break;
                 case StatusKind.PetrifyBreak: Petrified.Break(gameObject); break;
                 case StatusKind.CasketCarry: CasketCarried.ApplyHere(gameObject, direction, a, b); break;
-                case StatusKind.VitaeGain:
-                    if (!health.IsReplica && TryGetComponent(out Anathema.Abilities.SanguinaryGuard.Vitae vitae)) vitae.Add(a);
+                case StatusKind.HeartstoneGain:
+                    if (!health.IsReplica && TryGetComponent(out Anathema.Abilities.Caelith.Heartstone heartstone)) heartstone.Add(a);
                     break;
                 case StatusKind.Haste: Hasted.Grant(gameObject, Mathf.Min(a, 3f)); break;
                 case StatusKind.CooldownRefund:

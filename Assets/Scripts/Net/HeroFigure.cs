@@ -10,7 +10,7 @@ namespace Anathema.Net
         public const int Width = 480, Height = 960;
         static readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
 
-        // `key` as in AllyPortraits ("GreyKnight", ...). Null when nothing could be rendered.
+        // `key` as in AllyPortraits ("Vesper", ...). Null when nothing could be rendered.
         public static Texture Get(string key)
         {
             if (string.IsNullOrEmpty(key)) return null;
@@ -29,7 +29,6 @@ namespace Anathema.Net
             GameObject model = Object.Instantiate(source.gameObject, stage.transform);
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
-            CharacterSelectView.HideExtraGear(model);
             Light(stage.transform, Quaternion.Euler(35f, 150f, 0f), new Color(1f, 0.93f, 0.82f), 1.25f);
             Light(stage.transform, Quaternion.Euler(20f, -30f, 0f), new Color(0.5f, 0.6f, 1f), 0.7f);
 
