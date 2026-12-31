@@ -279,6 +279,27 @@ only seen here. Breaking the gates early therefore skips no boss.
 After a victory the gates are rebuilt and sealed for good, and endless waves use all three lanes. What the destroyed gates gave
 enemies stays.
 
+## Kits in Siege
+
+Some kits lean on an ally, or on moving an enemy that a boss doesn't allow. In a run these abilities do something more
+(`Ability.SiegeRules`, set by `SiegeHero` for the length of a run). The arena is never affected, and the tooltip names the
+difference (`SiegeKitText`).
+
+| Champion | Ability | In Siege |
+| --- | --- | --- |
+| Hospitaller | LMB | When an enemy held by a beam dies, the beam moves to the nearest enemy within 7 m* (`MoveReach`) for the time it has left, Penance included. Burning enemies builds Faith, 1 per 20 damage* (`ZealDamagePerStack`) |
+| Hospitaller | F | With no ally bound, the damage she takes herself feeds the burst |
+| Sanguinary Guard | E | Also deals 12 damage* (`cutDamage`) to enemies within its radius, and can be used with only enemies in reach. If it heals no teammate, each enemy hit fills 6 Vitae*, for up to 4 |
+| Sorcerer | Space | Heals him if it passes through no ally |
+| Bullgryn | Q | Stuns a boss as a wall would |
+| Bullgryn | E | Stuns a boss for 1 s* (`BossStun`) in place of the haul |
+
+Bosses take 0.35 of any stun. No champion's healing mends the shrine: it would make a healer compulsory. Keeper's Covenant
+mends the same amount for everyone.
+
+Enemies aren't networked objects, so whatever names one to another machine sends its id (`NetPlayer.EnemyId`): counters,
+the tether's targets and Soul Harvest.
+
 ## Risks
 
 | Risk | What it adds | What it pays |
@@ -600,7 +621,7 @@ forged item gives all its parts' numbers and more, and takes one place where its
 | Item | Made of | Price* | Effect, in short |
 | --- | --- | --- | --- |
 | Worldsplitter | Tempest Blade, Thunderstep Anklet | 2,900 | The strongest lightning, also with Space, which gives speed |
-| Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | F makes RMB, Q, E, R and Space ready at once |
+| Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | The ultimate makes the other abilities ready at once |
 | Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every 25th kill sends out a wave of bone |
 | Sanctuary Plate | Shrinewarden's Plate, Champion's Helm | 2,700 | Heals further and more; the shrine takes less damage while the wearer is near |
 | Sunheart | Phoenix Heart, Archmage's Ring | 2,700 | Restores the most, burns the hardest, and heals allies nearby |

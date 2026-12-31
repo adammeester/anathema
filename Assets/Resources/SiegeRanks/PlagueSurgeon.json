@@ -1,7 +1,7 @@
 {
   "primary": "intelligence",
   "abilities": {
-    "PestilentFly": { "enemyDamagePerSecond": 0.15, "allyHealPerSecond": 0.15, "cooldown": -0.04 },
+    "PestilentFly": { "enemyDamagePerSecond": 0.15, "attachDuration": 0.08, "cooldown": -0.04 },
     "PoxFlask": { "damage": 0.2, "splashRadius": 0.06, "cooldown": -0.05 },
     "PlagueCloud": { "damagePerSecond": 0.15, "healPerSecond": 0.15, "radius": 0.05 },
     "PestilentBurst": { "burstDamage": 0.2, "burstPanic": 0.06, "cooldown": -0.05 },

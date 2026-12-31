@@ -46,6 +46,7 @@ namespace Anathema.Abilities.Bullgryn
         GameObject outline;
 
         public bool WallStanding => wall != null;
+        public bool WallShoved => wall != null && wall.Shoved;
         bool CanShove => wall != null && !wall.Shoved;
 
         public override string DisplayName => CanShove ? "Shove Wall" : "Living Wall";

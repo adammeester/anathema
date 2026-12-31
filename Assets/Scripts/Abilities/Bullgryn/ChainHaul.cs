@@ -17,6 +17,9 @@ namespace Anathema.Abilities.Bullgryn
         [SerializeField] float haulSpeed = 16f;         // metres per second of the drag
         [SerializeField] float energyPerHit = 10f;
 
+        // Bosses take 0.35 of any control (SiegeEnemy), so this is about a third of a second.
+        public const float BossStun = 1f;
+
         Energy energy;
 
         public override string DisplayName => "Chain Haul";
@@ -83,6 +86,8 @@ namespace Anathema.Abilities.Bullgryn
             }
 
             Hit hit = Hit.Direct(damage).WithKnockback(dir, pull, seconds);
+            // A Siege boss can't be hauled: the jerk of the chain stuns it instead, which also stops what it is doing.
+            if (BullgrynKit.IsSiegeBoss(target)) hit = Hit.Direct(damage).WithStun(BossStun);
             target.Strike(hit, gameObject, landed =>
             {
                 if (!landed) return;

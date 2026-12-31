@@ -42,6 +42,10 @@ namespace Anathema.Abilities.Bullgryn
             return aim.sqrMagnitude < 0.0001f ? fallback.forward : aim.normalized;
         }
 
+        // The bosses of Siege, which nothing moves.
+        public static bool IsSiegeBoss(Health target) =>
+            target != null && target.TryGetComponent(out Anathema.Siege.SiegeEnemy enemy) && enemy.IsBoss;
+
         // True if solid scenery (not a character, and taller than a kerb) stands within `distance` of `target` along
         // `push`. A Living Wall counts (charging someone into it slams them), except `ignore` (the wall being shoved).
         // Targets that can't be shoved right now don't slam.

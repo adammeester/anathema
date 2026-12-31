@@ -25,6 +25,7 @@ namespace Anathema.Abilities.Sorcerer
         float start, duration;
         bool madeInvulnerable;
         readonly HashSet<Health> touched = new HashSet<Health>();
+        bool healedAlly;
         readonly List<Renderer> hidden = new List<Renderer>();
         SandStream stream;
 
@@ -68,6 +69,7 @@ namespace Anathema.Abilities.Sorcerer
             travelling = true;
             touched.Clear();
             touched.Add(Health);
+            healedAlly = false;
 
             if (Health.IsAuthority && !Health.Invulnerable)
             {
@@ -119,6 +121,7 @@ namespace Anathema.Abilities.Sorcerer
                 touched.Add(h);
                 if (h.Team == Health.Team)
                 {
+                    healedAlly = true;
                     h.Heal(SorcererUpgrade.Has(gameObject, SorcererUpgrade.CultOfPavoni) ? SorcererUpgrade.PavoniDustHeal : allyHeal, gameObject);
                     Mending.Bloom(h.gameObject, gameObject);
                     // Sandshell (talent): the sand hardens around both of them.
@@ -144,6 +147,8 @@ namespace Anathema.Abilities.Sorcerer
             {
                 if (controller != null) controller.enabled = true;
                 MovementSim.Place(controller, transform, to);
+                // Siege: sand that found no ally on its way mends him instead.
+                if (SiegeRules && !healedAlly && !Health.IsDead) Healing.Apply(Health, allyHeal, gameObject);
             }
             if (madeInvulnerable) Health.Invulnerable = false;
             madeInvulnerable = false;

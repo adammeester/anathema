@@ -381,7 +381,8 @@ namespace Anathema.Siege
             foreach (NetPlayer ally in NetPlayer.All)
                 if (ally != null && ally.gameObject != gameObject && ally.Health.Team == health.Team && Flat(ally.transform.position, transform.position) <= T.CovenantRadius)
                     Bless(ally.gameObject);
-            MendShrine(T.CovenantMend * SiegeHero.HealingScale(gameObject));
+            // The same for every champion, whatever their healing: nobody should need a healer to keep the shrine standing.
+            MendShrine(T.CovenantMend);
 
             void Bless(GameObject target) => Barrier.Grant(target, T.CovenantBarrier, T.CovenantSeconds, T.BarrierCap, gameObject);
         }

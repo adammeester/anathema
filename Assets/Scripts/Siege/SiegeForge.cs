@@ -218,7 +218,7 @@ namespace Anathema.Siege
 
                 case C.SundialStaff:
                 case C.StaffOfHours: return Haste(item);
-                case C.EndlessHour: return Haste(item) + " F makes all of them ready at once.";
+                case C.EndlessHour: return Haste(item) + " Your ultimate makes all of them ready at once.";
 
                 case C.BonesetHelm:
                 case C.CrownOfBone: return Bone(item);
