@@ -401,6 +401,7 @@ namespace Anathema.Siege
         {
             SiegeFx.Play(SiegeFxKind.Burst, new Color(0.7f, 0.12f, 0.1f, 1f), enemy.transform.position, enemy.Radius * 3f, 0.45f, default);
             Sfx.PlayAt(Sfx.MeleeImpact, enemy.transform.position, 0.3f);
+            enemy.PlayDeath();
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
@@ -771,12 +772,14 @@ namespace Anathema.Siege
 
         // Server: marks ground that strikes when it fills. `owner` may be null; a hazard started here directly (rather than
         // through SiegeEnemy.Begin) doesn't hold its owner in place, so a boss can lay down several at once.
-        public int StartHazard(SiegeEnemy owner, SiegeAttack attack)
+        public int StartHazard(SiegeEnemy owner, SiegeAttack attack, bool animateOwner = false)
         {
             int id = nextHazard++;
-            NetGame.Instance.SiegeSendHazard(id, owner != null ? owner.Id : 0, attack.Spec);
+            // Extra warnings still resolve with their real attacker on the server. Only the
+            // primary warning owns the visual swing on clients, so volleys cannot restart it.
+            NetGame.Instance.SiegeSendHazard(id, animateOwner && owner != null ? owner.Id : 0, attack.Spec);
             SiegeHazard.Show(id, owner, attack.Spec, attack);
-            if (owner != null) owner.ShowWindup(attack.Spec.Windup);
+            if (animateOwner && owner != null) owner.ShowWindup(id, attack.Spec.Windup);
             return id;
         }
 
