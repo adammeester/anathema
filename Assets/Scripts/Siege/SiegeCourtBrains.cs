@@ -116,6 +116,9 @@ namespace Anathema.Siege
 
     // Its slam sends a ring outward round the place it struck: step out of the slam, then back in to where it was. An elite
     // slams that same place once more, a little wider, and stands open for longer afterwards.
+    //
+    // Several at one hero take turns. Where two patterns cross, one's safe ground lies under the other's ring, and with three
+    // of them whoever read one mark at a time was hit more than twice as often as by the Choir's.
     public class CourtBruteBrain : SiegePatternBrain
     {
         public const float Slam = 2.4f, Outer = 5.5f, SecondSlam = 3f; // radii; the ring is safe within the first slam's
@@ -127,30 +130,65 @@ namespace Anathema.Siege
         const float Throw = 2.5f;
 
         readonly bool elite;
+        Vector3 centre;                                // of the pattern it has running, or waits to begin
+        float runsUntil;                               // slam and rings; not the time it stands open afterwards
+        float lastBegan = float.NegativeInfinity;
+        int askedAt = -10;                             // the frame in which it last wanted to begin one
 
         public CourtBruteBrain(bool elite) { this.elite = elite; }
+
+        float RingsTime => elite ? RingTime * 2f : RingTime;
+        bool Running => Time.time < runsUntil;
+        // Asked anew every frame, so one that is stunned, has fallen or walks after its hero holds nobody up.
+        bool Waiting => !Running && Time.frameCount - askedAt <= 1;
+
+        // Not while another's pattern would cross this one. Of those who wait, the one that struck longest ago goes first, or two
+        // of them could pass the turn to and fro and a third would never get it.
+        bool MyTurn()
+        {
+            askedAt = Time.frameCount;
+            foreach (SiegeEnemy e in SiegeEnemy.All)
+            {
+                if (e == null || ReferenceEquals(e, Me) || e.Health.IsDead || !(e.Brain is CourtBruteBrain other)) continue;
+                if (!other.Running && !(other.Waiting && other.lastBegan < lastBegan)) continue;
+                if (Flat(other.centre, centre) < Outer + Slam) return false;
+            }
+            return true;
+        }
+
+        // Cut short, it frees the others at once.
+        protected override void DropPlans()
+        {
+            base.DropPlans();
+            runsUntil = 0f;
+        }
 
         protected override void Think()
         {
             NetPlayer player = Nearest(8f);
             Vector3 target = player != null ? player.transform.position : Game.Shrine.transform.position;
             if (!Me.WalkTo(target, player != null ? 2.4f : SiegeShrine.Radius + 1.4f) || !Me.Ready) return;
-            Vector3 centre = At + Toward(target) * 1.8f;
+            centre = At + Toward(target) * 1.8f;
             if (player == null)
             {
                 Me.Begin(Blow(centre, Slam, SlamTime, 0f, 20f, 1.4f)); // nobody to read a pattern: the Choir's slam, blow for blow
                 return;
             }
 
+            if (!MyTurn()) return;
+            lastBegan = Time.time;
+            runsUntil = Time.time + SlamTime + RingsTime;
+
             // A slam that takes in the shrine as well costs it as much over the whole pattern as the Choir's would.
-            SiegeAttack slam = elite ? Blow(centre, Slam, SlamTime, 26f, 22f, RingTime * 2f + EliteOpen) : Blow(centre, Slam, SlamTime, 28f, 30f, RingTime + Open);
+            SiegeAttack slam = elite ? Blow(centre, Slam, SlamTime, 26f, 22f, RingsTime + EliteOpen) : Blow(centre, Slam, SlamTime, 28f, 30f, RingTime + Open);
             // Laid as the slam strikes. If that blow is turned aside or kills it, the ring goes with everything else it had begun.
-            slam.Struck = () => Ring(centre);
+            slam.Struck = Ring;
             Me.Begin(slam);
         }
 
-        void Ring(Vector3 centre)
+        void Ring()
         {
+            runsUntil = Time.time + RingsTime; // from here, not from when it was due: a long frame may have come between
             HazardSpec ring = HazardSpec.Ring(centre, Slam, Outer, RingTime);
             ring.Direction = Toward(centre);
             Extra(new SiegeAttack
@@ -159,7 +197,9 @@ namespace Anathema.Siege
                 Damage = elite ? 14f : 16f,
                 Struck = () =>
                 {
-                    if (elite && !Me.Health.IsDead) Me.Begin(Blow(centre, SecondSlam, RingTime, 26f, 22f, EliteOpen));
+                    if (!elite || Me.Health.IsDead) return;
+                    runsUntil = Time.time + RingTime;
+                    Me.Begin(Blow(centre, SecondSlam, RingTime, 26f, 22f, EliteOpen));
                 },
             });
         }

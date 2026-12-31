@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -364,6 +365,159 @@ namespace Anathema.Tests
             int hits = blows.Count;
             yield return For(2f);
             Assert.AreEqual(hits, blows.Count);
+        }
+    }
+
+    // Court brutes at one hero take turns, for where their rings cross there is no safe ground left to read.
+    public class SiegeCourtTurnTests : SiegeThemesRun
+    {
+        static readonly FieldInfo owner = typeof(SiegeHazard).GetField("owner", Any), id = typeof(SiegeHazard).GetField("id", Any);
+        // Still filling: one that has just struck is there until the end of the frame.
+        static SiegeHazard[] Filling => Marks.Where(m => SiegeHazard.Pending((int)id.GetValue(m))).ToArray();
+        static SiegeEnemy By(SiegeHazard mark) => (SiegeEnemy)owner.GetValue(mark);
+        static bool IsSlam(SiegeHazard mark) => mark.Spec.Shape == HazardShape.Circle && mark.Spec.Length == CourtBruteBrain.Slam;
+
+        // All within reach of the hero from the start.
+        static SiegeEnemy[] Round(int count, bool anElite, Vector3 hero) => Enumerable.Range(0, count)
+            .Select(i => Bring(SiegeEnemyKind.Brute, anElite && i == 0, hero + Quaternion.Euler(0f, i * 360f / count, 0f) * Vector3.left * 2.3f)).ToArray();
+
+        // Two of them, one with its pattern begun and the other waiting beside it.
+        IEnumerator OneWaits(bool elite, Action<SiegeEnemy, SiegeEnemy> who)
+        {
+            yield return Ready(SiegeTheme.Court);
+            SiegeEnemy[] two = { Bring(SiegeEnemyKind.Brute, elite, Floor + Vector3.left * 2.3f), Bring(SiegeEnemyKind.Brute, elite, Floor + Vector3.right * 2.3f) };
+            yield return WaitFor(() => two.Any(e => e.Attacking));
+            yield return For(0.1f);
+            Assert.AreEqual(1, two.Count(e => e.Attacking), "both at once");
+            who(two.First(e => e.Attacking), two.First(e => !e.Attacking));
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator SeveralAtOneHero_StrikeInTurn_AndNobodyIsLeftOut([Values(2, 3, 4)] int count, [Values] bool anElite)
+        {
+            yield return Ready(SiegeTheme.Court);
+            SiegeEnemy[] brutes = Round(count, anElite, Floor);
+            var began = brutes.ToDictionary(e => e, e => 0);
+            var seen = new HashSet<SiegeHazard>();
+            const float Seconds = 60f;
+            for (float end = Time.time + Seconds; Time.time < end;)
+            {
+                Put(Me, Floor); // whatever threw them
+                yield return null;
+                SiegeHazard[] marks = Filling;
+                Assert.LessOrEqual(marks.Select(By).Distinct().Count(), 1, "two patterns at once");
+                foreach (SiegeHazard mark in marks) if (IsSlam(mark) && seen.Add(mark)) began[By(mark)]++;
+            }
+            Debug.Log($"[report] {count} Court brutes{(anElite ? ", one of them an elite" : "")}, slams in {Seconds} s: {string.Join(" / ", began.Values)}");
+            Assert.LessOrEqual(began.Values.Max() - began.Values.Min(), 1, string.Join(" / ", began.Values));
+            float round = count * (CourtBruteBrain.SlamTime + CourtBruteBrain.RingTime) + (anElite ? CourtBruteBrain.RingTime : 0f);
+            Assert.GreaterOrEqual(began.Values.Min(), Mathf.FloorToInt(Seconds / Mathf.Max(round, CourtBruteBrain.EliteCycle)) - 1, "time lost between two turns");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FarEnoughApart_NobodyWaits()
+        {
+            yield return Ready(SiegeTheme.Court);
+            const float apart = CourtBruteBrain.Outer + CourtBruteBrain.Slam + 1f;
+            Put(Me, Floor + Vector3.left * apart * 0.5f);
+            NetPlayer friend = Friend(77, Floor + Vector3.right * apart * 0.5f);
+            SiegeEnemy one = Bring(SiegeEnemyKind.Brute, false, At(Me) + Vector3.back * 2.3f), other = Bring(SiegeEnemyKind.Brute, false, At(friend) + Vector3.back * 2.3f);
+            yield return WaitFor(() => one.Attacking || other.Attacking);
+            yield return For(0.1f);
+            Assert.IsTrue(one.Attacking && other.Attacking);
+        }
+
+        public enum Cut { Stun, Shove, Death, CalledOff, Gone }
+
+        // In the slam, in the ring, and in an elite's second slam.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WhatCutsAPatternShort_FreesTheOther([Values] Cut cut, [Values(0.5f, 1.6f, 2.8f)] float after)
+        {
+            SiegeEnemy first = null, second = null;
+            yield return OneWaits(after > CourtBruteBrain.SlamTime + CourtBruteBrain.RingTime, (a, b) => { first = a; second = b; });
+            for (float end = Time.time + after - 0.1f; Time.time < end;)
+            {
+                Put(Me, Floor);
+                yield return null;
+                Assert.IsFalse(second.Attacking, "it didn't wait");
+            }
+            switch (cut)
+            {
+                case Cut.Stun: Stunned.Apply(first.gameObject, 1f); break;
+                case Cut.Shove: Knockback.Apply(first.gameObject, Vector3.forward, 1f, 0.2f); break;
+                case Cut.Death: first.Health.TakeDamage(1e9f, null, true); break;
+                case Cut.CalledOff: first.CallOff(); break; // it could begin again at once, but it isn't its turn
+                case Cut.Gone: Object.DestroyImmediate(first.gameObject); break;
+            }
+            for (int frame = 0; frame < 3; frame++)
+            {
+                Put(Me, Floor);
+                yield return null;
+            }
+            Assert.IsTrue(second.Attacking, "still waiting");
+
+            // And no wave is held up by it.
+            foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) e.Health.TakeDamage(1e9f, null, true);
+            yield return WaitFor(() => Run.Stage != SiegeStage.Wave);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ASlamTurnedAside_FreesTheOther()
+        {
+            SiegeEnemy first = null, second = null;
+            yield return OneWaits(false, (a, b) => { first = a; second = b; });
+            Me.Health.Invulnerable = true;
+            yield return WaitFor(() => Stunned.IsStunned(first.gameObject));
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(second.Attacking, "it waited for a ring that never came");
+        }
+
+        // Left standing with nobody to strike at, it goes for the shrine like any other.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WhoeverWaits_GoesForTheShrine_OnceTheHeroIsGone([Values] bool dead)
+        {
+            SiegeEnemy second = null;
+            yield return OneWaits(false, (a, b) => second = b);
+            Vector3 stood = second.transform.position;
+            if (dead)
+            {
+                Friend(77, SiegeMap.Path(1)[1]); // somebody still stands, or the run would be over
+                Me.Health.Configure(1000f, SiegeTuning.PlayerTeam);
+                Fall(Me);
+            }
+            else Put(Me, SiegeMap.Path(1)[1]);
+            yield return For(1f);
+            Assert.Greater(Flat(second.transform.position, stood), 0.8f, "it stands there still");
+            Run.Shrine.Set(Run.Shrine.Max);
+            yield return WaitFor(() => Run.Shrine.Current < Run.Shrine.Max);
+        }
+
+        // There is no ring to read there, so nobody waits: neither for each other nor for a pattern round a hero close by.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AtTheShrine_NobodyWaits()
+        {
+            yield return Ready(SiegeTheme.Court);
+            Put(Me, SiegeMap.Path(1)[1]);
+            float stand = SiegeShrine.Radius + 1.3f;
+            SiegeEnemy one = Bring(SiegeEnemyKind.Brute, false, Vector3.right * stand), other = Bring(SiegeEnemyKind.Brute, false, Vector3.back * stand);
+            yield return For(0.3f);
+            Assert.IsTrue(one.Attacking && other.Attacking);
+            Assert.IsTrue(Marks.All(IsSlam));
+
+            Clear();
+            yield return null;
+            Put(Me, Vector3.left * 6f);
+            SiegeEnemy atHero = Bring(SiegeEnemyKind.Brute, false, Vector3.left * 3.9f);
+            yield return For(0.3f);
+            Assert.IsTrue(atHero.Attacking);
+            SiegeEnemy atShrine = Bring(SiegeEnemyKind.Brute, false, Vector3.right * stand);
+            Assert.Greater(Flat(atShrine.transform.position, At(Me)), 8f);
+            yield return For(0.3f);
+            Assert.IsTrue(atShrine.Attacking, "it waited");
+            Vector3 struck = Marks.First(m => By(m) == atShrine).Spec.Origin, pattern = Marks.First(m => By(m) == atHero).Spec.Origin;
+            Assert.Less(Flat(struck, pattern), CourtBruteBrain.Outer + CourtBruteBrain.Slam, "too far apart to prove anything");
         }
     }
 
