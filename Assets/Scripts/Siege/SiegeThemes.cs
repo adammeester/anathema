@@ -115,22 +115,23 @@ namespace Anathema.Siege
         static readonly string[] none = { };
 
         // Few enemies come once the last gate is down, so the Fell Court would hardly be seen. Its creatures are the elites of the
-        // other three families, and so they come as those too.
+        // other three families, and so they come as those too. The Iron Abbot, the Veil Mother and the Furnace King are missing: they
+        // are bosses (SiegeBosses.TryLook).
         static readonly Cast[] casts = // by theme
         {
             new Cast
             {
                 Swarmers = new Look[] { ("CinderKnives", 1.25f), ("Tollguard", 1.25f) },
                 Marksmen = new Look[] { ("Rotshot", 1.6f), ("FrostWick", 1.5f) },
-                Brutes = new Look[] { ("IronAbbot", 1.05f) },
-                Elite = new Look[] { ("VeilMother", 1f), ("KnifeSaint", 1f), ("TollBastion", 1f) },
+                Brutes = new Look[] { ("TollBastion", 1.05f) },
+                Elite = new Look[] { ("KnifeSaint", 1f) },
             },
             new Cast
             {
                 Swarmers = new Look[] { ("Briarling", 2f), ("Coalreaver", 1.3f) },
                 Marksmen = new Look[] { ("Riftbloom", 1.4f) },
                 Brutes = new Look[] { ("Undertow", 1.7f) },
-                Elite = new Look[] { ("Tidecrusher", 0.85f), ("FurnaceKing", 0.92f), ("BloomRegent", 0.95f) },
+                Elite = new Look[] { ("Tidecrusher", 0.85f), ("BloomRegent", 0.95f) },
             },
             new Cast
             {
@@ -143,7 +144,7 @@ namespace Anathema.Siege
             {
                 Swarmers = new Look[] { ("KnifeSaint", 0.68f), ("Ashfang", 0.55f), ("TollBastion", 0.68f) },
                 Marksmen = new Look[] { ("Rotwarden", 0.85f), ("WinterOracle", 0.87f), ("NightSail", 0.5f), ("BileCrown", 0.55f) },
-                Brutes = new Look[] { ("FurnaceKing", 1.1f), ("Tidecrusher", 0.9f), ("Broodspire", 0.85f) },
+                Brutes = new Look[] { ("Tidecrusher", 0.9f), ("Broodspire", 0.85f) },
                 Elite = new Look[] { ("BloomRegent", 1f) },
             },
         };
@@ -153,14 +154,11 @@ namespace Anathema.Siege
         {
             { "CinderKnives", "Cinder Knives" },
             { "FrostWick", "Frostwick" },
-            { "IronAbbot", "Iron Abbot" },
-            { "VeilMother", "Veil Mother" },
             { "KnifeSaint", "Knife Saint" },
             { "TollBastion", "Toll Bastion" },
             { "WinterOracle", "Winter Oracle" },
             { "NightSail", "Night Sail" },
             { "BileCrown", "Bile Crown" },
-            { "FurnaceKing", "Furnace King" },
             { "BloomRegent", "Bloom Regent" },
         };
     }

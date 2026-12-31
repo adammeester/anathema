@@ -15,10 +15,11 @@ namespace Anathema.Siege
         readonly struct Body
         {
             public readonly SiegeModelHandle Figure;
-            public readonly bool Kept;
+            public readonly bool Kept, Leaning; // a boss killed while it slumps
 
-            public Body(SiegeModelHandle figure, bool kept)
+            public Body(SiegeModelHandle figure, bool kept, bool leaning)
             {
+                Leaning = leaning;
                 Figure = figure;
                 Kept = kept;
             }
@@ -51,7 +52,7 @@ namespace Anathema.Siege
             }
             enemy.Figure = null;
             figure.Renderer.transform.SetParent(root, true); // where it stood, turned as it was, at its size
-            bodies.Add(new Body(figure, kept));
+            bodies.Add(new Body(figure, kept, enemy.Body.localRotation != Quaternion.identity));
         }
 
         public void Advance(float seconds)
@@ -59,6 +60,12 @@ namespace Anathema.Siege
             for (int i = bodies.Count - 1; i >= 0; i--)
             {
                 bodies[i].Figure.Advance(seconds);
+                // Upright again as it falls, or it would lie at a slant.
+                if (bodies[i].Leaning)
+                {
+                    Transform at = bodies[i].Figure.Renderer.transform;
+                    at.rotation = Quaternion.RotateTowards(at.rotation, Quaternion.Euler(0f, at.eulerAngles.y, 0f), 120f * seconds);
+                }
                 if (bodies[i].Figure.Gone) RemoveAt(i);
             }
         }

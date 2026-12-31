@@ -115,7 +115,11 @@ namespace Anathema.Siege
 
         public static void Cancel(int id)
         {
-            if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null) Destroy(hazard.gameObject);
+            if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null)
+            {
+                if (hazard.owner != null) hazard.owner.HazardCancelled(id);
+                Destroy(hazard.gameObject);
+            }
             active.Remove(id);
         }
 

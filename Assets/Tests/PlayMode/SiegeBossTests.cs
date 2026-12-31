@@ -35,7 +35,9 @@ namespace Anathema.Tests
                     float height = SiegeBosses.Build(kind, root.transform, out float radius, out string displayName);
                     Assert.That(height, Is.InRange(3f, 4f), kind.ToString());
                     Assert.That(radius, Is.InRange(0.6f, 1.4f), kind.ToString());
-                    Assert.Greater(root.GetComponentsInChildren<Renderer>().Length, 5);
+                    Assert.IsTrue(SiegeBosses.TryLook(kind, out SiegeThemes.Look look, out _));
+                    Assert.AreEqual(height, SiegeModels.Height(look.Model) * look.Size, 0.35f, "its model is as tall as what attacks hit");
+                    Assert.AreEqual(1, root.GetComponentsInChildren<MeshRenderer>().Length);
                     foreach (Collider c in root.GetComponentsInChildren<Collider>()) Assert.IsFalse(c.enabled, "a body part would block shots");
                     Assert.IsTrue(names.Add(displayName));
                     Assert.IsTrue(titles.Add(SiegeBosses.Title(kind)));

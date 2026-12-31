@@ -19,7 +19,7 @@ namespace Anathema.Siege
         public SiegeEnemyKind Kind { get; private set; }
         public bool Elite { get; private set; }
         public SiegeTheme Theme { get; private set; } // the one it came with, for good
-        public string Model { get; private set; }     // null for bosses, gate wardens and the enemies of events
+        public string Model { get; private set; }     // null for gate wardens, the Gatemaster and the enemies of events
         public bool IsBoss => SiegeTuning.IsBoss(Kind);
         public bool LeadsWave => SiegeTuning.LeadsWave(Kind);
         public Health Health { get; private set; }
@@ -79,9 +79,10 @@ namespace Anathema.Siege
             enemy.Body.SetParent(go.transform, false);
             string model = null;
             SiegeModelHandle figure = null;
-            float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
+            float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName, out figure)
                 : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Build(kind, enemy.Body, SiegeArenas.At(position), out radius, out bossName)
                 : SiegeFigure.Build(theme, kind, elite, id, enemy.Body, out radius, out model, out bossName, out figure);
+            if (SiegeBosses.TryLook(kind, out SiegeThemes.Look look, out enemy.raised)) model = look.Model;
             enemy.Model = model;
             enemy.Figure = figure;
             enemy.stoodAt = position; // or it would seem to have run here from the middle of the map
@@ -191,7 +192,7 @@ namespace Anathema.Siege
             Vector3 face = next.Spec.Direction.sqrMagnitude > 0.0001f ? next.Spec.Origin + next.Spec.Direction : next.Spec.Origin;
             if ((face - transform.position).sqrMagnitude > 0.25f) Face(face);
             attack = next;
-            attackId = SiegeGame.Current.StartHazard(this, next);
+            attackId = SiegeGame.Current.StartHazard(this, next, true);
         }
 
         public void AttackLanded(int id)
@@ -477,16 +478,29 @@ namespace Anathema.Siege
 
         float windupStart, windupSeconds, strikePose = -10f;
 
-        public void ShowWindup(float seconds)
+        // `own`: the blow it stands still for, not one of the marks it lays down beside or after it. A boss lays many of those, at any
+        // time, and swings only for its own; a common enemy with several marks swings for each.
+        public void ShowWindup(int hazard, float seconds, bool own)
         {
+            if (!own && IsBoss && Figure != null) return;
+            shownHazard = hazard;
             windupStart = Time.time;
             windupSeconds = seconds;
+        }
+
+        // A hazard was called off. Joined machines learn from this that a boss has stopped swinging.
+        public void HazardCancelled(int hazard)
+        {
+            if (hazard == shownHazard && IsBoss) stoppedWindup = windupStart;
         }
 
         // The model it wears, if it has one (SiegeModels.Show); set by whoever builds the body, and taken off it when it is killed.
         public SiegeModelHandle Figure;
         Vector3 stoodAt;
-        float pace, shownWindup;
+        float pace, shownWindup, stoppedWindup = -1f, raised;
+        int shownHazard;
+        // Nobody walks this fast: it is charging.
+        const float ChargePace = 8f;
 
         void PoseFigure()
         {
@@ -499,17 +513,32 @@ namespace Anathema.Siege
             float now = gone.magnitude / Time.deltaTime;
             pace = now > 20f ? 0f : Mathf.Lerp(pace, now, 1f - Mathf.Exp(-12f * Time.deltaTime));
 
-            bool dazed = !Untouched && (Stunned.HasStun(gameObject) || Petrified.IsActive(gameObject));
+            // A boss's heavy blow comes down even while it is stunned, and must be seen to.
+            bool dazed = !Untouched && (Stunned.HasStun(gameObject) || Petrified.IsActive(gameObject)) && !(IsBoss && SiegeHazard.Pending(shownHazard));
             if (windupStart != shownWindup)
             {
                 shownWindup = windupStart;
-                Figure.Attack(windupSeconds);
+                Figure.Attack(windupSeconds, raised);
             }
-            bool calledOff = simulated && !Attacking && strikePose < windupStart && Time.time < windupStart + windupSeconds;
+            if (IsBoss) PoseBoss();
+            bool calledOff = windupStart == stoppedWindup || simulated && !Attacking && strikePose < windupStart && Time.time < windupStart + windupSeconds;
             if (dazed || calledOff) Figure.Cancel();
             if (pace > 0.35f) Figure.Move(pace);
             else if (pace < 0.2f) Figure.Idle();
             Figure.Advance(Time.deltaTime * (dazed ? 0.15f : 1f));
+        }
+
+        // What a boss adds to its clips: it slumps and sways while it is open after a stagger, leans back while its weapon is held up
+        // through a long wind-up or a channel, and runs down the lane of a charge instead of finishing the swing that began it.
+        void PoseBoss()
+        {
+            bool charging = pace > ChargePace && !Figure.WindingUp;
+            if (Staggered || charging) Figure.Cancel();
+            float pitch = Staggered ? 24f + Mathf.Sin(Time.time * 9f) * 5f : charging ? 14f : Figure.Holding ? -5f + Mathf.Sin(Time.time * 6f) * 2f : 0f;
+            pitch = Mathf.MoveTowards(posed, pitch, 160f * Time.deltaTime);
+            if (pitch == posed) return;
+            posed = pitch;
+            Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         // Placeholder animation: rear back through the wind-up, pitch forward on the strike, slump while staggered.

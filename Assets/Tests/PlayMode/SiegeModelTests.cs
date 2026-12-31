@@ -126,6 +126,141 @@ namespace Anathema.Tests
             Assert.Less(figure.ClipTime - at, Time.deltaTime * 0.5f, "a stunned enemy hardly moves");
         }
 
+        // --- Bosses ---------------------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void ALongWindup_IsRaised_Held_AndStruckAtTheEnd([Values(0.75f, 1.3f, 4f)] float windup)
+        {
+            const float up = 10f / SiegeModel.Fps;
+            var body = new GameObject("Body");
+            SiegeModelHandle handle = SiegeModels.Show("IronAbbot", body.transform, 1f);
+            handle.Attack(windup, up);
+            float before = 0f, held = 0f;
+            for (int i = 0; i < 100; i++)
+            {
+                handle.Advance(windup / 100f);
+                Assert.GreaterOrEqual(handle.ClipTime, before);
+                if (handle.Holding) held += windup / 100f;
+                before = handle.ClipTime;
+            }
+            Assert.AreEqual(SiegeModel.Impact, handle.ClipTime, 0.02f);
+            Assert.AreEqual(Mathf.Max(0f, windup - 0.85f), held, 0.1f);
+            for (int i = 0; i < 50; i++) handle.Advance(0.02f);
+            Assert.IsFalse(handle.Attacking);
+            Object.Destroy(body);
+        }
+
+        static readonly (SiegeEnemyKind kind, string model, float radius, float height)[] Bosses =
+        {
+            (SiegeEnemyKind.BossBreaker, "IronAbbot", 1.1f, 3.2f), (SiegeEnemyKind.BossHerald, "VeilMother", 0.8f, 3.7f), (SiegeEnemyKind.BossTyrant, "FurnaceKing", 1.2f, 4f),
+        };
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Bosses_WearTheirModels_AndAreHitAsBefore()
+        {
+            yield return Quiet();
+            int id = 910000;
+            foreach ((SiegeEnemyKind kind, string model, float radius, float height) in Bosses)
+                foreach (bool simulated in new[] { true, false })
+                {
+                    SiegeEnemy boss = SiegeEnemy.Create(++id, kind, false, new Vector3(9f, 0f, 9f), 1000f, simulated);
+                    var body = boss.GetComponent<CapsuleCollider>();
+                    Assert.AreEqual(model, boss.Model);
+                    Assert.AreEqual(model, boss.Figure.Model.name);
+                    Assert.AreEqual((radius, height, height + 0.45f), (body.radius, body.height, boss.BarHeight));
+                    Assert.AreEqual(1, boss.GetComponentsInChildren<Collider>().Length);
+                    Object.DestroyImmediate(boss.gameObject);
+                }
+            foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.GateWarden, SiegeEnemyKind.BossGatemaster, SiegeEnemyKind.Giant })
+            {
+                SiegeEnemy other = SiegeEnemy.Create(++id, kind, false, new Vector3(9f, 0f, 9f), 1000f, false);
+                Assert.IsNull(other.Figure);
+                Object.DestroyImmediate(other.gameObject);
+            }
+        }
+
+        // Where it only stands there: what it does is up to the test.
+        sealed class Idler : SiegeBrain
+        {
+            public override void Tick() { }
+        }
+
+        // On the server's copy, and on a joined machine's, which is told of each mark by the same message as ever.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ABoss_SwingsForItsOwnBlow_AndNotForItsOtherMarks([Values] bool joined)
+        {
+            yield return Quiet();
+            var at = new Vector3(0f, 0f, -9f);
+            SiegeEnemy boss = SiegeEnemy.Create(920001, SiegeEnemyKind.BossTyrant, false, at, 1000f, !joined);
+            if (!joined)
+            {
+                var brain = new Idler();
+                typeof(SiegeEnemy).GetProperty("Brain", Any).SetValue(boss, brain);
+                brain.Attach(boss);
+            }
+            SiegeModelHandle figure = boss.Figure;
+            int next = 930000, mark = 0;
+            void Mark(float windup, bool own)
+            {
+                HazardSpec spec = HazardSpec.Circle(at, 2f, windup);
+                if (joined) Run.ReceiveHazard(mark = ++next, own ? boss.Id : -boss.Id, spec);
+                else if (own)
+                {
+                    boss.Begin(new SiegeAttack { Spec = spec, Recovery = 0f });
+                    mark = (int)typeof(SiegeEnemy).GetField("attackId", Any).GetValue(boss);
+                }
+                else mark = Run.StartHazard(boss, new SiegeAttack { Spec = spec });
+            }
+
+            Mark(0.5f, false);
+            yield return null;
+            Assert.IsFalse(figure.Attacking, "for a mark it only laid down");
+            Mark(1f, true);
+            int swing = mark;
+            float began = Time.time;
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(figure.WindingUp);
+            float reached = figure.ClipTime;
+            Mark(2f, false);
+            yield return null;
+            Assert.GreaterOrEqual(figure.ClipTime, reached, "it began anew");
+            while (Time.time < began + 1f) yield return null;
+            yield return null;
+            Assert.AreEqual(SiegeModel.Impact, figure.ClipTime, 0.12f, "the blow and its picture belong together");
+            Assert.IsFalse(SiegeHazard.Pending(swing));
+
+            // Called off: it stops swinging.
+            yield return new WaitForSeconds(1f);
+            Mark(2f, true);
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(figure.WindingUp);
+            if (joined) SiegeHazard.Cancel(mark);
+            else boss.CallOff();
+            yield return null;
+            Assert.IsFalse(figure.Attacking);
+
+            // Staggered, it slumps.
+            Mark(4f, true);
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsTrue(figure.Holding);
+            if (joined) boss.ReceiveSnapshot(at, 0f, 500f, 512); // FlagStagger
+            else boss.Stagger();
+            Assert.IsTrue(boss.Staggered);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(figure.Attacking);
+            Assert.Greater(boss.Body.localEulerAngles.x, 15f);
+            Assert.Less(boss.Body.localEulerAngles.x, 35f);
+
+            // Killed like that, it straightens as it falls.
+            Transform model = figure.Renderer.transform;
+            if (joined) Run.ReceiveDeath(boss.Id, ulong.MaxValue);
+            else Kill(boss);
+            Assert.AreEqual(1, Run.Fallen.Count);
+            yield return new WaitForSeconds(0.35f);
+            Assert.Greater(model.up.y, 0.999f);
+            yield return WaitFor(() => Run.Fallen.Count == 0, 3f);
+        }
+
         // --- Falling --------------------------------------------------------------------------------------------------------------
 
         static int ModelsLeft => Object.FindObjectsByType<MeshRenderer>().Count(r => r.name == "Model");

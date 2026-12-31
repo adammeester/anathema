@@ -800,13 +800,22 @@ namespace Anathema.Siege
 
         // Server: marks ground that strikes when it fills. `owner` may be null; a hazard started here directly (rather than
         // through SiegeEnemy.Begin) doesn't hold its owner in place, so a boss can lay down several at once.
-        public int StartHazard(SiegeEnemy owner, SiegeAttack attack)
+        // `own`: it is the blow the owner stands still for. The others go out with the owner's number below zero, so that every
+        // machine knows which one a boss swings for.
+        public int StartHazard(SiegeEnemy owner, SiegeAttack attack, bool own = false)
         {
             int id = nextHazard++;
-            NetGame.Instance.SiegeSendHazard(id, owner != null ? owner.Id : 0, attack.Spec);
-            SiegeHazard.Show(id, owner, attack.Spec, attack);
-            if (owner != null) owner.ShowWindup(attack.Spec.Windup);
+            NetGame.Instance.SiegeSendHazard(id, owner == null ? 0 : own ? owner.Id : -owner.Id, attack.Spec);
+            ShowHazard(id, owner, attack.Spec, attack, own);
             return id;
+        }
+
+        public void ReceiveHazard(int id, int owner, HazardSpec spec) => ShowHazard(id, SiegeEnemy.Find(Mathf.Abs(owner)), spec, null, owner > 0);
+
+        static void ShowHazard(int id, SiegeEnemy owner, HazardSpec spec, SiegeAttack attack, bool own)
+        {
+            SiegeHazard.Show(id, owner, spec, attack);
+            if (owner != null) owner.ShowWindup(id, spec.Windup, own);
         }
 
         public void CancelHazard(int id)
