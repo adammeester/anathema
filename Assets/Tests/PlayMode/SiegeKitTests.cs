@@ -251,7 +251,7 @@ namespace Anathema.Tests
             yield return StartRun("Hospitaller");
             var martyrdom = Me.GetComponent<Martyrdom>();
             SiegeEnemy e = Enemy(3f);
-            Me.GetComponent<Energy>().Gain(100f);
+            Me.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
             martyrdom.ReplayActivate();
             yield return Wait(Read(martyrdom, "gatherTime") + 0.1f);
             float before = Body.Current;
@@ -332,7 +332,7 @@ namespace Anathema.Tests
             FieldInfo next = typeof(Ability).GetField("nextUseTime", Any);
             var wall = Me.GetComponent<LivingWall>();
             var bash = Me.GetComponents<Ability>().First(a => SiegeBoons.SlotOf(a) == "Q");
-            Me.GetComponent<Energy>().Gain(100f);
+            Me.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
 
             next.SetValue(bash, Time.time + 30f);
             wall.ReplayActivate();
@@ -429,7 +429,7 @@ namespace Anathema.Tests
             Health enemy = Dummy(3f);
             yield return null;
             var martyrdom = sister.GetComponent<Martyrdom>();
-            sister.GetComponent<Energy>().Gain(100f);
+            sister.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
             martyrdom.ReplayActivate();
             yield return Wait(Read(martyrdom, "gatherTime") + 0.1f);
             sister.GetComponent<Health>().Strike(Hit.Direct(50f), enemy.gameObject);
