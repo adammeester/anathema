@@ -113,7 +113,7 @@ namespace Anathema.Tests
 
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
-            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Psyker")));
+            Call("SetMyCharacter", System.Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Vael")));
             yield return null;
             Call("SetMyReady", true);
             for (float end = Time.realtimeSinceStartup + 20f; Phase != "Playing" && Time.realtimeSinceStartup < end;)
@@ -411,7 +411,7 @@ namespace Anathema.Tests
             SiegeGame.Announced += Note;
             try { for (int lane = 0; lane < SiegeMap.Lanes; lane++) Break(lane); }
             finally { SiegeGame.Announced -= Note; }
-            Assert.AreEqual(SiegeMap.Lanes, banners.Count(b => b.title.Contains("DESTROYED")));
+            Assert.AreEqual(SiegeMap.Lanes, banners.Count(b => b.title.Contains(" CLOSED: ")));
             foreach ((string title, string line) in banners)
             {
                 float top = Width(title, 46, true), below = Width(line, 22, false);
