@@ -107,12 +107,18 @@ namespace Anathema.Siege
 
         // --- How a wave grows -------------------------------------------------------------------------------------------
 
-        // A wave is bought from a budget: what it takes to kill, how much it threatens and what it pays all follow from that.
+        // A wave has a budget: what it pays follows from that, and how many marksmen and brutes it has.
         public const float BudgetFirst = 14f, BudgetPerWave = 3.2f;
-        public const float BossBudget = 0.6f;        // share of its budget a boss wave spends on the boss's escort
-        // The crowd is made of swarmers: a point buys this many, each weak enough to fall to a hit or two. More of them for a
-        // point, with less health and lighter blows, makes larger crowds without making a wave harder.
-        public const int SwarmersPerPoint = 3;
+        public const float BossBudget = 0.6f;        // a boss's escort, as a share of an ordinary wave: of its budget and of its crowd
+        // How many come is set apart from it, because it is what players see of a wave's growth: ordinary enemies for one player,
+        // and always the same number more than the wave before. Whatever isn't a marksman or a brute is a swarmer, and they share
+        // what those leave of the budget.
+        public const int CrowdFirst = 42, CrowdPerWave = 10;
+        // So that a larger crowd isn't a harder wave by as much, each swarmer has less health and lighter blows the more of them
+        // come: this much less each wave, until about half is left. A wave takes 0 to 16% more killing for one player than it did
+        // when the budget bought three swarmers for a point.
+        const float LighterPerWave = 0.1f, Lightest = 0.55f;
+        public const int SwarmersPerPoint = 3;       // on the first wave: what a swarmer does to the shrine is a third of what one of the others would
         const int MarksmanCost = 2, BruteCost = 5;
         // The share of the budget each kind takes once it is common, the first wave it is seen on, and how many waves it
         // takes to get from one to the other. Swarmers fill the rest. These two stay few, ten in a late wave alone and twenty
@@ -124,10 +130,12 @@ namespace Anathema.Siege
         // An ordinary wave comes in evenly over this long however many there are, so it can't be over sooner; a boss's escort
         // is spread over most of the fight.
         public const float SpawnSeconds = 35f, SpawnSecondsPerWave = 1f, EscortSeconds = 60f;
-        // They come in packs, each through one gate: something to cut through, and a moment to breathe before the next.
-        public const int PackSize = 6;
-        public const float PackSpacing = 1.3f;       // between neighbours, side by side in the gate: a pack fills a lane but for its edges
-        public const int MaxAlive = 60;              // the rest wait at the gates
+        // They come in packs, each through one gate: something to cut through, and a moment to breathe before the next. Packs grow
+        // with the waves, or a larger wave would only be a denser trickle of the same small groups.
+        const int PackFirst = 6, PackPerWave = 1, PackMost = 18;
+        public const int PackRow = 6;                // side by side; a larger pack comes in rows, one behind the other
+        public const float PackSpacing = 1.3f;       // between neighbours and between rows: a full row fills a lane but for its edges
+        public const int MaxAlive = 108;             // the rest wait at the gates. As many as one message holds (SiegeSnapshot), all of them hurt
 
         public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
         public const float DamagePerWave = 0.2f;     // added to every enemy's damage each wave: faster than heroes' health grows,
@@ -191,7 +199,7 @@ namespace Anathema.Siege
             if (wave > WaveCount && IsBoss(kind)) return TyrantHealth * BossHealthScale(players) * EndlessGrowth(wave);
             switch (kind)
             {
-                case SiegeEnemyKind.Swarmer: return SwarmerHealth * growth;
+                case SiegeEnemyKind.Swarmer: return SwarmerHealth * growth * SwarmerStrength(wave);
                 case SiegeEnemyKind.Marksman: return MarksmanHealth * growth;
                 case SiegeEnemyKind.Brute: return BruteHealth * growth;
                 case SiegeEnemyKind.BossBreaker: return BreakerHealth * BossHealthScale(players);
@@ -199,6 +207,17 @@ namespace Anathema.Siege
                 default: return TyrantHealth * BossHealthScale(players);
             }
         }
+
+        // Ordinary enemies of a wave without a boss, for one player.
+        static int Crowd(int wave) => CrowdFirst + CrowdPerWave * (Sized(wave) - 1);
+
+        // What a swarmer has of the health and damage it would have if as few of them came as on the first wave.
+        public static float SwarmerStrength(int wave) => Mathf.Max(Lightest, 1f - LighterPerWave * (Sized(wave) - 1));
+
+        // How many a boss calls at a time, where three of the first wave's would do.
+        public static int SwarmersCalled(int wave) => Mathf.RoundToInt(SwarmersPerPoint / SwarmerStrength(wave));
+
+        public static int PackSize(int wave) => Mathf.Min(PackMost, PackFirst + PackPerWave * (Sized(wave) - 1));
 
         public static float DamageGrowth(int wave) => (1f + DamagePerWave * (Sized(wave) - 1)) * EndlessGrowth(wave);
 
@@ -239,15 +258,32 @@ namespace Anathema.Siege
         static int Bought(float budget, float share, int from, int cost, int wave) =>
             wave < from ? 0 : Mathf.Max(1, Mathf.RoundToInt(budget * share * Mathf.Min(1f, (wave - from + 1f) / MixWaves) / cost));
 
+        static float Budget(int wave, float scale, out int brutes, out int marksmen, out int swarmers)
+        {
+            if (IsBossWave(wave)) scale *= BossBudget;
+            float budget = (BudgetFirst + BudgetPerWave * (Sized(wave) - 1)) * scale;
+            brutes = Bought(budget, BruteShare, BruteFrom, BruteCost, wave);
+            marksmen = Bought(budget, MarksmanShare, MarksmanFrom, MarksmanCost, wave);
+            swarmers = Mathf.Max(1, Mathf.RoundToInt(Crowd(wave) * scale) - brutes - marksmen);
+            return budget;
+        }
+
+        // What one ordinary enemy is of its whole wave: its share of the budget, and so of what the wave pays (SiegeRewards). The
+        // enemies of a wave as planned come to exactly 1, however many they are.
+        public static float ShareOf(SiegeEnemyKind kind, int wave, int players)
+        {
+            float budget = Budget(wave, CountScale(players), out int brutes, out int marksmen, out int swarmers);
+            float points = kind == SiegeEnemyKind.Brute ? BruteCost : kind == SiegeEnemyKind.Marksman ? MarksmanCost
+                : (budget - brutes * BruteCost - marksmen * MarksmanCost) / swarmers;
+            return points / budget;
+        }
+
         // The enemies of one wave, in the order they come through the gates. How many of each kind is fixed, so a wave is worth
         // the same every time; only their order is random. A boss always comes first.
         public static List<SiegeSpawn> Plan(int wave, int players, float countScale, System.Random random)
         {
             bool boss = IsBossWave(wave);
-            float budget = (BudgetFirst + BudgetPerWave * (Sized(wave) - 1)) * CountScale(players) * countScale * (boss ? BossBudget : 1f);
-            int brutes = Bought(budget, BruteShare, BruteFrom, BruteCost, wave);
-            int marksmen = Bought(budget, MarksmanShare, MarksmanFrom, MarksmanCost, wave);
-            int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * BruteCost - marksmen * MarksmanCost) * SwarmersPerPoint));
+            Budget(wave, CountScale(players) * countScale, out int brutes, out int marksmen, out int swarmers);
 
             var plan = new List<SiegeSpawn>();
             for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });

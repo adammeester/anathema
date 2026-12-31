@@ -36,9 +36,9 @@ namespace Anathema.Siege
     public class StragglerBrain : SiegeBrain
     {
         const float Reach = 1.6f;
-        // A swarmer takes 10 with a blow, about every 1.2 seconds. This is an event about killing: standing in the middle of
+        // A swarmer takes 6 with a blow, about every 1.2 seconds. This is an event about killing: standing in the middle of
         // a full crowd wears a hero down, but no single blow is worth stepping back for.
-        public const float Damage = 1.8f, Windup = 0.9f, Recovery = 1.2f;
+        public const float Damage = 0.8f, Windup = 0.9f, Recovery = 1.2f;
         const float Beside = 1.1f, Back = 2.8f, BackFor = 1.4f; // metres from the player, waiting for a chance and after a blow; seconds
 
         int arena;

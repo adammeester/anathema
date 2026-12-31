@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Anathema.Combat;
 using Anathema.Net;
@@ -68,7 +69,7 @@ namespace Anathema.Tests
             float heroDamage = Mathf.Max(15f, 40f + 5f * (wave - 7)); // a second, on one target, as measured with a bot
             Assert.Less(SiegeStraggler.HealthOn(wave), heroDamage * 1.1f);
             Assert.Less(SiegeStraggler.HealthOn(wave), SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1) * 0.61f);
-            Assert.GreaterOrEqual(SiegeEventTuning.FarmingCount(1), SiegeTuning.Plan(SiegeEventTuning.FarmingAfter, 1, 1f, new System.Random(1)).Count * 1.3f, "more than a wave");
+            Assert.GreaterOrEqual(SiegeEventTuning.FarmingCount(1), SiegeTuning.Plan(SiegeEventTuning.FarmingAfter, 1, 1f, new System.Random(1)).Count * 1.08f, "more than a wave");
             Assert.Less(StragglerBrain.Damage, 10f * 0.4f);
             Assert.GreaterOrEqual(StragglerBrain.Windup, 0.8f);
             Assert.Less(Height(SiegeEnemyKind.Straggler, out float radius, out _), 1.6f);
@@ -497,10 +498,10 @@ namespace Anathema.Tests
             Assert.LessOrEqual(heaped, SiegeEnemy.All.Count / 3, "they stand in a heap");
         }
 
-        // A player who stands in the middle and lands a hit every 0.45 seconds, one enemy at a time. Abilities that hit several
-        // make up for walking and missing.
+        // A player who stands in the middle and lands a hit every 0.45 seconds, on one enemy or on two that stand together. Whoever
+        // clears the waves by then does the latter at least.
         [UnityTest, Timeout(120000)]
-        public IEnumerator HowManyAreKilled_FollowsFromTheDamage([Values(35f, 47f, 60f)] float dps)
+        public IEnumerator HowManyAreKilled_FollowsFromTheDamage([Values(35f, 47f, 60f)] float dps, [Values(1, 2)] int targets)
         {
             const float Every = 0.45f;
             yield return StartRun();
@@ -524,14 +525,17 @@ namespace Anathema.Tests
                     foreach (SiegeEnemy e in SiegeEnemy.All)
                         if (!e.Health.IsDead && Vector3.Distance(e.transform.position, Me.transform.position) < 9f
                             && (near == null || (e.transform.position - Me.transform.position).sqrMagnitude < (near.transform.position - Me.transform.position).sqrMagnitude)) near = e;
-                    if (near != null) near.Health.Strike(Hit.Direct(dps * Every), Me.gameObject, null, true);
+                    if (near == null) continue;
+                    Vector3 at = near.transform.position;
+                    foreach (SiegeEnemy e in SiegeEnemy.All.Where(e => !e.Health.IsDead && Vector3.Distance(e.transform.position, at) < 2f)
+                        .OrderBy(e => (e.transform.position - at).sqrMagnitude).Take(targets).ToArray()) e.Health.Strike(Hit.Direct(dps * Every), Me.gameObject, null, true);
                 }
                 yield return null;
             }
             Time.timeScale = 1f;
             float share = 1f - (float)alive / SiegeEventTuning.FarmingCount(1);
-            Debug.Log($"[report] {dps} dps on wave 10: {share:P0} killed, {left:0.0} s left, at most {most} alive, {taken:0} damage taken");
-            Assert.That(share, Is.InRange(dps < 40f ? 0.4f : 0.65f, 1f)); // three hits each, or two
+            Debug.Log($"[report] {dps} dps on {targets} on wave 10: {share:P0} killed, {left:0.0} s left, at most {most} alive, {taken:0} damage taken");
+            Assert.That(share, Is.InRange(targets > 1 ? 0.9f : dps < 40f ? 0.4f : 0.65f, 1f));
         }
 
         [UnityTest, Timeout(120000)]

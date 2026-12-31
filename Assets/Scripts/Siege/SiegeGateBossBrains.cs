@@ -469,8 +469,9 @@ namespace Anathema.Siege
                         Struck = () =>
                         {
                             Vector3 across = Vector3.Cross(Vector3.up, facing);
-                            for (int n = 0; n < SiegeTuning.SwarmersPerPoint; n++)
-                                Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at + across * ((n - (SiegeTuning.SwarmersPerPoint - 1) * 0.5f) * SiegeTuning.PackSpacing));
+                            int many = SiegeTuning.SwarmersCalled(Game.StrengthWave);
+                            for (int n = 0; n < many; n++)
+                                Game.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at + across * ((n - (many - 1) * 0.5f) * SiegeTuning.PackSpacing));
                         },
                     });
                 }

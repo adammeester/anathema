@@ -13,23 +13,70 @@ using UnityEngine.TestTools;
 
 namespace Anathema.Tests
 {
-    // The size of the crowds, and what keeps a larger one from being a harder one. The numbers "before" are of the run as it was
-    // when a point of a wave's budget still bought one swarmer.
+    // The size of the crowds, and what keeps a larger one from being a harder or a richer one. The numbers "before" are of the run as
+    // it was when a point of a wave's budget bought three swarmers, however late the wave.
     public class SiegeHordeRuleTests
     {
         static List<SiegeSpawn> Plan(int wave, int players = 1) => SiegeTuning.Plan(wave, players, 1f, new System.Random(wave));
         static int Count(int wave, SiegeEnemyKind kind, int players = 1) => Plan(wave, players).Count(s => s.Kind == kind);
         static IEnumerable<int> Waves => Enumerable.Range(1, SiegeTuning.WaveCount);
-        static int Ordinary(int players) => Waves.Sum(w => Plan(w, players).Count(s => !SiegeTuning.IsBoss(s.Kind)));
+        static int Ordinary(int wave, int players) => Plan(wave, players).Count(s => !SiegeTuning.IsBoss(s.Kind));
 
-        [TestCase(1, 289)]
-        [TestCase(2, 467)]
-        [TestCase(3, 643)]
-        public void ARun_BringsTwoToThreeTimesTheEnemies(int players, int before)
+        [TearDown]
+        public void TearDown() => SiegeRules.Reset();
+
+        // Waves 1 to 15; the fifth, tenth and fifteenth are what comes with the boss.
+        static readonly int[][] Table =
         {
-            int now = Ordinary(players);
-            Debug.Log($"[report] {players} players: {now} ordinary enemies, {(float)now / players:0} each; before {before}, {(float)before / players:0} each");
-            Assert.That((float)now / before, Is.InRange(2f, 3f));
+            new[] { 42, 52, 62, 72, 49, 92, 102, 112, 122, 79, 142, 152, 162, 172, 109 },
+            new[] { 67, 83, 99, 115, 79, 147, 163, 179, 195, 127, 227, 243, 259, 275, 175 },
+            new[] { 92, 114, 136, 158, 108, 202, 224, 246, 268, 174, 312, 334, 356, 378, 240 },
+        };
+
+        [Test]
+        public void EveryWave_IsLargerThanTheOneBefore([Values(1, 2, 3)] int players, [Values(1, 2, 3)] int lanes)
+        {
+            SiegeRules.Set(lanes, true);
+            int ordinary = 0, escort = 0;
+            foreach (int wave in Waves)
+            {
+                int now = Ordinary(wave, players);
+                Assert.AreEqual(Table[players - 1][wave - 1], now, "wave " + wave);
+                ref int before = ref SiegeTuning.IsBossWave(wave) ? ref escort : ref ordinary;
+                Assert.GreaterOrEqual(now, before + (before == 0 ? 0 : 10 * players / 2), "wave " + wave);
+                before = now;
+                if (wave > 1) Assert.GreaterOrEqual(SiegeTuning.PackSize(wave), SiegeTuning.PackSize(wave - 1));
+            }
+            Assert.That((float)ordinary / Ordinary(1, players), Is.InRange(3.9f, 4.3f), "wave 14 against wave 1");
+            Assert.GreaterOrEqual(SiegeTuning.PackSize(14), 3 * SiegeTuning.PackSize(1));
+            // However late, no larger than wave 15 would be without its boss.
+            Assert.AreEqual(Ordinary(16, players), Ordinary(29, players));
+            Assert.AreEqual(Ordinary(15, players), Ordinary(30, players));
+        }
+
+        // The gold each player gets for a wave's ordinary enemies.
+        public static float PaidBefore(int wave) => (150f + 28f * (wave - 1)) * (wave % 5 == 0 ? 0.4f : 1f);
+
+        [Test]
+        public void AWave_PaysWhatItDid_HoweverManyShareIt([Values(1, 2, 3)] int players)
+        {
+            float run = 0f;
+            foreach (int wave in Waves)
+            {
+                float gold = 0f, xp = 0f;
+                foreach (SiegeSpawn s in Plan(wave, players))
+                {
+                    float one = SiegeRewards.Gold(s.Kind, false, wave, players);
+                    Assert.Greater(one, 0f);
+                    run += one;
+                    if (SiegeTuning.IsBoss(s.Kind)) continue;
+                    gold += one;
+                    xp += SiegeRewards.Xp(s.Kind, false, wave, players);
+                }
+                Assert.AreEqual(PaidBefore(wave), gold, 0.05f, "wave " + wave);
+                Assert.AreEqual(PaidBefore(wave) * 0.95f, xp, 0.05f, "wave " + wave);
+            }
+            Assert.AreEqual(5516.4f, run, 0.5f, "bosses included");
         }
 
         [Test]
@@ -43,18 +90,19 @@ namespace Anathema.Tests
             }
         }
 
-        // Against the health of the same wave before, enemy by enemy. A boss wave's escort is half as large again on purpose.
+        // Against the same wave with three swarmers for a point, each at full strength: health, and what one blow of everybody would do.
         [Test]
-        public void AWave_TakesAboutAsMuchKillingAsBefore([Values(1, 3)] int players)
+        public void AWave_IsOnlyALittleHarderThanBefore([Values(1, 2, 3)] int players)
         {
             foreach (int wave in Waves)
             {
-                bool boss = SiegeTuning.IsBossWave(wave);
-                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * (boss ? 0.4f : 1f), growth = 1f + 0.14f * (wave - 1);
-                // The health a point bought, in the mix of the time: 32 for a swarmer, 22 for a marksman, 36 for a brute.
-                float was = budget * (wave < 3 ? 32f : 31f) * growth;
+                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * (SiegeTuning.IsBossWave(wave) ? 0.6f : 1f), growth = 1f + 0.14f * (wave - 1);
+                int brutes = Count(wave, SiegeEnemyKind.Brute, players), marksmen = Count(wave, SiegeEnemyKind.Marksman, players), swarmers = Count(wave, SiegeEnemyKind.Swarmer, players);
+                float then = Mathf.RoundToInt((budget - brutes * 5f - marksmen * 2f) * 3f), others = brutes * 180f + marksmen * 44f;
                 float now = Plan(wave, players).Where(s => !SiegeTuning.IsBoss(s.Kind)).Sum(s => SiegeTuning.HealthOf(s.Kind, wave, players));
-                Assert.That(now / was, boss ? Is.InRange(1.2f, 1.8f) : Is.InRange(0.8f, 1.2f), "wave " + wave);
+                Assert.That(now / ((others + then * 11f) * growth), Is.InRange(0.93f, 1.22f), "health on wave " + wave);
+                float blows = brutes * 30f + marksmen * 12f;
+                Assert.That((blows + swarmers * 4f * SiegeTuning.SwarmerStrength(wave)) / (blows + then * 4f), Is.InRange(0.93f, 1.3f), "blows on wave " + wave);
             }
         }
 
@@ -75,16 +123,22 @@ namespace Anathema.Tests
         public void ABoss_BringsACrowdOfItsOwn([Values(1, 3)] int players)
         {
             for (int wave = SiegeTuning.BossEvery; wave <= SiegeTuning.WaveCount; wave += SiegeTuning.BossEvery)
-                Assert.GreaterOrEqual(Plan(wave, players).Count - 1, 3 * SiegeTuning.PackSize * players, "wave " + wave);
+                Assert.GreaterOrEqual(Plan(wave, players).Count - 1, 3 * SiegeTuning.PackSize(wave) * players, "wave " + wave);
         }
 
         [Test]
-        public void ThePack_FitsThroughTheGate()
+        public void EveryPack_FitsThroughEveryGate_AndNobodyStandsInAnother()
         {
-            float reach = (SiegeTuning.PackSize - 1) * 0.5f * SiegeTuning.PackSpacing;
-            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
-                foreach (float side in new[] { -reach, reach })
-                    Assert.IsTrue(SiegeMap.Inside(SiegeMap.Gate(lane) + Vector3.Cross(Vector3.up, SiegeMap.GateFacing(lane)) * side, 0.8f), "a brute at the edge of lane " + lane);
+            for (int pack = 2; pack <= SiegeTuning.PackSize(SiegeTuning.WaveCount); pack++)
+                for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+                {
+                    var places = Enumerable.Range(0, pack).Select(i => SiegeGame.InPack(i, pack)).ToArray();
+                    foreach (Vector2 p in places)
+                        Assert.IsTrue(SiegeMap.Inside(SiegeMap.Gate(lane) + Vector3.Cross(Vector3.up, SiegeMap.GateFacing(lane)) * p.x + SiegeMap.GateFacing(lane) * p.y, 0.8f), $"a brute of {pack} at {p} in lane {lane}");
+                    for (int i = 0; i < pack; i++)
+                        for (int j = 0; j < i; j++) Assert.GreaterOrEqual(Vector2.Distance(places[i], places[j]), SiegeTuning.PackSpacing - 0.001f, $"{i} and {j} of {pack}");
+                    Assert.AreEqual(0f, places.Sum(p => p.x), 0.01f, "off the middle of the lane");
+                }
         }
     }
 
@@ -169,30 +223,31 @@ namespace Anathema.Tests
         public IEnumerator AWave_ComesInPacks_AndStopsAtTheLimit()
         {
             yield return StartWave(14);
+            int pack = SiegeTuning.PackSize(14), full = SiegeTuning.MaxAlive / pack * pack;
             int planned = Queue.Count + Alive, before = Alive, packs = 1;
-            Assert.AreEqual(SiegeTuning.PackSize, before, "the first pack comes at once");
+            Assert.AreEqual(pack, before, "the first pack comes at once");
             Assert.Greater(planned, SiegeTuning.MaxAlive, "the test needs more than may be alive");
             for (float end = Time.time + 90f; Time.time < end;)
             {
                 KeepAlive();
                 yield return null;
                 if (Alive == before) continue;
-                Assert.AreEqual(SiegeTuning.PackSize, Alive - before);
-                Vector3[] pack = SiegeEnemy.All.Skip(before).Select(e => e.transform.position).ToArray();
-                Assert.Less(pack.Max(p => Vector3.Distance(p, pack[0])), SiegeMap.LaneWidth, "one pack, one gate");
+                Assert.AreEqual(pack, Alive - before);
+                Vector3[] places = SiegeEnemy.All.Skip(before).Select(e => e.transform.position).ToArray();
+                Assert.Less(places.Max(p => Vector3.Distance(p, places[0])), SiegeMap.LaneWidth, "one pack, one gate");
                 before = Alive;
                 packs++;
             }
-            Assert.AreEqual(SiegeTuning.MaxAlive / SiegeTuning.PackSize, packs);
+            Assert.AreEqual(SiegeTuning.MaxAlive / pack, packs);
             Assert.AreEqual(planned, run.EnemiesLeft);
 
-            // One place is not enough for a pack; six are.
-            for (int i = 0; i < SiegeTuning.PackSize; i++)
+            // One place is not enough for a pack; as many as it has are.
+            for (int i = 0; i < pack - (SiegeTuning.MaxAlive - full); i++)
             {
                 SiegeEnemy.All.First(e => !e.Health.IsDead).Health.TakeDamage(100000f, null, true);
                 yield return null;
                 yield return null;
-                Assert.AreEqual(i < SiegeTuning.PackSize - 1 ? SiegeTuning.MaxAlive - 1 - i : SiegeTuning.MaxAlive, Alive, "after " + (i + 1));
+                Assert.AreEqual(full - 1 - i + (SiegeTuning.MaxAlive - full + i + 1 >= pack ? pack : 0), Alive, "after " + (i + 1));
             }
         }
 
@@ -208,7 +263,7 @@ namespace Anathema.Tests
                 KeepAlive();
                 yield return null;
             }
-            Assert.GreaterOrEqual(Alive, 1 + 2 * SiegeTuning.PackSize);
+            Assert.GreaterOrEqual(Alive, 1 + 2 * SiegeTuning.PackSize(10));
         }
     }
 }
