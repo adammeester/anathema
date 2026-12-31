@@ -58,6 +58,7 @@ namespace Anathema.Tests
 
         static void Clear()
         {
+            SiegeHazard.ClearAll(); // or the marks of those who are gone would still strike
             foreach (SiegeEnemy e in SiegeEnemy.All.ToArray()) UnityEngine.Object.DestroyImmediate(e.gameObject);
         }
 
