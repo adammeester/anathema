@@ -349,7 +349,7 @@ namespace Anathema.Siege
             Vector3 at = victim.transform.position;
             After(0f, () =>
             {
-                SiegeEnemy next = Nearest(at, T.PassOnRadius, e => e.Health != victim && !RubricMark.IsMarked(e.gameObject));
+                SiegeEnemy next = Nearest(at, T.PassOnRadius, e => e.Health != victim && !RubricMark.IsMarked(e.gameObject) && SiegeReach.Within(gameObject, e));
                 if (next == null || !Ready(SiegePassiveCatalog.WanderingCurse, T.PassOnGap)) return;
                 Fx(SiegeFxKind.Beam, Sand, at + Vector3.up, 0.15f, 0.25f, next.transform.position + Vector3.up);
                 RubricMark.Apply(next.gameObject, gameObject, T.WakeDamage, T.WakeSeconds);

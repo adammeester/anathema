@@ -2624,13 +2624,14 @@ namespace Anathema.Net
             bool surrender = SurrenderAvailable;
             bool voting = surrender && voteActive && !iVoted;
             const float pw = 560f, rowH = 64f, gap = 20f;
-            float ph = 26f + 94f + 94f + (surrender ? rowH + gap + (voting ? 34f : 0f) : 0f) + (rowH + gap) * 2f + 44f;
+            float ph = 26f + 94f + 94f + (SiegeMode ? 12f : 0f) + (surrender ? rowH + gap + (voting ? 34f : 0f) : 0f) + (rowH + gap) * 2f + 44f;
             var panel = new Rect(w * 0.5f - pw * 0.5f, h * 0.5f - ph * 0.5f, pw, ph);
             MenuPanel(panel);
 
             float x = panel.x + 50f, bw = pw - 100f, y = panel.y + 26f;
             GUI.Label(new Rect(panel.x, y, pw, 60), "MENU", new GUIStyle(headline) { fontSize = 46 });
-            y += 70f;
+            if (SiegeMode) SiegeLabel(new Rect(panel.x, y + 54f, pw, 24f), SiegeRunSettings(), 18, SiegeText);
+            y += SiegeMode ? 82f : 70f;
             Rect(new Rect(x, y, bw, 2), DarkGold);
             y += 24f;
 

@@ -214,29 +214,43 @@ namespace Anathema.Tests
             Assert.AreEqual(lanes, Siege<List<Renderer>>("gates").Count);
             Assert.AreEqual(lanes, Array.FindAll(new[] { 0, 1, 2 }, l => Object.FindAnyObjectByType<SiegeLanes>().transform.Find(SiegeMap.LaneName(l)).gameObject.activeSelf).Length);
 
-            // The first wave with every gate open: from each of them, in turn.
+            // The whole of the first wave with every gate open. It comes in packs, and the gates take turns with those: each lane gets
+            // as many packs as the others, give or take one, however large a pack is.
             Me.Health.Invulnerable = true;
             SetSiege("Wave", SiegeTuning.BossEvery + 1);
             SetSiege("BreachMask", SiegeTuning.OpenGates(SiegeTuning.BossEvery + 1));
             CallSiege("StartWave");
             int planned = Siege<List<SiegeSpawn>>("queue").Count;
-            var from = new int[SiegeMap.MaxLanes];
+            int[] from = new int[SiegeMap.MaxLanes], packs = new int[SiegeMap.MaxLanes];
+            int largest = 0;
             var seen = new HashSet<SiegeEnemy>();
-            Time.timeScale = 4f;
-            for (float end = Time.realtimeSinceStartup + 40f; seen.Count < Mathf.Min(planned, 18) && Time.realtimeSinceStartup < end;)
+            Time.timeScale = 8f;
+            for (float end = Time.realtimeSinceStartup + 60f; seen.Count < planned && Time.realtimeSinceStartup < end;)
             {
+                int pack = 0, through = -1; // those of one frame
                 foreach (SiegeEnemy e in SiegeEnemy.All)
                 {
                     if (e == null || !seen.Add(e)) continue;
                     int lane = Array.FindIndex(new[] { 0, 1, 2 }, l => Vector3.Distance(e.transform.position, SiegeMap.Gate(l)) < 5f);
                     Assert.That(lane, Is.InRange(0, lanes - 1), $"{e.Kind} came in at {e.transform.position}");
+                    if (pack++ > 0) Assert.AreEqual(through, lane, "one pack through two gates");
+                    through = lane;
                     from[lane]++;
                 }
+                if (pack > 0) packs[through]++;
+                largest = Mathf.Max(largest, pack);
                 KillEverything();
                 yield return null;
             }
-            Assert.GreaterOrEqual(seen.Count, Mathf.Min(planned, 18));
-            for (int lane = 0; lane < lanes; lane++) Assert.That(from[lane], Is.InRange(seen.Count / lanes - 1, seen.Count / lanes + 2), SiegeMap.LaneName(lane));
+            Assert.AreEqual(planned, seen.Count);
+            Debug.Log($"[report] {lanes} lanes: {string.Join("/", packs)} packs of up to {largest}, {string.Join("/", from)} enemies");
+            Assert.Greater(largest, 1, "no packs at all");
+            for (int lane = 0; lane < lanes; lane++)
+                for (int other = 0; other < lanes; other++)
+                {
+                    Assert.LessOrEqual(packs[lane] - packs[other], 1, $"{SiegeMap.LaneName(lane)} against {SiegeMap.LaneName(other)}: packs");
+                    Assert.LessOrEqual(from[lane] - from[other], largest, $"{SiegeMap.LaneName(lane)} against {SiegeMap.LaneName(other)}: enemies");
+                }
         }
 
         // Where the two missing lanes would begin, whatever moves a champion ends on the plaza: leaps, blinks and shoves.
