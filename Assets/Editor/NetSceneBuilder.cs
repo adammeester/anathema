@@ -25,25 +25,25 @@ namespace Anathema.EditorTools
         const string HoarfrostPath = "Assets/Scenes/Versus_Hoarfrost.unity";
         const string TrainingPath = "Assets/Scenes/Arena.unity";
         const string PrefabDir = "Assets/Resources/Net";
-        const string GreyKnightPrefab = PrefabDir + "/Player_GreyKnight.prefab";
-        const string BerserkerPrefab = PrefabDir + "/Player_KhorneBerserker.prefab";
-        const string PlagueSurgeonPrefab = PrefabDir + "/Player_PlagueSurgeon.prefab";
-        const string PsykerPrefab = PrefabDir + "/Player_Psyker.prefab";
-        const string SkitariiRangerPrefab = PrefabDir + "/Player_SkitariiRanger.prefab";
-        const string HospitallerPrefab = PrefabDir + "/Player_Hospitaller.prefab";
-        const string MandrakePrefab = PrefabDir + "/Player_Mandrake.prefab";
-        const string BullgrynPrefab = PrefabDir + "/Player_Bullgryn.prefab";
-        const string SorcererPrefab = PrefabDir + "/Player_Sorcerer.prefab";
-        const string SanguinaryGuardPrefab = PrefabDir + "/Player_SanguinaryGuard.prefab";
-        const string OrkNobPrefab = PrefabDir + "/Player_OrkNob.prefab";
+        const string VesperPrefab = PrefabDir + "/Player_Vesper.prefab";
+        const string HaldrenPrefab = PrefabDir + "/Player_Haldren.prefab";
+        const string MorcantPrefab = PrefabDir + "/Player_Morcant.prefab";
+        const string VaelPrefab = PrefabDir + "/Player_Vael.prefab";
+        const string RookPrefab = PrefabDir + "/Player_Rook.prefab";
+        const string IlyraPrefab = PrefabDir + "/Player_Ilyra.prefab";
+        const string NethPrefab = PrefabDir + "/Player_Neth.prefab";
+        const string TorvaldPrefab = PrefabDir + "/Player_Torvald.prefab";
+        const string SaharPrefab = PrefabDir + "/Player_Sahar.prefab";
+        const string CaelithPrefab = PrefabDir + "/Player_Caelith.prefab";
+        const string VarkeshPrefab = PrefabDir + "/Player_Varkesh.prefab";
 
         static NetSceneBuilder()
         {
             EditorApplication.delayCall += () =>
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
-                bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(GreyKnightPrefab) || !File.Exists(BerserkerPrefab) || !File.Exists(PlagueSurgeonPrefab) || !File.Exists(PsykerPrefab) || !File.Exists(SkitariiRangerPrefab) || !File.Exists(HospitallerPrefab) || !File.Exists(MandrakePrefab) || !File.Exists(BullgrynPrefab) || !File.Exists(SorcererPrefab) || !File.Exists(SanguinaryGuardPrefab) || !File.Exists(OrkNobPrefab);
-                if (missing && File.Exists("Assets/Models/GreyKnight.fbx")) BuildAll();
+                bool missing = !File.Exists(MenuPath) || !File.Exists(VersusPath) || !File.Exists(ShrinePath) || !File.Exists(CruciblePath) || !File.Exists(HoarfrostPath) || !File.Exists(VesperPrefab) || !File.Exists(HaldrenPrefab) || !File.Exists(MorcantPrefab) || !File.Exists(VaelPrefab) || !File.Exists(RookPrefab) || !File.Exists(IlyraPrefab) || !File.Exists(NethPrefab) || !File.Exists(TorvaldPrefab) || !File.Exists(SaharPrefab) || !File.Exists(CaelithPrefab) || !File.Exists(VarkeshPrefab);
+                if (missing && File.Exists("Assets/Models/Heroes/VesperClassic.fbx")) BuildAll();
             };
         }
 
@@ -56,17 +56,7 @@ namespace Anathema.EditorTools
             // Build in additive scenes so whatever the user has open is left untouched.
             Scene previous = SceneManager.GetActiveScene();
 
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.GreyKnight, GreyKnightPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.KhorneBerserker, BerserkerPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.PlagueSurgeon, PlagueSurgeonPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.Psyker, PsykerPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.SkitariiRanger, SkitariiRangerPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.Hospitaller, HospitallerPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.Mandrake, MandrakePrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.Bullgryn, BullgrynPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.Sorcerer, SorcererPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.SanguinaryGuard, SanguinaryGuardPrefab);
-            BuildPlayerPrefab(ArenaSceneBuilder.Character.OrkNob, OrkNobPrefab);
+            BuildHeroes();
             BuildVersusScene(VersusPath, ArenaSceneBuilder.MapColosseum);
             BuildVersusScene(ShrinePath, ArenaSceneBuilder.MapShrine);
             BuildVersusScene(CruciblePath, ArenaSceneBuilder.MapCrucible);
@@ -88,6 +78,18 @@ namespace Anathema.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("Online setup built: Menu + Versus scenes and player prefabs. Open Assets/Scenes/Menu.unity and press Play.");
+        }
+
+        [MenuItem("Anathema/Rebuild Arena Heroes")]
+        public static void BuildHeroes()
+        {
+            if (Application.isBatchMode && string.IsNullOrEmpty(SceneManager.GetActiveScene().path))
+                EditorSceneManager.OpenScene(MenuPath);
+            Scene previous = SceneManager.GetActiveScene();
+            foreach (ArenaSceneBuilder.Character hero in System.Enum.GetValues(typeof(ArenaSceneBuilder.Character)))
+                BuildPlayerPrefab(hero, $"{PrefabDir}/Player_{hero}.prefab");
+            if (previous.IsValid()) SceneManager.SetActiveScene(previous);
+            AssetDatabase.SaveAssets();
         }
 
         static Scene NewScratchScene()

@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace Anathema.Player
 {
-    // Procedural walk cycle for the rigged character models (Art/*.py: Hips, Spine, Thigh_L, Shin_L, Foot_L, ...).
-    // Lives on the "Model" object and poses the bones in LateUpdate, so it needs no clips or Animator Controller.
+    // Lives on Model, so loadout swaps keep the same gait phase and interpolated heading.
+    // LateUpdate runs after movement smoothing and before the abilities pose the upper body.
     //
     // The gait follows the real movement direction in world space, so it works with WASD strafing while the body
     // faces the mouse (walk forward, backpedal, side-step and diagonals all fall out of the same maths). The cycle
@@ -51,6 +51,8 @@ namespace Anathema.Player
         Bone thighL, shinL, footL, thighR, shinR, footR;
         Bone armL, armR;
         readonly List<Bone> all = new List<Bone>();
+        Transform visual;
+        ArenaIdle idle;
 
         Vector3 lastPosition;
         Vector3 smoothedVelocity;
@@ -61,10 +63,21 @@ namespace Anathema.Player
 
         void Awake()
         {
-            var byName = new Dictionary<string, Transform>();
-            foreach (Transform t in GetComponentsInChildren<Transform>(true)) byName[t.name] = t;
+            Bind(ArenaRig.Active(transform));
+            // Primitive fallback models lack a skeleton. A loadout may still be activating.
+            enabled = valid || GetComponentInChildren<ArenaIdle>(true) != null;
+            var movement = GetComponentInParent<PlayerMovement>();
+            if (referenceSpeed > 0f) speedRef = referenceSpeed;
+            else if (movement != null) speedRef = movement.MoveSpeed;
+        }
 
-
+        void Bind(Transform next)
+        {
+            if (valid) ResetPose();
+            all.Clear();
+            visual = next;
+            idle = visual.GetComponent<ArenaIdle>();
+            var byName = idle == null ? ArenaRig.Index(visual) : null;
             hips = Grab(byName, "Hips");
             spine = Grab(byName, "Spine");
             head = Grab(byName, "Head");
@@ -78,13 +91,7 @@ namespace Anathema.Player
             armL = Grab(byName, "UpperArm_L");
             armR = Grab(byName, "UpperArm_R");
 
-            // Primitive fallback model has no skeleton: nothing to animate.
             valid = hips != null && thighL != null && thighR != null;
-            enabled = valid;
-
-            var movement = GetComponentInParent<PlayerMovement>();
-            if (referenceSpeed > 0f) speedRef = referenceSpeed;
-            else if (movement != null) speedRef = movement.MoveSpeed;
         }
 
         void OnEnable()
@@ -100,8 +107,12 @@ namespace Anathema.Player
 
         Bone Grab(Dictionary<string, Transform> byName, string name)
         {
-            if (!byName.TryGetValue(name, out Transform t)) return null;
-            var bone = new Bone { t = t, restLocalRotation = t.localRotation, restLocalPosition = t.localPosition };
+            Transform t;
+            if (idle != null) t = idle.Bone(name);
+            else byName.TryGetValue(name, out t);
+            if (t == null) return null;
+            var rest = idle != null ? idle.Rest(t) : new UnityEngine.Pose(t.localPosition, t.localRotation);
+            var bone = new Bone { t = t, restLocalRotation = rest.rotation, restLocalPosition = rest.position };
             all.Add(bone);
             return bone;
         }
@@ -110,13 +121,15 @@ namespace Anathema.Player
         {
             foreach (Bone b in all)
             {
-                b.t.localRotation = b.restLocalRotation;
-                b.t.localPosition = b.restLocalPosition;
+                if (b.t != null) b.t.SetLocalPositionAndRotation(b.restLocalPosition, b.restLocalRotation);
             }
         }
 
         void LateUpdate()
         {
+            Transform next = ArenaRig.Active(transform);
+            if (visual != next) Bind(next);
+            if (!valid) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
@@ -133,6 +146,8 @@ namespace Anathema.Player
             float intensity = Mathf.Clamp01(speed / speedRef);
             phase = Mathf.Repeat(phase + speed * dt / strideLength * Mathf.PI * 2f, Mathf.PI * 2f);
 
+            ResetPose();
+            if (idle != null) idle.Idle(Time.time);
             Pose(intensity);
         }
 
@@ -148,7 +163,7 @@ namespace Anathema.Player
             if (hips != null)
             {
                 float bounce = bob * k * (0.5f * (1f + Mathf.Cos(2f * phase)) - 1f);
-                hips.t.position = hips.t.parent.TransformPoint(hips.restLocalPosition) + Vector3.up * bounce;
+                hips.t.position += Vector3.up * bounce;
             }
             Quaternion hipsTwist = Quaternion.AngleAxis(-pelvisTwist * s * forwardness * k, Vector3.up);
             Apply(hips, hipsTwist);
@@ -194,7 +209,7 @@ namespace Anathema.Player
         static void Apply(Bone b, Quaternion worldDelta)
         {
             if (b == null) return;
-            b.t.rotation = worldDelta * (b.t.parent.rotation * b.restLocalRotation);
+            b.t.rotation = worldDelta * b.t.rotation;
         }
     }
 }

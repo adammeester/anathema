@@ -10,7 +10,7 @@ namespace Anathema.Net
         const int Size = 128;
         static readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
 
-        // `key` is the upgrade-catalog key ("GreyKnight", "KhorneBerserker", ...). Null when nothing could be rendered.
+        // `key` is the upgrade-catalog key ("Vesper", "Haldren", ...). Null when nothing could be rendered.
         public static Texture Get(string key)
         {
             if (string.IsNullOrEmpty(key)) return null;
@@ -56,7 +56,6 @@ namespace Anathema.Net
             var model = Object.Instantiate(source.gameObject, stage.transform);
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
-            CharacterSelectView.HideExtraGear(model);
 
             var ambientMode = RenderSettings.ambientMode;
             var ambientLight = RenderSettings.ambientLight;

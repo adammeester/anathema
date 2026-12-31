@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // A passive that builds up stacks the player should see (e.g. the Hospitaller's Faith). PlayerHud draws one pip per
+    // A passive that builds up stacks the player should see (e.g. Ilyra's Faith). PlayerHud draws one pip per
     // stack just above the action bar for the local player's character when a component implements this.
     public interface IPassiveStacks
     {

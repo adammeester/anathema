@@ -1,0 +1,76 @@
+{
+  "health": 180,
+  "moveSpeed": 4.8,
+  "maxEnergy": 100,
+  "abilities": {
+    "GhostfireBurst": {
+      "cooldown": 0.75,
+      "damage": 5,
+      "burstCount": 3,
+      "burstInterval": 0.08,
+      "range": 22,
+      "projectileSpeed": 34,
+      "projectileRadius": 0.2,
+      "energyPerHit": 3
+    },
+    "Hexpiercer": {
+      "cooldown": 6,
+      "chargeTime": 1.6,
+      "minDamage": 18,
+      "maxDamage": 40,
+      "minRoot": 0.5,
+      "maxRoot": 1.5,
+      "range": 34,
+      "shotRadius": 0.45,
+      "energyPerHit": 25
+    },
+    "BriarTrap": {
+      "cooldown": 14,
+      "range": 6,
+      "plantWindup": 0.35,
+      "armTime": 1,
+      "lifetime": 25,
+      "triggerRadius": 1.1,
+      "blastRadius": 2.2,
+      "damage": 20,
+      "stunDuration": 1.25,
+      "energyPerHit": 10,
+      "maxSnares": 2,
+      "minSpacing": 3
+    },
+    "Thornstorm": {
+      "cooldown": 8,
+      "fieldRange": 12,
+      "fieldRadius": 3.5,
+      "fieldDuration": 4.5,
+      "fieldDamagePerSecond": 11,
+      "fieldSlow": 0.35,
+      "exEnergyCost": 35,
+      "blastRange": 7,
+      "blastHalfAngle": 38,
+      "blastDamage": 26,
+      "blastKnockback": 5,
+      "blastKnockbackTime": 0.25,
+      "blastSlow": 0.4,
+      "blastSlowDuration": 2.5,
+      "energyPerHit": 10
+    },
+    "RavenVault": {
+      "cooldown": 7,
+      "distance": 7,
+      "duration": 0.22
+    },
+    "FourKnells": {
+      "cooldown": 1,
+      "energyCost": 100,
+      "gatherDuration": 0.6,
+      "shotCount": 4,
+      "shotInterval": 0.95,
+      "damage": 30,
+      "range": 60,
+      "shotRadius": 0.6,
+      "slow": 0.2,
+      "slowDuration": 2
+    }
+  }
+}

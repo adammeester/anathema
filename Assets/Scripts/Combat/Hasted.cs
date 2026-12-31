@@ -38,7 +38,7 @@ namespace Anathema.Combat
             return h;
         }
 
-        // Hastes a character who may belong to another player (a teammate in the Plague Surgeon's cloud). Their own machine
+        // Hastes a character who may belong to another player (a teammate in Morcant's cloud). Their own machine
         // holds the buff, so it is sent there through the server.
         public static void Grant(GameObject target, float duration)
         {

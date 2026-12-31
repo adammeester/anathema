@@ -77,7 +77,7 @@ namespace Anathema.Tests
         [Test]
         public void BetweenRounds_OnlyOneRowMayChange()
         {
-            TalentTree tree = TalentTrees.For("OrkNob");
+            TalentTree tree = TalentTrees.For("Varkesh");
             int now = tree.ToMask(new TalentBuild(0, 0, 0, 0));
             int weapon = tree.ToMask(new TalentBuild(1, 2, 0, 0)); // a weapon and its talent count as one change
             int twoRows = tree.ToMask(new TalentBuild(0, 0, 1, 1));
@@ -102,7 +102,7 @@ namespace Anathema.Tests
         [Test]
         public void Callout_NamesOnlyWhatIsNew()
         {
-            TalentTree tree = TalentTrees.For("OrkNob");
+            TalentTree tree = TalentTrees.For("Varkesh");
             int before = tree.ToMask(new TalentBuild(0, 0, 0, 0)), after = tree.ToMask(new TalentBuild(0, 0, 0, 1));
             Assert.AreEqual(4, tree.NewCards(0, before).Count);
             CollectionAssert.AreEqual(new[] { tree.Row4[1] }, tree.NewCards(before, after));

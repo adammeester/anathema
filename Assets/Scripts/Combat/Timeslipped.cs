@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect: the Thousand Sons Sorcerer's ultimate, Weaver of Fates, pulls a teammate out of time. For `seconds`
+    // Status effect: Sahar's ultimate, Stolen Hour, pulls a teammate out of time. For `seconds`
     // they are gone: hidden, untouchable and unable to move or act (it counts as a stun, see Stunned.IsStunned). Their
     // cooldowns are cut as they vanish. When it ends they step back in wherever they are aiming, up to `range` from where
     // they vanished, and every enemy around the spot is stunned.
@@ -21,14 +21,14 @@ namespace Anathema.Combat
             public float CooldownCut;   // share of every cooldown still running that is taken off (0.25 = 25%)
             public float StunSeconds;
             public float StunRadius;
-            public bool Warpfire;       // Fires of Tzeentch: a pool of warpfire where they step back in
+            public bool VioletFlame;       // Fires of Midnight: a pool of warpfire where they step back in
 
             // The flag rides on the cooldown share (always 0-1) so the whole thing still fits one status vector.
-            public Vector3 Pack() => new Vector3(Mathf.Clamp01(CooldownCut) + (Warpfire ? 10f : 0f), StunSeconds, StunRadius);
+            public Vector3 Pack() => new Vector3(Mathf.Clamp01(CooldownCut) + (VioletFlame ? 10f : 0f), StunSeconds, StunRadius);
             public static Arrival Unpack(Vector3 v) => new Arrival
             {
                 CooldownCut = v.x >= 10f ? v.x - 10f : v.x,
-                Warpfire = v.x >= 10f,
+                VioletFlame = v.x >= 10f,
                 StunSeconds = v.y,
                 StunRadius = v.z
             };
@@ -118,8 +118,8 @@ namespace Anathema.Combat
         void Vanish()
         {
             Vector3 at = transform.position;
-            Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 1.6f, 0.2f, 0.35f, Warp, 0.2f);
-            Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 1.2f, 1.1f, 0.1f, 0.3f, Sand, 0.12f);
+            Anathema.Abilities.Vael.VaelFx.Ring(at + Vector3.up * 0.1f, 1.6f, 0.2f, 0.35f, Warp, 0.2f);
+            Anathema.Abilities.Vael.VaelFx.Ring(at + Vector3.up * 1.2f, 1.1f, 0.1f, 0.3f, Sand, 0.12f);
             Sfx.PlayAt(Sfx.TeleportCrackle, transform.position, 0.45f, 0.75f, 0.85f, 0.8f);
             foreach (Renderer r in GetComponentsInChildren<Renderer>())
             {
@@ -191,29 +191,29 @@ namespace Anathema.Combat
                     if (d.magnitude <= arrival.StunRadius) Stunned.Apply(h.gameObject, arrival.StunSeconds);
                 }
                 PlayArrival(to, arrival.StunRadius);
-                if (arrival.Warpfire)
+                if (arrival.VioletFlame)
                 {
-                    SpawnWarpfire(gameObject, to, true);
-                    if (health.Net != null && health.Net.IsSpawned) health.Net.SendWarpfire(to);
+                    SpawnVioletFlame(gameObject, to, true);
+                    if (health.Net != null && health.Net.IsSpawned) health.Net.SendVioletFlame(to);
                 }
             }
             Destroy(this);
         }
 
-        // Fires of Tzeentch: blue and pink warpfire where the timeslipped character stepped back in. It burns that
+        // Fires of Midnight: blue and pink warpfire where the timeslipped character stepped back in. It burns that
         // character's enemies; only the owner's copy deals the damage, every other machine draws it.
-        public static void SpawnWarpfire(GameObject character, Vector3 at, bool dealsDamage)
+        public static void SpawnVioletFlame(GameObject character, Vector3 at, bool dealsDamage)
         {
             if (character == null || !character.TryGetComponent(out Health h)) return;
-            Anathema.Abilities.Psyker.FirePool.Spawn(character, h.Team, at, Anathema.Abilities.Sorcerer.SorcererUpgrade.WarpfireRadius,
-                Anathema.Abilities.Sorcerer.SorcererUpgrade.WarpfireSeconds, Anathema.Abilities.Sorcerer.SorcererUpgrade.WarpfireDamagePerSecond,
-                dealsDamage, Anathema.Abilities.Psyker.FirePool.Tzeentch);
+            Anathema.Abilities.Vael.FirePool.Spawn(character, h.Team, at, Anathema.Abilities.Sahar.SaharUpgrade.VioletFlameRadius,
+                Anathema.Abilities.Sahar.SaharUpgrade.VioletFlameSeconds, Anathema.Abilities.Sahar.SaharUpgrade.VioletFlameDamagePerSecond,
+                dealsDamage, Anathema.Abilities.Vael.FirePool.Midnight);
         }
 
         public static void PlayArrival(Vector3 at, float radius)
         {
-            Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.1f, 0.2f, Mathf.Max(1f, radius), 0.35f, Warp, 0.3f);
-            Anathema.Abilities.Psyker.PsykerFx.Ring(at + Vector3.up * 0.15f, 0.2f, Mathf.Max(1f, radius) * 0.75f, 0.45f, Sand, 0.2f);
+            Anathema.Abilities.Vael.VaelFx.Ring(at + Vector3.up * 0.1f, 0.2f, Mathf.Max(1f, radius), 0.35f, Warp, 0.3f);
+            Anathema.Abilities.Vael.VaelFx.Ring(at + Vector3.up * 0.15f, 0.2f, Mathf.Max(1f, radius) * 0.75f, 0.45f, Sand, 0.2f);
             Sfx.PlayAt(Sfx.SlamExplosion, at, 0.45f, 1.2f, 1.35f, 0.6f);
             Sfx.PlayAt(Sfx.TeleportCrackle, at, 0.4f, 1.1f, 1.2f, 0.6f);
         }

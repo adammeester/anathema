@@ -62,7 +62,7 @@ namespace Anathema.Net
                 case NetPlayer.StatusKind.Silence:
                 case NetPlayer.StatusKind.Panic:
                 case NetPlayer.StatusKind.Slow:
-                case NetPlayer.StatusKind.Maim:
+                case NetPlayer.StatusKind.TendonCut:
                 case NetPlayer.StatusKind.Knockback:
                 case NetPlayer.StatusKind.Petrify:
                     return true;
@@ -74,7 +74,7 @@ namespace Anathema.Net
         // True for kinds whose `a` is a duration in seconds, so a held effect can be shortened by the time it waited.
         public static bool IsTimed(NetPlayer.StatusKind kind) =>
             kind == NetPlayer.StatusKind.Stun || kind == NetPlayer.StatusKind.Root || kind == NetPlayer.StatusKind.Silence
-            || kind == NetPlayer.StatusKind.Panic || kind == NetPlayer.StatusKind.Slow || kind == NetPlayer.StatusKind.Maim;
+            || kind == NetPlayer.StatusKind.Panic || kind == NetPlayer.StatusKind.Slow || kind == NetPlayer.StatusKind.TendonCut;
 
         public static int Bit(NetPlayer.StatusKind kind) => 1 << (int)kind;
 
@@ -99,7 +99,7 @@ namespace Anathema.Net
             if (Has(mask, NetPlayer.StatusKind.Silence)) Remove<Silenced>(target);
             if (Has(mask, NetPlayer.StatusKind.Panic)) Remove<Panicked>(target);
             if (Has(mask, NetPlayer.StatusKind.Slow)) Remove<Slowed>(target);
-            if (Has(mask, NetPlayer.StatusKind.Maim)) Remove<Maimed>(target);
+            if (Has(mask, NetPlayer.StatusKind.TendonCut)) Remove<Hamstrung>(target);
             if (Has(mask, NetPlayer.StatusKind.Knockback)) Knockback.Clear(target);
             if (Has(mask, NetPlayer.StatusKind.Petrify)) Petrified.Break(target);
         }

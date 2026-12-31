@@ -8,7 +8,7 @@ namespace Anathema.Arena
     // hit, killed (leaving a Corpse, like a real fighter) and comes back after the Respawner's delay.
     public class CharacterDummy : MonoBehaviour
     {
-        [SerializeField] string prefabPath = "Net/Player_Psyker";
+        [SerializeField] string prefabPath = "Net/Player_Vael";
 
         public void Configure(string path) => prefabPath = path;
 
@@ -33,7 +33,6 @@ namespace Anathema.Arena
             // Visuals only: no gameplay scripts riding along on the copy.
             foreach (MonoBehaviour b in model.GetComponentsInChildren<MonoBehaviour>(true)) Destroy(b);
             foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            Net.CharacterSelectView.HideExtraGear(model);
         }
     }
 }
