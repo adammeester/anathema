@@ -677,14 +677,27 @@ namespace Anathema.Tests
             Assert.IsTrue(SiegeProfile.Duels);
         }
 
-        // The button has a corner of champion select to itself, and what is on the panel doesn't touch.
+        // The button stands beside READY, or for a party on a narrow screen in the corner above the filters, and touches nothing
+        // there. Neither does what is on the panel.
         [Test]
-        public void TheSettings_HaveRoom([Values(1920f, 1728f, 1440f)] float width)
+        public void TheSettings_HaveRoom([Values(1920f, 1728f, 1440f)] float width, [Values(false, true)] bool alone)
         {
+            SetField("solo", alone);
             var button = (Rect)Call("SiegeSettingsButton", width);
-            Assert.GreaterOrEqual(button.xMin, width * 0.5f + 300f, "the line under the title");
-            Assert.LessOrEqual(button.xMax, width - 30f);
-            Assert.Less(button.yMax, 120f, "the filters");
+            if (alone || width > 1866f)
+            {
+                Assert.GreaterOrEqual(button.xMin, 240f, "BACK");
+                Assert.LessOrEqual(button.xMax, width * 0.5f - 230f, "READY");
+                Assert.GreaterOrEqual(button.width, 240f);
+                Assert.GreaterOrEqual(button.yMin, 950f, "the champion's panel and the party");
+                Assert.LessOrEqual(button.yMax, 1040f, "what the lobby waits for");
+            }
+            else
+            {
+                Assert.GreaterOrEqual(button.xMin, width * 0.5f + 300f, "the line under the title");
+                Assert.LessOrEqual(button.xMax, width - 30f);
+                Assert.Less(button.yMax, 120f, "the filters");
+            }
 
             var panel = (Rect)Call("SiegeSettingsPanel", width);
             Assert.GreaterOrEqual(panel.xMin, 30f);
