@@ -261,7 +261,7 @@ namespace Anathema.Siege
             if (Me.WalkTo(target, Melee, fury ? 1.2f : 1f) && MayAct) Blows(target);
         }
 
-        // The clocks start with the fight and not with the walk from the ruin, or everything would be ready at once.
+        // The clocks start with the fight and not with the walk to it, or everything would be ready at once.
         void Meet()
         {
             met = true;
@@ -461,19 +461,20 @@ namespace Anathema.Siege
             After(1f, () => { foreach (SiegeAttack blast in Blasts(1, 19f, 1.3f)) Extra(blast); });
         }
 
-        // Swarmers come out of the ruins, a few from each, and run for the shrine. Stopping it in time means none come.
+        // Swarmers climb out of the ground of the plaza, a few in each place, and run for the shrine. Not out of the lanes, which
+        // are closed by now. Stopping it in time means none come.
         void Call()
         {
-            if (!called) Game.Announce("THE RUINS OPEN", "Swarmers come down every lane");
+            if (!called) Game.Announce("THE GATEMASTER CALLS", "Swarmers climb out of the green marks on the plaza");
             called = true;
             HazardSpec here = CircleAt(At, 2f, 1.4f).Tinted(CallTint);
             here.Direction = Me.transform.forward;
             Act(new SiegeAttack { Spec = here, Recovery = 1.2f });
             int each = NetPlayer.All.Count > 1 ? 2 : 1;
-            for (int lane = 0; lane < SiegeMap.Lanes; lane++)
+            for (int place = 0; place < SiegeMap.FinalePlaces; place++)
                 for (int i = 0; i < each; i++)
                 {
-                    Vector3 facing = SiegeMap.GateFacing(lane), at = SiegeMap.Gate(lane) + facing * (i * 1.8f);
+                    Vector3 facing = -SiegeMap.FinalePlace(place).normalized, at = SiegeMap.FinalePlace(place) + facing * (i * 1.8f);
                     Extra(new SiegeAttack
                     {
                         Spec = CircleAt(at, 0.8f, 1.4f).Tinted(CallTint),

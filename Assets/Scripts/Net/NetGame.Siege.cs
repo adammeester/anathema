@@ -91,7 +91,7 @@ namespace Anathema.Net
         // unreliably on "siegeSnap", since the next one replaces a lost one (NetGame.SiegeSnapshots).
 
         const byte OpState = 0, OpSpawn = 1, OpDeath = 2, OpHazard = 3, OpHazardCancel = 4, OpShot = 5, OpFx = 6, OpAnnounce = 7, OpOffer = 8, OpTake = 9, OpReturn = 10, OpHero = 11,
-                   OpPassives = 12, OpEndless = 13;
+                   OpPassives = 12, OpEndless = 13, OpStorm = 14;
         const byte AskHit = 0, AskStatus = 1, AskPick = 2, AskVote = 3, AskUnlocks = 4, AskBuy = 5, AskSell = 6, AskReady = 7, AskLearn = 8,
                    AskPassives = 9, AskEndless = 10;
 
@@ -267,6 +267,13 @@ namespace Anathema.Net
             return w;
         }
 
+        // A player's lightning has fallen: to them alone, whose HUD counts the attacks until the next.
+        public void SiegeSendStorm(ulong client)
+        {
+            using FastBufferWriter w = SiegeWriter(OpStorm);
+            manager.CustomMessagingManager.SendNamedMessage("siege", client, w);
+        }
+
         public void SiegeSendReturn(ulong client)
         {
             using FastBufferWriter w = SiegeWriter(OpReturn);
@@ -372,6 +379,7 @@ namespace Anathema.Net
                     r.ReadValueSafe(out int passiveValue);
                     SiegePassives.Receive(passiveClient, passive, passiveValue);
                     break;
+                case OpStorm: SiegeTrinkets.ReceiveStorm(); break;
                 case OpRefit:
                     r.ReadValueSafe(out bool entering);
                     SiegeGame.Refit(entering);

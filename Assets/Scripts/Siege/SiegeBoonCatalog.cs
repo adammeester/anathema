@@ -187,7 +187,7 @@ namespace Anathema.Siege
             Rare(Overflow, "F", Storm, "Overflow",
                 "F resets the cooldowns of RMB, Q, E, R and Space.");
             Rare(Skyfall, "R", Storm, "Skyfall",
-                $"R strikes the {SiegeBoonTuning.SkyTargets} enemies nearest your aim point (within {N(SiegeBoonTuning.SkyRadius)} m): {N(SiegeBoonTuning.SkyDamage)} damage and a {N(SiegeBoonTuning.SkyStun)} s stun.", SiegeProfile.Victory);
+                $"R strikes the {SiegeBoonTuning.SkyTargets} enemies nearest your aim (within {N(SiegeBoonTuning.SkyRadius)} m, and {SiegeReach.Words}): {N(SiegeBoonTuning.SkyDamage)} damage and a {N(SiegeBoonTuning.SkyStun)} s stun.", SiegeProfile.Victory);
             Rare(WintersGrasp, "E", Frost, "Winter's Grasp",
                 $"E roots enemies within {N(SiegeBoonTuning.GraspRadius)} m for {N(SiegeBoonTuning.GraspSeconds)} s and deals {N(SiegeBoonTuning.GraspDamage)} damage. Once every {N(SiegeBoonTuning.GraspGap)} s.");
             Rare(EchoingBlast, "RMB", Fire, "Echoing Blast",
@@ -207,7 +207,7 @@ namespace Anathema.Siege
             Common(KillingSpree, "LMB", 1, Fire, "Killing Spree",
                 $"Each kill increases LMB damage by {P(SiegeBoonTuning.SpreeBonus)}, up to {P(SiegeBoonTuning.SpreeBonus * SiegeBoonTuning.SpreeMost)}. The bonus ends {N(SiegeBoonTuning.SpreeSeconds)} s after your last kill.");
             Rare(VolatileRemains, SiegeBoon.Abilities, Fire, "Volatile Remains",
-                $"Enemies killed by your abilities explode: {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m. The explosions chain.");
+                $"Enemies your abilities kill explode for {N(SiegeBoonTuning.RemainsDamage)} damage within {N(SiegeBoonTuning.RemainsRadius)} m, and chain within {SiegeReach.Words}.");
             Rare(Momentum, SiegeBoon.Abilities, Wind, "Momentum",
                 $"Each kill reduces the remaining cooldowns of Q, E and R by {N(SiegeBoonTuning.MomentumSeconds)} s.");
 

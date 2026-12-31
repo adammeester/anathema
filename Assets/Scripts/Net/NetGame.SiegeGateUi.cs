@@ -27,7 +27,8 @@ namespace Anathema.Net
             bool open = false;
             foreach (SiegeGate gate in game.Gates) open |= game.GateState(gate.Lane) == SiegeGateState.Open;
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), "GATES", 17, open ? Ember : Gold, TextAnchor.MiddleLeft);
-            string when = open ? "OPEN: CAN BE DAMAGED" : game.Stage == SiegeStage.Wave ? "SHUT UNTIL NEXT WAVE" : "OPEN DURING A WAVE";
+            // Not "shut" or "closed" for a gate that stands: those words are kept for a lane that is, for good.
+            string when = open ? "OPEN: CAN BE DAMAGED" : game.Stage == SiegeStage.Wave ? "LOCKED UNTIL NEXT WAVE" : "OPEN DURING A WAVE";
             SiegeHeading(new Rect(r.x, r.y, r.width, 24f), when, 14, open ? Ember : SiegeMuted, TextAnchor.MiddleRight);
 
             float y = r.y + 28f;
@@ -42,7 +43,7 @@ namespace Anathema.Net
                 Rect(new Rect(bar.x + 3f, bar.y + 3f, 6f, bar.height - 6f), fallen ? lane * 0.5f + new Color(0f, 0f, 0f, 0.5f) : lane);
                 var inside = new Rect(bar.x + 18f, bar.y, bar.width - 28f, bar.height);
                 SiegeLabel(inside, SiegeMap.LaneName(gate.Lane), 15, fallen ? SiegeMuted : Color.white, TextAnchor.MiddleLeft);
-                SiegeLabel(inside, fallen ? "DESTROYED" : GateHealthText(gate), 14, fallen ? SiegeMuted : Color.white, TextAnchor.MiddleRight);
+                SiegeLabel(inside, GateRowText(game, gate), 14, fallen ? SiegeGreen : Color.white, TextAnchor.MiddleRight);
                 y += GateRow;
             }
 
@@ -52,13 +53,24 @@ namespace Anathema.Net
                 y += 24f;
             }
 
-            // What a fall does, while there is time to read it: between two waves.
-            if (game.Stage == SiegeStage.Wave) return;
-            string text = (game.GatesDown == SiegeMap.Lanes - 1
-                ? "Destroying the last gate releases a gate warden and brings the final bosses after the wave. Only beating them wins the run." + (game.EventsOver ? "" : " Events that haven't been held by then are skipped.")
-                : $"Destroying a gate shuts its lane, releases a gate warden and gives enemies {Percent(SiegeGateTuning.EnemyGrowth)}% more health and damage for the rest of the run. With all three destroyed, the final bosses follow. Only beating them wins the run.")
-                + FinaleStrengthText(game);
-            GatePanelText(r.x, y + 2f, r.width, text);
+            // What a fall does: in short while there is something to hit, in full while there is time to read it.
+            if (game.Stage == SiegeStage.Wave) GatePanelText(r.x, y + 2f, r.width, GateAimText(game));
+            else GatePanelText(r.x, y + 2f, r.width, GateRulesText(game) + FinaleStrengthText(game));
+        }
+
+        static string GateRowText(SiegeGame game, SiegeGate gate) =>
+            game.GateState(gate.Lane) == SiegeGateState.Fallen ? "CLOSED" : GateHealthText(gate);
+
+        static string GateAimText(SiegeGame game) => game.GatesDown < SiegeMap.Lanes - 1 ? "Destroy a gate to close its lane for the rest of the run."
+            : $"Destroy the {(SiegeMap.Lanes == 1 ? "" : "last ")}gate to close {(SiegeMap.Lanes == 1 ? "the" : "its")} lane and bring the final bosses.";
+
+        static string GateRulesText(SiegeGame game)
+        {
+            if (game.GatesDown == SiegeMap.Lanes - 1)
+                return $"Destroying the {(SiegeMap.Lanes == 1 ? "" : "last ")}gate closes {(SiegeMap.Lanes == 1 ? "the" : "its")} lane, releases a gate warden and brings the final bosses after the wave. Only beating them wins the run."
+                    + (game.EventsOver ? "" : " Events that haven't been held by then are skipped.");
+            return "Destroying a gate closes its lane for the rest of the run: the enemies use the other lanes. It also releases a gate warden and gives enemies "
+                + $"{Percent(SiegeGateTuning.EnemyGrowth)}% more health and damage. With all {(SiegeMap.Lanes == 2 ? "two" : "three")} lanes closed, the final bosses follow. Only beating them wins the run.";
         }
 
         void GatePanelText(float x, float y, float width, string text)
@@ -129,9 +141,35 @@ namespace Anathema.Net
                 // Below what is stacked at the top of the screen, and clear of the panels at the sides.
                 const float width = 220f;
                 float x = Mathf.Clamp(at.x - width * 0.5f, SidePanel + 14f, w - SidePanel - 14f - width), y = Mathf.Clamp(at.y, siegeBosses.Count > 0 ? 200f : 176f, h - 260f);
-                SiegeWorldLabel(new Rect(x, y - 26f, width, 24f), "GATE", 17, Ember);
+                SiegeWorldLabel(new Rect(x - 80f, y - 26f, width + 160f, 24f), "DESTROY IT TO CLOSE THE LANE", 17, Ember);
                 SiegeBar(new Rect(x, y, width, 22f), gate.Health.Normalized, GateOpenFill, Color.Lerp(DarkGold, Ember, SiegePulse(4f)));
                 SiegeWorldLabel(new Rect(x, y, width, 22f), GateHealthText(gate), 15, Color.white);
+            }
+        }
+
+        // On the bars in the mouth of a closed lane, while they are in view (SiegeLaneClosure). And where the next final boss will
+        // appear, since no lane points to it.
+        void DrawClosedLanes(float w, float h, SiegeGame game)
+        {
+            if (game.Stage != SiegeStage.Warmup && game.Stage != SiegeStage.Wave) return;
+            if (game.Stage == SiegeStage.Warmup && game.InFinale)
+                SiegePointer(w, h, game.FinalePlace() + Vector3.up * 1.5f, SiegeBosses.Name(game.FinaleBossOf(game.Wave)).ToUpperInvariant(), Color.Lerp(Ember, SiegeRed, SiegePulse(5f)), true);
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            foreach (SiegeGate gate in game.Gates)
+            {
+                if (game.GateState(gate.Lane) != SiegeGateState.Fallen) continue;
+                if (game.Stage == SiegeStage.Warmup)
+                {
+                    // Beside the arrows to the lanes the next wave uses: grey and still, so it can't be taken for one of them.
+                    SiegePointer(w, h, SiegeLaneClosure.Mouth(gate.Lane), SiegeMap.LaneName(gate.Lane) + " CLOSED", SiegeMuted, true);
+                    continue;
+                }
+                Vector3 s = cam.WorldToScreenPoint(SiegeLaneClosure.Mouth(gate.Lane));
+                var at = new Vector2(s.x / uiScale, (Screen.height - s.y) / uiScale);
+                // Under the panels it couldn't be read, and it would be in their way.
+                if (s.z <= 0f || at.x < SidePanel + 110f || at.x > w - SidePanel - 110f || at.y < 200f || at.y > h - 250f) continue;
+                SiegeWorldLabel(new Rect(at.x - 160f, at.y - 16f, 320f, 32f), SiegeMap.LaneName(gate.Lane) + " CLOSED", 20, SiegeText);
             }
         }
 
@@ -157,7 +195,7 @@ namespace Anathema.Net
         static string FinaleRiskLine(SiegeGame game)
         {
             if (!game.FinaleAhead) return null;
-            if (!game.InFinale) return "ALL GATES DESTROYED   ·   The final bosses follow this wave";
+            if (!game.InFinale) return (SiegeMap.Lanes == 1 ? "THE LANE IS CLOSED" : "ALL LANES CLOSED") + "   ·   The final bosses follow this wave";
             string name = SiegeBosses.Name(game.FinaleBossOf(game.Wave)).ToUpperInvariant();
             return game.Wave == game.FinaleLast ? $"{name}   ·   The last boss. Beating it wins the run"
                 : $"{name}   ·   Killing {(SiegeGateTuning.HasSecond(game.FinaleFrom, game.Wave, game.Tier) ? "each" : "the")} boss earns each player {SiegeTuning.BoonPicks} upgrades";

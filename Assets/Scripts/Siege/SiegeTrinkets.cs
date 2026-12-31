@@ -39,7 +39,7 @@ namespace Anathema.Siege
             switch (item)
             {
                 case SiegeItemCatalog.StormChime:
-                    return $"Every {ChimeEvery} LMB uses, lightning strikes the {ChimeTargets} enemies nearest your aim point (within {N(ChimeRadius)} m): {N(ChimeDamage)} damage.";
+                    return $"Every {ChimeEvery} LMB uses, lightning strikes the {ChimeTargets} enemies nearest your aim point (within {N(ChimeRadius)} m of it and {SiegeReach.Words}): {N(ChimeDamage)} damage.";
                 case SiegeItemCatalog.FencersToken:
                     return $"After Q, E or R, your next LMB hit within {N(TokenSeconds)} s deals {N(TokenDamage)} additional damage. Once every {N(TokenGap)} s.";
                 case SiegeItemCatalog.SandGlass:
@@ -154,7 +154,7 @@ namespace Anathema.Siege
         // server's copy alone, so another machine shows nothing for it.
         public string Readout(int item)
         {
-            if (Best(M.Storms, out StormEffect storm) && storm.Item == item) return $"{attacks % storm.Every}/{storm.Every}";
+            if (Best(M.Storms, out StormEffect storm) && storm.Item == item) return $"{Mathf.Min(attacks, storm.Every)}/{storm.Every}";
             if (Best(M.Hastes, out HasteEffect haste) && haste.Item == item) return $"{uses % haste.Every}/{haste.Every}";
             if (Best(M.Rebirths, out RebirthEffect rebirth) && rebirth.Item == item) return Time.time < featherReadyAt ? Mathf.CeilToInt(featherReadyAt - Time.time) + " s" : "";
             if (item == C.BoneKingsCrown) return $"{kills % M.BoneKills}/{M.BoneKills}";
@@ -172,7 +172,8 @@ namespace Anathema.Siege
             if (slot == "LMB")
             {
                 // Counted per attack rather than per hit, so a swing through a crowd is one.
-                if (Best(M.Storms, out StormEffect storm) && ++attacks % storm.Every == 0 && Authority) Chime(storm);
+                // With nobody in range the lightning stays ready for the next attack.
+                if (Best(M.Storms, out StormEffect storm) && ++attacks >= storm.Every && Authority && Chime(storm)) StormSpent();
                 return;
             }
             // The Bullgryn's ultimate is on R, and pressing R again only shoves the wall it raised.
@@ -217,15 +218,30 @@ namespace Anathema.Siege
             if (Authority && Leaping(out StormEffect storm)) Chime(storm);
         }
 
-        void Chime(StormEffect storm)
+        // Only the server knows whether there was somebody to strike, so it tells the owner, whose HUD counts along.
+        void StormSpent()
         {
-            List<SiegeEnemy> near = Near(AimPoint, T.ChimeRadius);
+            attacks = 0;
+            if (!health.IsMine && health.Net != null) NetGame.Instance.SiegeSendStorm(health.Net.OwnerClientId);
+        }
+
+        // The owner's machine: the lightning has fallen.
+        public static void ReceiveStorm()
+        {
+            if (NetPlayer.Local != null && NetPlayer.Local.TryGetComponent(out SiegeTrinkets worn)) worn.attacks = 0;
+        }
+
+        // Was there anybody in range?
+        bool Chime(StormEffect storm)
+        {
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, AimPoint, T.ChimeRadius);
             for (int i = 0; i < near.Count && i < storm.Targets; i++)
             {
                 Vector3 at = near[i].transform.position;
                 Fx(SiegeFxKind.Beam, Storm, at + Vector3.up * 8f, 0.4f, 0.25f, at);
                 Strike(near[i], storm.Damage);
             }
+            return near.Count > 0;
         }
 
         void KeepVigil()
@@ -238,7 +254,7 @@ namespace Anathema.Siege
         // Waits for somebody to fall on, so an ability used far from any enemy doesn't waste it.
         void CallStars(StarEffect star)
         {
-            List<SiegeEnemy> near = Near(AimPoint, M.StarReach);
+            List<SiegeEnemy> near = SiegeReach.NearAim(gameObject, AimPoint, M.StarReach);
             if (near.Count == 0) return;
             starReadyAt = Time.time + M.StarGap;
             // Gathered first: where two stars fall close together, whoever is in between is struck once.

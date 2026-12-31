@@ -83,7 +83,7 @@ namespace Anathema.Siege
                 case SecondBoss:
                     return $"From wave {SiegeTuning.BossEvery * 2}, the boss before it returns beside every boss, and beside every final boss but the Breaker, with {Percent(SecondBossHealth)} of its health. The wave lasts until both have fallen.";
                 default:
-                    return $"Defend the shrine, destroy the {SiegeMap.Lanes} gates and beat the final bosses, alone or with up to {SiegeTuning.MaxPlayers - 1} others.";
+                    return $"Defend the shrine, destroy every gate and beat the final bosses, alone or with up to {SiegeTuning.MaxPlayers - 1} others.";
             }
         }
 
