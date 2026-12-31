@@ -22,7 +22,7 @@ namespace Anathema.Tests
         [Test]
         public void EveryKind_FightsAsTheCourtDoes()
         {
-            Assert.IsInstanceOf<CourtSwarmerBrain>(SiegeBrain.ForGrunt(SiegeTheme.Court, SiegeEnemyKind.Swarmer, false));
+            Assert.IsInstanceOf<SwarmerBrain>(SiegeBrain.ForGrunt(SiegeTheme.Court, SiegeEnemyKind.Swarmer, false));
             Assert.IsInstanceOf<CourtMarksmanBrain>(SiegeBrain.ForGrunt(SiegeTheme.Court, SiegeEnemyKind.Marksman, false));
             Assert.IsInstanceOf<CourtBruteBrain>(SiegeBrain.ForGrunt(SiegeTheme.Court, SiegeEnemyKind.Brute, false));
             Assert.IsInstanceOf<CourtBruteBrain>(SiegeBrain.ForGrunt(SiegeTheme.Court, SiegeEnemyKind.Brute, true));
@@ -249,11 +249,12 @@ namespace Anathema.Tests
             yield return Ready();
             Put(Floor + Vector3.back * 1.8f); // where it will strike
             Bring(Brain(SiegeTheme.Court, SiegeEnemyKind.Brute, elite), SiegeEnemyKind.Brute, elite, Floor);
-            Vector3 way = Quaternion.Euler(0f, turn, 0f) * Vector3.back;
+            Vector3 way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
             var shapes = new List<string>();
             yield return Walker(3, spec =>
             {
                 shapes.Add(spec.Shape + " " + spec.Length);
+                if (spec.Shape == HazardShape.Circle && spec.Length == CourtBruteBrain.Slam) way = -way; // to and fro: straight on ends at the wall or the shrine
                 return spec.Origin + way * (spec.Shape == HazardShape.Ring ? spec.Width - 0.4f : spec.Length + 0.5f);
             });
             Assert.AreEqual(0, blows, string.Join(", ", shapes));
@@ -434,21 +435,20 @@ namespace Anathema.Tests
             Stand(hero);
             yield return For(1.5f); // the camera comes along
 
-            foreach (int count in new[] { 1, 3, 20 })
-                foreach (bool plain in new[] { false, true })
+            foreach (int count in new[] { 3, 20 })
+            {
+                Clear();
+                for (int i = 0; i < count; i++)
+                    Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, hero + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (1.5f + i * 0.12f), 1000f);
+                if (count > 3)
                 {
-                    Clear();
-                    for (int i = 0; i < count; i++)
-                    {
-                        SiegeEnemy e = Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, hero + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (1.5f + i * 0.12f), 1000f);
-                        if (!plain) continue;
-                        SiegeBrain brain = SiegeBrain.ForGrunt(SiegeTheme.Choir, SiegeEnemyKind.Swarmer, false);
-                        typeof(SiegeEnemy).GetProperty("Brain", Any).SetValue(e, brain);
-                        brain.Attach(e);
-                    }
-                    yield return For(count > 3 ? 2.3f : 0.3f);
-                    Shoot("swarmers-" + count + (plain ? "-plain" : ""));
+                    yield return For(2f);
+                    for (float end = Time.time + 2f; Object.FindObjectsByType<SiegeHazard>().Length < 7 && Time.time < end;) yield return null;
+                    yield return For(0.15f);
                 }
+                else yield return For(0.3f);
+                Shoot(count > 3 ? "swarmers-crowd" : "swarmers");
+            }
 
             foreach (float distance in new[] { 9f, 3f })
             {
@@ -459,6 +459,7 @@ namespace Anathema.Tests
                 Shoot(distance > 5f ? "marksman" : "marksman-near");
                 yield return For(0.45f);
                 if (distance > 5f) Shoot("marksman-bolts");
+                yield return For(1f); // until its bolts are gone
             }
 
             foreach (bool elite in new[] { false, true })

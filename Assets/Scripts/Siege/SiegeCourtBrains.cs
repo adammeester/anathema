@@ -14,36 +14,10 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.Marksman: return new CourtMarksmanBrain();
                 case SiegeEnemyKind.Brute: return new CourtBruteBrain(elite);
-                default: return new CourtSwarmerBrain();
+                // The Choir's plain swing. Swinging from the left and the right in turn was tried: from three swarmers on, one's
+                // safe side lies under another's swing, and nobody can read it.
+                default: return new SwarmerBrain();
             }
-        }
-    }
-
-    // Hunts as the Choir's does, but swings from one side and then from the other: the ground on its other side is safe.
-    public class CourtSwarmerBrain : SiegeBrain
-    {
-        const float NoticeRange = 5f, LetGoRange = 5.6f, Reach = 1.6f; // as the Choir's, and for the same reasons
-        // The swing reaches this far past whoever it is aimed at on the one side, and all the way round on the other.
-        public const float Width = 80f, Aside = 25f;
-        bool chasing, left;
-
-        protected override void Started() => left = Me.Id % 2 == 0;
-
-        public override void Tick()
-        {
-            NetPlayer player = Nearest(chasing ? LetGoRange : NoticeRange);
-            chasing = player != null;
-            Vector3 target = player != null ? player.transform.position : Game.Shrine.transform.position;
-            float reach = player != null ? Reach : SiegeShrine.Radius + 0.9f;
-            if (!Me.WalkTo(target, reach) || !Me.Ready) return;
-            left = !left;
-            Me.Begin(new SiegeAttack
-            {
-                Spec = HazardSpec.Cone(At, Quaternion.Euler(0f, left ? -Aside : Aside, 0f) * Toward(target), 2.1f, Width, 0.45f),
-                Damage = 4f,
-                ShrineDamage = 4f / SiegeTuning.SwarmersPerPoint,
-                Recovery = 0.75f,
-            });
         }
     }
 
