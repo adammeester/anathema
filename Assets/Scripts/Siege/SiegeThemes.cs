@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace Anathema.Siege
 {
-    // Whose creatures the common enemies are. Only their looks and names: what a swarmer, a marksman or a brute does, and how
-    // tough and wide it is, is the same in every theme.
+    // Whose creatures the common enemies are: their looks and names, how fast and tough they are, and how they fight
+    // (SiegeBrain.ForGrunt). How wide and tall one is, how many come and what a kill pays go by its kind alone.
     public enum SiegeTheme : byte
     {
         Choir,
@@ -28,6 +28,32 @@ namespace Anathema.Siege
                 case SiegeTheme.Hunt: return "The Wild Hunt";
                 case SiegeTheme.Court: return "The Fell Court";
                 default: return "The Ashen Choir";
+            }
+        }
+
+        // Against the same kind of the first theme. None is meant to be harder than another, since a fallen gate already makes
+        // everybody stronger (SiegeGateTuning.EnemyGrowth): the slow are tough, the fast fall quickly.
+        public static float HealthScale(SiegeTheme theme, SiegeEnemyKind kind)
+        {
+            if (kind > SiegeEnemyKind.Brute) return 1f;
+            switch (theme)
+            {
+                case SiegeTheme.Brood: return kind == SiegeEnemyKind.Swarmer ? 15f / 11f : 1.1f;
+                case SiegeTheme.Hunt: return kind == SiegeEnemyKind.Swarmer ? 8f / 11f : 0.85f;
+                case SiegeTheme.Court: return kind == SiegeEnemyKind.Swarmer ? 13f / 11f : 1f;
+                default: return 1f;
+            }
+        }
+
+        // The Hunt's swarmers are the only common enemies faster than a champion walks (4.8 to 5.2).
+        public static float SpeedScale(SiegeTheme theme, SiegeEnemyKind kind)
+        {
+            if (kind > SiegeEnemyKind.Brute) return 1f;
+            switch (theme)
+            {
+                case SiegeTheme.Brood: return kind == SiegeEnemyKind.Swarmer ? 3.7f / 4.3f : 0.9f;
+                case SiegeTheme.Hunt: return kind == SiegeEnemyKind.Swarmer ? 5.3f / 4.3f : 1.2f;
+                default: return 1f;
             }
         }
 

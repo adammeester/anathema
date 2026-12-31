@@ -113,7 +113,7 @@ namespace Anathema.Siege
             // them: they would send it to and fro.
             if (from == SiegeCrowd.Pressed.ByEarlier) backUntil = Time.time + 0.5f;
             if (Time.time < backUntil) push += (transform.position - walkingTo).normalized * 0.5f;
-            float step = SiegeTuning.SpeedOf(Kind) * Time.deltaTime;
+            float step = SiegeTuning.SpeedOf(Kind, Theme) * Time.deltaTime;
             Vector3 move = Vector3.ClampMagnitude(push * 1.2f, 1f);
             if (!Blocked(move.normalized, step + 0.05f)) transform.position += move * step;
         }

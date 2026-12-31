@@ -198,7 +198,7 @@ namespace Anathema.Siege
 
         float HealthNow(SiegeEnemyKind kind) =>
             InFinale && SiegeTuning.LeadsWave(kind) ? SiegeGateTuning.FinaleHealthOf(kind, NetPlayer.All.Count)
-                : SiegeTuning.HealthOf(kind, kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenStrength(GatesDown, Wave) : StrengthWave, NetPlayer.All.Count) * GateScale;
+                : SiegeTuning.HealthOf(kind, kind == SiegeEnemyKind.GateWarden ? SiegeGateTuning.WardenStrength(GatesDown, Wave) : StrengthWave, NetPlayer.All.Count, Theme) * GateScale;
 
         // --- Banners --------------------------------------------------------------------------------------------------------
 

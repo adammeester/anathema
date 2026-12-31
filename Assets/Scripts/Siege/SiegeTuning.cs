@@ -183,6 +183,9 @@ namespace Anathema.Siege
         public static float CountScale(int players) => 1f + 0.6f * (Mathf.Max(1, players) - 1);
         public static float BossHealthScale(int players) => 1f + 0.8f * (Mathf.Max(1, players) - 1);
 
+        public static float HealthOf(SiegeEnemyKind kind, int wave, int players, SiegeTheme theme) => HealthOf(kind, wave, players) * SiegeThemes.HealthScale(theme, kind);
+
+        // The same without a theme, which is as the first one has it.
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
             if (SiegeGateTuning.Adds(kind)) return SiegeGateTuning.HealthOf(kind, wave, players);
@@ -206,6 +209,8 @@ namespace Anathema.Siege
         // How much of an attack's shrine damage goes through.
         public static float ShrineDamageScale(int wave, bool boss) =>
             (1f + ShrineDamagePerWave * (Sized(wave) - 1)) * EndlessGrowth(wave) * (boss ? 1f : GruntShrineDamage);
+
+        public static float SpeedOf(SiegeEnemyKind kind, SiegeTheme theme) => SpeedOf(kind) * SiegeThemes.SpeedScale(theme, kind);
 
         public static float SpeedOf(SiegeEnemyKind kind)
         {

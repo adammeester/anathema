@@ -241,7 +241,11 @@ about level 15 (`FinaleLevel`).
 | 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart, Ashfang, Broodspire |
 | 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
 
-- A theme changes looks and names only. Health, speed, blows, width, the height attacks hit and what a kill pays go by the kind.
+- Each theme has its own health and speed (`SiegeThemes.HealthScale`, `SpeedScale`), against the Ashen Choir's: the Rift Brood is slow
+  and tough (swarmers 15 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
+  (swarmers 8 at 5.3 m/s, faster than a champion walks; the others 15% less health and 20% faster), and the Fell Court has tougher
+  swarmers (13) at the usual speed. How a common enemy fights goes by its theme too (`SiegeBrain.ForGrunt`).
+- Width, the height attacks hit, how many come and what a kill pays go by the kind alone.
 - An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
 - After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
   reinforcements and the endless waves after a victory. Its creatures also come as the elites of the other three themes.

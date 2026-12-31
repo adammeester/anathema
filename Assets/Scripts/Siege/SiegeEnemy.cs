@@ -114,7 +114,7 @@ namespace Anathema.Siege
                 health.DamageScale = enemy.IncomingScale;
                 health.DamageTaken += enemy.CreditDamage;
                 health.Died += enemy.OnDied;
-                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Brain(kind) : SiegeBrain.ForGrunt(kind);
+                enemy.Brain = enemy.IsBoss ? SiegeBosses.Brain(kind) : SiegeEventEnemies.Is(kind) ? SiegeEventEnemies.Brain(kind) : SiegeBrain.ForGrunt(theme, kind, elite);
                 enemy.Brain.Attach(enemy);
             }
             else
@@ -261,6 +261,7 @@ namespace Anathema.Siege
                 if (channel) Stagger();
                 Brain.Interrupted();
             }
+            if (!Attacking && Disabled) Brain.Held();
 
             moved = headed = false;
             bool clean = Untouched;
@@ -398,7 +399,7 @@ namespace Anathema.Siege
         {
             bool clean = Untouched;
             if (!clean && (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null) || Recovering) return false;
-            float speed = SiegeTuning.SpeedOf(Kind) * speedScale * ReflectDome.SlowMultiplier(gameObject)
+            float speed = SiegeTuning.SpeedOf(Kind, Theme) * speedScale * ReflectDome.SlowMultiplier(gameObject)
                           * (clean ? 1f : Slowed.Multiplier(gameObject) * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f))
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = speed * Time.deltaTime;
