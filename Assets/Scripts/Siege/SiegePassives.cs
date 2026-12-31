@@ -191,7 +191,7 @@ namespace Anathema.Siege
         void StartWave()
         {
             waveOwed = false;
-            if (Has(SiegePassiveCatalog.Reserve) && TryGetComponent(out Energy energy)) energy.Gain(T.WaveEnergy);
+            if (Has(SiegePassiveCatalog.Reserve) && TryGetComponent(out Energy energy)) energy.Restore(T.WaveEnergy);
             if (Has(SiegePassiveCatalog.FullChalice) && TryGetComponent(out Vitae chalice)) chalice.Add(chalice.Max);
         }
 

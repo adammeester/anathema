@@ -379,12 +379,28 @@ namespace Anathema.Net
         public void SiegeSendSnapshot()
         {
             if (!SiegeListeners) return;
-            using var w = new FastBufferWriter(8 + SiegeEnemy.All.Count * 32, Allocator.Temp);
-            int count = 0;
-            foreach (SiegeEnemy e in SiegeEnemy.All) if (e != null) count++;
-            w.WriteValueSafe((byte)count);
-            foreach (SiegeEnemy e in SiegeEnemy.All)
+            for (int from = 0; from < SiegeEnemy.All.Count; from += SnapshotEnemies)
             {
+                using FastBufferWriter w = SiegeSnapshot(from);
+                manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
+            }
+        }
+
+        // An unreliable message has to fit one network packet (about 1,300 bytes) and an enemy takes 15, so a large crowd goes
+        // out as several. Each stands alone: losing one leaves only its own enemies to the next update.
+        public const int SnapshotEnemies = 64;
+
+        // The enemies from this place in the list on, as many as go into one message.
+        static FastBufferWriter SiegeSnapshot(int from)
+        {
+            int to = Mathf.Min(from + SnapshotEnemies, SiegeEnemy.All.Count);
+            var w = new FastBufferWriter(8 + (to - from) * 16, Allocator.Temp);
+            int count = 0;
+            for (int i = from; i < to; i++) if (SiegeEnemy.All[i] != null) count++;
+            w.WriteValueSafe((byte)count);
+            for (int i = from; i < to; i++)
+            {
+                SiegeEnemy e = SiegeEnemy.All[i];
                 if (e == null) continue;
                 Vector3 p = e.transform.position;
                 w.WriteValueSafe(e.Id);
@@ -394,7 +410,7 @@ namespace Anathema.Net
                 w.WriteValueSafe(e.Health.Current);
                 w.WriteValueSafe((ushort)e.ReadFlags());
             }
-            manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
+            return w;
         }
 
         void OnSiegeSnapshot(ulong sender, FastBufferReader r)

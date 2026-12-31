@@ -320,6 +320,7 @@ namespace Anathema.Siege
             queue.Clear();
             queue.AddRange(SiegeTuning.Plan(Wave, NetPlayer.All.Count, Modifiers.EnemyCount, random));
             SiegeDifficulty.Apply(Tier, Wave, queue);
+            CastFinalBoss(queue);
             vanguard = 0;
             if (Risk == SiegeRisk.EliteHunt)
                 queue.Insert(Mathf.Min(3, queue.Count), new SiegeSpawn { Kind = SiegeEnemyKind.Brute, Elite = true });
@@ -351,7 +352,7 @@ namespace Anathema.Siege
 
         void TickSpawns()
         {
-            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive) return;
+            if (queue.Count == 0 || Time.time < nextSpawn || AliveEnemies() >= SiegeTuning.MaxAlive(Wave, NetPlayer.All.Count)) return;
             nextSpawn = Time.time + spawnGap;
             SiegeSpawn next = queue[0];
             queue.RemoveAt(0);
@@ -368,7 +369,7 @@ namespace Anathema.Siege
         public SiegeEnemy SpawnEnemy(SiegeEnemyKind kind, bool elite, Vector3 at, float share = 1f)
         {
             if (!authority) return null;
-            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealth : 1f) * share;
+            float health = SiegeTuning.HealthOf(kind, Wave, NetPlayer.All.Count) * Modifiers.EnemyHealth * (elite ? SiegeTuning.EliteHealthScale(NetPlayer.All.Count) : 1f) * share;
             int id = nextEnemy++;
             NetGame.Instance.SiegeSendSpawn(id, kind, elite, at, health);
             return SiegeEnemy.Create(id, kind, elite, at, health, true);
@@ -472,7 +473,7 @@ namespace Anathema.Siege
             }
 
             Risk = SiegeRisk.Steady;
-            Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? "A boss leads the next one"
+            Announce($"WAVE {Wave} CLEARED", SiegeTuning.IsBossWave(Wave + 1) ? SiegeBosses.Name(BossOf(Wave + 1)) + " leads the next one"
                 : Wave == SiegeItemCatalog.UniqueBosses * SiegeTuning.BossEvery ? "The merchant can now forge unique items" : "");
             if (picksEarned > 0) OfferUpgrades();
             else NextWave();

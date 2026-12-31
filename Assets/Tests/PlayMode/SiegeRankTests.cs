@@ -614,7 +614,7 @@ namespace Anathema.Tests
             Write(smite, "damage", 16f);
             Write(smite, "cooldown", 5f);
             Assert.AreEqual("Rank 1: unlocks the ability.", hero.DescribeNext(RMB));
-            Assert.AreEqual("Rank 1: unlocks the ultimate. Requires hero level 6.", hero.DescribeNext(F));
+            Assert.AreEqual("Rank 1: unlocks the ultimate (75 s cooldown, full energy bar). Requires hero level 6.", hero.DescribeNext(F));
             Learn(hero, RMB, 1);
             Assert.AreEqual("Rank 2: damage 16 > 18.4, cooldown 5 s > 4.75 s. Requires hero level 3.", hero.DescribeNext(RMB));
             hero.GrantRanks(2);

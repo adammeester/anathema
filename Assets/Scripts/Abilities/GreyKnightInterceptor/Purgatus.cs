@@ -142,7 +142,7 @@ namespace Anathema.Abilities.GreyKnightInterceptor
             telegraphDisc.gameObject.SetActive(false);
             chargeDisc.gameObject.SetActive(false);
             EndChannelFire();
-            if (energy != null) energy.Gain(energyCost); // the wind-up refunded the cooldown
+            if (energy != null) energy.Restore(energyCost); // the wind-up refunded the cooldown
         }
 
         void Release()

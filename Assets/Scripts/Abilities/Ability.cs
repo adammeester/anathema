@@ -127,7 +127,19 @@ namespace Anathema.Abilities
         public bool SiegeRules { get; set; }
         // For abilities that time a charge or a second stage themselves: both of the above together.
         protected float CooldownFactor => CooldownScale * RunCooldownScale;
-        float EffectiveCooldown => cooldown * CooldownFactor;
+        // Siege: the cooldown an ultimate has during a run, in place of its own (0 = none, always so in the arena). While it is
+        // set, no refund or upgrade takes seconds off it; only what shortens cooldowns as a share does.
+        public float RunCooldown { get; set; }
+        float EffectiveCooldown => (RunCooldown > 0f ? RunCooldown : cooldown) * CooldownFactor;
+        bool runCooling;
+
+        // An ultimate in a run can finish its cooldown with the bar already full: its ready line has to be asked for again.
+        void WatchRunCooldown()
+        {
+            bool cooling = RunCooldown > 0f && (IsCasting || CooldownRemaining > 0f);
+            if (runCooling && !cooling && TryGetComponent(out Energy energy)) energy.Announce();
+            runCooling = cooling;
+        }
 
         // Siege: not learned yet, so it can't be used in any form. Anything else in the kit that would set it off has to ask
         // as well. Always false in the arena.
@@ -138,8 +150,8 @@ namespace Anathema.Abilities
         string runKey;
         bool OwnKeyTaken => RunKeyTaken != null && RunKeyTaken(runKey ??= KeyLabel.ToUpperInvariant());
 
-        // For Voice.AnnounceUltimateReady: no energy is enough for an ultimate that isn't learned.
-        protected float ReadyCost(float cost) => RunLocked ? float.PositiveInfinity : cost;
+        // For Voice.AnnounceUltimateReady: no energy is enough for an ultimate that isn't learned, or is on a run's cooldown.
+        protected float ReadyCost(float cost) => RunLocked || (RunCooldown > 0f && CooldownRemaining > 0f) ? float.PositiveInfinity : cost;
 
         // How much faster this basic attack goes: its cooldown, wind-up and swing are all divided by it. 1 for everything else.
         protected float AttackSpeed => ScalesWithAttackSpeed ? Enraged.AttackSpeedMultiplier(gameObject) : 1f;
@@ -431,6 +443,7 @@ namespace Anathema.Abilities
             }
 
             if (roundOver && !Health.IsDead) InterruptSelf();
+            WatchRunCooldown();
 
             bool cancelPressed = Input.GetKeyDown(CancelKey);
             if (Health.IsDead || cancelPressed) CancelCast();
@@ -497,7 +510,7 @@ namespace Anathema.Abilities
         // Takes `seconds` off the cooldown still running (e.g. a passive refunding it). Does nothing during a cast.
         public virtual void ReduceCooldown(float seconds)
         {
-            if (!IsCasting && seconds > 0f) nextUseTime -= seconds;
+            if (!IsCasting && seconds > 0f && RunCooldown <= 0f) nextUseTime -= seconds;
         }
 
         // When each spent charge is ready again, for abilities with charges that recharge on their own.

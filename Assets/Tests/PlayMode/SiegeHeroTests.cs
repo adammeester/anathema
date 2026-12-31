@@ -517,7 +517,7 @@ namespace Anathema.Tests
                 run += alone;
                 foreach (SiegeSpawn s in SiegeTuning.Plan(wave, 1, 1f, new System.Random(wave + 100))) xp += SiegeRewards.Xp(s.Kind, s.Elite, wave, 1);
                 Debug.Log($"[report] wave {wave,2}: {SiegeTuning.Plan(wave, 1, 1f, new System.Random(1)).Count,3} enemies, {alone,4:0} gold, {run,5:0} gold and {xp,5:0} XP so far, level {SiegeLevels.LevelOf(Mathf.FloorToInt(xp))}; each of three players {Total(wave, 3),4:0}");
-                Assert.AreEqual(alone, Total(wave, 3), alone * 0.12f, "a party should earn about the same each, wave " + wave);
+                for (int players = 2; players <= SiegeTuning.MaxPlayers; players++) Assert.AreEqual(alone, Total(wave, players), alone * 0.12f, $"{players} players should earn about the same each, wave {wave}");
                 Assert.Greater(alone, 100f);
                 if (!aims.TryGetValue(wave, out (float gold, int level) aim)) continue;
                 Assert.AreEqual(aim.gold, run, aim.gold * 0.1f, "gold by the end of wave " + wave);

@@ -8,6 +8,7 @@ namespace Anathema.Net
     // a new level says in the middle of the screen what it gave. Level and experience are PlayerHud's, under the ability bar.
     public partial class NetGame
     {
+        public static float SiegeHeroTop => SiegeHeroPanel.y; // the allies' frames end above it (PlayerHud)
         static readonly Rect SiegeHeroPanel = new Rect(26f, 584f, 250f, 246f); // clear of the labels on the pointers beside it
 
         const float GainGather = 0.5f; // gains this close together are shown as one, so a crowd's fall is a single number

@@ -92,7 +92,7 @@ namespace Anathema.Net
         {
             FreeForAll, // every player is their own team (1v1, 1v1v1, ...)
             Teams,      // players pick team A or B (2v2, 3v3, ...)
-            Siege       // up to three players together against waves of enemies (see NetGame.Siege.cs)
+            Siege       // up to five players together against waves of enemies (see NetGame.Siege.cs)
         }
 
         struct Seat
@@ -2603,6 +2603,17 @@ namespace Anathema.Net
             else voteActive = false;
         }
 
+        // Master volume: caption, percentage and slider, `width` wide and 70 high. In the match menu and on the settings page.
+        void DrawVolume(float x, float y, float width)
+        {
+            var volumeStyle = new GUIStyle(label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+            GUI.Label(new Rect(x, y, width, 34), "VOLUME", volumeStyle);
+            GUI.Label(new Rect(x, y, width, 34), $"{Mathf.RoundToInt(GameVolume.Master * 100f)}%", new GUIStyle(volumeStyle) { alignment = TextAnchor.MiddleRight });
+            Rect(new Rect(x, y + 54, width, 6), new Color(0.2f, 0.18f, 0.15f, 1f));
+            Rect(new Rect(x, y + 54, width * GameVolume.Master, 6), DarkGold);
+            GameVolume.Master = GUI.HorizontalSlider(new Rect(x, y + 44, width, 26), GameVolume.Master, 0f, 1f, sliderTrack, sliderThumb);
+        }
+
         void DrawGameMenu(float w, float h)
         {
             Rect(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.6f));
@@ -2620,16 +2631,8 @@ namespace Anathema.Net
             Rect(new Rect(x, y, bw, 2), DarkGold);
             y += 24f;
 
-            // Master volume.
-            var volumeStyle = new GUIStyle(label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false };
-            GUI.Label(new Rect(x, y, bw, 34), "VOLUME", volumeStyle);
-            GUI.Label(new Rect(x, y, bw, 34), $"{Mathf.RoundToInt(GameVolume.Master * 100f)}%", new GUIStyle(volumeStyle) { alignment = TextAnchor.MiddleRight });
-            y += 44f;
-            var sliderRect = new Rect(x, y, bw, 26);
-            Rect(new Rect(x, y + 10, bw, 6), new Color(0.2f, 0.18f, 0.15f, 1f));
-            Rect(new Rect(x, y + 10, bw * GameVolume.Master, 6), DarkGold);
-            GameVolume.Master = GUI.HorizontalSlider(sliderRect, GameVolume.Master, 0f, 1f, sliderTrack, sliderThumb);
-            y += 50f;
+            DrawVolume(x, y, bw);
+            y += 94f;
 
             var danger = new GUIStyle(button) { normal = { textColor = Ember } };
 

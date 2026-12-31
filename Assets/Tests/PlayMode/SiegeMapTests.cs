@@ -471,7 +471,8 @@ namespace Anathema.Tests
                 var walking = new Dictionary<SiegeEnemy, int>();
                 for (int lane = 0; lane < SiegeMap.Lanes; lane++) walking[run.SpawnEnemy(kind, false, SiegeMap.Gate(lane))] = lane;
                 SetSiege("Stage", SiegeStage.Wave); // the shrine can't be hurt between waves
-                float near = kind == SiegeEnemyKind.Marksman || kind == SiegeEnemyKind.BossHerald ? 13f : 5f;
+                bool shoots = kind == SiegeEnemyKind.Marksman || kind == SiegeEnemyKind.BossHerald || kind == SiegeEnemyKind.BossWeaver;
+                float near = shoots ? 13f : kind == SiegeEnemyKind.BossTempest ? 8f : 5f; // the Tempest calls lightning down on it from a few steps away
                 while (walking.Count > 0)
                 {
                     foreach (SiegeEnemy e in new List<SiegeEnemy>(walking.Keys))
@@ -508,7 +509,7 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator EveryBoss_WalksItsLane_FromEveryGate([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant)] SiegeEnemyKind boss)
+        public IEnumerator EveryBoss_WalksItsLane_FromEveryGate([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossColossus, SiegeEnemyKind.BossWeaver, SiegeEnemyKind.BossTempest, SiegeEnemyKind.BossMatriarch)] SiegeEnemyKind boss)
         {
             yield return March(new[] { boss }, 2f); // it may stop to attack on the way
         }
@@ -859,7 +860,7 @@ namespace Anathema.Tests
 
         // The player stands with their back to one wall after another while each boss does what it does.
         [UnityTest, Timeout(180000)]
-        public IEnumerator Bosses_NeverChargeOffTheFloor([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant)] SiegeEnemyKind kind)
+        public IEnumerator Bosses_NeverChargeOffTheFloor([Values(SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.BossColossus, SiegeEnemyKind.BossWeaver, SiegeEnemyKind.BossTempest, SiegeEnemyKind.BossMatriarch)] SiegeEnemyKind kind)
         {
             yield return StartRun();
             Time.timeScale = 6f;

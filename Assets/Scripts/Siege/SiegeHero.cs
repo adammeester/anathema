@@ -21,6 +21,12 @@ namespace Anathema.Siege
         // champion's own abilities add for a while comes on top.
         public const float MaxArmour = 0.6f, MaxCooldownReduction = 0.4f, MaxAttackSpeed = 1.25f;
 
+        // Ultimates: a wave usually lasts 50 to 80 s, so this is about one a wave. Still needs a full energy bar.
+        public const float UltimateCooldown = 75f;
+        // Energy earned in a run, as a share of the arena's, and what each further enemy hit within the window pays of that:
+        // otherwise a few swings into a crowd fill the bar.
+        public const float EnergyShare = 0.5f, ExtraEnemyEnergy = 0.25f, ExtraEnemyWindow = 0.25f;
+
         // What a critical hit deals of the same hit's damage.
         public const float CriticalDamage = 1.5f;
 
@@ -54,6 +60,9 @@ namespace Anathema.Siege
             health = GetComponent<Health>();
             player = GetComponent<NetPlayer>();
             FindRanked();
+            foreach (Ability a in GetComponents<Ability>())
+                if (SiegeRanks.IndexOf(SiegeBoons.SlotOf(a)) == ultimate) a.RunCooldown = UltimateCooldown;
+            if (TryGetComponent(out Energy energy)) energy.SetRunRules(EnergyShare, ExtraEnemyEnergy, ExtraEnemyWindow);
             health.HealScale = HealReceivedScale;
             trinkets = gameObject.AddComponent<SiegeTrinkets>();
             Passives = gameObject.AddComponent<SiegePassives>();
@@ -71,7 +80,12 @@ namespace Anathema.Siege
                 health.HealScale = null;
             }
             RemoveRanks();
-            foreach (Ability a in GetComponents<Ability>()) a.RunCooldownScale = a.RunAttackSpeed = 1f;
+            foreach (Ability a in GetComponents<Ability>())
+            {
+                a.RunCooldownScale = a.RunAttackSpeed = 1f;
+                a.RunCooldown = 0f;
+            }
+            if (TryGetComponent(out Energy energy)) energy.ClearRunRules();
         }
 
         void Update()

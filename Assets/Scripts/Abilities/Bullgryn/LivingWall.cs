@@ -49,6 +49,12 @@ namespace Anathema.Abilities.Bullgryn
         public bool WallShoved => wall != null && wall.Shoved;
         bool CanShove => wall != null && !wall.Shoved;
 
+        // Siege: the shove belongs to the wall already paid for, so the ultimate's long cooldown neither blocks it nor starts over.
+        float wallReadyAt;
+        bool FreeShove => RunCooldown > 0f && CanShove;
+        protected override bool HasSpareCharge => FreeShove;
+        public override float CooldownRemaining => FreeShove ? 0f : base.CooldownRemaining;
+
         public override string DisplayName => CanShove ? "Shove Wall" : "Living Wall";
         public override string KeyLabel => "R";
         public override bool Available => CanShove
@@ -93,7 +99,7 @@ namespace Anathema.Abilities.Bullgryn
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
             ClearOutline();
         }
 
@@ -107,11 +113,13 @@ namespace Anathema.Abilities.Bullgryn
         {
             if (CanShove)
             {
+                if (FreeShove && !IsReplica) SetCooldownRemaining(wallReadyAt - Time.time);
                 wall.BeginShove(this);
                 return;
             }
 
             ClearOutline();
+            wallReadyAt = Time.time + base.CooldownRemaining;
             wall = WallBarrier.Spawn(this, plannedCentre, plannedFacing, width, arcDegrees, height, thickness, lifetime, shieldModel);
             Anathema.Abilities.Psyker.PsykerFx.Ring(plannedCentre + Vector3.up * 0.1f, 0.3f, 1.6f, 0.35f, BullgrynKit.Hazard, 0.25f);
             Sfx.PlayAt(Sfx.SlamExplosion, transform.position, 0.6f, 0.7f, 0.8f, 0.8f);

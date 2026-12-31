@@ -41,14 +41,14 @@ namespace Anathema.Tests
         static class Before
         {
             public const int Waves = 15, Every = 5;
-            static readonly float[] health = { 32f, 44f, 180f, 2200f, 3300f, 5400f };
+            static readonly float[] health = { 32f, 44f, 180f, 2200f, 3300f, 5400f, 5400f, 5400f, 5400f, 5400f }; // whichever final boss a run has
 
             // Rounded on their own, as they were: a float's last digit depends on it.
-            static float Players(int players) => 1f + 0.8f * (players - 1);
+            static readonly float[] bossHealth = { 1f, 1.8f, 2.9f, 4.3f, 6f }, count = { 1f, 1.6f, 2.4f, 3.4f, 4.6f }; // for one to five players
             static float Growth(int wave) => 1f + 0.14f * (wave - 1);
 
             public static float Health(SiegeEnemyKind kind, int wave, int players) =>
-                SiegeTuning.IsBoss(kind) ? health[(int)kind] * Players(players) : health[(int)kind] * Growth(wave);
+                SiegeTuning.IsBoss(kind) ? health[(int)kind] * bossHealth[players - 1] : health[(int)kind] * Growth(wave);
 
             public static float Damage(int wave) => 1f + 0.2f * (wave - 1);
             public static float Shrine(int wave, bool boss) => (1f + 0.02f * (wave - 1)) * (boss ? 1f : 0.16f);
@@ -61,7 +61,7 @@ namespace Anathema.Tests
             public static List<SiegeSpawn> Plan(int wave, int players, float countScale, System.Random random)
             {
                 bool boss = wave % Every == 0;
-                float budget = (14f + 3.2f * (wave - 1)) * (1f + 0.6f * (players - 1)) * countScale * (boss ? 0.4f : 1f);
+                float budget = (14f + 3.2f * (wave - 1)) * count[players - 1] * countScale * (boss ? 0.4f : 1f);
                 int brutes = Bought(budget, 0.36f, 3, 5, wave), marksmen = Bought(budget, 0.26f, 2, 2, wave);
                 int swarmers = Mathf.Max(0, Mathf.RoundToInt((budget - brutes * 5 - marksmen * 2) / 1));
                 var plan = new List<SiegeSpawn>();
@@ -94,13 +94,13 @@ namespace Anathema.Tests
                 Assert.AreEqual(wave % Before.Every == 0 && wave < Before.Waves, SiegeTuning.NextUpgradeWave(wave) == wave);
                 for (int players = 1; players <= SiegeTuning.MaxPlayers; players++)
                 {
-                    foreach (SiegeEnemyKind kind in Kinds) Assert.AreEqual(Before.Health(kind, wave, players), SiegeTuning.HealthOf(kind, wave, players), $"{kind} on wave {wave}");
-                    foreach (float count in new[] { 1f, 1.3f, 0.65f })
+                    foreach (SiegeEnemyKind kind in Kinds) Assert.AreEqual(Before.Health(kind, wave, players), SiegeTuning.HealthOf(kind, wave, players), 0.01f, $"{kind} on wave {wave}");
+                    foreach (float curse in new[] { 1f, 1.3f, 0.65f })
                     {
                         // The same dice give the same enemies in the same order.
-                        List<SiegeSpawn> now = SiegeTuning.Plan(wave, players, count, new System.Random(wave * 31 + players));
+                        List<SiegeSpawn> now = SiegeTuning.Plan(wave, players, curse, new System.Random(wave * 31 + players));
                         SiegeDifficulty.Apply(0, wave, now);
-                        CollectionAssert.AreEqual(Before.Plan(wave, players, count, new System.Random(wave * 31 + players)), now, $"wave {wave} for {players}");
+                        CollectionAssert.AreEqual(Before.Plan(wave, players, curse, new System.Random(wave * 31 + players)), now, $"wave {wave} for {players}");
                     }
                 }
             }

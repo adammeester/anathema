@@ -54,7 +54,7 @@ namespace Anathema.Tests
 
         // What a wave pays follows from what is in it, so its make-up must not depend on luck, and must never jump.
         [Test]
-        public void Waves_AreTheSameEveryTime_AndGrowSmoothly([Values(1, 2, 3)] int players)
+        public void Waves_AreTheSameEveryTime_AndGrowSmoothly([Values(1, 2, 3, 4, 5)] int players)
         {
             int before = 0;
             for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
@@ -74,6 +74,42 @@ namespace Anathema.Tests
                 before = plan.Count;
             }
             Assert.Greater(before, SiegeTuning.Plan(1, players, 1f, new System.Random(1)).Count * 1.5f);
+        }
+
+        [Test]
+        public void MoreMayBeAliveAtOnce_EveryWave_AndWithEveryPlayer()
+        {
+            Assert.AreEqual(26, SiegeTuning.MaxAlive(1, 1));
+            Assert.AreEqual(80, SiegeTuning.MaxAlive(SiegeTuning.WaveCount, 5));
+            for (int players = 1; players <= SiegeTuning.MaxPlayers; players++)
+                for (int wave = 1; wave <= SiegeTuning.WaveCount * 2; wave++)
+                {
+                    Assert.Greater(SiegeTuning.MaxAlive(wave + 1, players), SiegeTuning.MaxAlive(wave, players), $"wave {wave}, {players} players");
+                    Assert.Greater(SiegeTuning.MaxAlive(wave, players + 1), SiegeTuning.MaxAlive(wave, players), $"wave {wave}, {players} players");
+                }
+        }
+
+        // Every player who joins makes it harder by more than the one before did.
+        [Test]
+        public void EachFurtherPlayer_AddsMoreEnemies_AndMoreBossAndEliteHealth_ThanTheLast()
+        {
+            foreach (System.Func<int, float> scale in new System.Func<int, float>[] { SiegeTuning.CountScale, SiegeTuning.BossHealthScale, SiegeTuning.EliteHealthScale })
+                for (int players = 2; players <= SiegeTuning.MaxPlayers; players++)
+                {
+                    float added = scale(players) - scale(players - 1);
+                    Assert.Greater(added, 0f);
+                    if (players > 2) Assert.Greater(added, scale(players - 1) - scale(players - 2) + 0.05f, players + " players");
+                }
+            Assert.AreEqual(1f, SiegeTuning.CountScale(1));
+            Assert.AreEqual(1f, SiegeTuning.BossHealthScale(1));
+            Assert.AreEqual(SiegeTuning.EliteHealth, SiegeTuning.EliteHealthScale(1), "alone, an elite is what it always was");
+            for (int wave = 1; wave <= SiegeTuning.WaveCount; wave++)
+            {
+                int Enemies(int players) => SiegeTuning.Plan(wave, players, 1f, new System.Random(1)).Count;
+                Assert.Greater(Enemies(2), Enemies(1), "wave " + wave);
+                for (int players = 3; players <= SiegeTuning.MaxPlayers; players++) Assert.Greater(Enemies(players), Enemies(players - 1), "wave " + wave);
+                Assert.AreEqual(SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 1), SiegeTuning.HealthOf(SiegeEnemyKind.Swarmer, wave, 3), "ordinary enemies stay as they are");
+            }
         }
 
         [Test]
@@ -420,6 +456,58 @@ namespace Anathema.Tests
             Run.ToggleReady();
             for (int i = 0; i < 5; i++) yield return null;
             Assert.AreEqual(SiegeStage.Warmup, Run.Stage, "started with nobody standing");
+        }
+
+        // Netcode refuses an unreliable message that is too long for one packet, so this throws if a part of the crowd is.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ACrowdOfAnySize_GoesOutWhole_InMessagesThatFit()
+        {
+            yield return StartRun("Psyker");
+            yield return IntoTheWave();
+            while (SiegeEnemy.All.Count < 150) Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, new Vector3(9f, 0f, 9f));
+            MethodInfo write = typeof(NetGame).GetMethod("SiegeSnapshot", BindingFlags.Static | BindingFlags.NonPublic);
+            var sent = new List<int>();
+            int bytes = 0, messages = 0;
+            for (int from = 0; from < SiegeEnemy.All.Count; from += NetGame.SnapshotEnemies)
+            {
+                var w = (FastBufferWriter)write.Invoke(null, new object[] { from });
+                manager.CustomMessagingManager.SendNamedMessageToAll("siegeSnap", w, NetworkDelivery.UnreliableSequenced);
+                var r = new FastBufferReader(w, Unity.Collections.Allocator.Temp);
+                r.ReadValueSafe(out byte count);
+                for (int i = 0; i < count; i++)
+                {
+                    r.ReadValueSafe(out int id);
+                    sent.Add(id);
+                    r.Seek(r.Position + 11); // where it is, its health and its statuses
+                }
+                Assert.AreEqual(w.Length, r.Position);
+                bytes += w.Length;
+                messages++;
+                r.Dispose();
+                w.Dispose();
+            }
+            CollectionAssert.AreEqual(SiegeEnemy.All.ConvertAll(e => e.Id), sent);
+            Debug.Log($"[report] {sent.Count} enemies: {messages} messages, {bytes} bytes");
+        }
+
+        // The crowd at the gates waits for room, and there is more of it on a later wave.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheGates_HoldBackWhatIsOverTheLimit_WhichRisesWithTheWave()
+        {
+            yield return StartRun("Psyker");
+            yield return IntoTheWave();
+            NetPlayer.Local.Health.Invulnerable = true;
+            var queue = (List<SiegeSpawn>)typeof(SiegeGame).GetField("queue", Any).GetValue(Run);
+            queue.Clear();
+            for (int i = 0; i < 60; i++) queue.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Swarmer });
+            typeof(SiegeGame).GetField("spawnGap", Any).SetValue(Run, 0f);
+            typeof(SiegeGame).GetField("nextSpawn", Any).SetValue(Run, 0f);
+            int Alive() => SiegeEnemy.All.FindAll(e => e != null && !e.Health.IsDead).Count;
+            for (int i = 0; i < 60; i++) yield return null;
+            Assert.AreEqual(SiegeTuning.MaxAlive(1, 1), Alive());
+            typeof(SiegeGame).GetProperty("Wave").SetValue(Run, 9);
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.AreEqual(SiegeTuning.MaxAlive(9, 1), Alive());
         }
 
         // Paid through the run's own deaths. The scale and the bounty are measured against what a kill pays without them.

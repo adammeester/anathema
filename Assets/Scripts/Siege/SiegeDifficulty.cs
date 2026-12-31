@@ -72,7 +72,7 @@ namespace Anathema.Siege
             switch (tier)
             {
                 case Vanguard:
-                    return $"From wave {SiegeTuning.BruteFrom}, one brute in every wave without a boss is an elite: {SiegeTuning.EliteHealth:0.#} times the health and {Percent(SiegeTuning.EliteDamage - 1f)} more damage.";
+                    return $"From wave {SiegeTuning.BruteFrom}, one brute in every wave without a boss is an elite: {SiegeTuning.EliteHealth:0.#} times the health and {Percent(SiegeTuning.EliteDamage - 1f)} more damage. Like a boss's, its health rises with the number of players.";
                 case Cursed:
                     return "The run starts under a random curse. Unlike a relic's, it doesn't raise the gold and experience from kills.";
                 case ShortBreaks:

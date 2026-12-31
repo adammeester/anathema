@@ -36,7 +36,7 @@ namespace Anathema.Abilities.PlagueSurgeon
         protected override void OnWindupCancel()
         {
             PlagueSurgeonPose.For(gameObject).Release();
-            if (ExActivation && !IsReplica && energy != null) energy.Gain(exEnergyCost);
+            if (ExActivation && !IsReplica && energy != null) energy.Restore(exEnergyCost);
         }
 
         public override string DisplayName => "Plague Cloud";

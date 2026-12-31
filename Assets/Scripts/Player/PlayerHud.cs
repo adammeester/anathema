@@ -338,9 +338,14 @@ namespace Anathema.Player
         // health; their energy stays hidden), each with a button that opens that player's talents. Eliminated fighters are greyed and crossed out.
         void DrawAllies()
         {
-            float y = 180f * scale;
-            float enemyY = 180f * scale;
+            float y = AllyTop * scale;
+            float enemyY = AllyTop * scale;
             if (Siege.SiegeGame.Current != null && Siege.SiegeGame.Current.Finished) return; // the result screen lists everyone
+
+            int allies = 0;
+            foreach (Net.NetPlayer p in Net.NetPlayer.All)
+                if (p != null && p.Health != null && p.Health != health && p.Health.Team == health.Team) allies++;
+            (float portrait, float gap) = AllyLayout(allies, InSiege);
 
             foreach (Net.NetPlayer p in Net.NetPlayer.All)
             {
@@ -354,7 +359,7 @@ namespace Anathema.Player
                 if (ally)
                 {
                     float top = y;
-                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, p.gameObject, dead, false);
+                    DrawAllyFrame(ref y, name, key, p.Health.Current, p.Health.Max, p.EnergyCurrent, p.EnergyMax, p.gameObject, dead, false, portrait, gap);
                     // Siege: their level, on the portrait's upper left corner.
                     if (p.TryGetComponent(out Siege.SiegeHero hero)) DrawKeyPlate(new Vector2(30f * scale, top + 4f * scale), hero.Level.ToString(), !dead);
                 }
@@ -397,6 +402,25 @@ namespace Anathema.Player
         }
 #endif
 
+        const float AllyTop = 180f, AllyPortrait = 84f, AllyGap = 22f, AllyBars = 40f; // design pixels; the bars under a portrait
+
+        // How large the allies' portraits are and how far apart their frames stand. In Siege the hero panel is below them, so a
+        // large party's are made smaller until they all fit above it.
+        public static (float portrait, float gap) AllyLayout(int allies, bool siege)
+        {
+            if (!siege || allies < 3) return (AllyPortrait, AllyGap);
+            const float gap = 12f;
+            float room = Net.NetGame.SiegeHeroTop - 8f - AllyTop;
+            return (Mathf.Min(AllyPortrait, (room - gap * (allies - 1)) / allies - AllyBars), gap);
+        }
+
+        // Where the last of them ends, in design pixels.
+        public static float AlliesEnd(int allies, bool siege)
+        {
+            (float portrait, float gap) = AllyLayout(allies, siege);
+            return AllyTop + allies * (portrait + AllyBars) + (allies - 1) * gap;
+        }
+
         static readonly Color EnemyHealthColor = new Color(0.62f, 0.10f, 0.12f);
         static readonly Color AllyHealthColor = new Color(0.22f, 0.72f, 0.30f);
         static readonly Color DeadGrey = new Color(0.32f, 0.32f, 0.34f);
@@ -404,9 +428,9 @@ namespace Anathema.Player
         // Battlerite-style frame: a head-shot portrait with the health bar (and, for allies, energy) under it, and the
         // fighter's name with an Inspect button beside the portrait. Enemy frames are mirrored on the right edge. An eliminated fighter's frame is greyed out with a big cross over it.
         void DrawAllyFrame(ref float y, string name, string key, float current, float max, float energyNow, float energyMax,
-            GameObject player, bool dead, bool enemy)
+            GameObject player, bool dead, bool enemy, float portraitSize = AllyPortrait, float below = AllyGap)
         {
-            float portrait = 84f * scale, barH = 18f * scale, gap = 8f * scale;
+            float portrait = portraitSize * scale, barH = 18f * scale, gap = 8f * scale;
             float nameH = 20f * scale;
             float edge = 26f * scale;
             float x = enemy ? Screen.width - edge - portrait : edge;
@@ -486,7 +510,7 @@ namespace Anathema.Player
                 DrawCross(cross, 9f * scale, new Color(0.85f, 0.12f, 0.12f, 0.92f));
             }
 
-            y += frameH + 22f * scale;
+            y += frameH + below * scale;
         }
 
         // Two thick diagonal strokes corner to corner (with a dark outline so it reads on any portrait).

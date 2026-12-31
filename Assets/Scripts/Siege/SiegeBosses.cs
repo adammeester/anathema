@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // The three bosses: their names, bodies and brains. What each one does is in SiegeBossBrains.
+    // The bosses: their names, bodies and brains. What each one does is in SiegeBossBrains. The final bosses other than the Tyrant
+    // are in SiegeFinalBosses.
     public static class SiegeBosses
     {
         // The line under the wave number as the wave starts.
@@ -12,6 +13,7 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return "The Breaker leads the attack";
                 case SiegeEnemyKind.BossHerald: return "The Herald calls the gates open";
+                case SiegeEnemyKind k when SiegeFinalBosses.Adds(k): return SiegeFinalBosses.Title(k);
                 default: return "The Tyrant comes for the shrine";
             }
         }
@@ -22,6 +24,7 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return "The Breaker";
                 case SiegeEnemyKind.BossHerald: return "The Herald";
+                case SiegeEnemyKind k when SiegeFinalBosses.Adds(k): return SiegeFinalBosses.Name(k);
                 default: return "The Tyrant";
             }
         }
@@ -33,6 +36,7 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return BuildBreaker(root, out radius, out displayName);
                 case SiegeEnemyKind.BossHerald: return BuildHerald(root, out radius, out displayName);
+                case SiegeEnemyKind k when SiegeFinalBosses.Adds(k): return SiegeFinalBosses.Build(k, root, out radius, out displayName);
                 default: return BuildTyrant(root, out radius, out displayName);
             }
         }
@@ -43,6 +47,7 @@ namespace Anathema.Siege
             {
                 case SiegeEnemyKind.BossBreaker: return new BreakerBrain();
                 case SiegeEnemyKind.BossHerald: return new HeraldBrain();
+                case SiegeEnemyKind k when SiegeFinalBosses.Adds(k): return SiegeFinalBosses.Brain(k);
                 default: return new TyrantBrain();
             }
         }

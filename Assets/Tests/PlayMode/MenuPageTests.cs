@@ -41,6 +41,9 @@ namespace Anathema.Tests
         static string Text(string constant) => (string)typeof(NetGame).GetField(constant, Any).GetRawConstantValue();
         static float Wide => Screen.width * 1080f / Screen.height;
         Rect Card(int index) => (Rect)Call("ModeCard", Wide, index);
+        Rect SiegeCard => Card(0);
+        Rect ArenaCard => Card(1);
+        Rect TitleButton(int index) => (Rect)Call("TitleButton", Wide, index);
         Rect Host => (Rect)Call("HostButton", Wide);
         Rect Join => (Rect)Call("JoinButton", Wide);
         Rect Talents => (Rect)Call("TalentsButton", Wide);
@@ -164,9 +167,59 @@ namespace Anathema.Tests
         // --- Pages ----------------------------------------------------------------------------------------------------------
 
         [UnityTest]
+        public IEnumerator Title_LeadsToTheModesAndTheSettings_AndEachLeadsBack([Values(false, true)] bool byKey)
+        {
+            SetField("menuPage", "Title");
+            Paint();
+            string[] pages = { "Home", "Settings" };
+            for (int i = 0; i < pages.Length; i++)
+            {
+                Click(TitleButton(i));
+                Assert.AreEqual(pages[i], Page);
+                Paint();
+                if (byKey) Press(KeyCode.Escape);
+                else Click(Back);
+                Assert.AreEqual("Title", Page, "back from " + pages[i]);
+                AssertNoSession();
+                yield return null;
+            }
+            Press(KeyCode.Escape);
+            Assert.AreEqual("Title", Page, "nothing is behind the title");
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_SwitchVSync_AndRememberIt()
+        {
+            const string pref = "Anathema.VSync";
+            bool had = PlayerPrefs.HasKey(pref);
+            int saved = PlayerPrefs.GetInt(pref, 0), before = QualitySettings.vSyncCount;
+            try
+            {
+                SetField("menuPage", "Settings");
+                Paint();
+                Rect Half(int index) => (Rect)Call("SwitchHalf", Wide * 0.5f - 300f, (float)Call("SettingRow", 1), 600f, index);
+                Click(Half(1));
+                Assert.AreEqual(0, QualitySettings.vSyncCount);
+                Assert.AreEqual(0, PlayerPrefs.GetInt(pref, -1));
+                Click(Half(0));
+                Assert.AreEqual(1, QualitySettings.vSyncCount);
+                Assert.AreEqual(1, PlayerPrefs.GetInt(pref, -1));
+                Assert.AreEqual("Settings", Page);
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetInt(pref, saved);
+                else PlayerPrefs.DeleteKey(pref);
+                PlayerPrefs.Save();
+                QualitySettings.vSyncCount = before;
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Home_LeadsToBothModes_AndEachLeadsBack([Values(false, true)] bool byKey)
         {
-            string[] pages = { "Arena", "Siege" };
+            string[] pages = { "Siege", "Arena" }; // from left to right
             for (int i = 0; i < pages.Length; i++)
             {
                 Assert.AreEqual("Home", Page);
@@ -184,7 +237,8 @@ namespace Anathema.Tests
         [Test]
         public void HomePage_KeepsItsPiecesApart([Values(1920f, 1440f)] float width)
         {
-            Rect arena = (Rect)Call("ModeCard", width, 0), siege = (Rect)Call("ModeCard", width, 1);
+            Rect siege = (Rect)Call("ModeCard", width, 0), arena = (Rect)Call("ModeCard", width, 1);
+            Assert.Less(siege.xMax, arena.xMin, "Siege is on the left");
             Rect[] kept = { new Rect(width - 430f, 24f, 400f, 96f), new Rect(width - 430f, 132f, 400f, 52f), new Rect(0f, 972f, width, 32f) }; // account, passives, their line
             Assert.IsFalse(arena.Overlaps(siege));
             foreach (Rect card in new[] { arena, siege })
@@ -200,7 +254,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator LeavingASession_ReturnsToThePageItWasStartedFrom()
         {
-            Click(Card(1));
+            Click(SiegeCard);
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, Notice);
             yield return null;
@@ -211,7 +265,7 @@ namespace Anathema.Tests
 
             // Why a session ended is said on that page, and is gone on the next.
             Click(Back);
-            Click(Card(0));
+            Click(ArenaCard);
             yield return LeaveSession("The host left.");
             Assert.AreEqual("Arena", Page);
             Assert.AreEqual("The host left.", Notice);
@@ -244,7 +298,7 @@ namespace Anathema.Tests
                 Assert.IsFalse(Library.IsOpen, "the button is on the Arena page, not on the home page");
                 SetField("menuPage", "Home"); // whatever was clicked there
 
-                Click(Card(0));
+                Click(ArenaCard);
                 Assert.AreEqual("none saved yet", Call("PresetCount"));
                 Paint();
                 Click(Talents);
@@ -300,7 +354,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator WithoutAName_NothingIsStarted_AndTheFieldIsMarked([Values("Host", "Join")] string button)
         {
-            Click(Card(0));
+            Click(ArenaCard);
             SetField("playerName", "  ");
             SetField("joinAddress", "127.0.0.1");
             Click(button == "Host" ? Host : Join);
@@ -320,7 +374,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator WithoutAnAddress_NothingIsStarted_AndTheFieldIsMarked()
         {
-            Click(Card(0));
+            Click(ArenaCard);
             SetField("playerName", "Varek");
             SetField("joinAddress", "");
             Click(Host);
@@ -335,7 +389,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator Enter_HostsFromAField()
         {
-            Click(Card(0));
+            Click(ArenaCard);
             SetField("playerName", "");
             SetField("joinAddress", "127.0.0.1");
             GUIUtility.keyboardControl = 0;
@@ -356,7 +410,7 @@ namespace Anathema.Tests
         {
             SetField("playerName", "");
             SetField("joinAddress", "127.0.0.1");
-            Click(Card(1));
+            Click(SiegeCard);
             Assert.AreEqual("Siege", Page);
             Call("ChooseSiegeParty", 2);
             SetField("siegeJoining", joining);

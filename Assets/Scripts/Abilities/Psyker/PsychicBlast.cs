@@ -228,7 +228,7 @@ namespace Anathema.Abilities.Psyker
             // Cancelled before the beam started: refund. Once it has fired the energy stays spent.
             if (gathering && !Health.IsDead && !IsInterrupted() && energy != null)
             {
-                energy.Gain(energyCost);
+                energy.Restore(energyCost);
                 RefundCooldown();
             }
             else

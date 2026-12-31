@@ -375,6 +375,19 @@ namespace Anathema.Combat
                 };
             }
 
+            // Siege: the attacker's energy needs to know which enemy is paying (see Energy.SetRunRules).
+            if (onResult != null && source != null && source.TryGetComponent(out Energy earner) && earner.InRun)
+            {
+                Action<bool> inner = onResult;
+                onResult = landed =>
+                {
+                    Health before = Energy.HitTarget;
+                    Energy.HitTarget = this;
+                    try { inner(landed); }
+                    finally { Energy.HitTarget = before; }
+                };
+            }
+
             if (!IsAuthority)
             {
                 // Environmental damage (gas) is the server's business.

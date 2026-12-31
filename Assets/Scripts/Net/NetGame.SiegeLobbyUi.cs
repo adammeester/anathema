@@ -38,9 +38,9 @@ namespace Anathema.Net
             const float gap = 14f, join = 210f, high = 64f;
             float x = panel.x + 30f, inner = panel.width - 60f, y = panel.y + 54f;
             float sizes = inner - join - 40f, each = (sizes - gap * (SiegeTuning.MaxPlayers - 1)) / SiegeTuning.MaxPlayers;
-            SiegeLabel(new Rect(x, panel.y + 14f, sizes, 30f), "START A RUN", 20, SiegeMuted);
+            SiegeLabel(new Rect(x, panel.y + 14f, sizes, 30f), "START A RUN   ·   NUMBER OF PLAYERS", 20, SiegeMuted);
             for (int n = 1; n <= SiegeTuning.MaxPlayers; n++)
-                if (MenuChoice(new Rect(x + (n - 1) * (each + gap), y, each, high), n == 1 ? "SOLO" : $"{n} PLAYERS", size == n)) ChooseSiegeParty(n);
+                if (MenuChoice(new Rect(x + (n - 1) * (each + gap), y, each, high), n == 1 ? "SOLO" : n.ToString(), size == n)) ChooseSiegeParty(n);
             Rect(new Rect(x + sizes + 19f, panel.y + 20f, 2f, 98f), DarkGold);
             SiegeLabel(new Rect(x + inner - join, panel.y + 14f, join, 30f), "ENTER A LOBBY", 20, SiegeMuted);
             if (MenuChoice(new Rect(x + inner - join, y, join, high), "JOIN", size == 0))
@@ -83,7 +83,7 @@ namespace Anathema.Net
             if (size == 1) return "You defend the shrine alone, on this machine.\nNo player name, server or connection is needed.";
             string Times(float scale) => scale.ToString("0.#", CultureInfo.InvariantCulture);
             return $"Opens a lobby for {size} players. The run starts when {(size == 2 ? "both" : $"all {size}")} are in it and ready.\n" +
-                $"{Times(SiegeTuning.CountScale(size))} times as many enemies as solo, and bosses with {Times(SiegeTuning.BossHealthScale(size))} times the health.";
+                $"{Times(SiegeTuning.CountScale(size))} times as many enemies as solo, and bosses and elites with {Times(SiegeTuning.BossHealthScale(size))} times the health.";
         }
 
         void DrawRunFacts(Rect r)
@@ -114,9 +114,11 @@ namespace Anathema.Net
 
             if (wide)
             {
-                var strip = new Rect(left, 860f, end - left, 88f);
+                // Three rows are as high as the party size beside them; a larger party's strip grows upwards, over the model's feet.
+                float high = 13f + 25f * Mathf.Max(3, places);
+                var strip = new Rect(left, 948f - high, end - left, high);
                 Frame(strip, Panel, DarkGold);
-                DrawPartySize(new Rect(strip.x + 14f, strip.y + 8f, 198f, 72f), players);
+                DrawPartySize(new Rect(strip.x + 14f, strip.center.y - 36f, 198f, 72f), players);
                 float x = strip.x + 222f;
                 for (int i = 0; i < places; i++) DrawPlace(new Rect(x, strip.y + 7f + i * 25f, strip.xMax - 8f - x, 24f), SeatAt(i));
                 return true;
@@ -153,15 +155,16 @@ namespace Anathema.Net
                 SiegeLabel(new Rect(r.x, r.y + 50f, r.width, 20f), "set by the leader", 15, SiegeMuted, TextAnchor.MiddleCenter, false);
                 return;
             }
-            bool enabled = GUI.enabled;
+            // The slim plates of the difficulty beside it: on the usual ones the rivets leave no room for a number.
             const float gap = 6f;
             float each = (r.width - gap * (SiegeTuning.MaxPlayers - 1)) / SiegeTuning.MaxPlayers;
             for (int n = 1; n <= SiegeTuning.MaxPlayers; n++)
             {
-                GUI.enabled = enabled && n >= players;
-                if (MenuChoice(new Rect(r.x + (n - 1) * (each + gap), r.y + 24f, each, 44f), n.ToString(), partySize == n)) SetPartySize(n);
+                var plate = new Rect(r.x + (n - 1) * (each + gap), r.y + 26f, each, 40f);
+                bool open = n >= players, chosen = partySize == n;
+                if (GUI.Button(plate, GUIContent.none, chosen ? quietChosen : open ? quietButton : quietLocked) && open) SetPartySize(n);
+                SiegeLabel(plate, n.ToString(), 22, chosen ? PlateInk : open ? Gold : new Color(0.47f, 0.44f, 0.4f));
             }
-            GUI.enabled = enabled;
         }
 
         // One player: name, champion, and whether they are ready. On one line if there is room, else on two.

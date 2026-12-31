@@ -70,7 +70,7 @@ namespace Anathema.Abilities.Mandrake
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && energy != null) energy.Gain(energyCost);
+            if (!IsReplica && energy != null) energy.Restore(energyCost);
             ClearTelegraph();
         }
 

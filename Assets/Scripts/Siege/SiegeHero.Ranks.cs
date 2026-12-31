@@ -326,7 +326,7 @@ namespace Anathema.Siege
             }
             if (next > MaxRankOf(slot)) return $"Rank {ranks[slot]}: the highest rank.";
             var text = new StringBuilder($"Rank {next}: ");
-            if (next == 1) text.Append(IsUltimate(slot) ? "unlocks the ultimate" : "unlocks the ability");
+            if (next == 1) text.Append(IsUltimate(slot) ? $"unlocks the ultimate ({UltimateCooldown:0} s cooldown, full energy bar)" : "unlocks the ability");
             else
             {
                 bool first = true;

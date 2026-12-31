@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Anathema.Siege
 {
-    // Siege: one to three players defend a shrine against waves from the gates at the ends of the lanes. Between waves they
+    // Siege: one to five players defend a shrine against waves from the gates at the ends of the lanes. Between waves they
     // spend the gold their kills earned, and every boss that falls lets them choose upgrades for the rest of the run. The
     // enemies are nameless placeholders built from primitives, and nothing in this mode names the setting, so models and lore
     // can be swapped in later without touching the rules.
@@ -34,7 +34,11 @@ namespace Anathema.Siege
         Brute,    // big telegraphed slam
         BossBreaker,
         BossHerald,
-        BossTyrant,
+        BossTyrant,   // one of the final bosses, and what wave plans call whichever of them the run has (SiegeGame.FinalBoss)
+        BossColossus,
+        BossWeaver,
+        BossTempest,
+        BossMatriarch,
     }
 
     public struct SiegeSpawn
@@ -53,7 +57,7 @@ namespace Anathema.Siege
     public static class SiegeTuning
     {
         public const int PlayerTeam = 1, EnemyTeam = 2;
-        public const int MaxPlayers = 3;
+        public const int MaxPlayers = 5;
 
         // --- The run ----------------------------------------------------------------------------------------------------
 
@@ -78,7 +82,7 @@ namespace Anathema.Siege
 
         // --- Risks ------------------------------------------------------------------------------------------------------
 
-        public const float EliteHealth = 2.5f;       // times an ordinary brute's
+        public const float EliteHealth = 2.5f;       // times an ordinary brute's, for one player (EliteHealthScale)
         public const float EliteDamage = 1.3f;       // likewise
         public const float EliteBounty = 1.5f;       // its bounty, in ordinary brutes' worth of gold; with the kill, 45% of wave 6's pay, 24% of wave 14's
         public const float RelicBonus = 0.2f;        // gold and experience each relic adds to every kill; relics add up
@@ -107,14 +111,17 @@ namespace Anathema.Siege
         // An ordinary wave comes in evenly over this long however many there are, so it can't be over sooner; a boss's escort
         // is spread over most of the fight.
         public const float SpawnSeconds = 35f, SpawnSecondsPerWave = 1f, EscortSeconds = 60f;
-        public const int MaxAlive = 26;              // the rest wait at the gates
+        // How many may be alive at once before the rest wait at the gates (MaxAlive): it rises with every wave, also past the
+        // last, and each player after the first adds a share of it.
+        const int AliveFirst = 26, AlivePerWave = 1;
+        const float AlivePerPlayer = 0.25f;
 
         public const float HealthPerWave = 0.14f;    // added to ordinary enemies' health each wave, following heroes' damage
         public const float DamagePerWave = 0.2f;     // added to every enemy's damage each wave: faster than heroes' health grows,
                                                      // because they kill faster too and wear armour
 
         const float SwarmerHealth = 32f, MarksmanHealth = 44f, BruteHealth = 180f;
-        const float BreakerHealth = 2200f, HeraldHealth = 3300f, TyrantHealth = 5400f; // for one player, on their own wave
+        const float BreakerHealth = 2200f, HeraldHealth = 3300f, TyrantHealth = 5400f; // for one player, on their own wave; every final boss has the Tyrant's
 
         // --- Past the last wave -----------------------------------------------------------------------------------------
 
@@ -138,7 +145,8 @@ namespace Anathema.Siege
 
         public const int BossKinds = SiegeEnemyKind.BossTyrant - SiegeEnemyKind.BossBreaker + 1;
 
-        // After the last of them they come round again in the same order.
+        // After the last of them they come round again in the same order. The third stands for all of the final bosses: which one
+        // it is depends on the run, so ask SiegeGame.BossOf about the run on screen.
         public static SiegeEnemyKind BossOf(int wave) => (SiegeEnemyKind)((int)SiegeEnemyKind.BossBreaker + (wave - 1) / BossEvery % BossKinds);
 
         // Whether the next of a player's remaining picks is sure to include a rare upgrade.
@@ -162,9 +170,25 @@ namespace Anathema.Siege
         // The wave whose size and even growth count: past the last, it stays the last.
         static int Sized(int wave) => Mathf.Min(wave, WaveCount);
 
-        // More players face more enemies rather than tougher ones; only bosses gain health with the party.
-        public static float CountScale(int players) => 1f + 0.6f * (Mathf.Max(1, players) - 1);
-        public static float BossHealthScale(int players) => 1f + 0.8f * (Mathf.Max(1, players) - 1);
+        // --- The party --------------------------------------------------------------------------------------------------
+
+        // More players face more enemies, and bosses and elites with more health; ordinary enemies are as tough as ever. Players
+        // who fight side by side are worth more than their number, so everyone who joins adds more than the one before did.
+        // The second player adds `Second`, and each after that `Further` more than the last.
+        const float CountSecond = 0.6f, CountFurther = 0.2f;           // 1, 1.6, 2.4, 3.4, 4.6 times a lone player's
+        const float BossHealthSecond = 0.8f, BossHealthFurther = 0.3f; // 1, 1.8, 2.9, 4.3, 6
+
+        static float PartyScale(int players, float second, float further)
+        {
+            int others = Mathf.Max(1, players) - 1;
+            return 1f + second * others + further * (others * (others - 1) / 2);
+        }
+
+        public static float CountScale(int players) => PartyScale(players, CountSecond, CountFurther);
+        public static float BossHealthScale(int players) => PartyScale(players, BossHealthSecond, BossHealthFurther);
+
+        // An elite's health, in ordinary ones of its kind. The whole party turns on it as on a boss, so it grows like one.
+        public static float EliteHealthScale(int players) => EliteHealth * BossHealthScale(players);
 
         public static float HealthOf(SiegeEnemyKind kind, int wave, int players)
         {
@@ -210,6 +234,9 @@ namespace Anathema.Siege
             for (int i = 0; i < Mathf.Min(open, SiegeMap.Lanes); i++) mask |= 1 << (wave + i) % SiegeMap.Lanes;
             return mask;
         }
+
+        public static int MaxAlive(int wave, int players) =>
+            Mathf.RoundToInt((AliveFirst + AlivePerWave * (Mathf.Max(1, wave) - 1)) * (1f + AlivePerPlayer * (Mathf.Max(1, players) - 1)));
 
         // Seconds between one enemy of a wave and the next.
         public static float SpawnInterval(int wave, int enemies) =>

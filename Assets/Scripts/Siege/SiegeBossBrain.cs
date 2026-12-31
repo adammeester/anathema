@@ -11,8 +11,10 @@ namespace Anathema.Siege
     //
     // The numbers in the brains are before the framework's growth over the waves (SiegeTuning.DamageGrowth): they are chosen
     // so that the heaviest single blow takes about a quarter of a hero's health with it: 60 on wave 5, 85 on wave 10 and 125
-    // on wave 15.
-    public abstract class SiegeBossBrain : SiegeBrain
+    // on wave 15. The one exception is Devastate, which takes most of it but leaves clear ground to stand on.
+    //
+    // What a boss does with the arena itself (rocks, walls of beams, the storm, pools, nests) is in SiegeBossBrain.Arena.
+    public abstract partial class SiegeBossBrain : SiegeBrain
     {
         protected const float ShrineEvery = 24f; // seconds between turns on the shrine while players keep it busy
         const float InTheWay = 5f;               // closer than this, a player stops it on its way down a lane
@@ -70,6 +72,7 @@ namespace Anathema.Siege
         {
             if (Game == null || Game.Shrine == null) return;
             RunTimed();
+            Leap();
             if (!channelling || Time.time < nextBeam) return;
             // The whole floor is filling up: the beam shows who is doing it.
             nextBeam = Time.time + 0.4f;
@@ -85,6 +88,7 @@ namespace Anathema.Siege
             followUp = null;
             charging = false;
             channelling = false;
+            leapEnds = 0f;
             if (Game != null)
                 foreach (KeyValuePair<int, float> e in extras)
                     if (e.Value > Time.time - 0.1f) Game.CancelHazard(e.Key);
@@ -111,7 +115,8 @@ namespace Anathema.Siege
         {
             attack.Spec.Windup = Paced(attack.Spec.Windup);
             extras.RemoveAll(e => e.Value < Time.time - 0.1f);
-            extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup));
+            // A wall on its way is called off with everything else it had going, too.
+            extras.Add(new KeyValuePair<int, float>(Game.StartHazard(Me, attack), Time.time + attack.Spec.Windup + attack.Spec.Seconds));
         }
 
         protected void After(float seconds, Action action) => timed.Add(new Timed { At = Time.time + Paced(seconds), Do = action });
@@ -335,6 +340,52 @@ namespace Anathema.Siege
                 if (Flat(other, at) < BlastSpacing) return false;
             points.Add(at);
             return true;
+        }
+
+        // --- The whole arena -----------------------------------------------------------------------------------------------------
+
+        public const float DevastateShare = 0.7f; // of maximum health: survivable from good health, but never twice
+        const float LookAgain = 2f;               // when it can't be used right now
+
+        float devastateAt = float.MaxValue;
+
+        protected void DevastateFrom(float seconds) => devastateAt = Time.time + seconds;
+
+        // Everything goes but one path or one round spot. No counter helps and nothing stops it: get to the clear ground, or be
+        // in the air. It spares the shrine, which can't move. The boss stands open afterwards for whoever comes back quickest.
+        // False if it isn't due, or if the players are too far apart for one place to be in reach of them all.
+        protected bool Devastate(bool path, float warning, float every, string title) =>
+            Devastate(at => path ? SiegeRefuge.Path(at, SiegeRefuge.Turned(random), warning) : SiegeRefuge.Spot(at, warning), warning, every, title,
+                path ? "Get to the clear path" : "Get to the clear ground");
+
+        // The same with any kind of clear ground (`make`: the blow that spares this place).
+        protected bool Devastate(Func<Vector3, HazardSpec?> make, float warning, float every, string title, string line)
+        {
+            if (!MayAct || Time.time < devastateAt) return false;
+            DevastateFrom(LookAgain);
+            if (SiegeHazard.ArenaTaken || !SiegeRefuge.TryPlace(make, Standing(), Paced(warning), random, out HazardSpec spec)) return false;
+
+            DevastateFrom(every);
+            spec.Windup = warning; // Act sets the pace
+            Act(new SiegeAttack
+            {
+                Spec = spec,
+                HealthShare = DevastateShare,
+                Aoe = true,
+                Interruptible = false,
+                Recovery = 2.5f,
+            });
+            Game.Announce(title, line);
+            return true;
+        }
+
+        // Where the living players are.
+        protected static List<Vector3> Standing()
+        {
+            var players = new List<Vector3>();
+            foreach (NetPlayer p in NetPlayer.All)
+                if (p != null && !p.Health.IsDead) players.Add(p.transform.position);
+            return players;
         }
 
         // --- The channel ---------------------------------------------------------------------------------------------------------

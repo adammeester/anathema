@@ -88,7 +88,7 @@ namespace Anathema.Abilities.OrkNob
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && ExActivation && energy != null) energy.Gain(exEnergyCost);
+            if (!IsReplica && ExActivation && energy != null) energy.Restore(exEnergyCost);
         }
 
         protected override void Activate()
@@ -144,7 +144,7 @@ namespace Anathema.Abilities.OrkNob
         void Miss()
         {
             SetCooldownRemaining(cooldown * CooldownFactor * missCooldownScale);
-            if (krush && energy != null) energy.Gain(exEnergyCost); // a whiffed Krush gives its energy back
+            if (krush && energy != null) energy.Restore(exEnergyCost); // a whiffed Krush gives its energy back
             krush = false;
         }
 

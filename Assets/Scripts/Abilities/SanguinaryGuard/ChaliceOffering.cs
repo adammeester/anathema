@@ -160,7 +160,7 @@ namespace Anathema.Abilities.SanguinaryGuard
 
         protected override void OnWindupCancel()
         {
-            if (!IsReplica && ExActivation && energy != null) energy.Gain(exEnergyCost);
+            if (!IsReplica && ExActivation && energy != null) energy.Restore(exEnergyCost);
             if (template != null) Destroy(template);
         }
 

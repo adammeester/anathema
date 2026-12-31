@@ -198,7 +198,7 @@ namespace Anathema.Abilities.KhorneBerserker
                 recoverFromLean = lastLean;
                 recoverFromArms = lastArms;
                 recoverEndTime = Time.time + RecoverDuration;
-                if (energy != null) energy.Gain(Cost); // the wind-up refunded the cooldown
+                if (energy != null) energy.Restore(Cost); // the wind-up refunded the cooldown
             }
             else if (charging)
             {

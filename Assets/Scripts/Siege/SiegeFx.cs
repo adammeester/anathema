@@ -28,14 +28,42 @@ namespace Anathema.Siege
         // The moment marked ground goes off.
         public static void PlayStrike(HazardSpec spec)
         {
+            if (spec.HasRefuge)
+            {
+                PlayRuin(spec);
+                return;
+            }
             if (spec.Shape == HazardShape.Line)
                 Play(SiegeFxKind.Beam, spec.Tint, spec.Origin + Vector3.up * 0.5f, spec.Width, 0.2f, spec.Origin + spec.Direction.normalized * spec.Length + Vector3.up * 0.5f);
             else if (spec.Shape == HazardShape.Cone)
                 Play(SiegeFxKind.Ring, spec.Tint, spec.Origin + spec.Direction.normalized * spec.Length * 0.5f, spec.Length * 0.5f, 0.2f, default);
+            else if (spec.Shape == HazardShape.Rock)
+            {
+                // It breaks up: nothing is left to walk round.
+                Play(SiegeFxKind.Burst, Stone, spec.Origin, spec.Length * 1.3f, 0.55f, default);
+                Sfx.PlayAt(Sfx.Impact, spec.Origin, 0.4f);
+                return;
+            }
             else
                 Play(spec.Length > SiegeMap.PlazaRadius ? SiegeFxKind.Ring : SiegeFxKind.Burst, spec.Tint, spec.Origin, spec.Length, 0.3f, default); // a burst the size of the map hides it
             bool big = spec.Length > 3f;
             Sfx.PlayAt(big ? Sfx.HammerSmash : Sfx.MeleeSlash, spec.Origin, big ? 0.5f : 0.25f);
+        }
+
+        public static readonly Color Stone = new Color(0.5f, 0.44f, 0.38f);
+
+        // The whole arena at once: the floor bursts everywhere around the clear ground, spiralling out from it.
+        static void PlayRuin(HazardSpec spec)
+        {
+            const int Bursts = 40;
+            for (int i = 0; i < Bursts; i++)
+            {
+                Vector3 at = spec.Origin + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (3f * Mathf.Sqrt(i + 0.5f));
+                if (spec.Contains(at, 0f) && SiegeMap.Inside(at)) Play(SiegeFxKind.Burst, spec.Tint, at, 2.4f, 0.5f, default);
+            }
+            Play(SiegeFxKind.Ring, spec.Tint, spec.Origin, spec.Length, 0.5f, default);
+            Sfx.PlayAt(Sfx.HammerSmash, spec.Origin, 0.9f);
+            CameraRig.TopDownCamera.Shake(0.35f, 0.5f);
         }
 
         sealed class Runner : MonoBehaviour

@@ -12,7 +12,7 @@ A Battlerite-style arena brawler set in the Warhammer 40k universe. Unity 6 (600
 
 ## Siege
 
-A co-op wave mode for one to three players: defend a shrine at the meeting of three lanes for 15 waves, with a boss every
+A co-op wave mode for one to five players: defend a shrine at the meeting of three lanes for 15 waves, with a boss every
 fifth. Kills pay gold and experience, a shop on the map sells equipment, and bosses bring upgrades. Play it alone or host it for two or three from SIEGE on the main menu, or pick it as the game mode in a lobby. See `Docs/Siege.md`.
 
 ## Controls
@@ -124,8 +124,9 @@ Row 1 picks the weapon; row 2 holds that weapon's talents.
 
 ## Online (2-6 players)
 
-Menu flow: **Menu scene → ARENA → Host Game / Join Game → character select → Versus scene** (best of 3 or 5 rounds, then Rematch or Main Menu).
-SIEGE, the other mode on the home page, is described in `Docs/Siege.md`.
+Menu flow: **Menu scene → PLAY → ARENA → Host Game / Join Game → character select → Versus scene** (best of 3 or 5 rounds, then Rematch or Main Menu).
+SIEGE, the other mode on the home page, is described in `Docs/Siege.md`. The title screen the game opens on also has SETTINGS (volume,
+fullscreen or windowed, V-Sync) and QUIT.
 
 - The arena page asks for a player name and the server's address and marks whichever is missing. Enter in a field hosts, Esc goes back.
   TALENTS at the bottom of the page opens the talent trees and presets; that needs neither a name nor a server.

@@ -317,7 +317,8 @@ namespace Anathema.Net
 
             int players = NetPlayer.All.Count;
             bool ready = game.MyReady;
-            var box = new Rect(cx - 280f, y, 560f, players > 1 ? 62f : 36f);
+            float wide = Mathf.Max(560f, 28f + players * 154f); // room for every name
+            var box = new Rect(cx - wide * 0.5f, y, wide, players > 1 ? 62f : 36f);
             Frame(box, Panel, ready ? SiegeGreen : DarkGold, 2f);
             string key = ready ? $"READY   ·   [{ReadyKey}] TO CANCEL" : players > 1 ? $"[{ReadyKey}]  READY" : $"[{ReadyKey}]  START THE WAVE NOW";
             SiegeLabel(new Rect(box.x + 14f, y, 330f, 36f), key, 20, ready ? SiegeGreen : Gold, TextAnchor.MiddleLeft);
@@ -334,7 +335,7 @@ namespace Anathema.Net
                 bool set = game.Ready.Contains(p.OwnerClientId);
                 Color tint = set ? SiegeGreen : p.Health.IsDead ? SiegeMuted : SiegeText;
                 Frame(new Rect(x, y + 40f, 12f, 12f), set ? tint : Panel, tint, 2f);
-                SiegeLabel(new Rect(x + 18f, y + 34f, col - 22f, 24f), p.Health.IsDead && !set ? NameOf(p.OwnerClientId) + " (down)" : NameOf(p.OwnerClientId), 15, tint, TextAnchor.MiddleLeft);
+                DrawFitted(new Rect(x + 18f, y + 34f, col - 22f, 24f), p.Health.IsDead && !set ? NameOf(p.OwnerClientId) + " (down)" : NameOf(p.OwnerClientId), 15, tint, true);
                 x += col;
             }
         }
@@ -377,6 +378,10 @@ namespace Anathema.Net
                     }
             if (game.Stage != SiegeStage.Wave) return;
 
+            // Only until they stand on it, so the pointer going out is the all-clear.
+            NetPlayer me = NetPlayer.Local;
+            if (me != null && !me.Health.IsDead && SiegeHazard.MustReach(me.transform.position, out Vector3 clear))
+                SiegePointer(w, h, clear + Vector3.up * 0.5f, "CLEAR GROUND", Color.Lerp(HazardSpec.Clear, Color.white, SiegePulse(10f)), true);
             if (game.HoldActive)
                 SiegePointer(w, h, game.HoldPoint + Vector3.up * 0.5f, $"HOLD  {Percent(game.HoldProgress)}%", SiegeHold, true);
             // Only when the shrine is out of view: in view, its own body and the bar show it.
@@ -675,7 +680,7 @@ namespace Anathema.Net
                 case SiegeRisk.EliteHunt:
                     name = "ELITE HUNT";
                     tint = Ember;
-                    risk = $"An elite brute with {SiegeTuning.EliteHealth:0.#} times the health joins the wave.";
+                    risk = $"An elite brute with {SiegeTuning.EliteHealthScale(NetPlayer.All.Count):0.#} times the health joins the wave.";
                     reward = $"When it falls, each player gains a bounty of {game.Bounty} gold on top of its normal reward.";
                     break;
                 case SiegeRisk.Relic:

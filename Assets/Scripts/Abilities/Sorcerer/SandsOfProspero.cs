@@ -70,7 +70,7 @@ namespace Anathema.Abilities.Sorcerer
         {
             SorcererPose.For(gameObject).Drop(SorcererPose.Hand.Free);
             if (IsReplica || !ExActivation) return;
-            if (energy != null) energy.Gain(exEnergyCost);
+            if (energy != null) energy.Restore(exEnergyCost);
             exReadyAt = 0f;
         }
 

@@ -45,8 +45,8 @@ namespace Anathema.Siege
         {
             if (SiegeTuning.IsBossWave(Wave))
             {
-                string leader = SiegeBosses.Title(SiegeTuning.BossOf(Wave));
-                return SiegeDifficulty.HasSecondBoss(Tier, Wave) ? $"{leader}. {SiegeBosses.Name(SiegeDifficulty.SecondBossOf(Wave))} returns beside it" : leader;
+                string leader = SiegeBosses.Title(BossOf(Wave));
+                return SiegeDifficulty.HasSecondBoss(Tier, Wave) ? $"{leader}. {SiegeBosses.Name(BossOf(Wave - SiegeTuning.BossEvery))} returns beside it" : leader;
             }
             if (Wave == 1)
                 for (int i = 0; i < SiegeCurses.Count; i++)

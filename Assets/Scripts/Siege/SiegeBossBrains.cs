@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Anathema.Siege
 {
     // The first. Walks up and swings: two quick cleaves, then a slow slam that leaves it wide open. Someone who keeps their
-    // distance is charged instead. Between them they teach the rules every later boss relies on: leave the marked ground,
-    // turn the orange blows aside, and strike while it recovers.
+    // distance is charged instead. Now and then one cleave takes the whole arena but for a path. Below half health its slams shake
+    // rocks loose from above. Between them they teach the rules every later boss relies on: leave the marked ground, turn the
+    // orange blows aside, and strike while it recovers.
     public class BreakerBrain : SiegeBossBrain
     {
         public enum Move { Approach, Cleave, Slam, Charge }
@@ -21,6 +22,7 @@ namespace Anathema.Siege
         {
             base.Started();
             chargeAt = Time.time + 4f;
+            DevastateFrom(14f);
         }
 
         public static Move Choose(float distance, bool chargeReady, int swings)
@@ -41,6 +43,7 @@ namespace Anathema.Siege
                 return;
             }
 
+            if (Devastate(true, 4.5f, 26f, "THE BREAKER CLEAVES THE ARENA")) return;
             Vector3 target = player.transform.position;
             Move move = Choose(Flat(target, At), Time.time >= chargeAt, swings);
             if (move == Move.Charge && MayAct)
@@ -54,6 +57,7 @@ namespace Anathema.Siege
             {
                 swings = 0;
                 Slam(target, 18f);
+                if (Me.Health.Current <= Me.Health.Max * 0.5f) After(1.4f, () => Rockfall(4, 17f, 1.3f));
                 return;
             }
             swings++;
@@ -82,19 +86,18 @@ namespace Anathema.Siege
     }
 
     // The second. Stays out of reach and fills the floor: a volley to stand between, blasts to walk out of, swarmers to clear,
-    // and a channel somebody has to stop. Closing in on it is rewarded: it is left with a lance and a slow shockwave, both of
-    // which can be turned aside.
+    // a channel somebody has to stop, a wall of beams that crosses the arena, and a storm over all of it with one clear spot.
+    // Closing in on it is rewarded:
+    // it is left with a lance and a slow shockwave, both of which can be turned aside.
     public class HeraldBrain : SiegeBossBrain
     {
         public enum Move { Channel, Call, Shockwave, Bombard, Lance, Volley }
 
         const float Notice = 15f, Close = 5f, Near = 6.5f, Far = 10.5f, LanceReach = 14f, Pause = 1.2f;
-        const float ChannelCooldown = 27f, CallCooldown = 24f, ShockwaveCooldown = 9f, BombardCooldown = 10f;
+        const float ChannelCooldown = 27f, CallCooldown = 24f, ShockwaveCooldown = 9f, BombardCooldown = 10f, WallCooldown = 25f;
         const int CrowdLimit = 8; // no more swarmers are called on top of this many enemies
 
-        static readonly Color CallTint = new Color(0.3f, 0.85f, 0.5f);
-
-        float channelAt, callAt, shockwaveAt, bombardAt;
+        float channelAt, callAt, shockwaveAt, bombardAt, wallAt;
 
         protected override void Started()
         {
@@ -102,6 +105,8 @@ namespace Anathema.Siege
             channelAt = Time.time + 18f;
             callAt = Time.time + 9f;
             bombardAt = Time.time + 4f;
+            wallAt = Time.time + 12f;
+            DevastateFrom(28f); // between its first channel and its second
         }
 
         // The volley is never aimed at someone standing next to it: up close the lanes run together and every bolt would hit.
@@ -137,6 +142,18 @@ namespace Anathema.Siege
                 if (distance < Near) Me.Walk(Retreat(At, target));
                 else Me.WalkTo(target, Far);
                 return;
+            }
+            if (Devastate(false, 4.5f, 30f, "THE HERALD CALLS DOWN THE STORM")) return;
+            if (Time.time >= wallAt)
+            {
+                bool raised = Walls(1, 22f);
+                wallAt = Time.time + (raised ? WallCooldown : 2f);
+                if (raised)
+                {
+                    Act(Cast(1.2f, 1f), Pause);
+                    Game.Announce("A WALL OF LIGHT CROSSES THE ARENA", "Go through the gap");
+                    return;
+                }
             }
             switch (Choose(distance, Time.time >= channelAt, Time.time >= callAt && SiegeEnemy.All.Count <= CrowdLimit, Time.time >= shockwaveAt, Time.time >= bombardAt))
             {
@@ -240,7 +257,8 @@ namespace Anathema.Siege
     }
 
     // The last. Everything the first two taught, from one enemy: blade work up close, a charge and a volley at range, and a
-    // pair of rings that is stepped into and then out of. Below half health it speeds up, chains its blows and channels.
+    // pair of rings that is stepped into and then out of. It strikes the whole arena as well, leaving a path and a spot in turn.
+    // Below half health it speeds up, chains its blows and channels.
     public class TyrantBrain : SiegeBossBrain
     {
         public enum Move { Approach, Cleave, Slam, Charge, Rings, Storm, Channel }
@@ -248,7 +266,7 @@ namespace Anathema.Siege
         const float Notice = 14f, Melee = 3.4f, RangedFrom = 5.5f, RingsWithin = 9f;
         const float ChargeCooldown = 9f, StormCooldown = 9f, RingsCooldown = 15f, ChannelCooldown = 32f;
 
-        bool fury;
+        bool fury, leavesSpot;
         int swings;
         float chargeAt, stormAt, ringsAt, channelAt;
 
@@ -261,6 +279,7 @@ namespace Anathema.Siege
             chargeAt = Time.time + 3f;
             stormAt = Time.time + 6f;
             ringsAt = Time.time + 10f;
+            DevastateFrom(18f);
         }
 
         public static Move Choose(float distance, bool charge, bool storm, bool rings, bool channel, int swings)
@@ -290,6 +309,11 @@ namespace Anathema.Siege
                 return;
             }
 
+            if (Devastate(!leavesSpot, Quick(4.5f), 28f, leavesSpot ? "THE TYRANT BURNS THE ARENA" : "THE TYRANT CLEAVES THE ARENA"))
+            {
+                leavesSpot = !leavesSpot;
+                return;
+            }
             Vector3 target = player.transform.position;
             bool clear = SiegeMap.Open(At, target); // no volley round the corner of a lane
             Move move = Choose(Flat(target, At), Time.time >= chargeAt, clear && Time.time >= stormAt, Time.time >= ringsAt, fury && Time.time >= channelAt, swings);

@@ -22,7 +22,7 @@ namespace Anathema.Tests
     public class SiegeLobbyTests
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
-        const ulong Ada = 101, Bram = 102, Cato = 103, Dora = 104;
+        const ulong Ada = 101, Bram = 102, Cato = 103, Dora = 104, Ezra = 105, Finn = 106;
 
         NetGame game;
         NetworkManager manager;
@@ -154,7 +154,7 @@ namespace Anathema.Tests
         // --- Opening a lobby ------------------------------------------------------------------------------------------------
 
         [Test]
-        public void Hosting_OpensTheLobbyOnWhatTheHostChose_BeforeAnyoneIsSeated([Values(1, 2, 3)] int size)
+        public void Hosting_OpensTheLobbyOnWhatTheHostChose_BeforeAnyoneIsSeated([Values(1, 2, 3, 4, 5)] int size)
         {
             StartServer();
             Assert.IsNull(Knock(Ada, Payload(true, "Ada", Mode.Siege, size)));
@@ -312,10 +312,10 @@ namespace Anathema.Tests
         // --- Starting -------------------------------------------------------------------------------------------------------
 
         [Test]
-        public void ARunStarts_WhenExactlyItsPlayersAreHereAndReady([Values(1, 2, 3)] int size)
+        public void ARunStarts_WhenExactlyItsPlayersAreHereAndReady([Values(1, 2, 3, 4, 5)] int size)
         {
             StartServer();
-            ulong[] players = { Ada, Bram, Cato };
+            ulong[] players = { Ada, Bram, Cato, Dora, Ezra };
             Host(Ada, Mode.Siege, size);
             for (int i = 0; i < size; i++)
             {
@@ -373,7 +373,12 @@ namespace Anathema.Tests
             SetSize(Ada, 3);
             Join(Cato);
             Assert.AreEqual(3, Players);
-            StringAssert.Contains("up to 3", Knock(Dora, Payload(false, "Dora")));
+            StringAssert.Contains("3 players", Knock(Dora, Payload(false, "Dora")));
+            SetSize(Ada, SiegeTuning.MaxPlayers);
+            Join(Dora);
+            Join(Ezra);
+            Assert.AreEqual(SiegeTuning.MaxPlayers, Players);
+            StringAssert.Contains($"up to {SiegeTuning.MaxPlayers}", Knock(Finn, Payload(false, "Finn")));
         }
 
         [Test]
@@ -406,10 +411,10 @@ namespace Anathema.Tests
         // --- Switching modes ------------------------------------------------------------------------------------------------
 
         [Test]
-        public void SwitchingToSiege_SetsTheSizeToThePlayersPresent([Values(1, 2, 3, 4)] int present)
+        public void SwitchingToSiege_SetsTheSizeToThePlayersPresent([Values(1, 2, 3, 4, 5, 6)] int present)
         {
             StartServer();
-            ulong[] players = { Ada, Bram, Cato, Dora };
+            ulong[] players = { Ada, Bram, Cato, Dora, Ezra, Finn };
             Host(Ada, Mode.FreeForAll, 1);
             for (int i = 1; i < present; i++) Join(players[i]);
             SetMode(Ada, Mode.Siege);
@@ -421,9 +426,9 @@ namespace Anathema.Tests
             }
             Assert.AreEqual(present <= SiegeTuning.MaxPlayers, CanStart);
 
-            // One too many: as soon as someone goes, the other three can play.
+            // One too many: as soon as someone goes, the others can play.
             if (present <= SiegeTuning.MaxPlayers) return;
-            Assert.IsNotNull(Knock(105, Payload(false, "Ezra")));
+            Assert.IsNotNull(Knock(107, Payload(false, "Gale")));
             Leave(Bram);
             Assert.IsTrue(CanStart);
         }

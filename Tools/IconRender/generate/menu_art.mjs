@@ -194,6 +194,7 @@ const name = text => () => {
 };
 art.word_arena = name("ARENA");
 art.word_siege = name("SIEGE");
+art.word_settings = name("SETTINGS");
 
 // --- The modes' pictures --------------------------------------------------------------------------------------------------------------------
 // 600 x 520 behind the frame. The subject stands in the upper part; from y 320 down it fades, for the name and the text.

@@ -122,7 +122,7 @@ namespace Anathema.Abilities.SanguinaryGuard
             if (lane != null) Destroy(lane);
             if (ExActivation)
             {
-                if (!IsReplica && energy != null) energy.Gain(exEnergyCost);
+                if (!IsReplica && energy != null) energy.Restore(exEnergyCost);
                 throwing = false;
                 return;
             }

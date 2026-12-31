@@ -203,7 +203,7 @@ namespace Anathema.Abilities.SkitariiRanger
             // Cancelled before the first shot: refund. Once it has started the energy stays spent.
             if (gathering && !Health.IsDead && !IsInterrupted() && energy != null)
             {
-                energy.Gain(energyCost);
+                energy.Restore(energyCost);
                 RefundCooldown();
             }
             else

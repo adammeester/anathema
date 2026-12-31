@@ -1,18 +1,19 @@
 using System.Collections.Generic;
+using Anathema.Combat;
 using Anathema.Siege;
 using Anathema.Upgrades;
 using UnityEngine;
 
 namespace Anathema.Net
 {
-    // The menus in front of a session: the home page, where a mode is chosen, and the arena page behind it. The Siege page is
-    // in NetGame.SiegeLobbyUi.cs. The look every menu button shares is here too.
+    // The menus in front of a session: the title page the game opens on, its settings, the home page, where a mode is chosen, and
+    // the arena page behind that. The Siege page is in NetGame.SiegeLobbyUi.cs. The look every menu button shares is here too.
     public partial class NetGame
     {
-        enum MenuPage { Home, Arena, Siege }
+        enum MenuPage { Title, Settings, Home, Arena, Siege }
 
         // Static, because leaving a session makes a new NetGame: the player comes back to the page they set out from.
-        static MenuPage menuPage = MenuPage.Home;
+        static MenuPage menuPage = MenuPage.Title;
 
         // How dark the arena behind a screen is drawn: a menu page has little on it, the lobby is full of text.
         const float MenuDim = 0.38f, LobbyDim = 0.55f;
@@ -101,7 +102,7 @@ namespace Anathema.Net
             // Unity's label turns white under the pointer, and what lights up looks as if it could be clicked.
             foreach (GUIStyle text in new[] { title, subtitle, headline, warningStyle }) text.hover.textColor = text.normal.textColor;
 
-            sliderTrack = new GUIStyle(); // invisible: the bar is drawn by hand under it (see DrawGameMenu)
+            sliderTrack = new GUIStyle(); // invisible: the bar is drawn by hand under it (see DrawVolume)
             sliderThumb = MenuArt.Still(new GUIStyle { fixedWidth = 20 }, "thumb", 0, Color.white);
         }
 
@@ -156,19 +157,27 @@ namespace Anathema.Net
             GUI.DrawTexture(new Rect(centre - wide * 0.5f, y - 20f * scale, wide, high), lettering, ScaleMode.StretchToFill, true);
         }
 
-        static Rect MenuBackButton => new Rect(30, 1010, 180, 50); // QUIT on the home page, so the way out is always there
+        static Rect MenuBackButton => new Rect(30, 1010, 180, 50);
 
-        // Title of a page behind the home page, and the way back. Esc goes back too.
+        // Title of a page behind the title or the home page, and the way back.
         void DrawMenuPageHeader(float w, string text, string line)
         {
             MenuArt.Draw(new Rect(w * 0.5f - 480, 14, 960, 214), "shade", 1f, 0.8f);
             MenuTitle(w * 0.5f, 42, 70, text);
             GUI.Label(new Rect(0, 133, w, 40), line, subtitle);
             MenuArt.Draw(new Rect(w * 0.5f - 280, 180, 560, 26), "rule");
+            DrawMenuBack();
+        }
+
+        // One page back: from a mode to the home page, from there and from the settings to the title. Esc does the same.
+        void DrawMenuBack()
+        {
             Event e = Event.current;
             bool escape = e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape;
             if (escape) e.Use();
-            if (MenuButton(MenuBackButton, "BACK") || escape) GoToPage(MenuPage.Home);
+            if (!MenuButton(MenuBackButton, "BACK") && !escape) return;
+            if (menuPage == MenuPage.Settings) GameVolume.Save();
+            GoToPage(menuPage is MenuPage.Arena or MenuPage.Siege ? MenuPage.Home : MenuPage.Title);
         }
 
         void GoToPage(MenuPage page)
@@ -176,7 +185,7 @@ namespace Anathema.Net
             menuPage = page;
             notice = "";
             GUIUtility.keyboardControl = 0; // or what is typed on the next page would go to a field on this one
-            nameWanted = page != MenuPage.Home && string.IsNullOrEmpty(playerName); // on the Siege page it waits until the field is shown
+            nameWanted = page is MenuPage.Arena or MenuPage.Siege && string.IsNullOrEmpty(playerName); // on the Siege page it waits until the field is shown
         }
 
         // Player name and server address, each with its caption; `width` wide and 176 high. Everything online needs both.
@@ -281,10 +290,57 @@ namespace Anathema.Net
             {
                 case MenuPage.Arena: DrawArenaPage(w, h); break;
                 case MenuPage.Siege: DrawSiegePage(w, h); break;
-                default: DrawHomePage(w, h); break;
+                case MenuPage.Home: DrawHomePage(w, h); break;
+                case MenuPage.Settings: DrawSettingsPage(w); break;
+                default: DrawTitlePage(w); break;
             }
             DrawNotice(w);
         }
+
+        // What the game opens on.
+        void DrawTitlePage(float w)
+        {
+            const float wide = 1240f, high = wide * 214f / 980f, middle = 300f;
+            MenuArt.Draw(new Rect(w * 0.5f - wide * 0.62f, middle - high * 0.75f, wide * 1.24f, high * 1.5f), "shade", 1f, 0.7f);
+            MenuArt.Draw(new Rect(w * 0.5f - wide * 0.5f, middle - high * 0.5f, wide, high), "logo");
+
+            if (MenuButton(TitleButton(w, 0), "PLAY", MenuButtonKind.Primary)) GoToPage(MenuPage.Home);
+            if (MenuButton(TitleButton(w, 1), "SETTINGS")) GoToPage(MenuPage.Settings);
+            if (MenuButton(TitleButton(w, 2), "QUIT")) QuitGame();
+        }
+
+        // Play, settings and quit, from the top down.
+        static Rect TitleButton(float w, int index) => new Rect(w * 0.5f - 210f, 520f + index * 112f, 420f, 88f);
+
+        void DrawSettingsPage(float w)
+        {
+            DrawMenuPageHeader(w, "SETTINGS", "SOUND AND DISPLAY");
+            const float wide = 600f;
+            float x = w * 0.5f - wide * 0.5f;
+            MenuPanel(new Rect(x - 60f, 270f, wide + 120f, 470f));
+
+            DrawVolume(x, 310f, wide);
+            bool full = Screen.fullScreen;
+            if (DrawSwitch(x, SettingRow(0), wide, "DISPLAY", "FULLSCREEN", "WINDOWED", full) != full) DisplaySettings.SetFullScreen(!full);
+            bool sync = DisplaySettings.VSync;
+            if (DrawSwitch(x, SettingRow(1), wide, "V-SYNC", "ON", "OFF", sync) != sync) DisplaySettings.VSync = !sync;
+
+            DrawKeyHints(w, "ESC", "Back");
+        }
+
+        static float SettingRow(int index) => 420f + index * 146f;
+
+        // A setting with two answers side by side under its caption, `width` wide and 114 high. Returns the one that is chosen now.
+        bool DrawSwitch(float x, float y, float width, string caption, string yes, string no, bool value)
+        {
+            SiegeLabel(new Rect(x, y, width, 34f), caption, 24, Color.white, TextAnchor.MiddleLeft);
+            if (MenuChoice(SwitchHalf(x, y, width, 0), yes, value)) value = true;
+            if (MenuChoice(SwitchHalf(x, y, width, 1), no, !value)) value = false;
+            return value;
+        }
+
+        static Rect SwitchHalf(float x, float y, float width, int index) =>
+            new Rect(x + index * (width * 0.5f + 8f), y + 44f, width * 0.5f - 8f, 70f);
 
         void DrawHomePage(float w, float h)
         {
@@ -295,14 +351,14 @@ namespace Anathema.Net
             DrawAccountBadge(w);
             DrawPassivesMenuButton(w);
 
-            if (DrawModeCard(ModeCard(w, 0), "ARENA", $"2 - {MaxSeats} PLAYERS", "Teams or free for all, best of 3 or 5 rounds")) GoToPage(MenuPage.Arena);
-            if (DrawModeCard(ModeCard(w, 1), "SIEGE", $"1 - {SiegeTuning.MaxPlayers} PLAYERS", $"Solo or co-op, defend a shrine through {SiegeTuning.WaveCount} waves")) GoToPage(MenuPage.Siege);
+            if (DrawModeCard(ModeCard(w, 1), "ARENA", $"2 - {MaxSeats} PLAYERS", "Teams or free for all, best of 3 or 5 rounds")) GoToPage(MenuPage.Arena);
+            if (DrawModeCard(ModeCard(w, 0), "SIEGE", $"1 - {SiegeTuning.MaxPlayers} PLAYERS", $"Solo or co-op, defend a shrine through {SiegeTuning.WaveCount} waves")) GoToPage(MenuPage.Siege);
 
-            if (MenuButton(MenuBackButton, "QUIT", MenuButtonKind.Quiet)) QuitGame();
+            DrawMenuBack();
             DrawKeyHints(w, "WASD", "Move", "MOUSE", "Aim", "LMB", "Attack", "ESC", "Match menu");
         }
 
-        // Where the two modes stand on the home page.
+        // Where the two modes stand on the home page: Siege on the left, the arena on the right.
         static Rect ModeCard(float w, int index) => new Rect(w * 0.5f + (index == 0 ? -642f : 22f), 284f, 620f, 540f);
 
         // A mode as one large button: its picture and lettering, how many can play and what it is. Under the pointer it lights up

@@ -1,6 +1,6 @@
 # Siege
 
-A co-op mode for one to three players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
+A co-op mode for one to five players: defend a shrine through 15 waves on a map of its own. Heroes gain levels and gold
 from every kill, buy equipment at a shop on the map, and earn upgrades to their abilities by killing bosses. A run is meant
 to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a victory are there for more.
 
@@ -14,7 +14,7 @@ Numbers marked * are being balanced: the constants named beside them are what co
 ## Playing it
 
 - **Alone:** main menu > SIEGE > SOLO > PLAY SOLO > pick a champion > START RUN. No name, server or connection is needed.
-- **Together:** main menu > SIEGE > 2 PLAYERS or 3 PLAYERS > HOST LOBBY opens a lobby on the server that is already set to
+- **Together:** main menu > SIEGE > 2, 3, 4 or 5 > HOST LOBBY opens a lobby on the server that is already set to
   Siege and to that party size. The others choose JOIN on the same page, whatever the size. The page remembers the last size.
 - **Party size** is the number of players the run is for. The run starts once exactly that many are in the lobby and all are
   ready. The leader changes it in the lobby with PARTY SIZE, never below the players present, and every change un-readies
@@ -37,7 +37,7 @@ The scene, `Siege.unity`, is generated: **Anathema > Rebuild Siege Map**. It nev
 ## A run
 
 A run is 15 waves (`WaveCount`); after the last of them the players may play on (Endless). Every fifth (`BossEvery`) is a
-boss wave: the Breaker on 5, the Herald on 10 and the Tyrant on 15. Between two waves:
+boss wave: the Breaker on 5, the Herald on 10 and one of five final bosses on 15 (see The final bosses). Between two waves:
 
 1. **Upgrades**, only if a boss fell during the wave: two for each player per boss (`BoonPicks`). See Upgrades.
 2. **Vote** on the coming wave's risk. It ends as soon as everyone has voted. Boss waves have no vote.
@@ -50,6 +50,28 @@ a share of maximum health (`OrbHeal`).
 **The run is lost only when the shrine's health reaches 0** before the last boss has fallen. A fallen player returns beside the
 shrine after 20 s (`RespawnSeconds`) at full health, on every wave, whether or not the wave ends in the meantime. They keep
 their level, gold, equipment and upgrades, and can still choose and vote. Only a curse changes the delay.
+
+**Larger parties** face more enemies in every wave, and bosses and elites with more health. Each player who joins adds more
+than the one before (`SiegeTuning.CountScale`, `BossHealthScale`). Ordinary enemies keep their health.
+
+**How many can be alive at once** (`SiegeTuning.MaxAlive`) grows too: 26 on wave 1, one more every wave, and a quarter more for
+each player after the first. The rest of a wave waits at the gates. It goes on rising past the last wave.
+
+| Players | Wave 1 | Wave 8 | Wave 15 |
+| --- | --- | --- | --- |
+| 1 | 26 | 33 | 40 |
+| 2 | 32 | 41 | 50 |
+| 3 | 39 | 50 | 60 |
+| 4 | 46 | 58 | 70 |
+| 5 | 52 | 66 | 80 |
+
+| Players | Enemies per wave | Boss health | Elite health, in ordinary brutes |
+| --- | --- | --- | --- |
+| 1 | x1 | x1 | 2.5 |
+| 2 | x1.6 | x1.8 | 4.5 |
+| 3 | x2.4 | x2.9 | 7.25 |
+| 4 | x3.4 | x4.3 | 10.75 |
+| 5 | x4.6 | x6 | 15 |
 
 ## Kits in Siege
 
@@ -104,8 +126,9 @@ When the boss of the last wave falls, the run is won and recorded. Then everybod
 takes more than half of the players, and a tie or no answer ends the run. After that it lasts until the shrine falls. It stays a
 won run, and the result screen shows the wave it reached.
 
-- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The three
-  bosses take turns, each as tough as the last wave's. Upgrades keep coming until none are left, then the choice is skipped.
+- The last boss's upgrades are chosen first, then waves, votes, breaks and a boss every fifth wave go on as before. The
+  Breaker, the Herald and a final boss take turns, each as tough as the last wave's, and all five final bosses come up before
+  one returns. Upgrades keep coming until none are left, then the choice is skipped.
 - Every wave multiplies enemies' health, their damage and what they do to the shrine by 1.08 (`EndlessPerWave`), so they double
   every nine waves. Heroes go on gaining levels, but each adds the same amount, so this overtakes every build.
 - The number of enemies and the time they arrive over stay those of the last wave, or late waves would only take longer.
@@ -213,6 +236,18 @@ The Bullgryn has nothing on F: his ultimate is Living Wall, on R. What a rank is
 `Resources/SiegeRanks/<Character>.json`, as a share of the ability's own value: `"damage": 0.15` adds 15% of rank 1 per rank.
 A renamed ability field has to be renamed there too; `SiegeRankTests` checks every champion.
 Upgrade cards for an ability the hero hasn't learned come last, and appear only if nothing else is left.
+
+### Ultimates and energy
+
+Only in a run; the arena is unchanged. The numbers are constants in `SiegeHero`.
+
+- **Ultimates** have a 75 s cooldown (`UltimateCooldown`) and still need the full energy bar. Cooldown reduction shortens it, to
+  45 s at its 40% limit. Effects that take seconds off cooldowns or reset them don't touch it (`Ability.RunCooldown`), which matters
+  for the Bullgryn, whose ultimate is on R. Shoving his wall is part of the same use.
+- **Energy** from hits, heals, blocks and counters is worth half (`EnergyShare`).
+- **Crowds:** one enemy pays that half in full. Any other enemy hit within 0.25 s pays a quarter of it (`ExtraEnemyEnergy`).
+- Refunds and Stored Energy are paid whole: they go through `Energy.Restore`, not `Energy.Gain`. A new ability that gives its
+  cost back has to do the same.
 
 ## Upgrades
 
@@ -361,8 +396,62 @@ Every enemy attack marks the ground before it lands.
 | Red | Leave it, or stop the attacker with a stun, silence or knockback |
 | Orange | A heavy blow. Can't be interrupted, but a counter or i-frames through it **stagger** a boss |
 | Purple | A channel over the whole map. Stun or silence the boss to stop it and stagger it |
+| Dark red, everywhere | Get to the ground that is left clear and outlined in blue before the red edges close in on it. Nothing stops it, and no counter helps |
+| Green | Enemies come out of it |
 
 A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more damage (`StaggerDamage`).
+
+### The whole arena
+
+Every boss has a blow that takes the whole arena apart from one clear place (`SiegeBossBrain.Devastate`). It costs whoever it
+catches 70%* of their maximum health (`DevastateShare`), on every wave and through armour and damage reduction. Shields and
+i-frames help as usual, so a leap can pass through it. It spares the shrine, and the boss stands open for 2.5 s after it.
+
+| Boss | What stays clear | First used, then every |
+| --- | --- | --- |
+| Breaker | A path, 4.5 m wide (`PathWidth`) | 14 s*, 26 s* |
+| Herald | A round spot, 3 m in radius (`SpotRadius`) | 28 s*, 30 s* |
+| Tyrant | A path and a spot in turn, with 15% less warning below half health | 18 s*, 28 s* |
+| Colossus | A strip behind a boulder, 4.2 m wide (`LeeWidth`). It has 5 s* of warning | 17 s*, 28 s* |
+| Weaver | A path | 24 s*, 30 s* |
+| Tempest | A path | 26 s*, 30 s* |
+| Matriarch | A round spot | 22 s*, 30 s* |
+
+The warning is 4.5 s*, and 20% less from tier 4. The clear place is random, but `SiegeRefuge` only takes one that every living
+player can walk to in time at the slowest champion's pace, with a second to spare, and where nobody is standing yet if it finds one.
+If the players are too far apart for that, the boss does something else and looks again 2 s later. A pointer shows the way until
+the player stands on clear ground. Two bosses never do this at the same time.
+
+### Arena effects
+
+Some bosses use the arena itself, and fight on meanwhile (`SiegeBossBrain.Arena`). Staggering or killing the boss ends all of it.
+The numbers are before the growth of enemy damage with the wave.
+
+| Effect | What happens | Used by |
+| --- | --- | --- |
+| Falling rocks | A shadow under every player and more around them, then the rocks land. Never so close together that one player is hit by two | Breaker (below half health), Colossus |
+| Walls of beams | A wall crosses the arena at 7 m/s (`WallSpeed`) after 2 s* of warning, with one gap, 4.2 m wide (`GapWidth`). Further walls follow 2.4 s* apart (`WallInterval`), each with its gap elsewhere. A wall hits each player once | Herald (one), Weaver (two, three below half health) |
+| Lattice | Strips over half of the plaza, then over the other half: step onto what has just been struck | Weaver |
+| Storm | The whole arena but for an eye, 5 m in radius (`EyeRadius`), that drifts at 2.2 m/s (`EyeSpeed`). Outside it a bite every half second | Tempest |
+| Pools | Turn dark with a red rim once they have landed, stay for 14 s (`PoolSeconds`) and bite every half second. Overlapping pools count as one, and there are nine at most (`PoolLimit`) | Matriarch |
+| Nests | Hatch one after the other, two swarmers each, unless a player stands on it at that moment | Matriarch |
+
+Walls and storms are placed like the clear ground above: only where every living player can walk to the gap or the eye in time.
+Only one thing at a time may cover the whole arena (`SiegeHazard.ArenaTaken`).
+
+### The final bosses
+
+A run ends with one of five, picked at random, and never with the one this player (online, the host) met at the end of their last
+run (`SiegeGame.FinalBoss`, `SiegeFinalBosses.Order`). All have the same health, change below half of it, and turn on the shrine
+now and then. The break before the last wave says which one is coming.
+
+| Boss | The fight | Its whole-arena blow | Below half health |
+| --- | --- | --- | --- |
+| Tyrant | A duel: combos, charges, rings and a channel | A path and a spot in turn | Faster |
+| Colossus | Slow. Falling rocks, and slams that send rings outwards: step over them onto ground that has just been struck | Only the ground behind a fallen boulder is clear | More rocks, one more ring |
+| Weaver | Keeps away and teleports. Walls of beams, the lattice, and beams in every direction. Its orange lance is the chance to stagger it | A path | A third wall, and the lattice crosses itself |
+| Tempest | Fast. The storm, three dashes in a row, and lightning under the players' feet | A path | A fourth dash, more lightning, a fiercer storm |
+| Matriarch | Pools and nests, and it pounces on whoever is furthest away | A spot | Two pounces in a row, more pools, one more nest |
 
 ## On-kill upgrades
 
@@ -459,7 +548,10 @@ needs one first.
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
-| `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
+| `Siege/SiegeFinalBosses.cs`, `SiegeFinalBossBrains.cs`, `SiegeGame.FinalBoss.cs` | The five a run can end with: names, bodies and order; how four of them fight (the Tyrant is with the other bosses); which one this run gets |
+| `Siege/SiegeRefuge.cs` | Where the clear ground goes when a boss strikes the whole arena, and the way there |
+| `Siege/SiegeArena.cs`, `SiegeBossBrain.Arena.cs` | Where rocks, walls, the lattice and the storm's eye go; the moves that use them |
+| `Siege/SiegeHazard.cs`, `SiegeHazard.Lasting.cs` | Marked ground and the blow that lands on it; marks that move or stay |
 | `Siege/SiegeHero.cs` | One player's experience, level, gold and equipment, and what they add up to |
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
 | `Siege/SiegeAttributes.cs` | Strength, Agility and Intelligence: growth, worth, and the ranks ability points buy |

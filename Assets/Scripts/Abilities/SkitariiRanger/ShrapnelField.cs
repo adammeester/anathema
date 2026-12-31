@@ -50,7 +50,7 @@ namespace Anathema.Abilities.SkitariiRanger
 
         protected override void OnWindupCancel()
         {
-            if (ExActivation && !IsReplica && energy != null) energy.Gain(spentEx);
+            if (ExActivation && !IsReplica && energy != null) energy.Restore(spentEx);
         }
 
         public override string DisplayName => "Shrapnel Field";

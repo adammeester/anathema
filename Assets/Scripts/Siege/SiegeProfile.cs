@@ -42,6 +42,7 @@ namespace Anathema.Siege
         static string VictoriesKey => Prefix + "Victories";
         static string ChampionsKey => Prefix + "Champions"; // comma-separated
         static string PartySizeKey => Prefix + "PartySize";
+        static string LastFinalBossKey => Prefix + "LastFinalBoss";
         static string TierWinsKey => Prefix + "TierWins";   // a bit per difficulty tier won on
         static string TierWaveKey(int tier) => Prefix + "TierWave" + tier; // the furthest wave on it, those past a victory included
 
@@ -81,6 +82,17 @@ namespace Anathema.Siege
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(PartySizeKey, 1), 1, SiegeTuning.MaxPlayers);
             set => PlayerPrefs.SetInt(PartySizeKey, Mathf.Clamp(value, 1, SiegeTuning.MaxPlayers));
+        }
+
+        // The final boss last met in a run this machine decided, so that the next run ends with another. Null before the first.
+        public static SiegeEnemyKind? LastFinalBoss
+        {
+            get
+            {
+                var kind = (SiegeEnemyKind)Mathf.Clamp(PlayerPrefs.GetInt(LastFinalBossKey, 0), 0, 255);
+                return Array.IndexOf(SiegeFinalBosses.All, kind) >= 0 ? kind : (SiegeEnemyKind?)null;
+            }
+            set => PlayerPrefs.SetInt(LastFinalBossKey, value.HasValue ? (int)value.Value : 0);
         }
 
         // --- Per difficulty tier (SiegeDifficulty) ------------------------------------------------------------------------
@@ -165,7 +177,7 @@ namespace Anathema.Siege
         // Forgets everything saved under the current Prefix, the account included.
         public static void Clear()
         {
-            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey }) PlayerPrefs.DeleteKey(key);
+            foreach (string key in new[] { UnlocksKey, BestWaveKey, VictoriesKey, ChampionsKey, TierWinsKey, PartySizeKey, LastFinalBossKey }) PlayerPrefs.DeleteKey(key);
             for (int tier = 0; tier <= SiegeDifficulty.Highest; tier++) PlayerPrefs.DeleteKey(TierWaveKey(tier));
             PlayerAccount.Clear();
         }
