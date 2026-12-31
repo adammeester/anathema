@@ -52,7 +52,7 @@ namespace Anathema.Abilities.Neth
             return stacks > 0 ? hit.WithPoison(stacks, NethUpgrade.PathOfVenomDamagePerSecond, NethUpgrade.PathOfVenomSeconds) : hit;
         }
 
-        static readonly Collider[] hitBuffer = new Collider[64];
+        static readonly Collider[] hitBuffer = new Collider[256];
         static readonly List<Health> foundBuffer = new List<Health>();
 
         // Living enemies with any part inside the cone. The list is reused; copy it if you keep it.

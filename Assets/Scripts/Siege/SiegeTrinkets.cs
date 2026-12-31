@@ -24,7 +24,7 @@ namespace Anathema.Siege
         public const float GlassSeconds = 1.5f, GlassUseGap = 0.5f;
 
         // The cap is the upgrades' own: barriers share one pool, and a grant with a lower cap would cut down a bigger one.
-        public const float CharmBarrier = 1.2f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
+        public const float CharmBarrier = 0.8f, CharmSeconds = 6f, CharmCap = SiegeBoonTuning.BarrierCap;
 
         public const float FeatherBelow = 0.3f, FeatherHeal = 0.35f, FeatherGap = 60f;
 

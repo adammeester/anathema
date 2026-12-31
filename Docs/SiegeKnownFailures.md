@@ -31,7 +31,9 @@ been run on it. Fixing these was put off to the week after 6 January 2027. `TheW
 | `SiegeGateTests`: `BreakingEveryGate_...`, `BrokenOnTheFirstWave_...`, `EndlessWaves_AfterAnEarlyFinale_...`, `LosingToTheLastBoss_...`, `OnTheHardestTier_...`, `TheFinalBosses_ComeOneByOne_...` | Expect the Tyrant; the run draws one of five final bosses, so they pass or fail by chance | Set the run's final boss in the test, or accept any of the five |
 | `SiegeRunTests.SoloRun_FromTheMenuToVictory_ThenRetry` | The run was played to victory, with the Tempest in the Tyrant's place | The same |
 | `SiegeGateTests.WhenAPlayerLeaves_TheGatesGetWeaker_WithTheSameShareLeft` | "The Object you want to instantiate is null" (line 876) | Loads a hero prefab by its old name (Ork Nob); use a current one |
-| `SiegeHordeRuleTests.EveryWave_IsLargerThanTheOneBefore(3, 1 to 3)` | 101 enemies on wave 1, 92 expected | Three players now count as 2.4, not 2.2. The horde tuning changes these numbers again, so do this after it |
+| `SiegeBroodFightTests.WhoeverDodgesNothing_IsHurtAsMuch_AsIntended` | Comes and goes: the Choir's swarmer measures 1.80 a second, 1.72 expected within 5%, which ends at 1.8025 | Find why it measures 5% high, or widen the range |
+| `SiegeHuntFightTests.AWave_AgainstAHeroWhoKeepsWalking(Choir)` | Failed once in four runs: a marksman or brute went 29 s without an attack, 25 allowed; usually 4 to 12 | May be one stuck behind the larger crowd. Watch for it in play |
+| `SiegeShopTests.FinishedItems_ThatHelpTheHero` | The Deepwell Ring gives 4 energy, 8 expected (line 1313). Fails on 138de0e too | Find out whether something halves the energy or the test's hero is nearly full |
 | `SiegeGateRuleTests.Gates_AreToughAsBossesAreForTheParty_...` | 5800, 5200 expected | Three players' boss health is now x2.9 |
 
 ## Old hero names in tests
@@ -43,5 +45,5 @@ clear several entries above at once.
 ## Not tested at all
 
 - The full PlayMode suite on the merged code.
-- Frame rate with up to 108 animated enemies.
+- Frame rate of the larger hordes with the themes' models (`Docs/Siege.md` has rough times with skinned monsters).
 - Online, with a host and a joined client.

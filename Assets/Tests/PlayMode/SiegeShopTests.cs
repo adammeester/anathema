@@ -1002,7 +1002,8 @@ namespace Anathema.Tests
             for (int i = 0; i < M.BoneKills; i++) boons.Killed(me.transform.position);
             yield return Wait(0.5f);
             Assert.IsTrue(pack.All(e => e == null || e.Health.IsDead), "the wave fells the whole pack");
-            Assert.AreEqual(M.BoneDamage, Lost(sturdy), 0.01f, "one wave and no second");
+            // The pack's fall can bring a level, which adds a few per cent to the same wave.
+            Assert.That(Lost(sturdy), Is.InRange(M.BoneDamage - 0.01f, M.BoneDamage * 1.1f), "one wave and no second");
             Assert.AreEqual($"0/{M.BoneKills}", trinkets.Readout(SiegeItemCatalog.BoneKingsCrown));
             yield return Wait(M.BoneRest);
             boons.Killed(me.transform.position);

@@ -61,7 +61,7 @@ namespace Anathema.Siege
             {
                 Spec = HazardSpec.Cone(At, Toward(target), 2.3f, 90f, 0.65f),
                 Damage = blow,
-                ShrineDamage = blow / SiegeTuning.SwarmersPerPoint,
+                ShrineDamage = SiegeTuning.SwarmerShrineDamage(Game.StrengthWave, 5f),
                 Recovery = 0.85f,
             });
         }

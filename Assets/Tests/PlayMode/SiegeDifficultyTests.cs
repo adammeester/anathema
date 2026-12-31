@@ -48,7 +48,7 @@ namespace Anathema.Tests
             static float Growth(int wave) => 1f + 0.14f * (wave - 1);
 
             public static float Health(SiegeEnemyKind kind, int wave, int players) =>
-                SiegeTuning.IsBoss(kind) ? health[(int)kind] * bossHealth[players - 1] : health[(int)kind] * Growth(wave) * (kind == SiegeEnemyKind.Swarmer ? Mathf.Max(0.55f, 1f - 0.1f * (wave - 1)) : 1f);
+                SiegeTuning.IsBoss(kind) ? health[(int)kind] * bossHealth[players - 1] : health[(int)kind] * Growth(wave) * (kind == SiegeEnemyKind.Swarmer ? Mathf.Max(0.62f - 0.015f * (wave - 1), 1f - 0.1f * (wave - 1)) : 1f);
 
             public static float Damage(int wave) => 1f + 0.2f * (wave - 1);
             public static float Shrine(int wave, bool boss) => (1f + 0.02f * (wave - 1)) * (boss ? 1f : 0.16f);
@@ -63,7 +63,7 @@ namespace Anathema.Tests
                 bool boss = wave % Every == 0;
                 float scale = count[players - 1] * countScale * (boss ? 0.6f : 1f), budget = (14f + 3.2f * (wave - 1)) * scale;
                 int brutes = Bought(budget, 0.32f, 3, 5, wave), marksmen = Bought(budget, 0.22f, 2, 2, wave);
-                int swarmers = Mathf.RoundToInt((42 + 10 * (wave - 1)) * scale) - brutes - marksmen;
+                int swarmers = Mathf.RoundToInt((42f + 8f * (wave - 1) + 0.91f * (wave - 1) * (wave - 1)) * scale) - brutes - marksmen;
                 var plan = new List<SiegeSpawn>();
                 for (int i = 0; i < brutes; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Brute });
                 for (int i = 0; i < marksmen; i++) plan.Add(new SiegeSpawn { Kind = SiegeEnemyKind.Marksman });
@@ -212,9 +212,8 @@ namespace Anathema.Tests
                 Assert.AreEqual((1 << SiegeMap.Lanes) - 1, SiegeTuning.OpenGates(wave), "every gate is open");
                 Assert.AreEqual(wave % Every == 0, SiegeTuning.NextUpgradeWave(wave) == wave);
 
-                // As many as a wave of the last one's size, however late, in the same time.
+                // More of them than ever (SiegeHordeGrowthTests), but in the same time.
                 int enemies = SiegeTuning.Plan(wave, 1, 1f, new System.Random(1)).Count, like = wave % Every == 0 ? Last : Last + 1;
-                Assert.AreEqual(SiegeTuning.Plan(like, 1, 1f, new System.Random(2)).Count, enemies);
                 Assert.AreEqual(SiegeTuning.SpawnInterval(like, enemies), SiegeTuning.SpawnInterval(wave, enemies));
                 Assert.Greater(SiegeRewards.Gold(SiegeEnemyKind.Swarmer, false, wave, 1), 0f);
             }
@@ -752,6 +751,12 @@ namespace Anathema.Tests
             SiegeHero hero = SiegeHero.Of(NetPlayer.Local.gameObject);
             int gold = hero.Gold;
             Kill(swarmer);
+            // One of so many is worth less than a coin: what is left over is paid with the next ones.
+            for (int more = 0; more < 4; more++)
+            {
+                yield return UntilOneIs(e => e.Kind == SiegeEnemyKind.Swarmer && !e.Health.IsDead);
+                Kill(SiegeEnemy.All.Find(e => e.Kind == SiegeEnemyKind.Swarmer && !e.Health.IsDead));
+            }
             Assert.Greater(hero.Gold, gold);
             yield return Until(SiegeStage.Vote);
             Assert.AreEqual(Last + 1, Run.Result.WavesCleared);

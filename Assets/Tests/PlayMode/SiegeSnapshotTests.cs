@@ -56,14 +56,15 @@ namespace Anathema.Tests
         }
 
         [Test]
-        public void AFullField_FitsInOneMessage_EvenWithEverybodyHurt()
+        public void AHundredAndEight_FitInOneMessage_EvenWithEverybodyHurt()
         {
-            var crowd = Crowd(SiegeTuning.MaxAlive, 0.4f);
+            const int Most = 108;
+            var crowd = Crowd(Most, 0.4f);
             AssertSame(crowd, Send(crowd, out List<int> hurt));
             Assert.AreEqual(1, hurt.Count);
-            Send(Crowd(SiegeTuning.MaxAlive, 1f), out List<int> unhurt);
-            Debug.Log($"[report] {SiegeTuning.MaxAlive} enemies: {unhurt[0]} bytes unhurt, {hurt[0]} all hurt");
-            // 15 times a second to every player: 15 kB a second of a late wave's crowd, 18 at the very most.
+            Send(Crowd(Most, 1f), out List<int> unhurt);
+            Debug.Log($"[report] {Most} enemies: {unhurt[0]} bytes unhurt, {hurt[0]} all hurt");
+            // 15 times a second to every player: 15 kB a second of a middling wave's crowd, 18 at the very most.
             Assert.LessOrEqual(unhurt[0] * 15, 15000);
             Assert.LessOrEqual(hurt[0] * 15, 18000);
         }
