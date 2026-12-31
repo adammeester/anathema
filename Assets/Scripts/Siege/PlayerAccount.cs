@@ -60,6 +60,7 @@ namespace Anathema.Siege
             read.champions.RemoveAll(c => c == null || string.IsNullOrEmpty(c.key));
             foreach (Champion c in read.champions)
             {
+                c.key = Upgrades.SavedBuilds.CurrentName(c.key);
                 c.owned ??= new List<int>();
                 c.equipped ??= new List<int>();
                 c.equipped.RemoveAll(id => !c.owned.Contains(id));
@@ -91,7 +92,7 @@ namespace Anathema.Siege
         static int Add(int have, int more) => (int)Math.Min(int.MaxValue, (long)have + Mathf.Max(0, more));
 
         // --- What each champion has won and unlocked ------------------------------------------------------------------------
-        // `champion`: the roster key, as in UpgradeKey ("GreyKnight"). `passive`: a SiegePassives id.
+        // `champion`: the roster key, as in UpgradeKey ("Vesper"). `passive`: a SiegePassives id.
 
         static Champion Find(string champion) => Data.champions.Find(c => c.key == champion);
 

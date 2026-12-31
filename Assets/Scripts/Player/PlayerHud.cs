@@ -41,7 +41,7 @@ namespace Anathema.Player
         HudArt art;
         float artScale;
         bool characterLooked;
-        string characterKey;    // e.g. "KhorneBerserker"; picks the emblem and the ability icon folder
+        string characterKey;    // e.g. "Haldren"; picks the emblem and the ability icon folder
         HudArt.Emblem emblem;
         Color accent = Gold;    // the character's roster colour, on the slots' inner rings
 
@@ -254,8 +254,8 @@ namespace Anathema.Player
             }
         }
 
-        // Which character a player is ("Bullgryn", ...). Judged from its abilities, not its UpgradeState: a character
-        // with no upgrade tree (the Sanguinary Guard, for now) has no UpgradeState at all.
+        // Which character a player is ("Torvald", ...). Judged from its abilities, not its UpgradeState: a character
+        // with no upgrade tree (the Caelith, for now) has no UpgradeState at all.
         static string CharacterKey(GameObject player)
         {
             if (player == null) return null;
@@ -286,7 +286,7 @@ namespace Anathema.Player
             return null;
         }
 
-        // ---------- Passive stacks (e.g. the Hospitaller's Faith) ----------
+        // ---------- Passive stacks (e.g. Ilyra's Faith) ----------
 
         const float StackPip = 20f, StackGap = 9f, StackRise = 44f; // in 1080p pixels; the row's lower edge is StackRise above the slots
 

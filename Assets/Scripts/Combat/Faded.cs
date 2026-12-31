@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect: the character has half-faded into the shadows (the Mandrake's Shadow-Kin passive). Its body is drawn as
+    // Status effect: the character has half-faded into the shadows (Neth's Shadow-Kin passive). Its body is drawn as
     // a dark, translucent silhouette on every screen: harder to pick out, but unlike Stealthed it is still there to see
     // (bars, tag and targeting are unaffected). The owner adds and removes it; online it is published in NetPlayer's
     // status mask and every other machine draws a copy (ShowReplica).

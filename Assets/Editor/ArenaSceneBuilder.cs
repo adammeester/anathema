@@ -1,16 +1,16 @@
 using System.Linq;
 using System.IO;
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.GreyKnightInterceptor;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.KhorneBerserker;
-using Anathema.Abilities.Mandrake;
-using Anathema.Abilities.PlagueSurgeon;
-using Anathema.Abilities.Psyker;
-using Anathema.Abilities.SkitariiRanger;
-using Anathema.Abilities.Sorcerer;
-using Anathema.Abilities.SanguinaryGuard;
-using Anathema.Abilities.OrkNob;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Haldren;
+using Anathema.Abilities.Neth;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Vael;
+using Anathema.Abilities.Rook;
+using Anathema.Abilities.Sahar;
+using Anathema.Abilities.Caelith;
+using Anathema.Abilities.Varkesh;
 using Anathema.Arena;
 using Anathema.CameraRig;
 using Anathema.Combat;
@@ -29,27 +29,6 @@ namespace Anathema.EditorTools
     {
         const string ScenePath = "Assets/Scenes/Arena.unity";
         const string MaterialDir = "Assets/Materials";
-        const string GreyKnightModelPath = "Assets/Models/GreyKnight.fbx";
-        const string KhorneBerserkerModelPath = "Assets/Models/KhorneBerserker.fbx";
-        const string PlagueSurgeonModelPath = "Assets/Models/PlagueSurgeon.fbx";
-        const string PsykerModelPath = "Assets/Models/Psyker.fbx";
-        const string SkitariiRangerModelPath = "Assets/Models/SkitariiRanger.fbx";
-        const string HospitallerModelPath = "Assets/Models/Hospitaller.fbx";
-        const string MandrakeModelPath = "Assets/Models/Mandrake.fbx";
-        const string BullgrynModelPath = "Assets/Models/Bullgryn.fbx";
-        const string SorcererModelPath = "Assets/Models/Sorcerer.fbx";
-        // Built by Art/sanguinary_guard.py; the Grey Knight body stands in if it is missing.
-        const string SanguinaryGuardModelPath = "Assets/Models/SanguinaryGuard.fbx";
-        // Built by Art/ork_nob.py; the Grey Knight body stands in if it is missing.
-        const string OrkNobModelPath = "Assets/Models/OrkNob.fbx";
-        const string BullgrynShieldModelPath = "Assets/Models/BullgrynShield.fbx"; // planted by Living Wall
-        // First model that exists is used for the player.
-        static readonly string[] PlayerModelPaths =
-        {
-            GreyKnightModelPath,
-            "Assets/Models/Inquisitor.fbx"
-        };
-
         static ArenaSceneBuilder()
         {
             EditorApplication.delayCall += () =>
@@ -60,72 +39,72 @@ namespace Anathema.EditorTools
 
         internal enum Character
         {
-            GreyKnight,
-            KhorneBerserker,
-            PlagueSurgeon,
-            Psyker,
-            SkitariiRanger,
-            Hospitaller,
-            Mandrake,
-            Bullgryn,
-            Sorcerer,
-            SanguinaryGuard,
-            OrkNob
+            Vesper,
+            Haldren,
+            Morcant,
+            Vael,
+            Rook,
+            Ilyra,
+            Neth,
+            Torvald,
+            Sahar,
+            Caelith,
+            Varkesh
         }
 
         [MenuItem("Anathema/Rebuild Arena Scene")]
-        public static void Build() => Build(Character.GreyKnight);
+        public static void Build() => Build(Character.Vesper);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Khorne Berserker)")]
-        static void BuildBerserker() => Build(Character.KhorneBerserker);
+        [MenuItem("Anathema/Rebuild Arena Scene (Haldren)")]
+        static void BuildHaldren() => Build(Character.Haldren);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Plague Surgeon)")]
-        static void BuildPlagueSurgeon() => Build(Character.PlagueSurgeon);
+        [MenuItem("Anathema/Rebuild Arena Scene (Morcant)")]
+        static void BuildMorcant() => Build(Character.Morcant);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Psyker)")]
-        static void BuildPsyker() => Build(Character.Psyker);
+        [MenuItem("Anathema/Rebuild Arena Scene (Vael)")]
+        static void BuildVael() => Build(Character.Vael);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Skitarii Ranger)")]
-        static void BuildSkitariiRanger() => Build(Character.SkitariiRanger);
+        [MenuItem("Anathema/Rebuild Arena Scene (Rook)")]
+        static void BuildRook() => Build(Character.Rook);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Hospitaller)")]
-        static void BuildHospitaller() => Build(Character.Hospitaller);
+        [MenuItem("Anathema/Rebuild Arena Scene (Ilyra)")]
+        static void BuildIlyra() => Build(Character.Ilyra);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Mandrake)")]
-        static void BuildMandrake() => Build(Character.Mandrake);
+        [MenuItem("Anathema/Rebuild Arena Scene (Neth)")]
+        static void BuildNeth() => Build(Character.Neth);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Bullgryn)")]
-        static void BuildBullgryn() => Build(Character.Bullgryn);
+        [MenuItem("Anathema/Rebuild Arena Scene (Torvald)")]
+        static void BuildTorvald() => Build(Character.Torvald);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Thousand Sons Sorcerer)")]
-        static void BuildSorcerer() => Build(Character.Sorcerer);
+        [MenuItem("Anathema/Rebuild Arena Scene (Sahar)")]
+        static void BuildSahar() => Build(Character.Sahar);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Sanguinary Guard)")]
-        static void BuildSanguinaryGuard() => Build(Character.SanguinaryGuard);
+        [MenuItem("Anathema/Rebuild Arena Scene (Caelith)")]
+        static void BuildCaelith() => Build(Character.Caelith);
 
-        [MenuItem("Anathema/Rebuild Arena Scene (Ork Nob)")]
-        static void BuildOrkNob() => Build(Character.OrkNob);
+        [MenuItem("Anathema/Rebuild Arena Scene (Varkesh)")]
+        static void BuildVarkesh() => Build(Character.Varkesh);
 
         // The training ground on the Crucible map (breakable floor), in its own scene so Arena.unity stays as it is.
-        // Slams that break the floor: the Berserker's R, and the Grey Knight's Q while the Daemonhammer is equipped (F1 panel).
+        // Slams that break the floor: Haldren's R, and Vesper's Q while the Greathammer is equipped (F1 panel).
         internal const string CrucibleTrainingPath = "Assets/Scenes/Arena_Crucible.unity";
 
-        [MenuItem("Anathema/Arenas/Rebuild Crucible Training (Khorne Berserker)")]
-        static void BuildCrucibleBerserker() => Build(Character.KhorneBerserker, MapCrucible, CrucibleTrainingPath);
+        [MenuItem("Anathema/Arenas/Rebuild Crucible Training (Haldren)")]
+        static void BuildCrucibleHaldren() => Build(Character.Haldren, MapCrucible, CrucibleTrainingPath);
 
-        [MenuItem("Anathema/Arenas/Rebuild Crucible Training (Grey Knight)")]
-        static void BuildCrucibleGreyKnight() => Build(Character.GreyKnight, MapCrucible, CrucibleTrainingPath);
+        [MenuItem("Anathema/Arenas/Rebuild Crucible Training (Vesper)")]
+        static void BuildCrucibleVesper() => Build(Character.Vesper, MapCrucible, CrucibleTrainingPath);
 
         // The training ground on the Hoarfrost Basilica (slam-launched caskets), in its own scene like the Crucible's.
-        // Slams that launch a casket: the Bullgryn's Slab Slam, Shield Bash and Living Wall shove, the Berserker's Gorecleave
-        // and R, the Psyker's Kine Slam and the Grey Knight's Daemonhammer Q.
+        // Slams that launch a casket: Torvald's Anvil Crash, Horn Strike and Oathwall shove, Haldren's Gorecleave
+        // and R, Vael's Stormbreak and Vesper's Greathammer Q.
         internal const string HoarfrostTrainingPath = "Assets/Scenes/Arena_Hoarfrost.unity";
 
-        [MenuItem("Anathema/Arenas/Rebuild Hoarfrost Training (Bullgryn)")]
-        public static void BuildHoarfrostBullgryn() => Build(Character.Bullgryn, MapHoarfrost, HoarfrostTrainingPath);
+        [MenuItem("Anathema/Arenas/Rebuild Hoarfrost Training (Torvald)")]
+        public static void BuildHoarfrostTorvald() => Build(Character.Torvald, MapHoarfrost, HoarfrostTrainingPath);
 
-        [MenuItem("Anathema/Arenas/Rebuild Hoarfrost Training (Khorne Berserker)")]
-        static void BuildHoarfrostBerserker() => Build(Character.KhorneBerserker, MapHoarfrost, HoarfrostTrainingPath);
+        [MenuItem("Anathema/Arenas/Rebuild Hoarfrost Training (Haldren)")]
+        static void BuildHoarfrostHaldren() => Build(Character.Haldren, MapHoarfrost, HoarfrostTrainingPath);
 
         static void Build(Character character) => Build(character, MapColosseum, ScenePath);
 
@@ -155,10 +134,10 @@ namespace Anathema.EditorTools
             GameObject shooter = CreateDummy(new Vector3(10f, 1f, 8f));
             shooter.name = "Training Dummy (Shooter)";
             shooter.AddComponent<DummyShooter>();
-            // Fires the Ranger's fully charged Transuranic Shot (e.g. for the Sorcerer's Kine Shield to catch).
+            // Fires the Ranger's fully charged Hexpiercer (e.g. for Sahar's Stillglass to catch).
             GameObject sniper = CreateDummy(new Vector3(-14f, 1f, -6f));
             sniper.name = "Training Dummy (Transuranic)";
-            sniper.AddComponent<DummyShooter>().ConfigureTransuranic(4f);
+            sniper.AddComponent<DummyShooter>().ConfigureHex(4f);
             CreateDummy(new Vector3(-10f, 1f, 8f));
             CreateDummy(new Vector3(0f, 1f, 16f));
             // Chain-lightning test cluster: within the 5m jump range of each other.
@@ -169,8 +148,8 @@ namespace Anathema.EditorTools
             mover.name = "Training Dummy (Moving)";
             mover.AddComponent<DummyMover>().Configure(Vector3.right, 10f, 4f);
             // Champion-shaped targets with real health pools, for testing kills (death knell, corpse, ...).
-            CreateCharacterDummy("Psyker", "Net/Player_Psyker", new Vector3(-5f, 0f, 3f), 145f, 1.8f, 0.4f, 2.3f);
-            CreateCharacterDummy("Khorne Berserker", "Net/Player_KhorneBerserker", new Vector3(5f, 0f, 3f), 215f, 2f, 0.5f, 2.7f);
+            CreateCharacterDummy("Vael", "Net/Player_Vael", new Vector3(-5f, 0f, 3f), 145f, 1.8f, 0.4f, 2.3f);
+            CreateCharacterDummy("Haldren", "Net/Player_Haldren", new Vector3(5f, 0f, 3f), 215f, 2f, 0.5f, 2.7f);
 
             Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -1741,34 +1720,33 @@ namespace Anathema.EditorTools
 
         internal static GameObject CreatePlayer(Character character)
         {
-            bool berserker = character == Character.KhorneBerserker
-                             && AssetDatabase.LoadAssetAtPath<GameObject>(KhorneBerserkerModelPath) != null;
+            bool berserker = character == Character.Haldren;
 
             var root = new GameObject("Player");
 
             var controller = root.AddComponent<CharacterController>();
-            // The Psyker is an ordinary human, much smaller than the marines.
-            bool ranger = character == Character.SkitariiRanger;
-            bool psyker = character == Character.Psyker;
-            bool hospitaller = character == Character.Hospitaller;
-            bool mandrake = character == Character.Mandrake;
-            bool bullgryn = character == Character.Bullgryn;
-            // The Sorcerer is a Space Marine in power armour under a tall crested helm: a marine-sized body.
-            bool sorcerer = character == Character.Sorcerer;
-            // The Sanguinary Guard is a Blood Angels marine: a marine-sized body.
-            bool guard = character == Character.SanguinaryGuard;
-            // The Ork Nob is a hunched brute (~2.6m model), a little smaller than the Bullgryn.
-            bool nob = character == Character.OrkNob;
-            bool small = psyker || ranger || hospitaller || mandrake;
-            controller.height = ranger ? 1.9f : psyker ? 1.8f : hospitaller ? 1.85f : mandrake ? 1.9f : bullgryn ? 2.6f : nob ? 2.4f : 2f;
-            // The Bullgryn is the biggest body on the roster (~2.9m model), so he is also the widest target.
-            controller.radius = small ? 0.4f : bullgryn ? 0.6f : nob ? 0.55f : 0.5f;
+            // The Vael is an ordinary human, much smaller than the marines.
+            bool ranger = character == Character.Rook;
+            bool vael = character == Character.Vael;
+            bool ilyra = character == Character.Ilyra;
+            bool neth = character == Character.Neth;
+            bool torvald = character == Character.Torvald;
+            // The Sahar is a knight in power armour under a tall crested helm: a marine-sized body.
+            bool sahar = character == Character.Sahar;
+            // The Caelith is a Crimson Vow marine: a marine-sized body.
+            bool guard = character == Character.Caelith;
+            // The Varkesh is a hunched brute (~2.6m model), a little smaller than the Torvald.
+            bool nob = character == Character.Varkesh;
+            bool small = vael || ranger || ilyra || neth;
+            controller.height = ranger ? 1.9f : vael ? 1.8f : ilyra ? 1.85f : neth ? 1.9f : torvald ? 2.6f : nob ? 2.4f : 2f;
+            // The Torvald is the biggest body on the roster (~2.9m model), so he is also the widest target.
+            controller.radius = small ? 0.4f : torvald ? 0.6f : nob ? 0.55f : 0.5f;
             controller.center = new Vector3(0f, controller.height * 0.5f, 0f);
 
-            root.AddComponent<Health>().Configure(character == Character.KhorneBerserker ? 215f : ranger ? 150f : psyker ? 145f : hospitaller ? 160f : mandrake ? 155f : bullgryn ? 240f : sorcerer ? 165f : guard ? 170f : nob ? 225f : 175f, 1);
-            root.AddComponent<HealthBar>().Configure(ranger ? 2.5f : psyker ? 2.3f : hospitaller ? 2.4f : mandrake ? 2.45f : bullgryn ? 3.2f : nob ? 3.0f : sorcerer ? 3.0f : 2.7f);
+            root.AddComponent<Health>().Configure(character == Character.Haldren ? 215f : ranger ? 150f : vael ? 145f : ilyra ? 160f : neth ? 155f : torvald ? 240f : sahar ? 165f : guard ? 170f : nob ? 225f : 175f, 1);
+            root.AddComponent<HealthBar>().Configure(ranger ? 2.5f : vael ? 2.3f : ilyra ? 2.4f : neth ? 2.45f : torvald ? 3.2f : nob ? 3.0f : sahar ? 3.0f : 2.7f);
             root.AddComponent<Energy>();
-            root.AddComponent<EnergyBar>().Configure(ranger ? 2.3f : psyker ? 2.1f : hospitaller ? 2.2f : mandrake ? 2.25f : bullgryn ? 3.0f : nob ? 2.8f : sorcerer ? 2.8f : 2.5f);
+            root.AddComponent<EnergyBar>().Configure(ranger ? 2.3f : vael ? 2.1f : ilyra ? 2.2f : neth ? 2.25f : torvald ? 3.0f : nob ? 2.8f : sahar ? 2.8f : 2.5f);
             root.AddComponent<Respawner>().Configure(3f);
             root.AddComponent<MouseAim>();
             root.AddComponent<PlayerMovement>();
@@ -1776,205 +1754,203 @@ namespace Anathema.EditorTools
             if (berserker)
             {
                 // Melee only: the dual chain axes replace the ranged basic attack.
-                root.AddComponent<AxeChop>();
-                root.AddComponent<WhirlingCarnage>();
-                root.AddComponent<AxeRush>();
-                root.AddComponent<Maim>();
-                root.AddComponent<AxeToss>();
-                root.AddComponent<BloodForTheBloodGod>();
-                root.AddComponent<BerserkerCounter>();
+                root.AddComponent<TwinFangs>();
+                root.AddComponent<BladeTempest>();
+                root.AddComponent<WolfRush>();
+                root.AddComponent<TendonCut>();
+                root.AddComponent<HuntingAxe>();
+                root.AddComponent<CinderCharge>();
+                root.AddComponent<SavageReversal>();
                 // Last, so the abilities above keep the component indices network cues identify them by.
-                root.AddComponent<KhornesContempt>();
+                root.AddComponent<SilencingHowl>();
             }
-            else if (character == Character.PlagueSurgeon)
+            else if (character == Character.Morcant)
             {
-                // Support caster: poison gas and plague flies, no counter (Winged Escape takes the Space slot).
-                root.AddComponent<PlagueSpit>();
-                root.AddComponent<PestilentFly>();
-                root.AddComponent<PoxFlask>();
-                root.AddComponent<PlagueCloud>();
-                root.AddComponent<WingedEscape>();
-                root.AddComponent<PestilentBurst>();
-                root.AddComponent<WardOfPlague>();
+                // Support caster: poison gas and plague flies, no counter (Hollow Flight takes the Space slot).
+                root.AddComponent<VenomPsalm>();
+                root.AddComponent<SummonKnellfly>();
+                root.AddComponent<RotVial>();
+                root.AddComponent<MercifulIncense>();
+                root.AddComponent<HollowFlight>();
+                root.AddComponent<DreadToll>();
+                root.AddComponent<AmberReliquary>();
             }
             else if (ranger)
             {
                 // Long-range sniper: a quick shot, a chargeable piercing root shot, shrapnel / shotgun, a disengage, a
-                // hidden stunning cog-mine (Noospheric Snare) and a 4-shot volley.
-                root.AddComponent<GalvanicShot>();
-                root.AddComponent<TransuranicShot>();
-                root.AddComponent<ShrapnelField>();
-                root.AddComponent<Disengage>();
-                root.AddComponent<RangerCounter>();
-                root.AddComponent<NoosphericSnare>();
-                root.AddComponent<CullingVolley>();
+                // hidden stunning cog-mine (Briar Snare) and a 4-shot volley.
+                root.AddComponent<GhostfireBurst>();
+                root.AddComponent<Hexpiercer>();
+                root.AddComponent<Thornstorm>();
+                root.AddComponent<RavenVault>();
+                root.AddComponent<HuntersReprisal>();
+                root.AddComponent<BriarTrap>();
+                root.AddComponent<FourKnells>();
             }
-            else if (hospitaller)
+            else if (ilyra)
             {
                 // Healer: a tether beam (burns enemies / shares an ally's pain), a placed heal pulse split between the
-                // allies it catches, a knockback flare, diving doves that root, a counter, an area cleanse (Absolution)
-                // and the Martyrdom ultimate.
-                root.AddComponent<SanctifiedTether>();
-                root.AddComponent<SanctusPulse>();
-                root.AddComponent<BlindingRadiance>();
-                root.AddComponent<DoveStrike>();
-                root.AddComponent<MartyrsGrace>();
-                root.AddComponent<Absolution>();
-                root.AddComponent<Martyrdom>();
+                // allies it catches, a knockback flare, diving doves that root, a counter, an area cleanse (ClearSkies)
+                // and the LastLight ultimate.
+                root.AddComponent<Heartstring>();
+                root.AddComponent<Dawnwell>();
+                root.AddComponent<Sunflare>();
+                root.AddComponent<VesperFlight>();
+                root.AddComponent<ShelteringWings>();
+                root.AddComponent<ClearSkies>();
+                root.AddComponent<LastLight>();
             }
-            else if (mandrake)
+            else if (neth)
             {
-                // Stealth assassin: a rhythmic three-strike blade chain (the cleave poisons), a balefire bolt that bursts
+                // Stealth assassin: a rhythmic three-strike blade chain (the cleave poisons), a wispfire bolt that bursts
                 // on his next hit, a teleport that charges the next strike, a stealth veil (EX: shed every debuff), a
-                // counter (Umbral Riposte) that steps behind the attacker, a stunning cut (Shadow Rend) and Shadow Cross.
-                root.AddComponent<GlimmersteelBlade>();
-                root.AddComponent<BalefireBolt>();
-                root.AddComponent<ShadowJump>();
-                root.AddComponent<ShadowVeil>();
-                root.AddComponent<UmbralRiposte>();
-                root.AddComponent<ShadowRend>();
-                root.AddComponent<ShadowCross>();
-                root.AddComponent<SoulHarvest>();
+                // counter (Blindside) that steps behind the attacker, a stunning cut (Venom Cut) and Crossed Fangs.
+                root.AddComponent<CrescentFang>();
+                root.AddComponent<Wispflare>();
+                root.AddComponent<HollowStep>();
+                root.AddComponent<NightShroud>();
+                root.AddComponent<Blindside>();
+                root.AddComponent<VenomCut>();
+                root.AddComponent<CrossedFangs>();
+                root.AddComponent<ScentOfBlood>();
             }
-            else if (bullgryn)
+            else if (torvald)
             {
                 // Tank: a slab maul (or, after the round-1 Armament pick, a grenade launcher), a shield bash that
                 // interrupts and slows, a carrying charge, a hooked chain, a held shield block on Space (EX: eat a ration)
-                // and the Living Wall ultimate. Grit (the passive) builds from blocked damage. No counter.
-                root.AddComponent<SlabMaul>();
-                root.AddComponent<ShieldBash>();
-                root.AddComponent<BullCharge>();
-                root.AddComponent<ChainHaul>();
-                root.AddComponent<Brace>();
-                var wall = new SerializedObject(root.AddComponent<LivingWall>());
-                wall.FindProperty("shieldModel").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(BullgrynShieldModelPath);
-                wall.ApplyModifiedPropertiesWithoutUndo();
-                root.AddComponent<Grit>();
+                // and the Oathwall ultimate. IronResolve (the passive) builds from blocked damage. No counter.
+                root.AddComponent<Forgehammer>();
+                root.AddComponent<HornStrike>();
+                root.AddComponent<Stampede>();
+                root.AddComponent<IronHook>();
+                root.AddComponent<OxGuard>();
+                root.AddComponent<Oathwall>();
+                root.AddComponent<IronResolve>();
             }
-            else if (sorcerer)
+            else if (sahar)
             {
-                // Time-and-sand support (no counter): bolts that lay the Curse of the Rubricae, a charged delayed heal, a
-                // sand-form dash, a frontal Kine Shield that catches a bolt to throw back (EX: a reflecting Warp Rift), a
-                // lobbed snaring hourglass, a petrifying touch and the Weaver of Fates ultimate.
-                root.AddComponent<SandsOfProspero>();
-                root.AddComponent<MendingSands>();
-                root.AddComponent<KineShield>();
-                root.AddComponent<SinkingSands>();
-                root.AddComponent<DustForm>();
-                root.AddComponent<DustglassTouch>();
-                root.AddComponent<WeaverOfFates>();
-                root.AddComponent<EchoesOfProspero>();
+                // Time-and-sand support (no counter): bolts that lay the Curse of the Hourglass, a charged delayed heal, a
+                // sand-form dash, a frontal Stillglass that catches a bolt to throw back (EX: a reflecting Backflow), a
+                // lobbed snaring hourglass, a petrifying touch and the Stolen Hour ultimate.
+                root.AddComponent<Duskbolt>();
+                root.AddComponent<Dawnfall>();
+                root.AddComponent<Stillglass>();
+                root.AddComponent<HourglassFall>();
+                root.AddComponent<Driftwind>();
+                root.AddComponent<CrystalSweep>();
+                root.AddComponent<StolenHour>();
+                root.AddComponent<LastGrain>();
             }
             else if (guard)
             {
                 // Melee battle-medic who heals with his own blood: sword cuts, a blood-bolt transfusion and an area heal
-                // paid for with his health (EX: Chalice of Wrath, an area drain that heals him), a jump-pack leap, a
-                // counter, a stunning dash (Crimson Rush) and the Wings of the Angel ultimate on F. Vitae (the passive)
-                // fills from healing given and health paid and turns the next swing into the Exsanguinating Arc; Red
+                // paid for with his health (EX: Reclamation, an area drain that heals him), a jump-pack leap, a
+                // counter, a stunning dash (Wingstrike) and the Votive Crown ultimate on F. Heartstone (the passive)
+                // fills from healing given and health paid and turns the next swing into the Harvest Arc; Red
                 // Thirst (the second passive) makes him faster and his slam harder at low health.
-                root.AddComponent<Chainsword>();
-                root.AddComponent<BloodTransfusion>();
-                root.AddComponent<JumpPackDescent>();
-                root.AddComponent<ChaliceOffering>();
-                root.AddComponent<SanguineParry>();
-                root.AddComponent<CrimsonRush>();
-                root.AddComponent<WingsOfTheAngel>();
-                root.AddComponent<Vitae>();
-                root.AddComponent<RedThirst>();
+                root.AddComponent<Tithe>();
+                root.AddComponent<Lifethread>();
+                root.AddComponent<Cinderfall>();
+                root.AddComponent<BloodGift>();
+                root.AddComponent<ScarletOath>();
+                root.AddComponent<Wingstrike>();
+                root.AddComponent<VotiveCrown>();
+                root.AddComponent<Heartstone>();
+                root.AddComponent<LastEmber>();
             }
             else if (nob)
             {
-                // Damage bruiser: a choppa that charges a silencing Krump over time, a spraying shoota, a counter, a
-                // grab-and-throw (EX: crush), a lobbed stikkbomb (EX: a bundle of three), a bowling sprint and the WAAAGH!
-                // ultimate. 'Ard as Nails (the passive) defers part of the damage he takes; hitting shakes it off.
-                root.AddComponent<BigChoppa>();
-                root.AddComponent<KustomShoota>();
-                root.AddComponent<ItMe>();
-                root.AddComponent<KlawGrab>();
-                root.AddComponent<Stikkbomb>();
-                root.AddComponent<ErWeGo>();
-                root.AddComponent<Waaagh>();
-                root.AddComponent<ArdAsNails>();
+                // Damage bruiser: a claw that charges a silencing Rend over time, a spraying volley, a counter, a
+                // grab-and-throw (EX: crush), a lobbed magma seed (EX: a bundle of three), a bowling sprint and the Devouring Roar!
+                // ultimate. Ravenous Scales (the passive) defers part of the damage he takes; hitting shakes it off.
+                root.AddComponent<FangRake>();
+                root.AddComponent<CinderVolley>();
+                root.AddComponent<BaredFangs>();
+                root.AddComponent<TendrilSnare>();
+                root.AddComponent<MagmaSeed>();
+                root.AddComponent<HuntingRush>();
+                root.AddComponent<DevouringRoar>();
+                root.AddComponent<RavenousScales>();
                 root.AddComponent<PainBar>();
             }
-            else if (psyker)
+            else if (vael)
             {
                 // Glass-cannon caster: ranged bolts, chain lightning, a discharge that spends Charges, a damage-absorbing
-                // barrier, a blink, a stunning shot (Cripple) and a channelled beam ultimate.
-                root.AddComponent<WarpBolt>();
-                root.AddComponent<ChainLightning>();
-                root.AddComponent<Discharge>();
-                root.AddComponent<PsychicBarrier>();
-                root.AddComponent<WarpStep>();
-                root.AddComponent<Cripple>();
-                root.AddComponent<PsychicBlast>();
+                // barrier, a blink, a stunning shot (FulminatingBind) and a channelled beam ultimate.
+                root.AddComponent<SparkLance>();
+                root.AddComponent<ForkedSky>();
+                root.AddComponent<Thunderclap>();
+                root.AddComponent<GaleWard>();
+                root.AddComponent<Flashstep>();
+                root.AddComponent<FulminatingBind>();
+                root.AddComponent<TempestRay>();
             }
             else
             {
-                root.AddComponent<BasicAttack>();
-                if (AssetDatabase.LoadAssetAtPath<GameObject>(GreyKnightModelPath) != null)
-                {
-                    root.AddComponent<HalberdSweep>();
-                    root.AddComponent<Smite>();
-                    root.AddComponent<TeleportStrike>();
-                    root.AddComponent<InterceptorCounter>();
-                    root.AddComponent<Consecrate>();
-                    root.AddComponent<Purgatus>();
-                }
+                root.AddComponent<VigilBolt>();
+                root.AddComponent<VigilArc>();
+                root.AddComponent<DuskLance>();
+                root.AddComponent<Veilstep>();
+                root.AddComponent<MirrorGuard>();
+                root.AddComponent<TwilightSeal>();
+                root.AddComponent<Nightfall>();
             }
             root.AddComponent<AimIndicator>();
             root.AddComponent<PlayerHud>();
 
-            GameObject modelAsset = null;
-            string[] modelPaths = berserker ? new[] { KhorneBerserkerModelPath }
-                : character == Character.PlagueSurgeon ? new[] { PlagueSurgeonModelPath }.Concat(PlayerModelPaths).ToArray()
-                : psyker ? new[] { PsykerModelPath }.Concat(PlayerModelPaths).ToArray()
-                : ranger ? new[] { SkitariiRangerModelPath }.Concat(PlayerModelPaths).ToArray()
-                : hospitaller ? new[] { HospitallerModelPath }.Concat(PlayerModelPaths).ToArray()
-                : mandrake ? new[] { MandrakeModelPath, PsykerModelPath }.Concat(PlayerModelPaths).ToArray()
-                : bullgryn ? new[] { BullgrynModelPath }.Concat(PlayerModelPaths).ToArray()
-                : sorcerer ? new[] { SorcererModelPath }.Concat(PlayerModelPaths).ToArray()
-                : guard ? new[] { SanguinaryGuardModelPath }.Concat(PlayerModelPaths).ToArray()
-                : nob ? new[] { OrkNobModelPath }.Concat(PlayerModelPaths).ToArray()
-                : PlayerModelPaths;
-            foreach (string path in modelPaths)
+            AttachModel(root, character);
+            if (ilyra)
             {
-                modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (modelAsset != null) break;
+                root.AddComponent<IlyraPose>();
+                root.AddComponent<IlyraDoves>();
             }
-
-            if (modelAsset != null)
-            {
-                var model = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset, root.transform);
-                model.name = "Model";
-                model.transform.localPosition = Vector3.zero;
-                model.transform.localRotation = Quaternion.identity;
-                model.AddComponent<ProceduralWalk>();
-                if (hospitaller)
-                {
-                    root.AddComponent<HospitallerPose>();
-                    root.AddComponent<HospitallerDoves>();
-                }
-                return root;
-            }
-
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Model";
-            Object.DestroyImmediate(body.GetComponent<Collider>());
-            body.transform.SetParent(root.transform, false);
-            body.transform.localPosition = new Vector3(0f, 1f, 0f);
-            body.GetComponent<Renderer>().sharedMaterial = GetMaterial("Player", new Color(0.15f, 0.35f, 0.75f));
-
-            // Visible "nose" so facing direction reads clearly.
-            GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            nose.name = "Facing Marker";
-            Object.DestroyImmediate(nose.GetComponent<Collider>());
-            nose.transform.SetParent(root.transform, false);
-            nose.transform.localPosition = new Vector3(0f, 1.4f, 0.5f);
-            nose.transform.localScale = new Vector3(0.3f, 0.3f, 0.6f);
-            nose.GetComponent<Renderer>().sharedMaterial = GetMaterial("Marker", new Color(0.9f, 0.85f, 0.4f));
-
             return root;
+        }
+
+        static string[] Loadouts(Character hero) => hero switch
+        {
+            Character.Vesper => new[] { "VesperClassic", "VesperClassicBattlestaff", "VesperClassicGreathammer" },
+            Character.Haldren => new[] { "HaldrenTwinAxes", "HaldrenGreataxe", "HaldrenClaymore" },
+            Character.Torvald => new[] { "TorvaldHammer", "TorvaldBombard" },
+            Character.Caelith => new[] { "CaelithSword", "CaelithSpear" },
+            Character.Rook => new[] { "RookWitchhunter" },
+            Character.Varkesh => new[] { "Varkesh" },
+            Character.Morcant => new[] { "Morcant" },
+            Character.Vael => new[] { "Vael" },
+            Character.Neth => new[] { "Neth" },
+            Character.Sahar => new[] { "Sahar" },
+            Character.Ilyra => new[] { "Ilyra" },
+            _ => throw new System.ArgumentOutOfRangeException(nameof(hero))
+        };
+
+        // Keep hitboxes and abilities on the player. Only the visual hierarchy changes with equipment.
+        internal static void AttachModel(GameObject root, Character character)
+        {
+            var model = new GameObject("Model");
+            model.transform.SetParent(root.transform, false);
+            foreach (string variant in Loadouts(character))
+            {
+                string path = "Assets/Models/Heroes/" + variant + ".fbx";
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (asset == null) throw new FileNotFoundException("Missing arena model", path);
+                var visual = (GameObject)PrefabUtility.InstantiatePrefab(asset, model.transform);
+                visual.name = variant;
+                visual.transform.localPosition = Vector3.zero;
+                if (visual.TryGetComponent<Animator>(out var animator))
+                {
+                    animator.applyRootMotion = false;
+                    animator.enabled = false;
+                }
+                foreach (var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    if (skin.name == "WingRadiance") skin.enabled = false;
+                var idle = visual.AddComponent<ArenaIdle>();
+                idle.actions = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
+                    .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+                idle.clip = idle.actions.FirstOrDefault(c => c.name.IndexOf("idle", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    ?? idle.actions.Single();
+                visual.SetActive(model.transform.childCount == 1);
+            }
+            model.AddComponent<ProceduralWalk>();
         }
 
         internal static void CreateCamera(Transform target, int map = MapColosseum)

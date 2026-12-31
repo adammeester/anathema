@@ -813,7 +813,7 @@ namespace Anathema.Siege
             if (shotMaterial == null) shotMaterial = VisualUtil.UnlitMaterial(new Color(1f, 0.45f, 0.2f));
             go.GetComponent<Renderer>().sharedMaterial = shotMaterial;
             go.AddComponent<Projectile>().Init(shooter.gameObject, SiegeTuning.EnemyTeam, damage, speed, range, radius, direction);
-            Sfx.PlayAt(Sfx.PsycannonShot, go.transform.position, 0.25f);
+            Sfx.PlayAt(Sfx.BattlestaffShot, go.transform.position, 0.25f);
         }
 
         // Server: plays an effect on every machine.

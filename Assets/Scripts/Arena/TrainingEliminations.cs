@@ -58,7 +58,7 @@ namespace Anathema.Arena
             return null;
         }
 
-        // "Training Dummy (Psyker)" -> "Psyker"; anything else by its object name.
+        // "Training Dummy (Vael)" -> "Vael"; anything else by its object name.
         static string DisplayName(GameObject go)
         {
             string n = go.name;

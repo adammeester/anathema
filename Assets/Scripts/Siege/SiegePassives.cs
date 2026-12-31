@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Anathema.Abilities;
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.OrkNob;
-using Anathema.Abilities.PlagueSurgeon;
-using Anathema.Abilities.SanguinaryGuard;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Varkesh;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Caelith;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -71,9 +71,9 @@ namespace Anathema.Siege
             hurtAt = Time.time;
             Ability.Used += OnUsed;
             Counter.Caught += OnCaught;
-            Brace.HitBlocked += OnBlocked;
+            OxGuard.HitBlocked += OnBlocked;
             Health.DamageResolved += OnDamageResolved;
-            RubricMark.Burst += OnCurseBurst;
+            HourglassMark.Burst += OnCurseBurst;
             SiegeGame.StageChanged += OnStage;
         }
 
@@ -81,9 +81,9 @@ namespace Anathema.Siege
         {
             Ability.Used -= OnUsed;
             Counter.Caught -= OnCaught;
-            Brace.HitBlocked -= OnBlocked;
+            OxGuard.HitBlocked -= OnBlocked;
             Health.DamageResolved -= OnDamageResolved;
-            RubricMark.Burst -= OnCurseBurst;
+            HourglassMark.Burst -= OnCurseBurst;
             SiegeGame.StageChanged -= OnStage;
         }
 
@@ -158,7 +158,7 @@ namespace Anathema.Siege
                 scale *= 1f - T.CurrentEach * Mathf.Min(T.CurrentMost, near);
             }
             if (Has(SiegePassiveCatalog.BindingLight)) scale *= 1f - T.HeldEach * Mathf.Min(T.HeldMost, StruckWithin(T.HeldFor));
-            if (Has(SiegePassiveCatalog.LoadedGuard) && TryGetComponent(out BigChoppa choppa) && choppa.Charged) scale *= 1f - T.LoadedCut;
+            if (Has(SiegePassiveCatalog.LoadedGuard) && TryGetComponent(out FangRake claw) && claw.Charged) scale *= 1f - T.LoadedCut;
             return scale;
         }
 
@@ -172,7 +172,7 @@ namespace Anathema.Siege
         {
             foreach (NetPlayer p in NetPlayer.All)
                 if (p != null && !p.Health.IsDead && Of(p.gameObject) is SiegePassives passives && passives.Has(SiegePassiveCatalog.ShrineCover)
-                    && p.TryGetComponent(out Brace brace) && brace.IsBracing && Flat(p.transform.position, shrine) <= T.CoverRadius) return 1f - T.CoverShare;
+                    && p.TryGetComponent(out OxGuard brace) && brace.IsBracing && Flat(p.transform.position, shrine) <= T.CoverRadius) return 1f - T.CoverShare;
             return 1f;
         }
 
@@ -192,7 +192,7 @@ namespace Anathema.Siege
         {
             waveOwed = false;
             if (Has(SiegePassiveCatalog.Reserve) && TryGetComponent(out Energy energy)) energy.Gain(T.WaveEnergy);
-            if (Has(SiegePassiveCatalog.FullChalice) && TryGetComponent(out Vitae chalice)) chalice.Add(chalice.Max);
+            if (Has(SiegePassiveCatalog.FullChalice) && TryGetComponent(out Heartstone chalice)) chalice.Add(chalice.Max);
         }
 
         // --- Abilities ------------------------------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ namespace Anathema.Siege
             if (equipped.Length == 0 || ability == null || ability.gameObject != gameObject || health.IsDead) return;
             string slot = SiegeBoons.SlotOf(ability);
             if (slot == "SPACE") Escaped();
-            // `ex` on a basic attack is its empowered swing: the Arc of a full chalice, the slam of a charged choppa.
+            // `ex` on a basic attack is its empowered swing: the Arc of a full chalice, the slam of a charged claw.
             else if (slot == "LMB" && ex && Authority)
             {
                 if (Has(SiegePassiveCatalog.CrowdedArc)) After(ArcSettles, ShieldByCrowd);
@@ -223,7 +223,7 @@ namespace Anathema.Siege
             if (Has(SiegePassiveCatalog.CursedWake) && Authority)
             {
                 Fx(SiegeFxKind.Ring, Sand, from, T.WakeRadius, 0.35f);
-                foreach (SiegeEnemy e in Near(from, T.WakeRadius)) RubricMark.Apply(e.gameObject, gameObject, T.WakeDamage, T.WakeSeconds);
+                foreach (SiegeEnemy e in Near(from, T.WakeRadius)) HourglassMark.Apply(e.gameObject, gameObject, T.WakeDamage, T.WakeSeconds);
             }
             // Every machine keeps its own note of who is Charged.
             if (Has(SiegePassiveCatalog.ChargedArrival)) After(health.IsReplica ? ArrivalLag : 0f, () =>
@@ -263,7 +263,7 @@ namespace Anathema.Siege
             });
         }
 
-        void OnBlocked(Brace brace, float amount)
+        void OnBlocked(OxGuard brace, float amount)
         {
             if (Authority && brace.gameObject == gameObject && Has(SiegePassiveCatalog.StoredImpact)) stored = Mathf.Min(T.StoredMost, stored + amount * T.StoredShare);
         }
@@ -285,7 +285,7 @@ namespace Anathema.Siege
 
             if (Has(SiegePassiveCatalog.BloodTrail) && health.Recoverable > 0f && Bleeding.IsBleedingForReal(victim.gameObject) && Ready(SiegePassiveCatalog.BloodTrail, T.TrailGap))
                 After(0f, () => Healing.Apply(health, T.TrailHeal, gameObject));
-            if (Has(SiegePassiveCatalog.OpenWounds) && TryGetComponent(out Rage rage) && rage.DisplayMax > 0 && rage.DisplayStacks >= rage.DisplayMax)
+            if (Has(SiegePassiveCatalog.OpenWounds) && TryGetComponent(out HuntingFury rage) && rage.DisplayMax > 0 && rage.DisplayStacks >= rage.DisplayMax)
                 After(0f, () => { if (Stands(enemy)) Bleeding.Apply(enemy.gameObject, gameObject, T.WoundDamage, T.WoundSeconds); });
             // The rot is counted on the surgeon's own machine, so that is where it is looked at.
             if (Has(SiegePassiveCatalog.SharedRot)) After(0f, () => Cue(SiegePassiveCatalog.SharedRot, enemy != null ? enemy.Id : -1));
@@ -349,10 +349,10 @@ namespace Anathema.Siege
             Vector3 at = victim.transform.position;
             After(0f, () =>
             {
-                SiegeEnemy next = Nearest(at, T.PassOnRadius, e => e.Health != victim && !RubricMark.IsMarked(e.gameObject));
+                SiegeEnemy next = Nearest(at, T.PassOnRadius, e => e.Health != victim && !HourglassMark.IsMarked(e.gameObject));
                 if (next == null || !Ready(SiegePassiveCatalog.WanderingCurse, T.PassOnGap)) return;
                 Fx(SiegeFxKind.Beam, Sand, at + Vector3.up, 0.15f, 0.25f, next.transform.position + Vector3.up);
-                RubricMark.Apply(next.gameObject, gameObject, T.WakeDamage, T.WakeSeconds);
+                HourglassMark.Apply(next.gameObject, gameObject, T.WakeDamage, T.WakeSeconds);
             });
         }
 
@@ -434,10 +434,10 @@ namespace Anathema.Siege
             else if (passive == SiegePassiveCatalog.SharedRot) ShareRot(SiegeEnemy.Find(value));
         }
 
-        // As a hit of Plague Spit would.
+        // As a hit of Venom Psalm would.
         void Infect(SiegeEnemy enemy, int stacks)
         {
-            if (Stands(enemy) && TryGetComponent(out PlagueSpit spit))
+            if (Stands(enemy) && TryGetComponent(out VenomPsalm spit))
                 Festering.Apply(enemy.gameObject, gameObject, GetComponent<Energy>(), spit.RotDuration, spit.RotDamagePerSecond, stacks);
         }
 

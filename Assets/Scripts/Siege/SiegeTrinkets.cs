@@ -173,8 +173,8 @@ namespace Anathema.Siege
                 if (Best(M.Storms, out StormEffect storm) && ++attacks % storm.Every == 0 && Authority) Chime(storm);
                 return;
             }
-            // The Bullgryn's ultimate is on R, and pressing R again only shoves the wall it raised.
-            bool shove = ability is Anathema.Abilities.Bullgryn.LivingWall wall && wall.WallShoved;
+            // The Torvald's ultimate is on R, and pressing R again only shoves the wall it raised.
+            bool shove = ability is Anathema.Abilities.Torvald.Oathwall wall && wall.WallShoved;
             if (IsUltimate(slot) && !shove && Wears(C.EndlessHour) && !health.IsReplica) pending.Add(() => Hasten(Forever));
             if (slot == "F") return;
 

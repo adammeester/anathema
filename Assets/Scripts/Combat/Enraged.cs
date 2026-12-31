@@ -59,21 +59,21 @@ namespace Anathema.Combat
 
         static readonly System.Collections.Generic.List<IAttackSpeedModifier> attackModifiers = new();
 
-        // 1.2 while enraged, times whatever the Rage passive has built up (see Rage), times any IAttackSpeedModifier on
-        // the character (e.g. the Sanguinary Guard's Red Thirst); otherwise 1.
+        // 1.2 while enraged, times whatever the HuntingFury passive has built up (see HuntingFury), times any IAttackSpeedModifier on
+        // the character (e.g. Caelith's Last Ember); otherwise 1.
         public static float AttackSpeedMultiplier(GameObject target)
         {
-            float multiplier = (IsEnraged(target) ? 1f + AttackSpeedBonus : 1f) * Rage.AttackSpeedMultiplier(target);
+            float multiplier = (IsEnraged(target) ? 1f + AttackSpeedBonus : 1f) * HuntingFury.AttackSpeedMultiplier(target);
             target.GetComponents(attackModifiers);
             foreach (IAttackSpeedModifier m in attackModifiers) multiplier *= m.AttackSpeedMultiplier;
             attackModifiers.Clear();
             return multiplier;
         }
 
-        // 1.1 while enraged, times Rage's movement bonus (Relentless Pursuit); otherwise 1.
+        // 1.1 while enraged, times HuntingFury's movement bonus (Relentless Pursuit); otherwise 1.
         public static float MoveSpeedMultiplier(GameObject target)
         {
-            return (IsEnraged(target) ? 1f + MoveSpeedBonus : 1f) * Rage.MoveSpeedMultiplier(target);
+            return (IsEnraged(target) ? 1f + MoveSpeedBonus : 1f) * HuntingFury.MoveSpeedMultiplier(target);
         }
 
         void BreakCrowdControl()
@@ -82,7 +82,7 @@ namespace Anathema.Combat
             DestroyIfPresent<Silenced>();
             DestroyIfPresent<Rooted>();
             DestroyIfPresent<Panicked>();
-            DestroyIfPresent<Maimed>();
+            DestroyIfPresent<Hamstrung>();
             DestroyIfPresent<Slowed>();
             DestroyIfPresent<Knockback>();
         }

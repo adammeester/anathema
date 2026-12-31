@@ -183,7 +183,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator SoloRun_FromTheMenuToVictory_ThenRetry()
         {
-            yield return StartRun("OrkNob");
+            yield return StartRun("Varkesh");
             SiegeGame run = SiegeGame.Current;
             Assert.AreEqual(1, NetPlayer.All.Count);
             Assert.AreEqual(SiegeTuning.PlayerTeam, NetPlayer.Local.Health.Team);
@@ -212,7 +212,7 @@ namespace Anathema.Tests
                     Assert.AreEqual(SiegeTuning.BoonPicks - picks.FindAll(w => w == run.Wave).Count, run.MyPicksLeft);
                     if (SiegeTuning.RareChoice(run.MyPicksLeft))
                         Assert.IsTrue(System.Array.Exists(run.MyOffers, id => SiegeBoonCatalog.Get(id).Rarity == SiegeRarity.Rare));
-                    int own = System.Array.FindAll(run.MyOffers, id => SiegeBoonCatalog.Get(id).Champion == "OrkNob").Length;
+                    int own = System.Array.FindAll(run.MyOffers, id => SiegeBoonCatalog.Get(id).Champion == "Varkesh").Length;
                     Assert.GreaterOrEqual(own, SiegeBoonCatalog.OwnCards);
                     run.ChooseBoon(picks.Count % run.MyOffers.Length);
                     picks.Add(run.Wave);
@@ -267,7 +267,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator Upgrades_AreEarnedPerBossKilled_WhateverTheWave([Values(0, 1, 2)] int bosses)
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             yield return IntoTheWave();
             Assert.IsFalse(SiegeTuning.IsBossWave(Run.Wave));
             for (int i = 0; i < bosses; i++) Run.SpawnEnemy(SiegeEnemyKind.BossBreaker, false, new Vector3(6f + 3f * i, 0f, 6f));
@@ -296,7 +296,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator AFallenPlayer_IsBackAtTheShrineAfterTheirTime_WithEverythingTheyOwn([Values(false, true)] bool waveEnds)
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             if (waveEnds) SetSiege("Wave", SiegeTuning.BossEvery);
             yield return IntoTheWave();
             NetPlayer me = NetPlayer.Local;
@@ -357,14 +357,14 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ReadyingUp_StartsTheWaveEarly_AndOnlyTheLivingAreAwaited()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             Assert.AreEqual(SiegeStage.Warmup, Run.Stage);
             Assert.That(Run.StageRemaining, Is.InRange(SiegeTuning.FirstBreakSeconds - 1f, SiegeTuning.FirstBreakSeconds));
             SetSiege("StageEnds", float.MaxValue);
 
             // A second player who isn't really there: the server only looks at who is in the list, standing and ready.
             const ulong Friend = 7;
-            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"), new Vector3(4f, 0f, 0f), Quaternion.identity);
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Varkesh"), new Vector3(4f, 0f, 0f), Quaternion.identity);
             go.SetActive(false);
             NetPlayer friend = go.GetComponent<NetPlayer>();
             typeof(NetworkBehaviour).GetProperty("OwnerClientId").SetValue(friend, Friend);
@@ -427,7 +427,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ARunThatOutlivesItsSession_StandsStill()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             yield return IntoTheWave();
             Run.SpawnEnemy(SiegeEnemyKind.Brute, false, new Vector3(9f, 0f, 9f));
             manager.Shutdown();
@@ -446,7 +446,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ABounty_AndARelic_PayOut()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             yield return IntoTheWave();
             int brute = SiegeRewards.GoldOf(SiegeEnemyKind.Brute, false, 1, 1);
             Assert.AreEqual(brute, Paid(false).gold, 1f); // a point either way: awards needn't be whole
@@ -484,7 +484,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator AnElitesOrbs_HealAShareOfTheHerosHealth()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             Hero.Award(0, 5000);
             Health me = NetPlayer.Local.Health;
             Run.SpawnEnemy(SiegeEnemyKind.Brute, true, new Vector3(9f, 0f, 9f)).Health.Strike(Hit.Direct(100000f), me.gameObject, null, true);
@@ -499,7 +499,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator TheStateMessage_CarriesReadinessAndReturnTimes()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             SetSiege("StageEnds", Time.time + 12f);
             Run.Ready.Add(7);
             Run.Ready.Add(9);
@@ -530,7 +530,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator LeftAlone_ThePlayerFallsAndReturns_AndTheShrineFalls()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             SiegeGame run = SiegeGame.Current;
             Time.timeScale = 8f;
             bool fell = false, returned = false;
@@ -623,7 +623,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator StunInterruptsAnAttack_AndAMissedBlowLeavesNoMark()
         {
-            yield return StartRun("Psyker"); // the Nob's passive would spread part of the blow over time
+            yield return StartRun("Vael"); // the Varkesh's passive would spread part of the blow over time
             SiegeGame run = SiegeGame.Current;
             SetSiege("StageEnds", float.MaxValue);
             SiegeEnemy brute = run.SpawnEnemy(SiegeEnemyKind.Brute, false, new Vector3(12f, 0f, 12f));

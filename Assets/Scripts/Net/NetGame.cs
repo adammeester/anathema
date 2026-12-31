@@ -105,8 +105,8 @@ namespace Anathema.Net
             public string name; // the player's chosen display name (sanitized by the server)
         }
 
-        static readonly string[] CharacterNames = { "Grey Knight Interceptor", "Khorne Berserker", "Plague Surgeon", "Psyker", "Skitarii Ranger", "Hospitaller", "Mandrake", "Bullgryn", "Thousand Sons Sorcerer", "Sanguinary Guard", "Ork Nob" };
-        static readonly string[] CharacterPrefabs = { "Net/Player_GreyKnight", "Net/Player_KhorneBerserker", "Net/Player_PlagueSurgeon", "Net/Player_Psyker", "Net/Player_SkitariiRanger", "Net/Player_Hospitaller", "Net/Player_Mandrake", "Net/Player_Bullgryn", "Net/Player_Sorcerer", "Net/Player_SanguinaryGuard", "Net/Player_OrkNob" };
+        static readonly string[] CharacterNames = { "Vesper", "Haldren", "Morcant", "Vael", "Rook", "Ilyra", "Neth", "Torvald", "Sahar", "Caelith", "Varkesh" };
+        static readonly string[] CharacterPrefabs = { "Net/Player_Vesper", "Net/Player_Haldren", "Net/Player_Morcant", "Net/Player_Vael", "Net/Player_Rook", "Net/Player_Ilyra", "Net/Player_Neth", "Net/Player_Torvald", "Net/Player_Sahar", "Net/Player_Caelith", "Net/Player_Varkesh" };
 
         public static NetGame Instance { get; private set; }
         public static bool Online => Instance != null && Instance.manager != null && Instance.manager.IsListening;
@@ -246,6 +246,10 @@ namespace Anathema.Net
                 else manager.AddNetworkPrefab(prefab);
             }
 
+#if ARENA_REVIEW
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reviewHeroes") >= 0)
+                StartCoroutine(CaptureTooltips());
+#endif
             if (ServerLaunch.Requested(out ushort port)) StartDedicated(port);
         }
 
@@ -1891,6 +1895,9 @@ namespace Anathema.Net
             if (Instance != this || dedicated) return;
             GUI.depth = 0; // PlayerHud draws at -10, on top of these screens
             BuildStyles();
+#if ARENA_REVIEW
+            if (reviewTarget != null) return;
+#endif
 
             uiScale = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f));
@@ -2011,7 +2018,7 @@ namespace Anathema.Net
                 // Full size is 72px icons with 16px gaps; a long kit shrinks the whole row to fit inside the panel.
                 float fullW = row.Count * 72f + (row.Count - 1) * 16f;
                 float fit = Mathf.Min(1f, (left.width - 40f) / fullW);
-                float icon = 72f * fit, spacing = 16f * fit;
+                float icon = 72f * fit, spacing = (pass == 1 ? 58f : 16f) * fit;
                 float rowW = row.Count * icon + (row.Count - 1) * spacing;
                 var rowKeyStyle = new GUIStyle(keyStyle) { fontSize = Mathf.RoundToInt(18f * Mathf.Max(fit, 0.8f)) };
                 var rowAbbrStyle = new GUIStyle(keyStyle) { fontSize = Mathf.RoundToInt(26f * fit), normal = { textColor = Color.white } };
@@ -2028,7 +2035,7 @@ namespace Anathema.Net
                     var ir = new Rect(rx + i * (icon + spacing), ry + 28, icon, icon);
                     GUI.Label(new Rect(ir.x - spacing * 0.5f, ry, icon + spacing, 28), row[i].key, rowKeyStyle);
                     if (row[i].icon != null) GUI.DrawTexture(ir, row[i].icon, ScaleMode.StretchToFill, true);
-                    GUI.Label(new Rect(ir.x - 4, ir.y + (icon - 36f) * 0.5f, icon + 8, 36), Abbreviation(row[i].name), rowAbbrStyle);
+                    GUI.Label(new Rect(ir.x - 4, ir.y + (icon - 36f) * 0.5f, icon + 8, 36), AbilityBadge(row, i), rowAbbrStyle);
                     if (ir.Contains(mouse)) { hoveredAbility = row[i]; hoveredRect = ir; }
                 }
             }
@@ -2215,6 +2222,14 @@ namespace Anathema.Net
             GUI.enabled = true;
             if (modal) library.Draw(w, h);
 
+#if ARENA_REVIEW
+            if (reviewAbility != null)
+            {
+                hoveredTile = -1;
+                hoveredAbility = reviewAbility;
+                hoveredRect = new Rect(right.x, right.y + 10, 0, 0);
+            }
+#endif
             // Ability tooltip drawn last so it sits on top of everything.
             if (hoveredAbility != null)
             {
@@ -2236,6 +2251,16 @@ namespace Anathema.Net
                 Rect(new Rect(tip.x + 14, tip.y + 66 + descH + 4, tip.width - 28, 1), DarkGold);
                 GUI.Label(new Rect(tip.x + 14, tip.y + 66 + descH + 10, tip.width - 28, statH), hoveredAbility.stats, statStyle);
             }
+        }
+
+        static string AbilityBadge(System.Collections.Generic.List<CharacterSelectView.AbilityInfo> row, int index)
+        {
+            string name = row[index].name;
+            string badge = Abbreviation(name);
+            for (int i = 0; i < row.Count; i++)
+                if (i != index && Abbreviation(row[i].name) == badge)
+                    return name.Substring(0, Mathf.Min(3, name.Length)).ToUpperInvariant();
+            return badge;
         }
 
         static string Abbreviation(string name)

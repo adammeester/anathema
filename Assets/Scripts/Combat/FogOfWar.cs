@@ -66,7 +66,7 @@ namespace Anathema.Combat
 
         // True when `target` is an enemy of `team` that abilities picking their own targets from the caster (nearest
         // enemy, everyone in range) must skip: stealthed, or a character no living member of `team` has a line of sight
-        // to. Bounces (Chain Lightning's jumps, Brood Fly's split) use Stealthed.HiddenFrom instead: once something has
+        // to. Bounces (Forked Sky's jumps, Twin Tithes's split) use Stealthed.HiddenFrom instead: once something has
         // landed it carries on to enemies in the fog.
         // Unlike HiddenHere it doesn't depend on who is watching, so every machine (the server included) gives about
         // the same answer. With no living character on `team` the fog check passes.
@@ -300,7 +300,7 @@ namespace Anathema.Combat
             return found;
         }
 
-        // Scenery blocks sight; characters (anything with Health: players, dummies, a Living Wall) and their proxy
+        // Scenery blocks sight; characters (anything with Health: players, dummies, a Oathwall) and their proxy
         // colliders don't.
         bool BlocksSight(Collider c)
         {

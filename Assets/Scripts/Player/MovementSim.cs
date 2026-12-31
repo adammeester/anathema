@@ -25,7 +25,7 @@ namespace Anathema.Player
         }
     }
 
-    // Implemented by a component that scales its own character's walking speed for a while (e.g. the Bullgryn's Brace).
+    // Implemented by a component that scales its own character's walking speed for a while (e.g. Torvald's OxGuard).
     // It must give the same answer on the owner and on the server's copy (both run the movement step), so drive it
     // from state that replays from ability cues.
     public interface IMoveSpeedModifier
@@ -67,7 +67,7 @@ namespace Anathema.Player
                            || CasketCarried.IsCarried(character); // pinned to a sliding casket: no walking out of the lane
             ctx.CanSteer = !planted;
 
-            var maimed = character.GetComponent<Maimed>();
+            var maimed = character.GetComponent<Hamstrung>();
             ctx.Speed = moveSpeed * (maimed != null ? maimed.SpeedMultiplier : 1f) * Enraged.MoveSpeedMultiplier(character)
                         * ReflectDome.SlowMultiplier(character) * Slowed.Multiplier(character)
                         * Stealthed.MoveSpeedMultiplier(character) * Hasted.MoveSpeedMultiplier(character);

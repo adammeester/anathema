@@ -117,7 +117,16 @@ namespace Anathema.Abilities
             if (glowBones != null && glowBones.Length == sourceBones.Length)
             {
                 for (int i = 1; i < glowBones.Length; i++)
+                {
+                    // A talent may have swapped the visible FBX or hidden a thrown weapon
+                    // since the shell was cloned. Mirror that choice as well as the pose.
+                    if (sourceBones[i] == null || glowBones[i] == null) continue;
+                    bool visible = sourceBones[i].gameObject.activeSelf;
+                    if (glowBones[i].gameObject.activeSelf != visible)
+                        glowBones[i].gameObject.SetActive(visible);
                     glowBones[i].SetLocalPositionAndRotation(sourceBones[i].localPosition, sourceBones[i].localRotation);
+                    glowBones[i].localScale = sourceBones[i].localScale;
+                }
             }
 
             if (glowMaterial != null)

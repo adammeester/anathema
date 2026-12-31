@@ -204,7 +204,7 @@ namespace Anathema.Tests
         {
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
-            int index = Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Psyker"));
+            int index = Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Vael"));
             Assert.GreaterOrEqual(index, 0);
             Call("SetMyCharacter", index);
             yield return null;

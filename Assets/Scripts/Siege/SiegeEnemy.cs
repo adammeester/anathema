@@ -150,7 +150,7 @@ namespace Anathema.Siege
             {
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(gameObject, a); break;
                 case NetPlayer.StatusKind.Silence: Silenced.Apply(gameObject, a, b > 0f); break;
-                case NetPlayer.StatusKind.Maim: Maimed.Apply(gameObject, a, b); break;
+                case NetPlayer.StatusKind.TendonCut: Hamstrung.Apply(gameObject, a, b); break;
                 case NetPlayer.StatusKind.Knockback: Knockback.Apply(gameObject, direction, a, b); break;
                 case NetPlayer.StatusKind.Root: Rooted.Apply(gameObject, a); break;
                 case NetPlayer.StatusKind.Slow: Slowed.Apply(gameObject, a, b, direction.x > 0f); break;
@@ -159,10 +159,10 @@ namespace Anathema.Siege
                 case NetPlayer.StatusKind.Bleed: Bleeding.Apply(gameObject, source, a, b); break;
                 case NetPlayer.StatusKind.Burn: Burning.Apply(gameObject, source, a, b); break;
                 case NetPlayer.StatusKind.Poison: Poisoned.Apply(gameObject, source, Mathf.Clamp(Mathf.RoundToInt(direction.x), 1, 20), a, b); break;
-                case NetPlayer.StatusKind.Balefire: Balefire.Apply(gameObject, source, a, b); break;
-                case NetPlayer.StatusKind.RubricMark: RubricMark.Apply(gameObject, source, a, b); break;
-                case NetPlayer.StatusKind.RubricBurst: RubricMark.Detonate(gameObject, source); break;
-                case NetPlayer.StatusKind.Leech: Anathema.Abilities.PlagueSurgeon.LeechMark.Refresh(gameObject, source, a); break;
+                case NetPlayer.StatusKind.WispBurn: WispBurn.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.HourglassMark: HourglassMark.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.HourglassBurst: HourglassMark.Detonate(gameObject, source); break;
+                case NetPlayer.StatusKind.Leech: Anathema.Abilities.Morcant.LeechMark.Refresh(gameObject, source, a); break;
             }
         }
 
@@ -348,7 +348,7 @@ namespace Anathema.Siege
         {
             if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
-                          * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
+                          * (TryGetComponent(out Hamstrung maimed) ? maimed.SpeedMultiplier : 1f)
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = Mathf.Min(speed * Time.deltaTime, furthest);
             if (step <= 0f) return false;
@@ -433,7 +433,7 @@ namespace Anathema.Siege
 
         // --- Snapshots --------------------------------------------------------------------------------------------------
 
-        const int FlagStun = 1, FlagRoot = 2, FlagPanic = 4, FlagBurn = 8, FlagBleed = 16, FlagPoison = 32, FlagBalefire = 64, FlagRubric = 128,
+        const int FlagStun = 1, FlagRoot = 2, FlagPanic = 4, FlagBurn = 8, FlagBleed = 16, FlagPoison = 32, FlagWispBurn = 64, FlagHourglass = 128,
                   FlagPetrify = 256, FlagStagger = 512;
 
         Vector3 targetPosition;
@@ -449,8 +449,8 @@ namespace Anathema.Siege
             if (Burning.IsBurning(gameObject)) f |= FlagBurn;
             if (Bleeding.IsBleedingForReal(gameObject)) f |= FlagBleed;
             if (Poisoned.IsPoisoned(gameObject)) f |= FlagPoison;
-            if (Balefire.IsBurning(gameObject)) f |= FlagBalefire;
-            if (RubricMark.IsMarked(gameObject)) f |= FlagRubric;
+            if (WispBurn.IsBurning(gameObject)) f |= FlagWispBurn;
+            if (HourglassMark.IsMarked(gameObject)) f |= FlagHourglass;
             if (Petrified.IsActive(gameObject)) f |= FlagPetrify;
             if (Staggered) f |= FlagStagger;
             return f;
@@ -470,8 +470,8 @@ namespace Anathema.Siege
             Toggle<Burning>(changed, flags, FlagBurn, Burning.ShowReplica);
             Toggle<Bleeding>(changed, flags, FlagBleed, Bleeding.ShowReplica);
             Toggle<Poisoned>(changed, flags, FlagPoison, Poisoned.ShowReplica);
-            Toggle<Balefire>(changed, flags, FlagBalefire, Balefire.ShowReplica);
-            Toggle<RubricMark>(changed, flags, FlagRubric, RubricMark.ShowReplica);
+            Toggle<WispBurn>(changed, flags, FlagWispBurn, WispBurn.ShowReplica);
+            Toggle<HourglassMark>(changed, flags, FlagHourglass, HourglassMark.ShowReplica);
             Toggle<Petrified>(changed, flags, FlagPetrify, Petrified.ShowReplica);
             if ((changed & FlagStun) != 0 && (flags & FlagStun) == 0 && TryGetComponent(out StunFx stars)) Destroy(stars);
         }
