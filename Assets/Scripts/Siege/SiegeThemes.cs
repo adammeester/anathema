@@ -38,9 +38,9 @@ namespace Anathema.Siege
             if (kind > SiegeEnemyKind.Brute) return 1f;
             switch (theme)
             {
-                case SiegeTheme.Brood: return kind == SiegeEnemyKind.Swarmer ? 15f / 11f : 1.1f;
+                case SiegeTheme.Brood: return kind == SiegeEnemyKind.Swarmer ? 14f / 11f : 1.1f;
                 case SiegeTheme.Hunt: return kind == SiegeEnemyKind.Swarmer ? 8f / 11f : 0.85f;
-                case SiegeTheme.Court: return kind == SiegeEnemyKind.Swarmer ? 13f / 11f : 1f;
+                case SiegeTheme.Court: return kind == SiegeEnemyKind.Swarmer ? 12f / 11f : 1f;
                 default: return 1f;
             }
         }

@@ -237,7 +237,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator EachTheme_HasItsOwnHealthAndSpeed()
         {
-            float[] health = { 11f, 15f, 8f, 13f }, speed = { 4.3f, 3.7f, 5.3f, 4.3f };
+            float[] health = { 11f, 14f, 8f, 12f }, speed = { 4.3f, 3.7f, 5.3f, 4.3f };
             foreach (SiegeTheme theme in SiegeThemes.All)
             {
                 Assert.AreEqual(speed[(int)theme], SiegeTuning.SpeedOf(SiegeEnemyKind.Swarmer, theme), 0.001f);

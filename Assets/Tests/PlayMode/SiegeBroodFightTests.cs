@@ -99,18 +99,20 @@ namespace Anathema.Tests
             told(blows.Take(whole).Sum(b => b.Damage) / one / (blows[whole].At - blows[0].At));
         }
 
+        // The lobbers and the elite do less than the Choir's to somebody who only stands there, and are meant to: a hero who fights
+        // and dodges is caught by a blast at their feet, or by a slam where they were dragged, more often than by a bolt or a plain slam.
         [UnityTest, Timeout(180000)]
-        public IEnumerator WhoeverDodgesNothing_IsHurtAsMuch_AsByTheChoir()
+        public IEnumerator WhoeverDodgesNothing_IsHurtAsMuch_AsIntended()
         {
             yield return Ready();
-            foreach ((SiegeEnemyKind kind, bool elite, float nominal) in new[] { (SiegeEnemyKind.Swarmer, false, 4f / 1.2f), (SiegeEnemyKind.Marksman, false, 12f / 2.5f), (SiegeEnemyKind.Brute, false, 12f), (SiegeEnemyKind.Brute, true, 12f) })
+            foreach ((SiegeEnemyKind kind, bool elite, float nominal, float intended) in new[] { (SiegeEnemyKind.Swarmer, false, 4f / 1.2f, 5f / 1.5f), (SiegeEnemyKind.Marksman, false, 12f / 2.5f, 7f / 3.1f), (SiegeEnemyKind.Brute, false, 12f, 12f), (SiegeEnemyKind.Brute, true, 12f, 39f / 3.8f) })
             {
                 float choir = 0f, brood = 0f;
                 yield return Measure(SiegeTheme.Choir, kind, elite, 1, d => choir = d);
                 yield return Measure(SiegeTheme.Brood, kind, elite, elite ? 2 : 1, d => brood = d);
                 Debug.Log($"[report] {kind}, elite {elite}: Choir {choir:0.00}, Brood {brood:0.00} a second");
                 Assert.AreEqual(nominal, choir, nominal * 0.05f, "the measure itself");
-                Assert.AreEqual(1f, brood / choir, 0.15f, $"{kind}, elite {elite}");
+                Assert.AreEqual(intended, brood, intended * 0.05f, $"{kind}, elite {elite}");
             }
         }
 
@@ -166,7 +168,7 @@ namespace Anathema.Tests
                 yield return null;
             }
             Assert.AreEqual(walk ? 0 : 1, blows.Count);
-            if (!walk) Assert.AreEqual(Reaching(e, kind == SiegeEnemyKind.Swarmer ? 5f : kind == SiegeEnemyKind.Marksman ? 12f : 30f), blows[0].Damage, 0.1f);
+            if (!walk) Assert.AreEqual(Reaching(e, kind == SiegeEnemyKind.Swarmer ? 5f : kind == SiegeEnemyKind.Marksman ? 7f : 30f), blows[0].Damage, 0.1f);
             Assert.IsFalse(Stunned.IsStunned(Me.gameObject) || Rooted.IsRooted(Me.gameObject));
         }
 
@@ -219,7 +221,7 @@ namespace Anathema.Tests
             Stand(Ground);
             SiegeEnemy e = Bring(SiegeEnemyKind.Brute, true, Ground + Vector3.back * 2.3f);
             yield return Until(() => blows.Count > 0, 3f, "missed");
-            Assert.AreEqual(Reaching(e, 18f), blows[0].Damage, 0.1f);
+            Assert.AreEqual(Reaching(e, 15f), blows[0].Damage, 0.1f);
             yield return Until(() => Marks.Length > 0, 0.1f, "no slam");
             HazardSpec slam = Marks.Single().Spec;
             Assert.AreEqual(HazardShape.Circle, slam.Shape);
@@ -232,7 +234,7 @@ namespace Anathema.Tests
                 yield return null;
             }
             Assert.AreEqual(walk ? 1 : 2, blows.Count);
-            if (!walk) Assert.AreEqual(Reaching(e, 28f), blows[1].Damage, 0.1f);
+            if (!walk) Assert.AreEqual(Reaching(e, 24f), blows[1].Damage, 0.1f);
             Assert.IsTrue(e.Recovering);
             yield return For(1.2f);
             Assert.IsEmpty(Marks, "no time to strike back");

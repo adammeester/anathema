@@ -80,7 +80,8 @@ namespace Anathema.Siege
             });
         }
 
-        void Fire(Vector3 way) => Game.Shoot(Me, way, 12f, 20f, Range + 3f, Bolt);
+        // Each does less than the Choir's one: with three in the air, whoever moves about is struck more often.
+        void Fire(Vector3 way) => Game.Shoot(Me, way, 7f, 20f, Range + 3f, Bolt);
 
         // The same fan, of which only the middle line reaches the shrine. Whoever steps into the lines is struck once.
         void BesiegeShrine()

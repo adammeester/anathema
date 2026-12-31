@@ -171,9 +171,11 @@ namespace Anathema.Siege
             Me.Begin(new SiegeAttack
             {
                 Spec = CircleAt(at, BlastRadius, Windup),
-                Damage = 12f,
+                // Less than the Choir's bolt, and less often: lobs land all over the ground a hero has to walk on, and catch even
+                // those who dodge well more often than a line does.
+                Damage = 7f,
                 ShrineDamage = hero ? 0f : 7f, // as the Choir's bolts: only what is meant for the shrine harms it
-                Recovery = hero ? 1.4f : 1.7f,
+                Recovery = hero ? 2f : 1.7f,
             });
         }
 
@@ -199,7 +201,8 @@ namespace Anathema.Siege
 
     // The elite: a longer and wider sweep, and at once a slam all round itself, right where the sweep has dragged them. Behind it is
     // safe from the first but not from the second. Whoever was dragged still has time to walk out of the slam, and afterwards it
-    // stands open. The two together do over their longer cycle what the brute's one does.
+    // stands open. The two together do somewhat less over their longer cycle than the brute's one does: whoever is dragged is often
+    // hit by both.
     public class BroodCrusherBrain : SiegePatternBrain
     {
         public const float SlamRadius = 3.2f, SlamWindup = 1.2f;
@@ -214,7 +217,7 @@ namespace Anathema.Siege
                 Me.Begin(new SiegeAttack
                 {
                     Spec = HazardSpec.Circle(At, SlamRadius, SlamWindup).Tinted(HazardSpec.Heavy),
-                    Damage = 28f,
+                    Damage = 24f,
                     ShrineDamage = 15f,
                     Heavy = true,
                     Recovery = 1.5f,
@@ -226,7 +229,7 @@ namespace Anathema.Siege
             Vector3 target = player != null ? player.transform.position : Game.Shrine.transform.position;
             if (!Me.WalkTo(target, player != null ? 2.4f : SiegeShrine.Radius + 1.4f) || !Me.Ready) return;
             SiegeAttack sweep = SiegeBroodBrains.Sweep(Me, Toward(target), 4.5f, 160f);
-            sweep.Damage = 18f;
+            sweep.Damage = 15f;
             sweep.ShrineDamage = 15f;
             sweep.Recovery = 0f;
             sweep.Struck = () => slamBy = Time.time + 0.4f; // the next frame, once this blow is done with

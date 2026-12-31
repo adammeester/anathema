@@ -164,8 +164,10 @@ namespace Anathema.Tests
 
         static float Distance(SiegeEnemyKind kind) => kind == SiegeEnemyKind.Marksman ? 8f : kind == SiegeEnemyKind.Brute ? 2.35f : 1.5f;
 
+        // The marksman does less than the Choir's, whose one bolt does 12, to somebody who only stands there: one of its three bolts of
+        // 7 strikes them. Whoever moves about in a fight runs into the other two, and lost more health to it than to the Choir's.
         [UnityTest, Timeout(300000)]
-        public IEnumerator StandingStill_CostsAsMuchAsAgainstTheChoir([Values(SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute, SiegeEnemyKind.Giant)] SiegeEnemyKind which)
+        public IEnumerator StandingStill_CostsAsMuchAsIntended([Values(SiegeEnemyKind.Swarmer, SiegeEnemyKind.Marksman, SiegeEnemyKind.Brute, SiegeEnemyKind.Giant)] SiegeEnemyKind which)
         {
             bool elite = which == SiegeEnemyKind.Giant; // stands for an elite brute here
             SiegeEnemyKind kind = elite ? SiegeEnemyKind.Brute : which;
@@ -187,7 +189,7 @@ namespace Anathema.Tests
                 Debug.Log($"[report] {(elite ? "elite" : kind.ToString())} {(i == 0 ? "Choir" : "Court")}: {taken / 4f:0.00} in {blows / 4f:0.##} blows every {took / 4f:0.00} s = {rate[i]:0.00}/s");
             }
             Assert.Greater(rate[0], 0f);
-            Assert.AreEqual(1f, rate[1] / rate[0], 0.15f);
+            Assert.AreEqual(kind == SiegeEnemyKind.Marksman ? 7f / 12f : 1f, rate[1] / rate[0], 0.05f);
         }
 
         [UnityTest, Timeout(300000)]

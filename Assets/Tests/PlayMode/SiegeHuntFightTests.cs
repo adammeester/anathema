@@ -105,8 +105,10 @@ namespace Anathema.Tests
             Health.DamageResolved -= Note;
         }
 
+        // The brutes do less than the Choir's to somebody who only stands there, the elite by a third. A charge comes from further off and
+        // covers more ground than a slam, and an elite's second one follows at once, so heroes who fought and dodged were hit more often.
         [UnityTest, Timeout(300000)]
-        public IEnumerator AHeroWhoStandsThere_TakesAsMuchAsFromTheChoir([Values] Who who)
+        public IEnumerator AHeroWhoStandsThere_TakesAsMuchAsIntended([Values] Who who)
         {
             yield return Hunt();
             var blows = new List<(float, float)>();
@@ -118,9 +120,10 @@ namespace Anathema.Tests
             yield return Threat(who, false, blows);
             float choir = PerSecond(blows);
             Debug.Log($"[report] {who} on a hero: {hunt:0.00} a second against {choir:0.00} ({hunt / choir - 1f:+0%;-0%}); {took}");
-            float expected = who == Who.Swarmer ? 4f / 1.2f : who == Who.Marksman ? 12f / 2.5f : who == Who.Brute ? 12f : 15.6f;
-            Assert.AreEqual(1f, hunt / expected, 0.15f, "against the Choir's numbers");
-            Assert.AreEqual(1f, hunt / choir, 0.15f, "against the Choir as measured");
+            float expected = who == Who.Swarmer ? 4.3f / 1.3f : who == Who.Marksman ? 14f / 2.85f : who == Who.Brute ? 28f / 2.8f : 36f * SiegeTuning.EliteDamage / 4.75f;
+            Assert.AreEqual(1f, hunt / expected, 0.07f);
+            float usual = who == Who.Swarmer ? 4f / 1.2f : who == Who.Marksman ? 12f / 2.5f : who == Who.Brute ? 12f : 12f * SiegeTuning.EliteDamage;
+            Assert.AreEqual(1f, choir / usual, 0.15f, "the measure itself");
         }
 
         [UnityTest, Timeout(300000)]
@@ -370,7 +373,7 @@ namespace Anathema.Tests
             yield return WaitFor(() => blows.Count == 1);
             yield return new WaitForSeconds(0.3f);
             Assert.AreEqual(1, blows.Count);
-            Assert.AreEqual((who == Who.Elite ? 28f * SiegeTuning.EliteDamage : 33f) * scale, blows[0].amount, 0.01f);
+            Assert.AreEqual((who == Who.Elite ? 18f * SiegeTuning.EliteDamage : 28f) * scale, blows[0].amount, 0.01f);
             Assert.Greater(Mathf.Abs(Me.transform.position.z - OpenFloor.z), 2f, "not out of the lane");
             float open = 0f, hit = who == Who.Elite ? 2 : 1;
             yield return WaitFor(() => blows.Count == hit);

@@ -301,8 +301,9 @@ namespace Anathema.Siege
     {
         const float NoticeRange = 9f, TooClose = 3f, GoreFrom = 2.4f, LookSeconds = 0.25f;
         const float Speed = 14f, PastThem = 3f, Margin = 0.1f; // a lane is this much wider than the brute, on either side
-        const float Windup = 1f, Open = 1.35f, Damage = 33f;
-        const float EliteDamage = 28f, TurnRound = 0.1f, SecondWindup = 0.75f, EliteOpen = 2f;
+        const float Windup = 1f, Open = 1.35f, Damage = 28f;
+        // For each of its two charges: the second comes too soon after the first for most to get out of both.
+        const float EliteDamage = 18f, TurnRound = 0.1f, SecondWindup = 0.75f, EliteOpen = 2f;
         const float GoreDamage = 30f, GoreWindup = 1.1f, GoreRecovery = 1.4f, GoreReach = 3.4f, GoreAngle = 100f, GoreShrineDamage = 20f;
 
         readonly bool elite;
