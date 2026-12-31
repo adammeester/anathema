@@ -118,12 +118,17 @@ namespace Anathema.Siege
     // slams that same place once more, a little wider, and stands open for longer afterwards.
     //
     // Several at one hero take turns. Where two patterns cross, one's safe ground lies under the other's ring, and with three
-    // of them whoever read one mark at a time was hit more than twice as often as by the Choir's.
+    // of them whoever read one mark at a time was hit more than twice as often as by the Choir's. Strictly one after another they were
+    // far too easy, so the next one's slam already fills while the last blow of the one before it is still to come.
     public class CourtBruteBrain : SiegePatternBrain
     {
         public const float Slam = 2.4f, Outer = 5.5f, SecondSlam = 3f; // radii; the ring is safe within the first slam's
         // Each mark shows only once the one before it has struck, so there is one thing to read at a time.
         public const float SlamTime = 1.1f, RingTime = 1.2f, Open = 1.4f, EliteOpen = 2f;
+        // How long before the end of another's pattern the next may begin. Less than a player takes to react changes nothing. From half a
+        // second on it isn't fair: whoever has to stay in the safe middle until the ring strikes has only the rest of the slam's
+        // wind-up to walk out from its very middle, and the slowest champion needs 0.56 s for that.
+        public const float Overlap = 0.4f;
         public const float Cycle = SlamTime + RingTime + Open, EliteCycle = SlamTime + RingTime * 2f + EliteOpen;
 
         // Whoever takes the slam is thrown into the ring, and not so far that the ring or an elite's second slam misses them.
@@ -142,7 +147,7 @@ namespace Anathema.Siege
         // Asked anew every frame, so one that is stunned, has fallen or walks after its hero holds nobody up.
         bool Waiting => !Running && Time.frameCount - askedAt <= 1;
 
-        // Not while another's pattern would cross this one. Of those who wait, the one that struck longest ago goes first, or two
+        // Not while another's pattern would cross this one, but for the last moment of it. Of those who wait, the one that struck longest ago goes first, or two
         // of them could pass the turn to and fro and a third would never get it.
         bool MyTurn()
         {
@@ -150,7 +155,7 @@ namespace Anathema.Siege
             foreach (SiegeEnemy e in SiegeEnemy.All)
             {
                 if (e == null || ReferenceEquals(e, Me) || e.Health.IsDead || !(e.Brain is CourtBruteBrain other)) continue;
-                if (!other.Running && !(other.Waiting && other.lastBegan < lastBegan)) continue;
+                if (Time.time >= other.runsUntil - Overlap && !(other.Waiting && other.lastBegan < lastBegan)) continue;
                 if (Flat(other.centre, centre) < Outer + Slam) return false;
             }
             return true;

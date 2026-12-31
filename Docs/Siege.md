@@ -361,7 +361,8 @@ as much to somebody who only stands there (see "What a bot lost to each theme" b
   calls off a spring or a charge.
 - **A Court slam aimed at the shrine has no ring** while no hero is near.
 - **Court brutes and elites take turns.** None begins a slam at a hero while another's slam and rings are still running within 7.9 m of where it
-  would strike (`Outer + Slam`), because the safe ground of one would lie under the other's ring. Of those who wait, the one that struck longest ago
+  would strike (`Outer + Slam`), because the safe ground of one would lie under the other's ring. Only the last 0.4 s of a pattern may be shared
+  (`Overlap`), so the next slam strikes 0.7 s after the ring: whoever stood in the safe middle still walks out of it. Of those who wait, the one that struck longest ago
   goes first. A pattern cut short by a stun, a shove, a counter or death frees the others at once. Slams at the shrine neither wait nor
   hold anybody up.
 - A stun, silence or shove, or the owner's death, ends everything it had begun, the marks that lie apart from it included.
