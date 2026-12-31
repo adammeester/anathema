@@ -222,6 +222,7 @@ namespace Anathema.Net
             }
 
             Instance = this;
+            Siege.SiegeRules.Reset(); // static: what is left there was the last session's, perhaps someone else's lobby
             manager = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
             Application.runInBackground = true;
@@ -311,6 +312,7 @@ namespace Anathema.Net
             if (SceneManager.GetActiveScene().name == MenuScene)
             {
                 phase = Phase.Lobby;
+                Siege.SiegeRules.Reset();
             }
             else
             {
@@ -357,7 +359,7 @@ namespace Anathema.Net
             try { PlayerPrefs.SetString(PlayerNamePref, playerName); } catch { }
 
             transport.SetConnectionData(address, port);
-            manager.NetworkConfig.ConnectionData = ConnectionPayload(host, playerName, hostMode, Siege.SiegeProfile.PartySize);
+            manager.NetworkConfig.ConnectionData = ConnectionPayload(host, playerName, hostMode, Siege.SiegeProfile.PartySize, Siege.SiegeProfile.Lanes, Siege.SiegeProfile.Duels);
             manager.OnClientConnectedCallback += OnClientConnected;
             manager.OnClientDisconnectCallback += OnClientDisconnected;
 
@@ -373,6 +375,7 @@ namespace Anathema.Net
             {
                 mode = hostMode;
                 partySize = Siege.SiegeProfile.PartySize;
+                UseMySiegeRules();
             }
             phase = Phase.Connecting;
         }
@@ -1208,6 +1211,8 @@ namespace Anathema.Net
             writer.WriteValueSafe((int)mode);
             writer.WriteValueSafe(partySize);
             writer.WriteValueSafe(siegeTier);
+            writer.WriteValueSafe(Siege.SiegeRules.Lanes);
+            writer.WriteValueSafe(Siege.SiegeRules.Duels);
             manager.CustomMessagingManager.SendNamedMessageToAll("lobby", writer);
         }
 
@@ -1230,6 +1235,9 @@ namespace Anathema.Net
             partySize = Mathf.Clamp(size, 1, Siege.SiegeTuning.MaxPlayers);
             reader.ReadValueSafe(out int tier);
             siegeTier = Siege.SiegeDifficulty.Clamp(tier);
+            reader.ReadValueSafe(out int lanes);
+            reader.ReadValueSafe(out bool duels);
+            Siege.SiegeRules.Set(lanes, duels);
 
             int mine = MySeat();
             if (mine >= 0)
@@ -1355,6 +1363,7 @@ namespace Anathema.Net
                 roundsCompleted = 0;
                 frozen = false;
                 phase = Phase.Lobby;
+                if (UsedSeats() == 0) Siege.SiegeRules.Reset(); // an abandoned run was still on the map in ServerResetToLobby
                 BroadcastLobby();
                 return;
             }
@@ -1925,6 +1934,7 @@ namespace Anathema.Net
             // Header.
             GUI.Label(new Rect(0, 14, w, 70), "CHAMPION SELECT", new GUIStyle(headline) { fontSize = 46 });
             Rect(new Rect(w * 0.5f - 300, 86, 600, 3), DarkGold);
+            if (SiegeMode) DrawSiegeSettingsButton(w);
 
             // --- Centre: the full model of the chosen champion, drag to rotate -----------------------------------------
             float stageSize = 900f;

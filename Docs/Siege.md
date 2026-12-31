@@ -23,11 +23,30 @@ Numbers marked * are being balanced: the constants named beside them are what co
 - When someone leaves, their place stays open: during a run the others play on, and back in champion select the leader either
   waits for a player or lowers the size. RETRY plays with whoever is left.
 
+### Game settings
+
+GAME SETTINGS, at the top right of champion select, holds two choices about the coming run. The leader makes them (alone, that is
+the player); everyone else can read them there. Without a change a run has three lanes and duels.
+
+| Setting | Choices | What it does |
+| --- | --- | --- |
+| Lanes | 1, 2 or 3 (the default) | How many lanes the map has. The ones in use are always the first: blue, then green, then gold |
+| Duels | On (the default) or off | Off, no vote offers a duel of any kind. Survival and Gold Rush stay |
+
+- **A lane that isn't in use is not on the map at all:** no floor, no walls, no gate, and nothing comes from there. Those in use all
+  work alike.
+- **Fewer lanes don't mean fewer enemies.** A wave is as large as ever and arrives in the same time, through fewer gates.
+- **Without duels there are no artefacts,** as nothing else gives any. Every vote then has two gambles beside Steady.
+- **Changing a setting un-readies the party.** The choice is remembered on the leader's machine for the next run or lobby they
+  open.
+- **The game is balanced for three lanes with duels.** Fewer lanes, and runs without artefacts, have been neither balanced nor
+  playtested.
+
 ## The map
 
-The shrine stands in the middle of a round plaza. Three walled lanes lead out from it, blue, green and gold, each to the
-gate its enemies come through; an open gate glows red. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all three
-(`SiegeTuning.OpenGates`). During the break, arrows point to the gates of the coming wave.
+The shrine stands in the middle of a round plaza. Up to three walled lanes lead out from it, blue, green and gold, each to the
+gate its enemies come through; an open gate glows red. Wave 1 uses one gate, the waves up to the first boss two, and every wave from then on all
+of them (`SiegeTuning.OpenGates`), but never more than there are lanes (Game settings). During the break, arrows point to the gates of the coming wave.
 
 The merchant has a room off the plaza, between the blue and the green lane. Enemies don't pass through it, but they follow a
 hero in, so it is no shelter. Nobody can leave the floor: walls stop walking, leaps look for clear ground, and `SiegeMap.HoldInside` catches whatever slips through.
@@ -71,6 +90,7 @@ numbers are in `SiegeEventTuning`.
   risk. One that was voted down can be offered again. There are two in a run at most, and the second, with the stronger artefacts, is
   offered before wave 11 at the earliest (`duelFrom`).
 - **Never two in one break.** The votes right after Survival and Gold Rush offer no duel.
+- **The leader can switch duels off** (Game settings). No vote offers one then, and the other two events are held as always.
 - **How one goes:** 6 s at the shrine with the rules and the reward, or up to 15 s to choose one of three artefacts; 3 s in the arena
   before anything can be hurt; the fight; 4 s for the outcome. All four take five and a half minutes at the very most.
 - **Everyone enters and leaves at full health** with every ability ready, and with no less energy than they came with. Whoever fell
@@ -451,7 +471,9 @@ needs one first.
 | --- | --- |
 | `Siege/SiegeTuning.cs` | Waves, enemies, risks, the shrine, bosses' health and all timings |
 | `Siege/SiegeGame.cs` | The director: stages, spawning, votes, readiness, returns, win and loss |
+| `Siege/SiegeRules.cs` | The game settings a run is played by: lanes and duels |
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
+| `Siege/SiegeLanes.cs` | Switches the scene's lanes on or off as it loads, with the plaza's edge closed where one is missing |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
 | `Siege/SiegeEventTuning.cs` | When events are held, how long, what they pay, and their texts |
 | `Siege/SiegeGame.Events.cs` | An event from beginning to end: who is in it, prizes, wins and losses, and its part of the state message |
@@ -485,6 +507,7 @@ needs one first.
 | `Net/NetGame.DifficultyUi.cs` | The chooser in champion select and its message, the tabs beside the wave number, the go-on cards |
 | `Net/NetGame.Siege.cs` | Starting a run and its messages |
 | `Net/NetGame.SiegeParty.cs` | The party size: the server's rules, the leader's choice, and what a host sends with the connection |
+| `Net/NetGame.SiegeRules.cs`, `NetGame.SiegeRulesUi.cs` | The game settings in the lobby: the server's rules, the leader's choice and its message; their panel |
 | `Net/NetGame.SiegeLobbyUi.cs` | The Siege page of the main menu, and the party in champion select |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
 | `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
@@ -497,9 +520,9 @@ needs one first.
 
 - **A solo run is a hosted session** on Netcode's single-player transport, which opens no port. There is no separate
   offline path: the server's side of the code is the same alone and together.
-- **The rules of a new lobby travel with the host's connection** (`ConnectionPayload`: `[intent][name]`, then `[0][mode][size]`
-  from a host) and hold from the moment the server lets the host in, before anyone has a seat. A payload without them opens a
-  free-for-all lobby. Players let in but not seated yet count towards the party (`Approve`).
+- **The rules of a new lobby travel with the host's connection** (`ConnectionPayload`: `[intent][name]`, then
+  `[0][mode][size][lanes][duels]` from a host) and hold from the moment the server lets the host in, before anyone has a seat. A payload without them opens a
+  free-for-all lobby on the default game settings. Players let in but not seated yet count towards the party (`Approve`).
 - **Enemies have no NetworkObject.** The server creates and moves them; clients get spawns, snapshots and deaths as named
   messages. A client's hit goes through `Health.StrikeRelay`, its status effects through `Health.StatusRelay`.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the
@@ -550,6 +573,9 @@ needs one first.
   reason for it, it sends a cue (`SiegePassives.Cue`).
 - **Passive ids are saved in the account:** add new ones at the end and never renumber them. The rules for champion kits hold for
   passives too: nothing on a kill, and nothing on every basic hit without a condition.
+- **The game settings are static** (`SiegeRules`), the same on every machine and fixed during a run. Loop over `SiegeMap.Lanes`, the lanes
+  in use, and use `MaxLanes` only for what the scene is built with. Duels are decided in `SiegeEventTuning.CanOffer` alone: none offered, none held. A test
+  that changes a setting calls `SiegeRules.Reset` when it is done.
 - **An event is a stage** (`SiegeStage.Event`) that `NextWave` slips in before `ToNextWave`. The wave number has moved on by then, so an
   event's opponents are as strong as the coming wave, and what it pays follows from the wave before.
 - **The arenas are real places,** 200 m from the shrine, built by every machine as a run begins; `Siege.unity` knows nothing of them.
@@ -578,6 +604,7 @@ needs one first.
 - Events have been fought by test scripts and never by people. How hard the giant and the duels feel needs a playtest.
 - Items, upgrades and passives of Siege were never balanced against each other for a fight between players.
 - Two opponents start a duel with the energy they came with, which can be more for one of them.
+- Runs on one or two lanes and runs without duels are neither balanced nor playtested. All numbers were set with three lanes and duels.
 - The mirror image has blows of its own that resemble the champion's; it doesn't use their real abilities, items or upgrades.
 - A tether click by the Hospitaller that finds no target still counts towards "every 3rd" and "every 5th" LMB upgrades.
 - When a remote player's counter takes back a hit through defender's grace, the boss is not staggered.

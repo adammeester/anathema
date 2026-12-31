@@ -150,6 +150,9 @@ namespace Anathema.Siege
             FogOfWar.Enabled = false;
             for (int layer = 0; layer < 32; layer++) Physics.IgnoreLayerCollision(SiegeEnemy.Layer, layer, true);
 
+            // The scene did this as it loaded. Once more, should its rules have come later than it did.
+            SiegeLanes map = FindAnyObjectByType<SiegeLanes>();
+            if (map != null) map.Show();
             Shrine = SiegeShrine.Build(SiegeMap.Shrine, SiegeTuning.ShrineHealth);
             Shrine.transform.SetParent(transform, true);
             Shop = SiegeShop.Build(SiegeMap.Shop);
@@ -362,8 +365,9 @@ namespace Anathema.Siege
             SiegeSpawn next = queue[0];
             queue.RemoveAt(0);
 
+            int tries = 0; // never more than once round: a mask without a gate that is there would hang the game
             do nextBreach = (nextBreach + 1) % SiegeMap.Lanes;
-            while ((BreachMask & (1 << nextBreach)) == 0);
+            while ((BreachMask & (1 << nextBreach)) == 0 && ++tries < SiegeMap.Lanes);
             Vector3 at = SiegeMap.Gate(nextBreach);
             at += Vector3.Cross(Vector3.up, SiegeMap.GateFacing(nextBreach)) * UnityEngine.Random.Range(-1.5f, 1.5f);
             SiegeEnemy enemy = SpawnEnemy(next.Kind, next.Elite, at, next.Returning ? SiegeDifficulty.SecondBossHealth : 1f);

@@ -68,6 +68,7 @@ namespace Anathema.Tests
         public IEnumerator TearDown()
         {
             SetField("menuPage", "Home");
+            SiegeRules.Reset();
             GUIUtility.hotControl = 0;
             GUIUtility.keyboardControl = 0;
             if (hadAddress) PlayerPrefs.SetString(AddressPref, savedAddress);
@@ -299,6 +300,36 @@ namespace Anathema.Tests
             Click(new Rect(Wide * 0.5f - 240f, 666f, 480f, 84f));
             Assert.AreEqual("Lobby", Phase, Notice);
             yield return null;
+        }
+
+        // The game settings in champion select, opened, changed and closed as a player does it. The page under them is out of reach.
+        [UnityTest]
+        public IEnumerator GameSettings_AreChangedInChampionSelect([Values(false, true)] bool byKey)
+        {
+            Call("StartSolo");
+            Assert.AreEqual("Lobby", Phase, Notice);
+            yield return null;
+            void Lobby() => Call("DrawLobby", Wide, 1080f);
+            Rect Option(int row, int option, int count) => (Rect)Call("SiegeSettingOption", Wide, row, option, count);
+
+            Click((Rect)Call("SiegeSettingsButton", Wide), Lobby);
+            Assert.AreEqual("Settings", Field("siegeScreen").ToString());
+            Click(Option(0, 0, 3), Lobby);
+            Assert.AreEqual(1, SiegeRules.Lanes);
+            Click(Option(0, 1, 3), Lobby);
+            Assert.AreEqual(2, SiegeRules.Lanes);
+            Click(Option(1, 1, 2), Lobby);
+            Assert.IsFalse(SiegeRules.Duels);
+            Click(Option(1, 0, 2), Lobby);
+            Assert.IsTrue(SiegeRules.Duels);
+            Assert.AreEqual(2, SiegeRules.Lanes);
+
+            Click(new Rect(Wide * 0.5f - 220f, 954f, 440f, 80f), Lobby); // where the page has START RUN
+            Assert.IsFalse((bool)Field("myReady"));
+            if (byKey) Send(new Event { type = EventType.KeyDown, keyCode = KeyCode.Escape }, default, Lobby);
+            else Click((Rect)Call("SiegeSettingsClose", Wide), Lobby);
+            Assert.AreEqual("None", Field("siegeScreen").ToString());
+            Assert.AreEqual("Lobby", Phase);
         }
 
         // --- Buttons --------------------------------------------------------------------------------------------------------

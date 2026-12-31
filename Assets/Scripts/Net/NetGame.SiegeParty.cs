@@ -46,20 +46,22 @@ namespace Anathema.Net
             : $"This Siege lobby is full: a run takes up to {SiegeTuning.MaxPlayers} players.";
 
         // --- What a connecting player tells the server --------------------------------------------------------------------
-        // [intent byte][UTF-8 display name], and from a host [0][mode][party size] after it. No name contains a 0, and a server
-        // that doesn't know the rest drops it as characters no name may have. None of it can be trusted: whatever is missing
-        // or makes no sense becomes a free-for-all lobby.
+        // [intent byte][UTF-8 display name], and from a host [0][mode][party size][lanes][duels] after it. No name contains a
+        // 0, and a server that doesn't know the rest drops it as characters no name may have. None of it can be trusted: whatever
+        // is missing or makes no sense becomes a free-for-all lobby, on the default game settings.
 
-        static byte[] ConnectionPayload(bool host, string name, GameMode mode, int size)
+        static byte[] ConnectionPayload(bool host, string name, GameMode mode, int size, int lanes, bool duels)
         {
             int bytes = Encoding.UTF8.GetByteCount(name);
-            var payload = new byte[1 + bytes + (host ? 3 : 0)];
+            var payload = new byte[1 + bytes + (host ? 5 : 0)];
             payload[0] = host ? IntentHost : IntentJoin;
             Encoding.UTF8.GetBytes(name, 0, name.Length, payload, 1);
             if (host)
             {
                 payload[bytes + 2] = (byte)mode;
                 payload[bytes + 3] = (byte)size;
+                payload[bytes + 4] = (byte)lanes;
+                payload[bytes + 5] = (byte)(duels ? 1 : 0);
             }
             return payload;
         }
@@ -77,6 +79,7 @@ namespace Anathema.Net
             int rules = NameEnd(payload) + 1;
             mode = rules < payload.Length && payload[rules] <= (byte)GameMode.Siege ? (GameMode)payload[rules] : GameMode.FreeForAll;
             FitPartySize(rules + 1 < payload.Length ? payload[rules + 1] : 1);
+            OpenSiegeRulesAsAsked(payload, rules + 2);
         }
     }
 }

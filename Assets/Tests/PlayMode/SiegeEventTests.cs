@@ -251,6 +251,53 @@ namespace Anathema.Tests
             Assert.AreEqual(3, Run.VoteOptions.Count);
         }
 
+        // The leader's choice in the lobby. Even a vote that would be sure to offer one doesn't.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WithoutDuels_NoVoteOffersOne()
+        {
+            yield return StartRunWithoutDuels();
+            OfferDuels(true);
+            foreach (int wave in new[] { 6, 7, 11, 12 })
+            {
+                yield return UpToTheVote(wave);
+                Assert.IsFalse(Run.VoteOptions.Contains(SiegeRisk.Duel), "wave " + wave);
+                Assert.AreEqual(3, Run.VoteOptions.Count, "both gambles are there instead");
+            }
+            Assert.AreEqual(0, Run.DuelsHeld);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WithoutDuels_TheOtherEventsAreStillHeld()
+        {
+            yield return StartRunWithoutDuels();
+            OfferDuels(true);
+            EndOfWave(SiegeEventTuning.SurvivalAfter);
+            yield return WaitFor(() => Run.Stage == SiegeStage.Event);
+            Assert.AreEqual(SiegeEventKind.Survival, Run.Event);
+            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
+            Assert.AreEqual(SiegeStage.Vote, Run.Stage);
+
+            EndOfWave(SiegeEventTuning.FarmingAfter);
+            yield return WaitFor(() => Run.Stage == SiegeStage.Event);
+            Assert.AreEqual(SiegeEventKind.Farming, Run.Event);
+            yield return PlayUntil(() => Run.Stage != SiegeStage.Event);
+        }
+
+        [Test]
+        public void WithoutDuels_NoneCanBeOffered()
+        {
+            SiegeRules.Set(SiegeRules.DefaultLanes, false);
+            try
+            {
+                for (int held = 0; held <= SiegeEventTuning.Duels; held++)
+                    for (int wave = 1; wave <= SiegeTuning.WaveCount + 5; wave++) Assert.IsFalse(SiegeEventTuning.CanOffer(held, wave));
+            }
+            finally
+            {
+                SiegeRules.Reset();
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator PastTheLastWave_ThereAreNoEvents()
         {

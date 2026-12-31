@@ -53,6 +53,7 @@ namespace Anathema.Net
             myReady = false;
             mode = GameMode.Siege;
             partySize = 1;
+            UseMySiegeRules();
             phase = Phase.Lobby;
         }
 
@@ -95,6 +96,7 @@ namespace Anathema.Net
         void RegisterSiegeHandlers(CustomMessagingManager msg)
         {
             msg.RegisterNamedMessageHandler("party", OnPartyMessage);
+            RegisterSiegeRulesHandlers(msg);
             msg.RegisterNamedMessageHandler("siege", OnSiegeMessage);
             msg.RegisterNamedMessageHandler("siegeAsk", OnSiegeAsk);
             msg.RegisterNamedMessageHandler("siegeSnap", OnSiegeSnapshot);

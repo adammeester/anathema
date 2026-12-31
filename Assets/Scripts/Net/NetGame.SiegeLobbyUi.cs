@@ -79,7 +79,7 @@ namespace Anathema.Net
 
         static string PartyText(int size)
         {
-            if (size == 0) return "Enter the lobby that is already open on this server.\nIts leader decides the mode and the number of players.";
+            if (size == 0) return "Enter the lobby that is already open on this server.\nIts leader decides the mode, the number of players and the game settings.";
             if (size == 1) return "You defend the shrine alone, on this machine.\nNo player name, server or connection is needed.";
             string Times(float scale) => scale.ToString("0.#", CultureInfo.InvariantCulture);
             return $"Opens a lobby for {size} players. The run starts when {(size == 2 ? "both" : $"all {size}")} are in it and ready.\n" +

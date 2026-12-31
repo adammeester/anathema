@@ -37,6 +37,7 @@ namespace Anathema.Tests
         {
             SiegeProfile.Prefix = SiegeDifficultyRuleTests.TestPrefix; // the player's own progress is never touched
             SiegeProfile.Clear();
+            SiegeRules.Reset();
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
             yield return null;
@@ -54,6 +55,7 @@ namespace Anathema.Tests
                 if (friend != null) Object.Destroy(friend.gameObject);
             }
             friends.Clear();
+            SiegeRules.Reset(); // static, so the next test would be played by them
             SiegeProfile.Clear();
             SiegeProfile.Prefix = SiegeProfile.RealPrefix;
             if (manager != null) manager.Shutdown();
@@ -74,6 +76,15 @@ namespace Anathema.Tests
             yield return null;
             Call("SetMyReady", true);
             yield return UntilPlaying();
+        }
+
+        // The same with the duels switched off, begun again as RETRY does it, since rules hold from the start of a run.
+        protected IEnumerator StartRunWithoutDuels()
+        {
+            yield return StartRun();
+            SiegeRules.Set(SiegeRules.Lanes, false);
+            SiegeGame.Begin(true);
+            yield return null;
         }
 
         protected IEnumerator UntilPlaying()
