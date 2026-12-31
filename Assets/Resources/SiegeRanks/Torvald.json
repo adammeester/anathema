@@ -1,0 +1,11 @@
+{
+  "primary": "strength",
+  "ultimate": "R",
+  "abilities": {
+    "HornStrike": { "damage": 0.2, "slowDuration": 0.08, "cooldown": -0.04 },
+    "Stampede": { "damage": 0.15, "wallStun": 0.08, "cooldown": -0.05 },
+    "IronHook": { "damage": 0.2, "range": 0.05, "cooldown": -0.05 },
+    "OxGuard": { "maxStamina": 0.12, "regenPerSecond": 0.1, "ex": { "healFraction": 0.1, "rationCooldown": -0.05 } },
+    "Oathwall": { "lifetime": 0.2, "width": 0.15, "shoveDamage": 0.35 }
+  }
+}
