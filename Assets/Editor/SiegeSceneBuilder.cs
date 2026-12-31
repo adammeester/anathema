@@ -38,8 +38,7 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Rebuild Siege Map")]
         public static void Build()
         {
-            // Run from the command line, Unity starts in an untitled scene, and none can be made beside that.
-            if (Application.isBatchMode) EditorSceneManager.OpenScene($"Assets/Scenes/{Net.NetGame.MenuScene}.unity");
+            if (!NetSceneBuilder.LeaveUntitledScene()) return;
             Scene previous = SceneManager.GetActiveScene();
             BuildPrefabs();
             BuildScene();
