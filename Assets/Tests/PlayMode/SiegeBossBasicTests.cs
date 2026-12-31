@@ -139,6 +139,7 @@ namespace Anathema.Tests
         {
             public HazardSpec Spec;
             public float From, Until; // game time it hurts
+            public float Shot;        // when a bolt sets out down it; 0: none does
         }
 
         readonly List<Danger> dangers = new List<Danger>();
@@ -158,7 +159,7 @@ namespace Anathema.Tests
                 // Bolts fly down some lanes and the boss runs down others once the mark has filled.
                 bool bolt = h.Spec.Shape == HazardShape.Line && h.Spec.Width < 1f, charge = h.Spec.Shape == HazardShape.Line && h.Spec.Tint == HazardSpec.Heavy;
                 // Not at the last moment: it means to be out of there a little earlier.
-                dangers.Add(new Danger { Spec = h.Spec, From = at - 0.2f, Until = at + (charge ? 1f : bolt ? 0.6f : 0.05f) });
+                dangers.Add(new Danger { Spec = h.Spec, From = at - 0.2f, Until = at + (charge ? 1f : bolt ? 1.2f : 0.05f), Shot = bolt ? at : 0f });
             }
         }
 
@@ -189,9 +190,21 @@ namespace Anathema.Tests
                     Vector3 p = way.At(from, t);
                     float off = Flat(p, d.Spec.Origin);
                     bool inside = d.Spec.Shape == HazardShape.Ring && off < d.Spec.Width + 0.35f ? off > d.Spec.Width - 0.2f : d.Spec.Contains(p, 0.5f);
+                    // Its bolt has gone past, or isn't there yet.
+                    if (d.Shot > 0f && Mathf.Abs(off - 1f - 15f * (t - d.Shot)) > 3f) inside = false;
                     if (inside) hurt += Step;
                 }
             return hurt;
+        }
+
+        // The cover on the plaza: nobody walks through it.
+        bool CoverBetween(Vector3 a, Vector3 b)
+        {
+            Vector3 way = b - a, chest = a + Vector3.up;
+            if (way.sqrMagnitude < 0.0001f) return false;
+            foreach (RaycastHit hit in Physics.SphereCastAll(chest, 0.45f, way.normalized, way.magnitude, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.distance > 0f && hit.collider.GetComponentInParent<Health>() == null && hit.normal.y < 0.5f) return true;
+            return false;
         }
 
         Way? plan;
@@ -212,7 +225,7 @@ namespace Anathema.Tests
                 bestAway = away;
                 best = way;
             }
-            bool Free(Vector3 a, Vector3 b) => Fighting(b) && SiegeMap.Open(a, b);
+            bool Free(Vector3 a, Vector3 b) => Fighting(b) && SiegeMap.Open(a, b) && !CoverBetween(a, b);
             // Once on its way out it sticks to it for as long as that leads out.
             if (dangers.Count > 0 && plan.HasValue && HurtFor(from, plan.Value) <= 0f) best = plan.Value;
             else
@@ -225,7 +238,7 @@ namespace Anathema.Tests
                         Vector3 to = from + Quaternion.Euler(0f, turn * 15f, 0f) * Vector3.forward * r;
                         if (Free(from, to)) Try(Straight(to));
                     }
-                // No one spot is out of all of it: two after another, turning as one of the dangers is over.
+                // No one spot is out of all of it: two after another, turning as one of the dangers is over, or at once to get round cover.
                 if (bestHurt > 0f)
                     foreach (Danger d in dangers.ToArray())
                         for (int turn = 0; turn < 12; turn++)
@@ -234,10 +247,12 @@ namespace Anathema.Tests
                                 Vector3 to = from + Quaternion.Euler(0f, turn * 30f, 0f) * Vector3.forward * r;
                                 if (!Free(from, to)) continue;
                                 for (int next = 0; next < 12; next++)
-                                    for (float r2 = 2f; r2 <= 6f; r2 += 2f)
+                                    for (float r2 = 2f; r2 <= 8f; r2 += 2f)
                                     {
                                         Vector3 then = to + Quaternion.Euler(0f, next * 30f, 0f) * Vector3.forward * r2;
-                                        if (bestHurt > 0f && Free(to, then)) Try(new Way { To = to, Then = then, Turn = d.Until + 0.02f });
+                                        if (bestHurt <= 0f || !Free(to, then)) continue;
+                                        Try(new Way { To = to, Then = then, Turn = d.Until + 0.02f });
+                                        Try(new Way { To = to, Then = then, Turn = Time.time + r / WalkSpeed });
                                     }
                             }
             }
