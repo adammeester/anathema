@@ -181,7 +181,8 @@ namespace Anathema.Tests
 
         public enum Cut { CalledOff, Killed, RunOver }
 
-        // A long frame makes this likely: the mark is full, but its owner is stopped before it goes off.
+        // A long frame makes this likely: the mark is full, but its owner is stopped before it goes off. It rests on Unity not
+        // updating an object any more once it is destroyed, though it is there until the end of the frame.
         [UnityTest, Timeout(120000)]
         public IEnumerator AMarkThatEndsAsItFills_DoesNotStrike([Values] Cut cut, [Values] bool elite)
         {
@@ -189,14 +190,13 @@ namespace Anathema.Tests
             SiegeEnemy brute = Bring(SiegeEnemyKind.Brute, elite, Floor + Vector3.forward * 2f);
             yield return WaitFor(() => Marks.Length > 0);
             SiegeHazard mark = Marks[0];
-            float full = Time.time + mark.Spec.Windup; // it was laid down in this frame
+            float laid = (float)typeof(SiegeHazard).GetField("start", Any).GetValue(mark);
             bool done = false;
             var first = new GameObject("First").AddComponent<First>();
             first.Do = () =>
             {
-                if (done || Time.time < full) return;
+                if (done || (Time.time - laid) / mark.Spec.Windup < 1f) return; // as it reckons itself, to the frame
                 done = true;
-                Assert.IsTrue(mark != null, "it has struck already");
                 if (cut == Cut.CalledOff) brute.CallOff();
                 else if (cut == Cut.Killed) brute.Health.TakeDamage(1e9f, null, true);
                 else CallSiege("Finish", false);

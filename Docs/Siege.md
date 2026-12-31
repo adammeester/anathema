@@ -8,7 +8,8 @@ duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
 
-Enemies are nameless placeholders built from primitives. No names or text in this mode refer to the Warhammer setting.
+The common enemies have animated models and names (Themes); bosses, gate wardens and the enemies of events are still placeholders
+built from primitives. No names or text in this mode refer to the Warhammer setting.
 
 Numbers marked * are being balanced: the constants named beside them are what counts.
 
@@ -244,7 +245,8 @@ about level 15 (`FinaleLevel`).
 - Each theme has its own health and speed (`SiegeThemes.HealthScale`, `SpeedScale`), against the Ashen Choir's: the Rift Brood is slow
   and tough (swarmers 15 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
   (swarmers 8 at 5.3 m/s, faster than a champion walks; the others 15% less health and 20% faster), and the Fell Court has tougher
-  swarmers (13) at the usual speed. How a common enemy fights goes by its theme too (`SiegeBrain.ForGrunt`).
+  swarmers (13) at the usual speed.
+- How a common enemy fights goes by its theme too (`SiegeBrain.ForGrunt`); see the next table.
 - Width, the height attacks hit, how many come and what a kill pays go by the kind alone.
 - An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
 - After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
@@ -252,6 +254,23 @@ about level 15 (`FinaleLevel`).
 - Bosses, gate wardens and the enemies of events belong to no theme.
 - Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
   message: a joined machine may not know yet that a gate has fallen.
+
+**How each theme fights.** Each tests something else, for about the same damage to whoever dodges nothing and to the shrine.
+
+| Theme | Swarmers | Marksmen | Brutes | Elites |
+| --- | --- | --- | --- | --- |
+| The Ashen Choir: the basics | A short swing | One bolt down a line | A slam that throws people back | The same slam |
+| The Rift Brood: holding ground | A slower, wider swing | Lob a blast at the hero's feet, over scenery | One wide claw that drags people up to them | The claw, then a slam all round where it has dragged them |
+| The Wild Hunt: dodging and reacting | Spring down a narrow lane | Two quick bolts, the second aimed anew, then on to another spot | Charge down a lane and through whoever is in it; close up they gore | Charge, turn round and charge again |
+| The Fell Court: reading patterns | The Choir's swing | A fan of three bolts with room between them | A slam, then a ring round it: out, then back in | The same, then a wider slam: out again |
+
+- **Every attack can be walked out of** at the slowest champion's pace, 4.8 m/s, though not every swing of a whole crowd. After its
+  attack a brute stands open for 1.3 s or longer, an elite of the last three themes for 1.5 to 2 s.
+- **Lobs never close the way out.** Blasts at heroes lie on the very same spot, three at most, or 5.2 m or more apart (`BroodLobberBrain.Spacing`).
+- **A charge strikes as the brute arrives,** not as the lane fills, so a counter is timed on the brute itself. A root before it sets off
+  calls off a spring or a charge.
+- **A Court slam aimed at the shrine has no ring** while no hero is near.
+- A stun, silence or shove, or the owner's death, ends everything it had begun, the marks that lie apart from it included.
 
 **The final bosses** are the bosses of waves 5, 10 and 15 that the run hasn't met yet, in that order, and then the Gatemaster, who is
 only seen here. Breaking the gates early therefore skips no boss.
@@ -504,12 +523,13 @@ unique item with a modest set around it, or two of tier 3.
 
 ## Reading attacks
 
-Every enemy attack marks the ground before it lands.
+Every enemy attack marks the ground before it lands. A common swarmer's mark is drawn fainter, so a crowd doesn't hide the blows
+worth dodging.
 
 | Colour | Meaning |
 | --- | --- |
 | Red | Leave it, or stop the attacker with a stun, silence or knockback |
-| Orange | A heavy blow. Can't be interrupted, but a counter or i-frames through it **stagger** a boss |
+| Orange | A heavy blow. A boss's can't be interrupted, a brute's can. A counter or i-frames through it **stagger** a boss and stun a brute |
 | Purple | A channel over the whole map. Stun or silence the boss to stop it and stagger it |
 
 A staggered boss can't act for a few seconds (`StaggerSeconds`) and takes more damage (`StaggerDamage`).
@@ -623,7 +643,9 @@ needs one first.
 | `Siege/SiegeDuelist.cs`, `SiegeMirror.cs` | The two opponents of the duels |
 | `Siege/SiegeArtefacts.cs` | The artefacts: which duel offers which, their numbers and what they do |
 | `Net/NetGame.SiegeEvents.cs`, `NetGame.SiegeEventUi.cs` | The messages of events; everything they draw |
-| `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
+| `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; what all brains share, and how the Ashen Choir fights |
+| `Siege/SiegeBroodBrains.cs`, `SiegeHuntBrains.cs`, `SiegeCourtBrains.cs` | How the other three themes fight, with their numbers |
+| `Siege/SiegePatternBrain.cs` | For a common enemy whose attack is several marks, at once or one after another |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
 | `Siege/SiegeThemes.cs` | The themes of the common enemies: which one attacks, and the model and name each enemy has |
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies: which model each wears, and the width and height attacks hit |
@@ -754,6 +776,8 @@ needs one first.
 - **A duel between players changes one player's team** (`NetPlayer.ServerSetTeam`) for as long as its fight lasts, and every ability,
   projectile, heal and hit check follows from that. `Reunite` puts it back when the fight ends, when players return, and when a run ends
   in the middle. Whatever remembers a team for longer than that is wrong afterwards, so both hold their fire until the change is made.
+- **`SiegeWireTests` checks the network leg of enemy attacks** with two Unity processes, a dedicated server and a joined player. How to
+  start them is at the top of the file.
 - **Marks of one blow that cross** share `SiegeAttack.Once`, so whoever stands where they meet is struck once.
 - `Counter.Caught` and `Brace.HitBlocked` are raised in the arena as well; only `SiegePassives` listens, and it exists only
   during a Siege run.

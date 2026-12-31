@@ -115,22 +115,14 @@ namespace Anathema.Siege
 
         public static void Cancel(int id)
         {
-            if (active.TryGetValue(id, out SiegeHazard hazard)) hazard.Remove();
+            if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null) Destroy(hazard.gameObject);
             active.Remove(id);
-        }
-
-        // Switched off as well: an object lives on to the end of the frame, and a mark that fills in the very frame its owner is
-        // stunned or killed would still strike.
-        void Remove()
-        {
-            if (this == null) return;
-            gameObject.SetActive(false);
-            Destroy(gameObject);
         }
 
         public static void ClearAll()
         {
-            foreach (SiegeHazard hazard in active.Values) hazard.Remove();
+            foreach (SiegeHazard hazard in active.Values)
+                if (hazard != null) Destroy(hazard.gameObject);
             active.Clear();
         }
 
