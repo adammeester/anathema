@@ -71,7 +71,7 @@ namespace Anathema.Tests
             readonly Dictionary<int, (float at, float windup, int owner)> filling = new Dictionary<int, (float, float, int)>();
             readonly HashSet<Projectile> flying = new HashSet<Projectile>();
             static readonly Dictionary<int, SiegeHazard> active = (Dictionary<int, SiegeHazard>)typeof(SiegeHazard).GetField("active", Any | BindingFlags.Static).GetValue(null);
-            static readonly FieldInfo owner = typeof(SiegeHazard).GetField("owner", Any), attackId = typeof(SiegeEnemy).GetField("attackId", Any);
+            static readonly FieldInfo owner = typeof(SiegeHazard).GetField("owner", Any);
 
             public void Look()
             {
@@ -83,8 +83,6 @@ namespace Anathema.Tests
                     HazardSpec s = a.Value.Spec;
                     var by = (SiegeEnemy)owner.GetValue(a.Value);
                     int id = by != null ? by.Id : 0;
-                    // Marks beside an attack go out without an owner, or each would start its swing anew (SiegeGame.StartHazard).
-                    if (by != null && by.Brain != null && (int)attackId.GetValue(by) != a.Key) id = 0;
                     Marks[a.Key] = $"{s.Shape} {N(s.Origin)} {N(s.Direction)} {N(s.Length)} {N(s.Width)} {N(s.Windup)} {s.Tint} {a.Value.Faint} {id}";
                     filling[a.Key] = (Time.time, s.Windup, id);
                 }

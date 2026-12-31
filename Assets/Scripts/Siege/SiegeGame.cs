@@ -95,6 +95,7 @@ namespace Anathema.Siege
         public int GoldEarned(SiegeHero hero) => hero != null && earned.TryGetValue(hero, out int gold) ? gold : 0;
         void CountGold(SiegeHero hero, int gold, int xp) => earned[hero] = GoldEarned(hero) + gold;
 
+        public SiegeFallen Fallen { get; private set; }       // the bodies of enemies killed a moment ago
         public SiegeAccountRun Account { get; private set; }  // what this run has paid the player here; none on a dedicated server
         public IReadOnlyList<string> NewUnlocks { get; private set; } = Array.Empty<string>(); // set when the run ends
 
@@ -162,6 +163,7 @@ namespace Anathema.Siege
             for (int i = 0; i < SiegeMap.Lanes; i++) BuildGate(i);
             BuildGates();
             SiegeArenas.Build(transform);
+            Fallen = new SiegeFallen(transform);
 
             SiegeHero.Gained += CountGold;
             foreach (NetPlayer p in NetPlayer.All)
@@ -283,6 +285,7 @@ namespace Anathema.Siege
                 gates[i].enabled = open;
             }
             ShowGates();
+            Fallen?.Advance(Time.deltaTime); // none in a test that makes only the object
             // The session goes a frame before the scene the run is in: there is nobody left to play it for, or to tell.
             if (!authority || Finished || NetGame.Instance == null) return;
 
@@ -389,7 +392,7 @@ namespace Anathema.Siege
             NetGame.Instance.SiegeSendDeath(enemy.Id, killer != null && killer.TryGetComponent(out NetPlayer player) ? player.OwnerClientId : Nobody);
             bool hunted = enemy.Elite && HuntActive && enemy.Id != vanguard;
             SiegeRewards.Pay(enemy, Wave, RewardScale, hunted ? Bounty : 0);
-            RemoveEnemy(enemy);
+            RemoveEnemy(enemy, true);
             if (enemy.Elite || enemy.IsBoss) DropOrbs(enemy.transform.position, enemy.LeadsWave ? SiegeTuning.BossOrbs : SiegeTuning.EliteOrbs);
             if (hunted)
             {
@@ -406,10 +409,11 @@ namespace Anathema.Siege
                 if (e != null && e != enemy && e.Kind != SiegeEnemyKind.GateWarden && !e.Health.IsDead) e.Health.TakeDamage(100000f, null, true);
         }
 
-        void RemoveEnemy(SiegeEnemy enemy)
+        // On every machine. `fell`: it was killed, or fell with its boss, and leaves a body that shows it; not for one that was called off.
+        void RemoveEnemy(SiegeEnemy enemy, bool fell)
         {
             SiegeFx.PlayDeath(enemy);
-            enemy.PlayDeath();
+            if (fell) Fallen?.Add(enemy);
             SiegeEnemy.All.Remove(enemy);
             Destroy(enemy.gameObject);
         }
@@ -806,15 +810,22 @@ namespace Anathema.Siege
 
         // Server: marks ground that strikes when it fills. `owner` may be null; a hazard started here directly (rather than
         // through SiegeEnemy.Begin) doesn't hold its owner in place, so a boss can lay down several at once.
-        public int StartHazard(SiegeEnemy owner, SiegeAttack attack, bool animateOwner = false)
+        // `own`: it is the blow the owner stands still for. The others go out with the owner's number below zero, so that every
+        // machine knows which one a boss swings for.
+        public int StartHazard(SiegeEnemy owner, SiegeAttack attack, bool own = false)
         {
             int id = nextHazard++;
-            // Extra warnings still resolve with their real attacker on the server. Only the
-            // primary warning owns the visual swing on clients, so volleys cannot restart it.
-            NetGame.Instance.SiegeSendHazard(id, animateOwner && owner != null ? owner.Id : 0, attack.Spec);
-            SiegeHazard.Show(id, owner, attack.Spec, attack);
-            if (animateOwner && owner != null) owner.ShowWindup(id, attack.Spec.Windup);
+            NetGame.Instance.SiegeSendHazard(id, owner == null ? 0 : own ? owner.Id : -owner.Id, attack.Spec);
+            ShowHazard(id, owner, attack.Spec, attack, own);
             return id;
+        }
+
+        public void ReceiveHazard(int id, int owner, HazardSpec spec) => ShowHazard(id, SiegeEnemy.Find(Mathf.Abs(owner)), spec, null, owner > 0);
+
+        static void ShowHazard(int id, SiegeEnemy owner, HazardSpec spec, SiegeAttack attack, bool own)
+        {
+            SiegeHazard.Show(id, owner, spec, attack);
+            if (owner != null) owner.ShowWindup(id, spec.Windup, own);
         }
 
         public void CancelHazard(int id)
@@ -989,7 +1000,8 @@ namespace Anathema.Siege
             if (enemy == null) return;
             NetPlayer player = PlayerOf(killer);
             if (player != null && player.TryGetComponent(out SiegeBoons boons)) boons.Killed(enemy.transform.position);
-            RemoveEnemy(enemy);
+            // Only the enemies of events are ever called off, and then nobody is named as their killer.
+            RemoveEnemy(enemy, killer != Nobody || !SiegeEventEnemies.Is(enemy.Kind));
         }
 
         public void ReceiveAnnounce(string title, string line) => Announced?.Invoke(title, line);

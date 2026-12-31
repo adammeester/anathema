@@ -163,7 +163,7 @@ namespace Anathema.Siege
         void StopWarning()
         {
             enabled = false;
-            if (owner != null) owner.CancelWindup(id);
+            if (owner != null) owner.HazardCancelled(id);
             Destroy(gameObject);
         }
 

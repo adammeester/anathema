@@ -67,6 +67,7 @@ namespace Anathema.Siege
         int clip;
         float time, rate = 1f;    // seconds into the clip; how fast it runs
         float after = 1f;         // likewise, once an attack's blow has landed
+        float raised, windup, waited; // a long wind-up: where in the clip it waits, how long it all takes, how much has passed
         float leaving, leavingRow;
         readonly float phase = Random.value;
 
@@ -75,6 +76,10 @@ namespace Anathema.Siege
         // Seconds into the clip it is playing, as animated.
         public float ClipTime => time;
         public int Clip => clip;
+
+        // Before the blow, and with the weapon up, waiting for it.
+        public bool WindingUp => Attacking && time < SiegeModel.Impact;
+        public bool Holding => WindingUp && raised > 0f && time == raised;
 
         internal SiegeModelHandle(SiegeModel model, MeshRenderer renderer)
         {
@@ -103,8 +108,13 @@ namespace Anathema.Siege
         }
 
         // From the start, its blow landing in `windup` seconds. It follows through at its own speed and goes on as before.
-        public void Attack(float windup)
+        // With `raised`, the time in the clip at which the weapon is up, a long wind-up isn't one slow swing: it is raised, held,
+        // and comes down at its own speed just as the blow lands.
+        public void Attack(float windup, float raised = 0f)
         {
+            this.raised = raised;
+            this.windup = Mathf.Max(0.05f, windup);
+            waited = 0f;
             Leave();
             clip = SiegeModel.Attack;
             time = 0f;
@@ -117,6 +127,9 @@ namespace Anathema.Siege
         {
             if (Attacking) Stop();
         }
+
+        // It has fallen over, and there is nothing more to see.
+        public bool Gone => clip == SiegeModel.Death && time >= Seconds(clip);
 
         // Plays once and stays on its last frame. False for a model that has none.
         public bool Die()
@@ -145,20 +158,35 @@ namespace Anathema.Siege
             time = from * Seconds(next);
         }
 
-        // Fades out from the pose it is in now.
+        // Fades out from the pose it is in now. That is still mostly the one before if it has only just begun to leave that: an
+        // attack is called off in the very frame its owner is killed, and the body falls from the swing it was in.
         void Leave()
         {
-            leavingRow = Mathf.Round(Row());
+            if (leaving < 0.5f) leavingRow = Mathf.Round(Row());
             leaving = 1f;
         }
 
         float Row() => Model.Clips[clip].First + Mathf.Clamp(time * SiegeModel.Fps, 0f, Model.Clips[clip].Last - Model.Clips[clip].First);
 
+        // How long the weapon takes to go up at most, however long the wind-up is.
+        const float RaiseSeconds = 0.6f;
+
+        void WindUp(float seconds)
+        {
+            waited += seconds;
+            float strike = Mathf.Min(SiegeModel.Impact - raised, windup * 0.5f), down = windup - strike, up = Mathf.Min(down, RaiseSeconds);
+            if (waited < up) time = raised * waited / up;
+            else if (waited < down) time = raised;
+            else if (waited < windup) time = raised + (SiegeModel.Impact - raised) * (waited - down) / strike;
+            else time = SiegeModel.Impact + (waited - windup) * after;
+        }
+
         public void Advance(float seconds)
         {
             leaving = Mathf.Max(0f, leaving - seconds / BlendSeconds);
             float length = Seconds(clip);
-            if (Attacking)
+            if (WindingUp && raised > 0f) WindUp(seconds);
+            else if (Attacking)
             {
                 float toImpact = SiegeModel.Impact - time;
                 if (toImpact > 0f && seconds * rate > toImpact) time = SiegeModel.Impact + (seconds - toImpact / rate) * after;

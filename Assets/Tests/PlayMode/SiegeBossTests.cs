@@ -37,9 +37,13 @@ namespace Anathema.Tests
                     Assert.That(height, Is.InRange(3f, 4f), kind.ToString());
                     Assert.That(radius, Is.InRange(0.6f, 1.4f), kind.ToString());
                     // The final bosses that came later and the gates' own are still built from primitives.
-                    bool modelled = !SiegeFinalBosses.Adds(kind) && !SiegeGateTuning.Adds(kind);
-                    Assert.AreEqual(modelled, root.GetComponent<SiegeMonsterAnimator>() != null, kind.ToString());
-                    Assert.AreEqual(modelled, root.GetComponentInChildren<SkinnedMeshRenderer>() != null, kind.ToString());
+                    bool modelled = SiegeBosses.TryLook(kind, out SiegeThemes.Look look, out _);
+                    Assert.AreEqual(!SiegeFinalBosses.Adds(kind) && !SiegeGateTuning.Adds(kind), modelled, kind.ToString());
+                    if (modelled)
+                    {
+                        Assert.AreEqual(height, SiegeModels.Height(look.Model) * look.Size, 0.35f, "its model is as tall as what attacks hit");
+                        Assert.AreEqual(1, root.GetComponentsInChildren<MeshRenderer>().Length);
+                    }
                     foreach (Collider c in root.GetComponentsInChildren<Collider>()) Assert.IsFalse(c.enabled, "a body part would block shots");
                     Assert.IsTrue(names.Add(displayName));
                     Assert.IsTrue(titles.Add(SiegeBosses.Title(kind)));

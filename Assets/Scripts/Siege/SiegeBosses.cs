@@ -33,11 +33,27 @@ namespace Anathema.Siege
             }
         }
 
-        // Builds the body under `root` and returns its height.
-        public static float Build(SiegeEnemyKind kind, Transform root, out float radius, out string displayName)
+        // What it wears, and at which size; false for the gate warden and the Gatemaster, which are still built from primitives. No
+        // common enemy wears one of these (SiegeThemes), so nobody takes a boss for one of the crowd. `raised`: seconds into the
+        // attack at which the weapon is up, where a long wind-up waits (SiegeModelHandle.Attack).
+        public static bool TryLook(SiegeEnemyKind kind, out SiegeThemes.Look look, out float raised)
+        {
+            switch (kind)
+            {
+                case SiegeEnemyKind.BossBreaker: look = ("IronAbbot", 1.3f); raised = 10f / SiegeModel.Fps; return true;
+                case SiegeEnemyKind.BossHerald: look = ("VeilMother", 1.4f); raised = 10f / SiegeModel.Fps; return true;
+                case SiegeEnemyKind.BossTyrant: look = ("FurnaceKing", 1.5f); raised = 7f / SiegeModel.Fps; return true;
+                default: look = default; raised = 0f; return false;
+            }
+        }
+
+        public static float Build(SiegeEnemyKind kind, Transform root, out float radius, out string displayName) => Build(kind, root, out radius, out displayName, out _);
+
+        // Builds the body under `root` and returns its height. That and the radius are what attacks hit, whatever it wears.
+        public static float Build(SiegeEnemyKind kind, Transform root, out float radius, out string displayName, out SiegeModelHandle figure)
         {
             displayName = Name(kind);
-            SiegeMonsterVisuals.Build(root, kind);
+            figure = TryLook(kind, out SiegeThemes.Look look, out _) ? SiegeModels.Show(look.Model, root, look.Size) : null;
             switch (kind)
             {
                 case SiegeEnemyKind.BossBreaker: radius = 1.1f; return 3.2f;

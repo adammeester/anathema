@@ -31,10 +31,10 @@ namespace Anathema.Tests
         {
             var expected = new Dictionary<SiegeTheme, string[]> // swarmers, marksmen, brutes, elite
             {
-                { SiegeTheme.Choir, new[] { "CinderKnives Tollguard", "Rotshot FrostWick", "IronAbbot", "VeilMother KnifeSaint TollBastion" } },
-                { SiegeTheme.Brood, new[] { "Briarling Coalreaver", "Riftbloom", "Undertow", "Tidecrusher FurnaceKing BloomRegent" } },
+                { SiegeTheme.Choir, new[] { "CinderKnives Tollguard", "Rotshot FrostWick", "TollBastion", "KnifeSaint" } },
+                { SiegeTheme.Brood, new[] { "Briarling Coalreaver", "Riftbloom", "Undertow", "Tidecrusher BloomRegent" } },
                 { SiegeTheme.Hunt, new[] { "Cindermaw Pitweaver", "Spinebile Veilskate", "Goreplough", "Rimehart Ashfang Broodspire" } },
-                { SiegeTheme.Court, new[] { "KnifeSaint Ashfang TollBastion", "Rotwarden WinterOracle NightSail BileCrown", "FurnaceKing Tidecrusher Broodspire", "BloomRegent" } },
+                { SiegeTheme.Court, new[] { "KnifeSaint Ashfang TollBastion", "Rotwarden WinterOracle NightSail BileCrown", "Tidecrusher Broodspire", "BloomRegent" } },
             };
             Assert.AreEqual(4, SiegeThemes.All.Select(SiegeThemes.Name).Distinct().Count());
             foreach (SiegeTheme theme in SiegeThemes.All)
@@ -53,6 +53,8 @@ namespace Anathema.Tests
                     }
                     foreach (string model in models)
                     {
+                        foreach (SiegeEnemyKind boss in System.Enum.GetValues(typeof(SiegeEnemyKind)))
+                            if (SiegeBosses.TryLook(boss, out SiegeThemes.Look worn, out _)) Assert.AreNotEqual(worn.Model, model, "a boss's");
                         string name = SiegeThemes.NameOf(model);
                         Assert.IsTrue(name.Length > 0 && !name.Skip(1).Zip(name, (c, before) => char.IsUpper(c) && before != ' ').Any(run => run), $"'{name}' is not for players");
                     }

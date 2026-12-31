@@ -26,6 +26,9 @@ namespace Anathema.Tests
             SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant, SiegeEnemyKind.GateWarden, SiegeEnemyKind.BossGatemaster,
         };
 
+        static Bounds Standing(Renderer r) =>
+            r.name == "Model" ? GeometryUtility.CalculateBounds(r.GetComponent<MeshFilter>().sharedMesh.vertices, r.transform.localToWorldMatrix) : r.bounds;
+
         [Test]
         public void Bodies_AreBossSized_NamedApart_AndHaveNoColliders()
         {
@@ -40,8 +43,9 @@ namespace Anathema.Tests
                     float height = SiegeBosses.Build(kind, root.transform, out float radius, out string displayName);
                     Assert.That(height, Is.InRange(3f, 4f), kind.ToString());
                     Assert.That(radius, Is.InRange(0.6f, 1.4f), kind.ToString());
-                    Bounds all = root.GetComponentInChildren<Renderer>().bounds;
-                    foreach (Renderer r in root.GetComponentsInChildren<Renderer>()) all.Encapsulate(r.bounds);
+                    // Standing: the bounds of an animated model are those of everything it reaches in its clips.
+                    Bounds all = Standing(root.GetComponentInChildren<Renderer>());
+                    foreach (Renderer r in root.GetComponentsInChildren<Renderer>()) all.Encapsulate(Standing(r));
                     widths[kind] = all.size.x * all.size.y;
                     Assert.LessOrEqual(all.max.y, height + 0.5f, kind + " is taller than it says");
                     Assert.GreaterOrEqual(all.min.y, -0.2f, kind + " reaches through the floor");
