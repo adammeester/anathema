@@ -8,8 +8,8 @@ duel over an artefact. A run is meant to take 20 to 30 minutes. Five difficulty 
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
 
-The common enemies have animated models and names (Themes); bosses, gate wardens and the enemies of events are still placeholders
-built from primitives. No names or text in this mode refer to the Warhammer setting.
+The common enemies and three bosses, the Breaker, the Herald and the Tyrant, have animated models (Themes). The Gatemaster, gate
+wardens and the enemies of events are still placeholders built from primitives. No names or text in this mode refer to the Warhammer setting.
 
 Numbers marked * are being balanced: the constants named beside them are what counts.
 
@@ -237,10 +237,10 @@ about level 15 (`FinaleLevel`).
 
 | Gates destroyed | Theme | Swarmers | Marksmen | Brutes | Elites |
 | --- | --- | --- | --- | --- | --- |
-| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Iron Abbot | Veil Mother, Knife Saint, Toll Bastion |
-| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Tidecrusher, Furnace King, Bloom Regent |
+| 0 | The Ashen Choir | Cinder Knives, Tollguard | Rotshot, Frostwick | Toll Bastion | Knife Saint |
+| 1 | The Rift Brood | Briarling, Coalreaver | Riftbloom | Undertow | Tidecrusher, Bloom Regent |
 | 2 | The Wild Hunt | Cindermaw, Pitweaver | Spinebile, Veilskate | Goreplough | Rimehart, Ashfang, Broodspire |
-| 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Furnace King, Tidecrusher, Broodspire | Bloom Regent |
+| 3 | The Fell Court | Knife Saint, Ashfang, Toll Bastion | Rotwarden, Winter Oracle, Night Sail, Bile Crown | Tidecrusher, Broodspire | Bloom Regent |
 
 - Each theme has its own health and speed (`SiegeThemes.HealthScale`, `SpeedScale`), against the Ashen Choir's: the Rift Brood is slow
   and tough (swarmers 14 health on wave 1 at 3.7 m/s, the others 10% more health and 10% slower), the Wild Hunt fast and fragile
@@ -251,7 +251,12 @@ about level 15 (`FinaleLevel`).
 - An enemy keeps the theme it came with. Whatever comes after a gate's fall has the new one, a boss's reinforcements included.
 - After the last gate no ordinary wave follows, so the Fell Court is seen as the elites called out by its fall, the final bosses'
   reinforcements and the endless waves after a victory. Its creatures also come as the elites of the other three themes.
-- Bosses, gate wardens and the enemies of events belong to no theme.
+- Bosses, gate wardens and the enemies of events belong to no theme. The Breaker is the Iron Abbot, the Herald the Veil Mother and
+  the Tyrant the Furnace King (`SiegeBosses.TryLook`); no common enemy wears those three.
+- **A boss swings only for the blow it stands still for,** not for the marks it lays besides. The hazard message carries the owner's
+  number below zero for those. Through a long wind-up it holds its weapon up and strikes at the end; staggered, it slumps.
+- **The dead fall for 0.75 s** (`SiegeFallen`). That is a picture only: the enemy itself is gone at once. At most 60 bodies lie at a time
+  (`MostAtOnce`); beyond that the oldest vanish, but never an elite's or a boss's.
 - Which of a kind's models an enemy has goes by its number, so every machine shows the same. The theme travels with the spawn
   message: a joined machine may not know yet that a gate has fallen.
 
@@ -675,8 +680,9 @@ needs one first.
 | `Siege/SiegePatternBrain.cs` | For a common enemy whose attack is several marks, at once or one after another |
 | `Siege/SiegeCrowd.cs`, `SiegeEnemy.Places.cs` | How enemies keep apart; the places they take round whoever they are after |
 | `Siege/SiegeThemes.cs` | The themes of the common enemies: which one attacks, and the model and name each enemy has |
+| `Siege/SiegeFallen.cs` | The bodies of the dead while they fall, and how many at most |
 | `Siege/SiegeFigure.cs` | The bodies of the common enemies: which model each wears, and the width and height attacks hit |
-| `Siege/SiegeModels.cs`, `SiegeModel.cs` | The animated enemy models: `Show` puts one on a body, its handle walks and strikes with it. Baked into `Resources/Siege/Enemies` from `Assets/Art/SiegeEnemies` by **Anathema > Bake Siege Enemy Models** |
+| `Siege/SiegeModels.cs`, `SiegeModel.cs` | The animated enemy models: `Show` puts one on a body, its handle walks and strikes with it. Baked into `Resources/Siege/Enemies` from `Assets/Art/SiegeEnemies` by **Anathema > Bake Siege Enemy Models**; the models and their clips are made by `Art/Siege/*.py` |
 | `Siege/SiegeSheet.cs`, `SiegeBars.cs` | Marked ground, effects and health bars, each drawn as one mesh a frame (`SiegeCanvas`); the health bars |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeGateTuning.cs`, `SiegeGame.Gates.cs` | When gates can be broken, the final bosses and all their numbers; how a run carries it out |
@@ -732,6 +738,8 @@ needs one first.
   `SiegeCrowd`, which holds their positions as plain numbers for the frame. Sixty enemies take 1.8 to 2.5 ms a frame like that, less
   than 26 did before (2.3 to 3.3 ms), and ninety up to 2.8 ms. Measured in a development build without a window, drawing 1920 x 1080
   with 4x anti-aliasing on an i7-14700KF with an RTX 4080. A dedicated server needs 0.5 to 0.7 ms for sixty.
+  In the editor, with other work running on the machine, 108 enemies took 2.0 ms a frame and 60 falling bodies besides another 0.3
+  (`SiegeModelShots.Cost`).
 - **`SiegeEnemy.Untouched` skips the questions about status effects** as long as an enemy has only the components it was made with. A
   new effect on enemies must therefore be a component on the enemy itself, or it is overlooked.
 - **The server owns a hero's growth.** It sends experience, gold, item ids and ability ranks; every machine works out the

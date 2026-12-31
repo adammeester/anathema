@@ -180,8 +180,7 @@ namespace Anathema.Tests
             }
         }
 
-        // Every model of a theme (-siegeThemes) falling as the players see it, burst and all, after 25, 60 and 90% of its fall. Then
-        // a crowd round the hero that dies in one blast.
+        // Every model of a theme (-siegeThemes) falling as the players see it, burst and all, after 25, 60 and 90% of its fall.
         [UnityTest, Timeout(300000)]
         public IEnumerator Deaths()
         {
@@ -213,7 +212,18 @@ namespace Anathema.Tests
                     }
                     yield return FallAndShoot(theme + "-death", 1.5f);
                 }
+            }
+            finally { Time.captureDeltaTime = 0f; }
+        }
 
+        // A crowd round the hero that dies in one blast.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CrowdDeath()
+        {
+            yield return Ready();
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
                 for (int i = 0; i < 40; i++)
                     Run.SpawnEnemy(i % 10 == 0 ? SiegeEnemyKind.Brute : i % 10 == 1 ? SiegeEnemyKind.Marksman : SiegeEnemyKind.Swarmer, false,
                         Me.transform.position + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (2.5f + Mathf.Sqrt(i) * 0.75f), 100f);
@@ -221,6 +231,31 @@ namespace Anathema.Tests
                 yield return FallAndShoot("crowd-death", 1f);
             }
             finally { Time.captureDeltaTime = 0f; }
+        }
+
+        // Each boss with a few of the crowd about it: its weapon up in a long wind-up, its blow landing, then open after a stagger.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Bosses()
+        {
+            yield return Ready();
+            foreach (SiegeEnemyKind kind in new[] { SiegeEnemyKind.BossBreaker, SiegeEnemyKind.BossHerald, SiegeEnemyKind.BossTyrant })
+            {
+                Clear();
+                for (int i = 0; i < 10; i++)
+                    Run.SpawnEnemy(i == 0 ? SiegeEnemyKind.Brute : SiegeEnemyKind.Swarmer, false, Me.transform.position + Quaternion.Euler(0f, i * 36f, 0f) * Vector3.forward * 5f, 1000f).enabled = false;
+                Vector3 at = Me.transform.position + new Vector3(2.6f, 0f, 1.2f);
+                SiegeEnemy boss = SiegeEnemy.Create(940000 + (int)kind, kind, false, at, 1000f, false);
+                boss.transform.rotation = Quaternion.Euler(0f, 225f, 0f);
+                boss.ReceiveSnapshot(at, 225f, 1000f, 0);
+                Run.ReceiveHazard(950000 + (int)kind, boss.Id, HazardSpec.Circle(Me.transform.position, 2.5f, 1.6f));
+                yield return new WaitForSeconds(1f);
+                Shoot(kind + "-raised", 1.4f);
+                while (boss.Figure.WindingUp) yield return null;
+                Shoot(kind + "-strike", 1.4f);
+                boss.ReceiveSnapshot(at, 225f, 1000f, 512); // FlagStagger
+                yield return new WaitForSeconds(0.5f);
+                Shoot(kind + "-staggered", 1.4f);
+            }
         }
 
         static IEnumerator FallAndShoot(string name, float zoom)
@@ -254,7 +289,7 @@ namespace Anathema.Tests
             return go;
         }
 
-        // Frame time with sixty enemies in view.
+        // Frame time with the largest wave in view, and with as many bodies falling besides as there can be.
         [UnityTest, Timeout(300000)]
         public IEnumerator Cost()
         {
@@ -264,16 +299,16 @@ namespace Anathema.Tests
             var results = new Dictionary<string, List<float>>();
             string[] mixed = Models;
             for (int round = 0; round < 3; round++)
-                foreach (string dress in new[] { "nobody", "models" })
+                foreach (string dress in new[] { "nobody", "alive", "alive and falling" })
                 {
                     Clear();
-                    for (int i = 0; dress != "nobody" && i < 60; i++)
+                    for (int i = 0; dress != "nobody" && i < 108; i++)
                     {
                         Vector3 at = Me.transform.position + Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * (2.5f + Mathf.Sqrt(i) * 0.75f);
                         SiegeEnemyKind kind = i % 10 == 0 ? SiegeEnemyKind.Brute : i % 10 == 1 ? SiegeEnemyKind.Marksman : SiegeEnemyKind.Swarmer;
                         SiegeEnemy enemy = Run.SpawnEnemy(kind, false, at, 100000f);
                         // Four models at a time, as in a wave: a theme's crowd, shooter and brute.
-                        if (dress == "models") SiegeModelTests.Dress(enemy, mixed[(round * 4 + (i % 10 < 2 ? i % 10 : 2 + i % 2)) % mixed.Length]);
+                        SiegeModelTests.Dress(enemy, mixed[(round * 4 + (i % 10 < 2 ? i % 10 : 2 + i % 2)) % mixed.Length]);
                     }
                     float settled = Time.realtimeSinceStartup + 1.5f;
                     while (Time.realtimeSinceStartup < settled) yield return null;
@@ -282,6 +317,13 @@ namespace Anathema.Tests
                     var watch = Stopwatch.StartNew();
                     for (int frame = 0; frame < 400; frame++)
                     {
+                        // Before the clock starts, so that what the kills themselves cost stays out of it.
+                        while (dress == "alive and falling" && Run.Fallen.Count < SiegeFallen.MostAtOnce)
+                        {
+                            Vector3 at = Me.transform.position + Quaternion.Euler(0f, UnityEngine.Random.value * 360f, 0f) * Vector3.forward * UnityEngine.Random.Range(3f, 9f);
+                            SiegeEnemy dying = Run.SpawnEnemy(SiegeEnemyKind.Swarmer, false, at, 1f);
+                            Run.ReceiveDeath(dying.Id, ulong.MaxValue);
+                        }
                         watch.Restart();
                         yield return null;
                         // Waits for the graphics card, or only the work of handing it the frame would be counted.
