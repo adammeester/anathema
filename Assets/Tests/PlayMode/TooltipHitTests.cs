@@ -335,7 +335,8 @@ namespace Anathema.Tests
                 if (!ability.ShownOnBar || !wait.IsMatch(stats)) continue;
                 typeof(Ability).GetMethod("StartCooldown", Any).Invoke(ability, null);
                 float left = (float)typeof(Ability).GetField("nextUseTime", Any).GetValue(ability) - Time.time;
-                Assert.AreEqual(First(wait, stats), left, 0.0051f, ability.GetType().Name + ": " + stats);
+                // The text rounds to 0.01 s, and the clock itself gets coarser the longer the tests have been running.
+                Assert.AreEqual(First(wait, stats), left, 0.0051f + Time.time * 1.2e-7f, ability.GetType().Name + ": " + stats);
                 proven++;
             }
             Assert.GreaterOrEqual(proven, 3);

@@ -14,7 +14,7 @@ using UnityEngine.TestTools;
 using A = Anathema.Siege.SiegeArtefactTuning;
 using B = Anathema.Siege.SiegeBoonTuning;
 using C = Anathema.Siege.SiegeItemCatalog;
-using M = Anathema.Siege.SiegeForgeTuning;
+using M = Anathema.Siege.SiegeEffectTuning;
 using P = Anathema.Siege.SiegePassiveTuning;
 using T = Anathema.Siege.SiegeTrinketTuning;
 
@@ -80,7 +80,7 @@ namespace Anathema.Tests
             Hero.Items.Set(null);
             foreach (int id in items)
                 if (C.Get(id).Artefact) SiegeArtefacts.Give(Hero, id);
-                else Hero.Items.Put(Hero.Items.DealFor(C.Get(id)).Place, id);
+                else Hero.Items.Put(Array.IndexOf(SiegeInventory.Places, C.Get(id).Slot), id);
             Hero.Changed();
         }
 
@@ -228,6 +228,22 @@ namespace Anathema.Tests
             Assert.AreEqual(0f, Lost(outside));
         }
 
+        // Whoever dies burning sets fire to the next one, who may die of it in turn.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator SpreadingFire_StopsAtTheRange()
+        {
+            yield return Start();
+            Wear(C.PyreStaff);
+            float range = SiegeReach.Strikes;
+            SiegeEnemy dying = Enemy(range - 1f, 0f, 30f), inside = Enemy(range - Step, 6f), outside = Enemy(range + Step, -6f);
+            dying.Health.Strike(Hit.Direct(1f), Me.gameObject);
+            yield return Wait(0.2f);
+            dying.Health.Strike(Hit.Direct(1000f), Me.gameObject);
+            yield return Wait(M.BurnSeconds + 0.3f);
+            Assert.Greater(Lost(inside), 0f);
+            Assert.AreEqual(0f, Lost(outside));
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator VolatileRemains_ChainOnlyWithinTheRange()
         {
@@ -303,7 +319,7 @@ namespace Anathema.Tests
         public void EveryText_NamesTheRange()
         {
             string range = $"{SiegeReach.Strikes.ToString(System.Globalization.CultureInfo.InvariantCulture)} m of you, LMB range if longer";
-            foreach (int item in Storms.Concat(Stars).Append(C.Skybreaker)) StringAssert.Contains(range, C.Get(item).Description.Replace((char)0xA0, (char)0x20)); // items keep numbers and units on one line
+            foreach (int item in Storms.Concat(Stars).Append(C.Skybreaker).Append(C.PyreStaff)) StringAssert.Contains(range, C.Get(item).Description.Replace((char)0xA0, (char)0x20)); // items keep numbers and units on one line
             foreach (int boon in new[] { SiegeBoonCatalog.Skyfall, SiegeBoonCatalog.VolatileRemains }) StringAssert.Contains(range, SiegeBoonCatalog.Get(boon).Description);
             StringAssert.Contains(range, SiegePassiveCatalog.Get(SiegePassiveCatalog.WanderingCurse).Description);
         }

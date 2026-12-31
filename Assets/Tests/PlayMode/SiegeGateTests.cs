@@ -786,7 +786,7 @@ namespace Anathema.Tests
             }
             finally { SiegeGame.Announced -= Heard; }
             Assert.IsFalse(SiegeShop.Locked(unique));
-            CollectionAssert.Contains(heard, "The merchant can now forge unique items");
+            CollectionAssert.Contains(heard, "The merchant now sells the recipes for unique items");
         }
 
         // --- Other machines, other players, another run -------------------------------------------------------------------------
