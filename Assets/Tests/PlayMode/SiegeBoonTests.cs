@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.OrkNob;
+using Anathema.Abilities.Varkesh;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -288,7 +288,7 @@ namespace Anathema.Tests
 
         IEnumerator Stand(params int[] owned)
         {
-            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_OrkNob"));
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Varkesh"));
             spawned.Add(go);
             me = go.GetComponent<Health>();
             yield return null;
@@ -334,11 +334,11 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator BasicAttacks_ReachTheirStepsByCount()
+        public IEnumerator VigilBolts_ReachTheirStepsByCount()
         {
             yield return Stand(SiegeBoonCatalog.RendingWave, SiegeBoonCatalog.ReapersCircle, SiegeBoonCatalog.KineticFlow);
             SiegeEnemy ahead = Enemy(Vector3.forward * 6.5f), behind = Enemy(Vector3.back * 3f);
-            Ability grab = me.GetComponent<KlawGrab>();
+            Ability grab = me.GetComponent<TendrilSnare>();
             SetReadyIn(grab, 8f);
             Use("LMB");
             Use("LMB");
@@ -484,14 +484,14 @@ namespace Anathema.Tests
         public IEnumerator Cooldowns_AreCut_Reset_AndGivenBackWhenTheRunEnds()
         {
             yield return Stand(SiegeBoonCatalog.PractisedHands, SiegeBoonCatalog.PractisedHands, SiegeBoonCatalog.Overflow, SiegeBoonCatalog.Quickstep);
-            Ability grab = me.GetComponent<KlawGrab>(), shoota = me.GetComponent<KustomShoota>(), ultimate = me.GetComponent<Waaagh>();
+            Ability grab = me.GetComponent<TendrilSnare>(), volley = me.GetComponent<CinderVolley>(), ultimate = me.GetComponent<DevouringRoar>();
             Assert.AreEqual(1f - T.HandsCut - T.HandsStack, grab.RunCooldownScale, 0.001f);
-            Assert.AreEqual(1f, shoota.RunCooldownScale);
+            Assert.AreEqual(1f, volley.RunCooldownScale);
 
-            foreach (Ability a in new[] { grab, shoota, ultimate }) SetReadyIn(a, 9f);
+            foreach (Ability a in new[] { grab, volley, ultimate }) SetReadyIn(a, 9f);
             Use("F");
             Assert.AreEqual(0f, grab.CooldownRemaining);
-            Assert.AreEqual(0f, shoota.CooldownRemaining);
+            Assert.AreEqual(0f, volley.CooldownRemaining);
             Assert.Greater(ultimate.CooldownRemaining, 5f);
 
             Assert.AreEqual(1f, boons.MoveSpeedMultiplier);
@@ -508,7 +508,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator Cooldowns_OfSpentCharges_AreCutAndReset()
         {
-            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Hospitaller"));
+            GameObject go = Object.Instantiate(Resources.Load<GameObject>("Net/Player_Ilyra"));
             spawned.Add(go);
             me = go.GetComponent<Health>();
             yield return null;
@@ -529,7 +529,7 @@ namespace Anathema.Tests
             Assert.AreEqual(charged.ChargeCapacity, charged.ChargesReady);
         }
 
-        // Part of every hit on the Nob lands later. A modifier on damage taken belongs to the hit, not to both halves.
+        // Part of every hit on the Varkesh lands later. A modifier on damage taken belongs to the hit, not to both halves.
         [UnityTest]
         public IEnumerator DamageTaken_IsScaledOnce_WhenPartOfItLandsLater()
         {
@@ -543,7 +543,7 @@ namespace Anathema.Tests
             Assert.AreEqual(40f * (1f + T.OathTaken), before - me.Current, 0.1f);
         }
 
-        // The Nob's charged swing borrows the EX flag to show itself; it costs no energy and isn't an EX.
+        // The Varkesh's charged swing borrows the EX flag to show itself; it costs no energy and isn't an EX.
         [UnityTest]
         public IEnumerator SpellWard_AnswersOnlyARealEx()
         {
@@ -573,7 +573,7 @@ namespace Anathema.Tests
         public IEnumerator GrimHarvest_HealsPerKill_AndOnlyForYourOwnKills()
         {
             yield return Stand(SiegeBoonCatalog.GrimHarvest);
-            me.Sacrifice(30f); // all of it healable, and none held back for later by the Nob's passive
+            me.Sacrifice(30f); // all of it healable, and none held back for later by the Varkesh's passive
             float hurt = me.Current;
             Assert.Less(hurt, me.Max);
 
@@ -727,7 +727,7 @@ namespace Anathema.Tests
 
         // --- In a real solo run -----------------------------------------------------------------------------------------------
 
-        // From the menu into a run of one's own as the Ork Nob, held in the countdown before the first wave.
+        // From the menu into a run of one's own as the Varkesh, held in the countdown before the first wave.
         IEnumerator StartSoloRun()
         {
             SceneManager.LoadScene(NetGame.MenuScene);
@@ -738,7 +738,7 @@ namespace Anathema.Tests
             void SetField(string name, object value) => typeof(NetGame).GetField(name, Any).SetValue(game, value);
             void Call(string name, params object[] args) => typeof(NetGame).GetMethod(name, Any).Invoke(game, args);
             Call("StartSolo");
-            Call("SetMyCharacter", Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_OrkNob")));
+            Call("SetMyCharacter", Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Varkesh")));
             yield return null;
             Call("SetMyReady", true);
             for (float end = Time.realtimeSinceStartup + 20f; Field("phase").ToString() != "Playing" && Time.realtimeSinceStartup < end;)
@@ -778,7 +778,7 @@ namespace Anathema.Tests
                 ring.Add(e);
             }
             me.GetComponent<SiegeHero>().GrantRanks(1); // or the ability isn't known yet
-            me.GetComponent<KustomShoota>().ReplayActivate();
+            me.GetComponent<CinderVolley>().ReplayActivate();
             foreach (SiegeEnemy e in ring) Assert.GreaterOrEqual(Lost(e), T.ShardDamage * (1f + T.OathDealt) - 0.01f);
         }
 

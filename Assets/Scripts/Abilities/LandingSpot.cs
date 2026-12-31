@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Anathema.Abilities
 {
-    // For abilities that pass over walls (Warp Step, Winged Escape, Dust Form): finds a landing point along a flight path
+    // For abilities that pass over walls (Flashstep, Hollow Flight, Driftwind): finds a landing point along a flight path
     // that isn't inside a wall or pillar, backing off from the intended point if it is. Characters don't count as
     // obstacles. A landing that would leave any part of the body in a wall backs off through it, so the character ends
     // up on the side they came from rather than on top of it.

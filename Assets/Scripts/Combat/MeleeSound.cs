@@ -26,19 +26,19 @@ namespace Anathema.Combat
             Sfx.PlayAt(Sfx.MeleeImpact, at, UnityEngine.Mathf.Min(0.3f + 0.06f * hits, 0.5f), 0.9f, 1.1f);
         }
 
-        // A chainaxe or eviscerator swing. `maxSeconds` cuts the rev short for fast, repeated swings.
+        // A chainaxe or claymore swing. `maxSeconds` cuts the rev short for fast, repeated swings.
         public static void ChainSwing(float volume = 0.45f, float pitchMin = 0.94f, float pitchMax = 1.06f, float maxSeconds = 0.9f, Vector3? at = null)
         {
-            Sfx.PlayAt(Sfx.Either(Sfx.ChainswordSwing, Sfx.ChainswordSwing2), at, volume, pitchMin, pitchMax, maxSeconds);
+            Sfx.PlayAt(Sfx.Either(Sfx.TitheSwing, Sfx.TitheSwing2), at, volume, pitchMin, pitchMax, maxSeconds);
         }
 
         // Chain teeth biting into a target.
         public static void ChainImpact(float volume = 0.4f, Vector3? at = null)
         {
-            Sfx.PlayAt(Sfx.ChainswordImpact, at, volume, 0.92f, 1.08f, 0.8f);
+            Sfx.PlayAt(Sfx.TitheImpact, at, volume, 0.92f, 1.08f, 0.8f);
         }
 
-        // A power weapon swing (the Sanguinary Guard's power sword): a clean blade cut over the brief, high crackle of
+        // A power weapon swing (Caelith's power sword): a clean blade cut over the brief, high crackle of
         // its power field.
         public static void PowerSwing(float volume = 0.45f, float pitchMin = 0.92f, float pitchMax = 1.08f, Vector3? at = null)
         {

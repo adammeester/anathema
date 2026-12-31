@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.GreyKnightInterceptor;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.KhorneBerserker;
-using Anathema.Abilities.SanguinaryGuard;
-using Anathema.Abilities.Sorcerer;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Haldren;
+using Anathema.Abilities.Caelith;
+using Anathema.Abilities.Sahar;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -165,7 +165,7 @@ namespace Anathema.Tests
         // The enemy whose blow was caught gets the answer: it used to arrive as nobody.
         [UnityTest, Timeout(120000)]
         public IEnumerator ACounter_AnswersTheEnemyItCaught(
-            [Values("GreyKnight", "KhorneBerserker", "Hospitaller", "SkitariiRanger", "OrkNob", "Mandrake")] string champion)
+            [Values("Vesper", "Haldren", "Ilyra", "Rook", "Varkesh", "Neth")] string champion)
         {
             yield return StartRun(champion);
             SiegeEnemy e = Enemy(3f);
@@ -180,28 +180,28 @@ namespace Anathema.Tests
 
             switch (champion)
             {
-                case "GreyKnight": Assert.AreEqual(Read(counter, "riposteDamage"), Lost(e.Health), 0.05f); break;
-                case "KhorneBerserker": Assert.AreEqual(Read(counter, "retaliationDamage"), Lost(e.Health), 0.05f); break;
-                case "Hospitaller":
+                case "Vesper": Assert.AreEqual(Read(counter, "riposteDamage"), Lost(e.Health), 0.05f); break;
+                case "Haldren": Assert.AreEqual(Read(counter, "retaliationDamage"), Lost(e.Health), 0.05f); break;
+                case "Ilyra":
                     Assert.AreEqual(Read(counter, "smiteDamage"), Lost(e.Health), 0.05f);
                     Assert.IsTrue(Silenced.IsSilenced(e.gameObject));
                     break;
-                case "OrkNob": Assert.IsNotNull(e.GetComponent<Slowed>()); break;
-                case "Mandrake": Assert.Greater(Vector3.Distance(from, Me.transform.position), 1f, "he stayed where he was"); break;
-                case "SkitariiRanger":
+                case "Varkesh": Assert.IsNotNull(e.GetComponent<Slowed>()); break;
+                case "Neth": Assert.Greater(Vector3.Distance(from, Me.transform.position), 1f, "he stayed where he was"); break;
+                case "Rook":
                     yield return Wait(1f);
                     Assert.Greater(Lost(e.Health), 1f, "no shot came back");
                     break;
             }
         }
 
-        // --- Hospitaller ----------------------------------------------------------------------------------------------------
+        // --- Ilyra ----------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(120000)]
         public IEnumerator ABeam_MovesOnFromAFallenEnemy_ForTheTimeItHasLeft()
         {
-            yield return StartRun("Hospitaller");
-            var tether = Me.GetComponent<SanctifiedTether>();
+            yield return StartRun("Ilyra");
+            var tether = Me.GetComponent<Heartstring>();
             SiegeEnemy first = Enemy(4f), near = Enemy(4f, 3f), further = Enemy(4f, -5f);
             tether.ReplayActivate();
             Assert.AreSame(first.Health, tether.Target);
@@ -222,10 +222,10 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ABeam_EndsWithItsEnemy_WhenNobodyIsNear()
         {
-            yield return StartRun("Hospitaller");
-            var tether = Me.GetComponent<SanctifiedTether>();
+            yield return StartRun("Ilyra");
+            var tether = Me.GetComponent<Heartstring>();
             SiegeEnemy first = Enemy(4f), far = Enemy(-5f);
-            Assert.Greater(Vector3.Distance(first.transform.position, far.transform.position), SanctifiedTether.MoveReach);
+            Assert.Greater(Vector3.Distance(first.transform.position, far.transform.position), Heartstring.MoveReach);
             tether.ReplayActivate();
             first.Health.Strike(Hit.Direct(100000f), Me);
             yield return null;
@@ -236,9 +236,9 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator BurningEnemies_BuildsFaith()
         {
-            yield return StartRun("Hospitaller");
+            yield return StartRun("Ilyra");
             SiegeEnemy e = Enemy(4f);
-            Me.GetComponent<SanctifiedTether>().ReplayActivate();
+            Me.GetComponent<Heartstring>().ReplayActivate();
             Assert.AreEqual(0, Faith.For(Me).Stacks);
             yield return Wait(3.9f);
             // 3 damage a tick, a little more with every stack: 20 of it make one.
@@ -246,10 +246,10 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator Martyrdom_Alone_BurnsWithHerOwnPain()
+        public IEnumerator LastLight_Alone_BurnsWithHerOwnPain()
         {
-            yield return StartRun("Hospitaller");
-            var martyrdom = Me.GetComponent<Martyrdom>();
+            yield return StartRun("Ilyra");
+            var martyrdom = Me.GetComponent<LastLight>();
             SiegeEnemy e = Enemy(3f);
             Me.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
             martyrdom.ReplayActivate();
@@ -264,18 +264,18 @@ namespace Anathema.Tests
             Assert.AreEqual(expected, Lost(e.Health), 0.1f);
         }
 
-        // --- Sanguinary Guard ------------------------------------------------------------------------------------------------
+        // --- Caelith ------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator Chalice_Alone_CutsEnemies_AndFillsVitae([Values(0, 2, 6)] int enemies)
+        public IEnumerator Chalice_Alone_CutsEnemies_AndFillsHeartstone([Values(0, 2, 6)] int enemies)
         {
-            yield return StartRun("SanguinaryGuard");
-            var chalice = Me.GetComponent<ChaliceOffering>();
-            var vitae = Me.GetComponent<Vitae>();
+            yield return StartRun("Caelith");
+            var chalice = Me.GetComponent<BloodGift>();
+            var heartstone = Me.GetComponent<Heartstone>();
             var near = new List<SiegeEnemy>();
             for (int i = 0; i < enemies; i++) near.Add(Enemy(2f * Mathf.Cos(i), 2f * Mathf.Sin(i)));
             SiegeEnemy far = Enemy(8f);
-            float health = Body.Current, filled = vitae.Current;
+            float health = Body.Current, filled = heartstone.Current;
             chalice.ReplayActivate();
             yield return Wait(0.45f);
 
@@ -284,31 +284,31 @@ namespace Anathema.Tests
             float cost = enemies > 0 ? Read(chalice, "cost") : 0f;
             Assert.AreEqual(cost, health - Body.Current, 0.05f, "paid");
             Assert.AreEqual(enemies > 0 ? chalice.ChargeCapacity - 1 : chalice.ChargeCapacity, chalice.ChargesReady);
-            Assert.AreEqual(cost + ChaliceOffering.VitaePerCut * Mathf.Min(enemies, ChaliceOffering.MaxCutVitae), vitae.Current - filled, 0.5f);
+            Assert.AreEqual(cost + BloodGift.HeartstonePerCut * Mathf.Min(enemies, BloodGift.MaxCutHeartstone), heartstone.Current - filled, 0.5f);
         }
 
         // --- Smaller ones ------------------------------------------------------------------------------------------------------
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator DustForm_Alone_MendsHim()
+        public IEnumerator Driftwind_Alone_MendsHim()
         {
-            yield return StartRun("Sorcerer");
+            yield return StartRun("Sahar");
             SiegeEnemy e = Enemy(6f, 6f);
             HitMe(e, 30f);
             float hurt = Body.Current;
-            var dust = Me.GetComponent<DustForm>();
+            var dust = Me.GetComponent<Driftwind>();
             dust.ReplayActivate();
             yield return Wait(1f);
             Assert.AreEqual(Read(dust, "allyHeal"), Body.Current - hurt, 1f);
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator TheBullgryn_StunsABossHeCantMove([Values] bool charge)
+        public IEnumerator TheTorvald_StunsABossHeCantMove([Values] bool charge)
         {
-            yield return StartRun("Bullgryn");
+            yield return StartRun("Torvald");
             SiegeEnemy boss = Enemy(4f, 0f, SiegeEnemyKind.BossBreaker);
             Vector3 stood = boss.transform.position;
-            Ability used = charge ? (Ability)Me.GetComponent<BullCharge>() : Me.GetComponent<ChainHaul>();
+            Ability used = charge ? (Ability)Me.GetComponent<Stampede>() : Me.GetComponent<IronHook>();
             used.ReplayActivate();
             bool stunned = false;
             for (float until = Time.time + 1.5f; Time.time < until && !stunned;)
@@ -322,15 +322,15 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator EndlessHour_KnowsTheBullgrynsUltimate()
+        public IEnumerator EndlessHour_KnowsTheTorvaldsUltimate()
         {
-            yield return StartRun("Bullgryn");
+            yield return StartRun("Torvald");
             var hero = Me.GetComponent<SiegeHero>();
             hero.Items.Set(null);
             hero.Items.Put(hero.Items.DealFor(SiegeItemCatalog.Get(SiegeItemCatalog.EndlessHour)).Place, SiegeItemCatalog.EndlessHour);
             hero.Changed();
             FieldInfo next = typeof(Ability).GetField("nextUseTime", Any);
-            var wall = Me.GetComponent<LivingWall>();
+            var wall = Me.GetComponent<Oathwall>();
             var bash = Me.GetComponents<Ability>().First(a => SiegeBoons.SlotOf(a) == "Q");
             Me.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
 
@@ -352,7 +352,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator KeepersCovenant_MendsTheSame_ForAHealer()
         {
-            yield return StartRun("Hospitaller");
+            yield return StartRun("Ilyra");
             Me.GetComponent<SiegeHero>().Award(0f, 20000f);
             Assert.Greater(SiegeHero.HealingScale(Me), 1.1f);
             typeof(SiegeGame).GetMethod("StartWave", Any).Invoke(Run, null);
@@ -367,10 +367,10 @@ namespace Anathema.Tests
         [Test]
         public void EverySiegeText_BelongsToAnAbility()
         {
-            foreach (string ability in new[] { nameof(SanctifiedTether), nameof(Martyrdom), nameof(ChaliceOffering), nameof(DustForm), nameof(BullCharge), nameof(ChainHaul) })
+            foreach (string ability in new[] { nameof(Heartstring), nameof(LastLight), nameof(BloodGift), nameof(Driftwind), nameof(Stampede), nameof(IronHook) })
                 StringAssert.StartsWith("Siege: ", SiegeKitText.For(ability, false));
-            Assert.IsEmpty(SiegeKitText.For(nameof(ChaliceOffering), true));
-            Assert.IsEmpty(SiegeKitText.For(nameof(AxeChop), false));
+            Assert.IsEmpty(SiegeKitText.For(nameof(BloodGift), true));
+            Assert.IsEmpty(SiegeKitText.For(nameof(TwinFangs), false));
         }
 
         // --- The arena ----------------------------------------------------------------------------------------------------------
@@ -388,14 +388,14 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator InTheArena_ChaliceOffering_NeedsATeammate()
+        public IEnumerator InTheArena_BloodGift_NeedsATeammate()
         {
-            GameObject guard = ArenaChampion("SanguinaryGuard");
+            GameObject guard = ArenaChampion("Caelith");
             Health enemy = Dummy(2f);
             yield return null;
             var health = guard.GetComponent<Health>();
             float before = health.Current;
-            var chalice = guard.GetComponent<ChaliceOffering>();
+            var chalice = guard.GetComponent<BloodGift>();
             chalice.ReplayActivate();
             yield return Wait(0.6f);
             Assert.AreEqual(0f, Lost(enemy));
@@ -406,10 +406,10 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator InTheArena_TheTether_StaysWithItsTarget_AndBuildsNoFaith()
         {
-            GameObject sister = ArenaChampion("Hospitaller");
+            GameObject sister = ArenaChampion("Ilyra");
             Health first = Dummy(4f), near = Dummy(4f, 3f);
             yield return null;
-            var tether = sister.GetComponent<SanctifiedTether>();
+            var tether = sister.GetComponent<Heartstring>();
             tether.ReplayActivate();
             Assert.AreSame(first, tether.Target);
             yield return Wait(2.5f);
@@ -423,12 +423,12 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator InTheArena_Martyrdom_CountsOnlySharedPain()
+        public IEnumerator InTheArena_LastLight_CountsOnlySharedPain()
         {
-            GameObject sister = ArenaChampion("Hospitaller");
+            GameObject sister = ArenaChampion("Ilyra");
             Health enemy = Dummy(3f);
             yield return null;
-            var martyrdom = sister.GetComponent<Martyrdom>();
+            var martyrdom = sister.GetComponent<LastLight>();
             sister.GetComponent<Energy>().Gain(1000f); // a full bar, whatever share of it a run pays
             martyrdom.ReplayActivate();
             yield return Wait(Read(martyrdom, "gatherTime") + 0.1f);
@@ -438,15 +438,15 @@ namespace Anathema.Tests
         }
 
         [UnityTest]
-        public IEnumerator InTheArena_DustForm_DoesntHealTheSorcerer()
+        public IEnumerator InTheArena_Driftwind_DoesntHealTheSahar()
         {
-            GameObject sorcerer = ArenaChampion("Sorcerer");
+            GameObject sahar = ArenaChampion("Sahar");
             Health enemy = Dummy(6f, 6f);
             yield return null;
-            var health = sorcerer.GetComponent<Health>();
+            var health = sahar.GetComponent<Health>();
             health.Strike(Hit.Direct(30f), enemy.gameObject);
             float hurt = health.Current;
-            sorcerer.GetComponent<DustForm>().ReplayActivate();
+            sahar.GetComponent<Driftwind>().ReplayActivate();
             yield return Wait(1f);
             Assert.LessOrEqual(health.Current, hurt + 0.01f);
         }

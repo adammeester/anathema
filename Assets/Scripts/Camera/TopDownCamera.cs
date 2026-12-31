@@ -35,7 +35,7 @@ namespace Anathema.CameraRig
         Vector3 panTarget;
         Vector3 panVelocity;
 
-        // A brief shake for a big impact on the local player's own screen (e.g. the Exsanguinating Arc). The stronger
+        // A brief shake for a big impact on the local player's own screen (e.g. the Harvest Arc). The stronger
         // of two overlapping shakes wins.
         static float shakeStrength;
         static float shakeStart;

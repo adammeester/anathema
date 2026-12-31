@@ -8,7 +8,7 @@ namespace Anathema.Upgrades
     //   - "Talent tree" opens the real talent screen, with the whole build open to change;
     //   - click any talent to turn it on or off on its own, tree or no tree (weapons and paths replace each other);
     //   - "Clear all" goes back to the base kit.
-    // Fight the training dummies to try them. F6/F7/F8 are shortcuts for the Berserker's two weapons and clear.
+    // Fight the training dummies to try them. F6/F7/F8 are shortcuts for Haldren's two weapons and clear.
     // Added by UpgradeState.
     public class UpgradeTestPanel : MonoBehaviour
     {

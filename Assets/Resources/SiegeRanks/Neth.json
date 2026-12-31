@@ -1,0 +1,11 @@
+{
+  "primary": "agility",
+  "abilities": {
+    "Wispflare": { "boltDamage": 0.15, "burnDamagePerSecond": 0.15, "cooldown": -0.04 },
+    "HollowStep": { "bonusDamage": 0.2, "range": 0.04, "cooldown": -0.04 },
+    "NightShroud": { "duration": 0.08, "cooldown": -0.06, "ex": { "exHasteSeconds": 0.1 } },
+    "VenomCut": { "damage": 0.15, "stealthBonusDamage": 0.15, "stunDuration": 0.08 },
+    "Blindside": { "vanishDuration": 0.1, "cooldown": -0.05 },
+    "CrossedFangs": { "damage": 0.35, "poisonDamagePerSecond": 0.35, "slashWidth": 0.1 }
+  }
+}

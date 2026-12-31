@@ -26,13 +26,13 @@ namespace Anathema.EditorTools
         [MenuItem("Anathema/Arenas/Open Online Arena - Hoarfrost Basilica (Versus_Hoarfrost)")]
         static void OpenHoarfrost() => Open("Assets/Scenes/Versus_Hoarfrost.unity");
 
-        // Built on first use (as the Bullgryn: most of the casket-launching slams are his).
+        // Built on first use (as the Torvald: most of the casket-launching slams are his).
         [MenuItem("Anathema/Arenas/Open Hoarfrost Training (Arena_Hoarfrost)")]
         static void OpenHoarfrostTraining()
         {
             if (!System.IO.File.Exists(ArenaSceneBuilder.HoarfrostTrainingPath))
             {
-                ArenaSceneBuilder.BuildHoarfrostBullgryn(); // builds and opens it
+                ArenaSceneBuilder.BuildHoarfrostTorvald(); // builds and opens it
                 return;
             }
             Open(ArenaSceneBuilder.HoarfrostTrainingPath);

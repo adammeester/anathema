@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.GreyKnightInterceptor;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.Psyker;
-using Anathema.Abilities.SkitariiRanger;
+using Anathema.Abilities.Vesper;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Vael;
+using Anathema.Abilities.Rook;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -135,7 +135,7 @@ namespace Anathema.Tests
             };
             foreach (var pair in opens)
             {
-                SiegeHero hero = Hero("Psyker");
+                SiegeHero hero = Hero("Vael");
                 int slot = pair.Key;
                 Assert.AreEqual(pair.Value.Length, hero.MaxRankOf(slot));
                 for (int rank = hero.RankOf(slot) + 1; rank <= pair.Value.Length; rank++)
@@ -161,7 +161,7 @@ namespace Anathema.Tests
         [Test]
         public void OnePoint_PerLevel_AndTheEscapeIsFree()
         {
-            SiegeHero hero = Hero("Psyker");
+            SiegeHero hero = Hero("Vael");
             Assert.AreEqual(1, hero.Points);
             Assert.AreEqual(1, hero.RankOf(Space));
             Assert.IsFalse(hero.HasLearned);
@@ -185,7 +185,7 @@ namespace Anathema.Tests
         [Test]
         public void ARequest_ThatIsLateRepeatedOrWrong_DoesNothing()
         {
-            SiegeHero hero = Hero("Psyker");
+            SiegeHero hero = Hero("Vael");
             SetLevel(hero, 5);
             Assert.IsTrue(Learn(hero, Q, 1));
             Assert.IsFalse(Learn(hero, Q, 1), "the same request twice");
@@ -197,8 +197,8 @@ namespace Anathema.Tests
             Assert.AreEqual(1, hero.RankOf(Q));
             Assert.AreEqual(4, hero.Points);
 
-            // The Bullgryn has nothing on F; his ultimate is the wall on R.
-            SiegeHero other = Hero("Bullgryn");
+            // The Torvald has nothing on F; his ultimate is the wall on R.
+            SiegeHero other = Hero("Torvald");
             SetLevel(other, 6);
             Assert.IsFalse(Learn(other, F, 1));
             Assert.AreEqual(SiegeRanks.MaxUltimateRank, other.MaxRankOf(R));
@@ -268,21 +268,21 @@ namespace Anathema.Tests
         public IEnumerator TheKit_DoesntSetOffWhatIsntLearned()
         {
             // The Ranger's counter answers with his charged shot, which is on the right button.
-            SiegeHero ranger = Hero("SkitariiRanger");
+            SiegeHero ranger = Hero("Rook");
             var attacker = new GameObject("Attacker");
             spawned.Add(attacker);
             attacker.transform.position = Spot + Ahead * 3f;
-            void Counter() => typeof(RangerCounter).GetMethod("OnCounterSuccess", Any).Invoke(ranger.GetComponent<RangerCounter>(), new object[] { attacker });
+            void Counter() => typeof(HuntersReprisal).GetMethod("OnCounterSuccess", Any).Invoke(ranger.GetComponent<HuntersReprisal>(), new object[] { attacker });
             yield return null;
             Counter();
-            Assert.IsNull(GameObject.Find("Transuranic Bolt"));
+            Assert.IsNull(GameObject.Find("Hexpiercer Bolt"));
             Learn(ranger, RMB, 1);
             Counter();
-            Assert.IsNotNull(GameObject.Find("Transuranic Bolt"));
+            Assert.IsNotNull(GameObject.Find("Hexpiercer Bolt"));
 
-            // The Hospitaller's circling doves are the charges of an ability on E.
-            SiegeHero healer = Hero("Hospitaller");
-            var doves = healer.GetComponent<HospitallerDoves>();
+            // The Ilyra's circling doves are the charges of an ability on E.
+            SiegeHero healer = Hero("Ilyra");
+            var doves = healer.GetComponent<IlyraDoves>();
             yield return null;
             yield return null;
             Assert.AreEqual(0, Shown(doves));
@@ -291,10 +291,10 @@ namespace Anathema.Tests
             yield return null;
             Assert.Greater(Shown(doves), 0);
 
-            static int Shown(HospitallerDoves of)
+            static int Shown(IlyraDoves of)
             {
                 int count = 0;
-                foreach (object bird in (IEnumerable)typeof(HospitallerDoves).GetField("birds", Any).GetValue(of))
+                foreach (object bird in (IEnumerable)typeof(IlyraDoves).GetField("birds", Any).GetValue(of))
                     if ((bool)bird.GetType().GetField("Shown", Any).GetValue(bird)) count++;
                 return count;
             }
@@ -330,10 +330,10 @@ namespace Anathema.Tests
                     Assert.AreNotEqual(SiegeRanks.Value(gain.Field, own), SiegeRanks.Value(gain.Field, own * (1f + gain.Share)), $"{entry.Key}.{gain.Field}: a rank that shows no difference");
                 }
             }
-            // Every key there is something on. Only the Bullgryn has one without: his ultimate is the wall on R, so F is empty.
+            // Every key there is something on. Only the Torvald has one without: his ultimate is the wall on R, so F is empty.
             string[] expected = SiegeRanks.Slots.Where(k => abilities.Any(a => SiegeBoons.SlotOf(a) == k)).ToArray();
             CollectionAssert.AreEquivalent(expected, keys);
-            Assert.AreEqual(champion == "Bullgryn" ? 5 : 6, expected.Length);
+            Assert.AreEqual(champion == "Torvald" ? 5 : 6, expected.Length);
             for (int i = 0; i < SiegeRanks.Count; i++) Assert.AreEqual(expected.Contains(SiegeRanks.Slots[i]), hero.HasSlot(i), SiegeRanks.Slots[i]);
 
             hero.GrantRanks(1);
@@ -388,8 +388,8 @@ namespace Anathema.Tests
         [Test]
         public void ARank_CombinesWithAnythingElseOnTheSameField_InEitherOrder()
         {
-            SiegeHero first = Hero("GreyKnight"), second = Hero("GreyKnight");
-            Smite a = first.GetComponent<Smite>(), b = second.GetComponent<Smite>();
+            SiegeHero first = Hero("Vesper"), second = Hero("Vesper");
+            DuskLance a = first.GetComponent<DuskLance>(), b = second.GetComponent<DuskLance>();
             float own = Read(a, "damage"), range = Read(a, "range");
 
             Write(a, "damage", own * 1.5f); // the upgrade, then the ranks
@@ -406,8 +406,8 @@ namespace Anathema.Tests
             Assert.AreEqual(own * 1.5f, Read(b, "damage"), 0.01f);
 
             // Cooldowns: the rank's share on top of an upgrade's, and the arena's own scale beside them.
-            SiegeHero third = Champion("GreyKnight").AddComponent<SiegeBoons>().gameObject.AddComponent<SiegeHero>();
-            TeleportStrike strike = third.GetComponent<TeleportStrike>();
+            SiegeHero third = Champion("Vesper").AddComponent<SiegeBoons>().gameObject.AddComponent<SiegeHero>();
+            Veilstep strike = third.GetComponent<Veilstep>();
             strike.CooldownScale = 0.5f;
             third.GetComponent<SiegeBoons>().Take(SiegeBoonCatalog.PractisedHands);
             float upgrade = strike.RunCooldownScale;
@@ -422,7 +422,7 @@ namespace Anathema.Tests
         // A run has to be started for each: enemies need the arena, and the server's side of a hit is the real one.
         [UnityTest, Timeout(300000)]
         public IEnumerator RankFive_HitsHarder_AndComesBackSooner(
-            [Values("GreyKnight:Smite", "KhorneBerserker:Maim", "Hospitaller:BlindingRadiance", "SkitariiRanger:NoosphericSnare", "OrkNob:Stikkbomb", "Mandrake:ShadowRend")] string which)
+            [Values("Vesper:DuskLance", "Haldren:TendonCut", "Ilyra:Sunflare", "Rook:BriarTrap", "Varkesh:MagmaSeed", "Neth:VenomCut")] string which)
         {
             string champion = which.Split(':')[0], type = which.Split(':')[1];
             yield return StartRun(champion);
@@ -495,9 +495,9 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator Ranks_SurviveAFall_AndEndWithTheRun()
         {
-            yield return StartRun("GreyKnight");
+            yield return StartRun("Vesper");
             SiegeHero hero = Me.GetComponent<SiegeHero>();
-            float own = Read(Me.GetComponent<Smite>(), "damage");
+            float own = Read(Me.GetComponent<DuskLance>(), "damage");
             SetLevel(hero, 3);
             hero.AskLearn(RMB); // as a key or a click does
             hero.AskLearn(RMB);
@@ -505,7 +505,7 @@ namespace Anathema.Tests
             hero.AskLearn(E); // no point left
             Assert.AreEqual(0, hero.Points);
             Assert.AreEqual(0, hero.RankOf(E));
-            Assert.AreEqual(own * 1.15f, Read(Me.GetComponent<Smite>(), "damage"), 0.01f);
+            Assert.AreEqual(own * 1.15f, Read(Me.GetComponent<DuskLance>(), "damage"), 0.01f);
 
             // Attributes too, once the abilities have all their ranks.
             int strength = SiegeAttributes.SlotOf((int)SiegeAttribute.Strength), agility = SiegeAttributes.SlotOf((int)SiegeAttribute.Agility);
@@ -530,7 +530,7 @@ namespace Anathema.Tests
             Assert.AreEqual(1, hero.RankOf(strength));
             Assert.AreEqual(max, health.Max, 0.01f);
             Assert.AreEqual(max, health.Current, 0.01f, "back at full health, the bought part included");
-            Assert.IsFalse(Me.GetComponent<HalberdSweep>().RunLocked);
+            Assert.IsFalse(Me.GetComponent<VigilArc>().RunLocked);
 
             Assert.IsTrue(hero.CanLearn(agility));
             typeof(SiegeGame).GetMethod("Finish", Any).Invoke(SiegeGame.Current, new object[] { false });
@@ -544,8 +544,8 @@ namespace Anathema.Tests
             Assert.IsFalse(hero.HasLearned);
             Assert.AreEqual(1, hero.RankOf(Space));
             Assert.AreEqual(0, hero.RankOf(strength));
-            Assert.IsTrue(Me.GetComponent<Smite>().RunLocked);
-            Assert.AreEqual(own, Read(Me.GetComponent<Smite>(), "damage"), 0.001f);
+            Assert.IsTrue(Me.GetComponent<DuskLance>().RunLocked);
+            Assert.AreEqual(own, Read(Me.GetComponent<DuskLance>(), "damage"), 0.001f);
         }
 
         [UnityTest]
@@ -571,7 +571,7 @@ namespace Anathema.Tests
         [Test]
         public void Cards_ForWhatIsntLearned_ComeLast()
         {
-            GameObject go = Champion("Psyker");
+            GameObject go = Champion("Vael");
             var boons = go.AddComponent<SiegeBoons>();
             SiegeHero hero = go.AddComponent<SiegeHero>();
             // Nothing but the basic attack and the escape is known, and neither of hers has an EX.
@@ -609,8 +609,8 @@ namespace Anathema.Tests
         [Test]
         public void TheNextRank_IsDescribedByItsNumbers()
         {
-            SiegeHero hero = Hero("GreyKnight");
-            Smite smite = hero.GetComponent<Smite>();
+            SiegeHero hero = Hero("Vesper");
+            DuskLance smite = hero.GetComponent<DuskLance>();
             Write(smite, "damage", 16f);
             Write(smite, "cooldown", 5f);
             Assert.AreEqual("Rank 1: unlocks the ability.", hero.DescribeNext(RMB));
@@ -676,7 +676,7 @@ namespace Anathema.Tests
         [Test]
         public void ThePlus_IsClickedWhereItIsDrawn()
         {
-            SiegeHero hero = Hero("Psyker");
+            SiegeHero hero = Hero("Vael");
             var hud = hero.GetComponent<PlayerHud>();
             foreach (Vector2 screen in new[] { new Vector2(1920f, 1080f), new Vector2(1440f, 1080f), new Vector2(2560f, 1440f), new Vector2(1280f, 960f) })
             {
@@ -709,8 +709,8 @@ namespace Anathema.Tests
         [Test]
         public void APressThatSpendsAPoint_DoesntUseTheAbility()
         {
-            SiegeHero hero = Hero("Psyker");
-            Ability bolt = hero.GetComponent<WarpBolt>(), discharge = hero.GetComponent<Discharge>();
+            SiegeHero hero = Hero("Vael");
+            Ability bolt = hero.GetComponent<SparkLance>(), discharge = hero.GetComponent<Thunderclap>();
             FieldInfo held = typeof(SiegeHero).GetField("heldKeys", Any);
             Assert.IsFalse(discharge.RunKeyTaken("Q"));
             Assert.IsFalse(bolt.RunKeyTaken("LMB"));

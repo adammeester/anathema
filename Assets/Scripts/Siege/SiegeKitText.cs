@@ -1,6 +1,6 @@
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.SanguinaryGuard;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Caelith;
 
 namespace Anathema.Siege
 {
@@ -13,17 +13,17 @@ namespace Anathema.Siege
         {
             switch (ability)
             {
-                case nameof(SanctifiedTether):
-                    return $"Siege: when an enemy held by a beam dies, the beam moves to the nearest enemy within {N(SanctifiedTether.MoveReach)} m for its remaining time. Burning enemies builds 1 Faith per {N(HospitallerUpgrade.ZealDamagePerStack)} damage.";
-                case nameof(Martyrdom):
+                case nameof(Heartstring):
+                    return $"Siege: when an enemy held by a beam dies, the beam moves to the nearest enemy within {N(Heartstring.MoveReach)} m for its remaining time. Burning enemies builds 1 Faith per {N(IlyraUpgrade.ZealDamagePerStack)} damage.";
+                case nameof(LastLight):
                     return "Siege: if no ally is bound, the damage you take yourself increases the burst.";
-                case nameof(ChaliceOffering):
-                    return ex ? "" : $"Siege: also damages every enemy within its radius and can be used with only enemies in reach. If no teammate is healed, each enemy hit fills {N(ChaliceOffering.VitaePerCut)} Vitae, for up to {ChaliceOffering.MaxCutVitae} enemies.";
-                case "DustForm":
+                case nameof(BloodGift):
+                    return ex ? "" : $"Siege: also damages every enemy within its radius and can be used with only enemies in reach. If no teammate is healed, each enemy hit fills {N(BloodGift.HeartstonePerCut)} Heartstone, for up to {BloodGift.MaxCutHeartstone} enemies.";
+                case "Driftwind":
                     return "Siege: if you pass through no ally, the heal is yours.";
-                case nameof(BullCharge):
+                case nameof(Stampede):
                     return "Siege: bosses can't be carried. Charging into one stuns it as a wall would.";
-                case nameof(ChainHaul):
+                case nameof(IronHook):
                     return "Siege: bosses can't be hauled. The hook stuns them instead.";
                 default: return "";
             }

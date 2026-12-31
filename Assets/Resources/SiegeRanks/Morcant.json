@@ -1,0 +1,11 @@
+{
+  "primary": "intelligence",
+  "abilities": {
+    "SummonKnellfly": { "enemyDamagePerSecond": 0.15, "attachDuration": 0.08, "cooldown": -0.04 },
+    "RotVial": { "damage": 0.2, "splashRadius": 0.06, "cooldown": -0.05 },
+    "MercifulIncense": { "damagePerSecond": 0.15, "healPerSecond": 0.15, "radius": 0.05 },
+    "DreadToll": { "burstDamage": 0.2, "burstPanic": 0.06, "cooldown": -0.05 },
+    "HollowFlight": { "range": 0.05, "cooldown": -0.06 },
+    "AmberReliquary": { "wardStrength": 0.35, "wardDuration": 0.1 }
+  }
+}

@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Anathema.Abilities;
-using Anathema.Abilities.Bullgryn;
-using Anathema.Abilities.Hospitaller;
-using Anathema.Abilities.OrkNob;
-using Anathema.Abilities.PlagueSurgeon;
-using Anathema.Abilities.SanguinaryGuard;
-using Anathema.Abilities.Sorcerer;
+using Anathema.Abilities.Torvald;
+using Anathema.Abilities.Ilyra;
+using Anathema.Abilities.Varkesh;
+using Anathema.Abilities.Morcant;
+using Anathema.Abilities.Caelith;
+using Anathema.Abilities.Sahar;
 using Anathema.Combat;
 using Anathema.Net;
 using Anathema.Player;
@@ -145,15 +145,15 @@ namespace Anathema.Tests
         [Test]
         public void OnlyALoadoutThatCouldBeEquipped_IsAccepted()
         {
-            Assert.IsTrue(SiegePassiveCatalog.Accepts("Psyker", new int[0]));
-            Assert.IsTrue(SiegePassiveCatalog.Accepts("Psyker", new[] { Id.Purse, Id.LivingCurrent, Id.ChargedArrival }));
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", new[] { Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart }), "four");
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", new[] { Id.Purse, Id.Purse }), "the same one twice");
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", new[] { Id.PointBlank }), "another champion's");
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", new[] { 200 }), "unknown");
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", new[] { -1 }), "unknown");
+            Assert.IsTrue(SiegePassiveCatalog.Accepts("Vael", new int[0]));
+            Assert.IsTrue(SiegePassiveCatalog.Accepts("Vael", new[] { Id.Purse, Id.LivingCurrent, Id.ChargedArrival }));
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", new[] { Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart }), "four");
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", new[] { Id.Purse, Id.Purse }), "the same one twice");
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", new[] { Id.PointBlank }), "another champion's");
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", new[] { 200 }), "unknown");
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", new[] { -1 }), "unknown");
             Assert.IsFalse(SiegePassiveCatalog.Accepts(null, new[] { Id.Purse }), "nobody's");
-            Assert.IsFalse(SiegePassiveCatalog.Accepts("Psyker", null));
+            Assert.IsFalse(SiegePassiveCatalog.Accepts("Vael", null));
         }
 
         // An account from another version, or one edited by hand.
@@ -161,10 +161,10 @@ namespace Anathema.Tests
         public void WhatThisVersionDoesNotKnow_IsLeftOutOfTheLoadout()
         {
             PlayerAccount.Earn(0, 1000);
-            foreach (int id in new[] { 77, Id.PointBlank, Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart }) PlayerAccount.TryUnlock("Psyker", id, 0);
-            PlayerAccount.SetEquipped("Psyker", new[] { 77, Id.PointBlank, Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart });
-            CollectionAssert.AreEqual(new[] { Id.Purse, Id.Reserve, Id.SecondSkin }, SiegePassiveCatalog.Loadout("Psyker"));
-            Assert.IsEmpty(SiegePassiveCatalog.Loadout("Mandrake"));
+            foreach (int id in new[] { 77, Id.PointBlank, Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart }) PlayerAccount.TryUnlock("Vael", id, 0);
+            PlayerAccount.SetEquipped("Vael", new[] { 77, Id.PointBlank, Id.Purse, Id.Reserve, Id.SecondSkin, Id.HeadStart });
+            CollectionAssert.AreEqual(new[] { Id.Purse, Id.Reserve, Id.SecondSkin }, SiegePassiveCatalog.Loadout("Vael"));
+            Assert.IsEmpty(SiegePassiveCatalog.Loadout("Neth"));
         }
 
         // --- Buying and equipping -------------------------------------------------------------------------------------------
@@ -184,31 +184,31 @@ namespace Anathema.Tests
         {
             yield return Menu();
             PlayerAccount.Earn(0, 200);
-            Click("Psyker", Id.ChargedArrival);
+            Click("Vael", Id.ChargedArrival);
             Assert.AreEqual(200, PlayerAccount.Balance, "paid without asking");
-            Assert.IsFalse(PlayerAccount.Owns("Psyker", Id.ChargedArrival));
+            Assert.IsFalse(PlayerAccount.Owns("Vael", Id.ChargedArrival));
 
             // Asking about another one is a new question, and an old question lapses.
-            Click("Psyker", Id.Purse);
-            Click("Psyker", Id.ChargedArrival);
+            Click("Vael", Id.Purse);
+            Click("Vael", Id.ChargedArrival);
             Assert.AreEqual(200, PlayerAccount.Balance);
             SetField("askedUntil", 0f);
-            Click("Psyker", Id.ChargedArrival);
+            Click("Vael", Id.ChargedArrival);
             Assert.AreEqual(200, PlayerAccount.Balance);
 
-            Click("Psyker", Id.ChargedArrival);
+            Click("Vael", Id.ChargedArrival);
             Assert.AreEqual(200 - T.Medium, PlayerAccount.Balance);
-            Assert.IsTrue(PlayerAccount.Owns("Psyker", Id.ChargedArrival));
-            CollectionAssert.AreEqual(new[] { Id.ChargedArrival }, SiegePassiveCatalog.Loadout("Psyker"), "put straight into a free place");
-            foreach (string other in Champions.Where(c => c != "Psyker")) Assert.IsEmpty(PlayerAccount.Owned(other), other);
+            Assert.IsTrue(PlayerAccount.Owns("Vael", Id.ChargedArrival));
+            CollectionAssert.AreEqual(new[] { Id.ChargedArrival }, SiegePassiveCatalog.Loadout("Vael"), "put straight into a free place");
+            foreach (string other in Champions.Where(c => c != "Vael")) Assert.IsEmpty(PlayerAccount.Owned(other), other);
 
             // Once more changes nothing, and neither does one that can't be paid for.
-            Click("Psyker", Id.ChargedArrival);
-            Click("Psyker", Id.ChargedArrival);
-            Click("Psyker", Id.LivingCurrent);
-            Click("Psyker", Id.LivingCurrent);
+            Click("Vael", Id.ChargedArrival);
+            Click("Vael", Id.ChargedArrival);
+            Click("Vael", Id.LivingCurrent);
+            Click("Vael", Id.LivingCurrent);
             Assert.AreEqual(200 - T.Medium, PlayerAccount.Balance);
-            Assert.AreEqual(1, PlayerAccount.Owned("Psyker").Count);
+            Assert.AreEqual(1, PlayerAccount.Owned("Vael").Count);
         }
 
         [UnityTest, Timeout(60000)]
@@ -216,21 +216,21 @@ namespace Anathema.Tests
         {
             yield return Menu();
             PlayerAccount.Earn(0, 680);
-            foreach (SiegePassive p in SiegePassiveCatalog.For("OrkNob"))
+            foreach (SiegePassive p in SiegePassiveCatalog.For("Varkesh"))
             {
-                Click("OrkNob", p.Id);
-                Click("OrkNob", p.Id);
+                Click("Varkesh", p.Id);
+                Click("Varkesh", p.Id);
             }
             Assert.AreEqual(0, PlayerAccount.Balance);
-            Assert.AreEqual(6, PlayerAccount.Owned("OrkNob").Count);
-            int[] first = SiegePassiveCatalog.For("OrkNob").Take(3).Select(p => p.Id).ToArray();
-            CollectionAssert.AreEqual(first, PlayerAccount.Equipped("OrkNob"));
+            Assert.AreEqual(6, PlayerAccount.Owned("Varkesh").Count);
+            int[] first = SiegePassiveCatalog.For("Varkesh").Take(3).Select(p => p.Id).ToArray();
+            CollectionAssert.AreEqual(first, PlayerAccount.Equipped("Varkesh"));
 
-            Call("Equip", "OrkNob", first, Id.HeadStart, true);
-            CollectionAssert.AreEqual(first, PlayerAccount.Equipped("OrkNob"));
-            Call("Equip", "OrkNob", first, first[0], false);
-            Call("Equip", "OrkNob", SiegePassiveCatalog.Loadout("OrkNob"), Id.HeadStart, true);
-            CollectionAssert.AreEqual(new[] { first[1], first[2], Id.HeadStart }, PlayerAccount.Equipped("OrkNob"));
+            Call("Equip", "Varkesh", first, Id.HeadStart, true);
+            CollectionAssert.AreEqual(first, PlayerAccount.Equipped("Varkesh"));
+            Call("Equip", "Varkesh", first, first[0], false);
+            Call("Equip", "Varkesh", SiegePassiveCatalog.Loadout("Varkesh"), Id.HeadStart, true);
+            CollectionAssert.AreEqual(new[] { first[1], first[2], Id.HeadStart }, PlayerAccount.Equipped("Varkesh"));
         }
 
         // --- Into a run -------------------------------------------------------------------------------------------------------
@@ -345,7 +345,7 @@ namespace Anathema.Tests
         public IEnumerator EachPassive_DoesWhatItSays([ValueSource(nameof(Ids))] int id)
         {
             SiegePassive passive = SiegePassiveCatalog.Get(id);
-            yield return StartRun(passive.Champion ?? "Psyker", id);
+            yield return StartRun(passive.Champion ?? "Vael", id);
             CollectionAssert.AreEqual(new[] { id }, Mine.Equipped);
             LogAssert.ignoreFailingMessages = true; // SiegeRunTests watches for errors; this test is about the numbers
             IEnumerator check = Check(id);
@@ -438,7 +438,7 @@ namespace Anathema.Tests
             yield break;
         }
 
-        // --- Grey Knight ----------------------------------------------------------------------------------------------------
+        // --- Vesper ----------------------------------------------------------------------------------------------------
 
         IEnumerator PointBlank()
         {
@@ -471,7 +471,7 @@ namespace Anathema.Tests
             Assert.IsTrue(Stunned.IsStunned(near.gameObject));
         }
 
-        // --- Khorne Berserker -------------------------------------------------------------------------------------------------
+        // --- Haldren -------------------------------------------------------------------------------------------------
 
         IEnumerator BloodTrail()
         {
@@ -502,12 +502,12 @@ namespace Anathema.Tests
         IEnumerator OpenWounds()
         {
             SiegeEnemy e = Enemy(2f);
-            for (int i = 1; i < Rage.DefaultMaxStacks; i++) Rage.Gain(Me);
+            for (int i = 1; i < HuntingFury.DefaultMaxStacks; i++) HuntingFury.Gain(Me);
             yield return null;
             Basic(e);
             yield return null;
-            Assert.IsFalse(Bleeding.IsBleedingForReal(e.gameObject), "short of full Rage");
-            Rage.Gain(Me);
+            Assert.IsFalse(Bleeding.IsBleedingForReal(e.gameObject), "short of full HuntingFury");
+            HuntingFury.Gain(Me);
             yield return null;
             yield return null;
             Basic(e);
@@ -519,7 +519,7 @@ namespace Anathema.Tests
             Assert.AreEqual(T.WoundDamage * T.WoundSeconds, before - e.Health.Current, T.WoundDamage);
         }
 
-        // --- Plague Surgeon -----------------------------------------------------------------------------------------------------
+        // --- Morcant -----------------------------------------------------------------------------------------------------
 
         static void Infect(SiegeEnemy e, int stacks) => Festering.Apply(e.gameObject, Me, Me.GetComponent<Energy>(), 5f, 1f, stacks);
 
@@ -550,7 +550,7 @@ namespace Anathema.Tests
         {
             Stand(Spot, 6f);
             SiegeEnemy near = Enemy(-3f), aside = Enemy(0f, 3.5f), far = Enemy(0f, T.PartingRadius + 3f);
-            Use(Ability<WingedEscape>());
+            Use(Ability<HollowFlight>());
             Assert.AreEqual(0, Rot(near), "his wings open first");
             yield return Wait(0.35f);
             Assert.AreEqual(T.PartingStacks, Rot(near));
@@ -561,13 +561,13 @@ namespace Anathema.Tests
             Assert.Less(near.Health.Current, before, "the rot does nothing");
         }
 
-        // --- Psyker -------------------------------------------------------------------------------------------------------------
+        // --- Vael -------------------------------------------------------------------------------------------------------------
 
         IEnumerator ChargedArrival()
         {
             Stand(Spot, 6f);
             SiegeEnemy start = Enemy(-1.5f), there = Enemy(6f, 3f), beyond = Enemy(6f, T.ArrivalRadius + 3f);
-            Use(Me.GetComponents<Ability>().First(a => a.GetType().Name == "WarpStep"));
+            Use(Me.GetComponents<Ability>().First(a => a.GetType().Name == "Flashstep"));
             yield return Wait(0.6f); // its wind-up
             Assert.Greater(Vector3.Distance(Me.transform.position, Spot), 4f, "never stepped");
             Assert.IsTrue(Charged.IsCharged(there.gameObject));
@@ -587,7 +587,7 @@ namespace Anathema.Tests
             yield break;
         }
 
-        // --- Skitarii Ranger ------------------------------------------------------------------------------------------------------
+        // --- Rook ------------------------------------------------------------------------------------------------------
 
         IEnumerator PinningFire()
         {
@@ -631,15 +631,15 @@ namespace Anathema.Tests
             Assert.AreEqual(dealt * T.ThroughShare, a - behind.Health.Current, Tolerance);
         }
 
-        // --- Hospitaller ------------------------------------------------------------------------------------------------------------
+        // --- Ilyra ------------------------------------------------------------------------------------------------------------
 
         IEnumerator BindingLight()
         {
             SiegeEnemy held = Enemy(4f), second = Enemy(2f, 4f);
             Assert.AreEqual(50f, Lost(Body, () => HitMe(held, 50f)), Tolerance);
-            Use(Ability<SanctifiedTether>());
+            Use(Ability<Heartstring>());
             yield return Wait(0.8f);
-            Assert.IsNotNull(Ability<SanctifiedTether>().Target, "the tether caught nothing");
+            Assert.IsNotNull(Ability<Heartstring>().Target, "the tether caught nothing");
             Assert.AreEqual(1f - T.HeldEach, Mine.TakenScale(), 0.001f);
             Assert.AreEqual(50f * (1f - T.HeldEach), Lost(Body, () => HitMe(second, 50f)), Tolerance);
             Basic(second, 3f);
@@ -661,7 +661,7 @@ namespace Anathema.Tests
             Assert.AreEqual(T.GraceStacks, Faith.For(Me).Stacks);
         }
 
-        // --- Mandrake ---------------------------------------------------------------------------------------------------------------
+        // --- Neth ---------------------------------------------------------------------------------------------------------------
 
         IEnumerator VenomousReply()
         {
@@ -696,7 +696,7 @@ namespace Anathema.Tests
             Assert.AreEqual(before, Body.Current, Tolerance);
         }
 
-        // --- Bullgryn ---------------------------------------------------------------------------------------------------------------
+        // --- Torvald ---------------------------------------------------------------------------------------------------------------
 
         IEnumerator ShrineCover()
         {
@@ -711,8 +711,8 @@ namespace Anathema.Tests
             Stand(SiegeMap.Shrine + Vector3.back * (T.CoverRadius - 1f) + Vector3.up * 0.1f);
             float open = Damage();
             Assert.Greater(open, 0f);
-            Use(Ability<Brace>()); // lowered again by its next Update, since no key is held
-            Assert.IsTrue(Ability<Brace>().IsBracing);
+            Use(Ability<OxGuard>()); // lowered again by its next Update, since no key is held
+            Assert.IsTrue(Ability<OxGuard>().IsBracing);
             Assert.AreEqual(open * (1f - T.CoverShare), Damage(), Tolerance);
             Stand(SiegeMap.Shrine + Vector3.back * (T.CoverRadius + 1f) + Vector3.up * 0.1f);
             Assert.AreEqual(open, Damage(), Tolerance, "too far away");
@@ -725,7 +725,7 @@ namespace Anathema.Tests
             SiegeEnemy target = Enemy(2f), beside = Enemy(2f, 3f), far = Enemy(2f, T.StoredRadius + 3f);
             float Struck(SiegeEnemy e) => e.Health.Max - e.Health.Current;
 
-            Use(Ability<Brace>());
+            Use(Ability<OxGuard>());
             Assert.AreEqual(0f, Lost(Body, () => HitMe(target, 30f)), "not blocked");
             Special(target);
             yield return null;
@@ -739,7 +739,7 @@ namespace Anathema.Tests
             yield return null;
             Assert.AreEqual(30f + 30f * T.StoredShare, Struck(target), Tolerance, "given out twice");
 
-            Use(Ability<Brace>());
+            Use(Ability<OxGuard>());
             HitMe(target, 45f);
             HitMe(target, 45f);
             Basic(target);
@@ -747,16 +747,16 @@ namespace Anathema.Tests
             Assert.AreEqual(30f * T.StoredShare + T.StoredMost, Struck(beside), Tolerance, "more than it can store");
         }
 
-        // --- Sorcerer ---------------------------------------------------------------------------------------------------------------
+        // --- Sahar ---------------------------------------------------------------------------------------------------------------
 
         IEnumerator CursedWake()
         {
             Stand(Spot, 6f);
             SiegeEnemy near = Enemy(-3f), aside = Enemy(0f, 3.5f), far = Enemy(0f, T.WakeRadius + 3f);
-            Use(Ability<DustForm>());
-            Assert.IsTrue(RubricMark.IsMarkedForReal(near.gameObject));
-            Assert.IsTrue(RubricMark.IsMarkedForReal(aside.gameObject));
-            Assert.IsFalse(RubricMark.IsMarked(far.gameObject));
+            Use(Ability<Driftwind>());
+            Assert.IsTrue(HourglassMark.IsMarkedForReal(near.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarkedForReal(aside.gameObject));
+            Assert.IsFalse(HourglassMark.IsMarked(far.gameObject));
             float before = near.Health.Current;
             yield return Wait(T.WakeSeconds + 0.1f);
             Assert.AreEqual(T.WakeDamage, before - near.Health.Current, Tolerance);
@@ -770,38 +770,38 @@ namespace Anathema.Tests
         IEnumerator WanderingCurse()
         {
             SiegeEnemy first = Enemy(5f), next = Enemy(5f, 2f), third = Enemy(5f, -3f), far = Enemy(5f, T.PassOnRadius + 6f);
-            RubricMark.Apply(first.gameObject, Me, 10f, 3.5f);
-            RubricMark.Detonate(first.gameObject, Me);
+            HourglassMark.Apply(first.gameObject, Me, 10f, 3.5f);
+            HourglassMark.Detonate(first.gameObject, Me);
             yield return null;
             yield return null;
-            Assert.IsTrue(RubricMark.IsMarkedForReal(next.gameObject));
-            Assert.IsFalse(RubricMark.IsMarked(first.gameObject) || RubricMark.IsMarked(third.gameObject) || RubricMark.IsMarked(far.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarkedForReal(next.gameObject));
+            Assert.IsFalse(HourglassMark.IsMarked(first.gameObject) || HourglassMark.IsMarked(third.gameObject) || HourglassMark.IsMarked(far.gameObject));
 
             // Straight on to the next would be a second one within the gap.
-            RubricMark.Detonate(next.gameObject, Me);
+            HourglassMark.Detonate(next.gameObject, Me);
             yield return null;
             yield return null;
-            Assert.AreEqual(0, SiegeEnemy.All.Count(e => RubricMark.IsMarked(e.gameObject)));
+            Assert.AreEqual(0, SiegeEnemy.All.Count(e => HourglassMark.IsMarked(e.gameObject)));
             yield return Wait(T.PassOnGap);
             // Somebody else's curse is no business of his.
-            RubricMark.Apply(first.gameObject, null, 10f, 3.5f);
-            RubricMark.Detonate(first.gameObject, null);
+            HourglassMark.Apply(first.gameObject, null, 10f, 3.5f);
+            HourglassMark.Detonate(first.gameObject, null);
             yield return null;
             yield return null;
-            Assert.AreEqual(0, SiegeEnemy.All.Count(e => RubricMark.IsMarked(e.gameObject)));
+            Assert.AreEqual(0, SiegeEnemy.All.Count(e => HourglassMark.IsMarked(e.gameObject)));
             // Left alone it goes on by itself.
-            RubricMark.Apply(first.gameObject, Me, 10f, 0.5f);
+            HourglassMark.Apply(first.gameObject, Me, 10f, 0.5f);
             yield return Wait(0.6f);
-            Assert.IsTrue(RubricMark.IsMarkedForReal(next.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarkedForReal(next.gameObject));
             yield return Wait(T.WakeSeconds + 0.1f);
-            Assert.IsTrue(RubricMark.IsMarkedForReal(first.gameObject));
+            Assert.IsTrue(HourglassMark.IsMarkedForReal(first.gameObject));
         }
 
-        // --- Sanguinary Guard ---------------------------------------------------------------------------------------------------------
+        // --- Caelith ---------------------------------------------------------------------------------------------------------
 
         IEnumerator FullChalice()
         {
-            var chalice = Me.GetComponent<Vitae>();
+            var chalice = Me.GetComponent<Heartstone>();
             Assert.IsFalse(chalice.Full);
             StartWave();
             yield return null;
@@ -815,7 +815,7 @@ namespace Anathema.Tests
 
         IEnumerator CrowdedArc()
         {
-            var chalice = Me.GetComponent<Vitae>();
+            var chalice = Me.GetComponent<Heartstone>();
             Ability sword = Me.GetComponents<Ability>().First(a => a.KeyLabel == "LMB");
             for (int i = 0; i < T.CrowdSize - 1; i++) Enemy(1.8f, i - 0.5f);
             chalice.Add(chalice.Max);
@@ -834,15 +834,15 @@ namespace Anathema.Tests
             Assert.AreEqual(T.CrowdBarrier, BarrierLeft, Tolerance);
         }
 
-        // --- Ork Nob ------------------------------------------------------------------------------------------------------------------
+        // --- Varkesh ------------------------------------------------------------------------------------------------------------------
 
         IEnumerator LoadedGuard()
         {
             SiegeEnemy e = Enemy(3f);
-            var choppa = Ability<BigChoppa>();
-            typeof(BigChoppa).GetField("charge", Any).SetValue(choppa, 0f);
+            var claw = Ability<FangRake>();
+            typeof(FangRake).GetField("charge", Any).SetValue(claw, 0f);
             Assert.AreEqual(1f, Mine.TakenScale());
-            choppa.FillCharge();
+            claw.FillCharge();
             Assert.AreEqual(1f - T.LoadedCut, Mine.TakenScale(), 0.001f);
             Assert.AreEqual(1f - T.LoadedCut, Body.DamageScale(e.gameObject), 0.001f);
             yield break;
@@ -851,13 +851,13 @@ namespace Anathema.Tests
         IEnumerator ComeCloser()
         {
             SiegeEnemy near = Enemy(-3.5f), aside = Enemy(0f, 4.5f), far = Enemy(0f, T.DareRadius + 3f);
-            var choppa = Ability<BigChoppa>();
-            typeof(BigChoppa).GetField("charge", Any).SetValue(choppa, 0f);
-            Use(choppa);
+            var claw = Ability<FangRake>();
+            typeof(FangRake).GetField("charge", Any).SetValue(claw, 0f);
+            Use(claw);
             yield return Wait(0.6f);
             Assert.IsFalse(Panicked.IsPanicked(near.gameObject), "a plain swing");
-            choppa.FillCharge();
-            Use(choppa);
+            claw.FillCharge();
+            Use(claw);
             yield return Wait(0.5f);
             Assert.IsTrue(near.TryGetComponent(out Panicked one) && one.IsTaunt);
             Assert.IsTrue(aside.TryGetComponent(out Panicked two) && two.IsTaunt);
@@ -871,7 +871,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator TheServer_RefusesWhatCouldNotBeEquipped_AndSettlesOnce()
         {
-            yield return StartRun("Psyker", Id.Purse);
+            yield return StartRun("Vael", Id.Purse);
             ulong me = NetPlayer.Local.OwnerClientId;
             Assert.AreEqual(T.StartGold, Hero.Gold);
 
@@ -899,7 +899,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator AMessage_IsTakenByThePlayerItNames()
         {
-            yield return StartRun("Hospitaller");
+            yield return StartRun("Ilyra");
             ulong me = NetPlayer.Local.OwnerClientId;
             Assert.IsEmpty(Mine.Equipped);
             SiegePassives.Receive(me, Id.FaithRewarded, 2);
@@ -915,7 +915,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator Passives_OutlastAFall_AndARetryStartsAfresh()
         {
-            yield return StartRun("Psyker", Id.Purse, Id.HeadStart, Id.Reserve);
+            yield return StartRun("Vael", Id.Purse, Id.HeadStart, Id.Reserve);
             Assert.IsTrue(Hero.TrySpend(100));
             StartWave();
             ClearEnemies();
@@ -941,7 +941,7 @@ namespace Anathema.Tests
             Assert.AreEqual(T.WaveEnergy, Me.GetComponent<Energy>().Current, Tolerance);
 
             // Changed between two runs: the next one starts with the new ones.
-            Give("Psyker", Id.Purse, Id.LivingCurrent);
+            Give("Vael", Id.Purse, Id.LivingCurrent);
             Time.captureDeltaTime = 0f;
             typeof(SiegeGame).GetMethod("Finish", Any).Invoke(Run, new object[] { false });
             for (float end = Time.realtimeSinceStartup + 10f; Phase != "Over" && Time.realtimeSinceStartup < end;) yield return null;
@@ -975,7 +975,7 @@ namespace Anathema.Tests
             HitMe(e, 10f);
             yield return Wait(0.5f);
             Assert.IsNull(beside.GetComponent<Festering>());
-            Assert.IsFalse(Charged.IsCharged(beside.gameObject) || RubricMark.IsMarked(beside.gameObject) || Stunned.IsStunned(beside.gameObject) || Poisoned.IsPoisoned(beside.gameObject));
+            Assert.IsFalse(Charged.IsCharged(beside.gameObject) || HourglassMark.IsMarked(beside.gameObject) || Stunned.IsStunned(beside.gameObject) || Poisoned.IsPoisoned(beside.gameObject));
             ClearEnemies();
             float energy = Me.GetComponent<Energy>().Current; // a counter that caught the hit may have paid a little
             StartWave();

@@ -22,12 +22,12 @@ namespace Anathema.Combat
         // A slow that wears off evenly over `seconds` (1 = a full stop easing back to normal).
         public static HitRider FadingSnare(float seconds, float fraction) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Slow, A = seconds, B = fraction, Direction = new Vector3(1f, 0f, 0f) };
-        // The Sorcerer's time bomb; damage is credited to the hit's source.
-        public static HitRider RubricCurse(float damage, float seconds) =>
-            new HitRider { Kind = (int)NetPlayer.StatusKind.RubricMark, A = damage, B = seconds };
-        // Sets off a Curse of the Rubricae already on the victim (after this hit's damage).
-        // `sands`: by the main Sinking Sands throw, which some talents reward (SinkingSands.OnCurseTriggered).
-        public static HitRider RubricBurst(bool sands = false) => new HitRider { Kind = (int)NetPlayer.StatusKind.RubricBurst, A = sands ? 1f : 0f };
+        // Sahar's time bomb; damage is credited to the hit's source.
+        public static HitRider HourglassCurse(float damage, float seconds) =>
+            new HitRider { Kind = (int)NetPlayer.StatusKind.HourglassMark, A = damage, B = seconds };
+        // Sets off a Curse of the Hourglass already on the victim (after this hit's damage).
+        // `sands`: by the main Hourglass Fall throw, which some talents reward (HourglassFall.OnCurseTriggered).
+        public static HitRider HourglassBurst(bool sands = false) => new HitRider { Kind = (int)NetPlayer.StatusKind.HourglassBurst, A = sands ? 1f : 0f };
         // Encased after `delay`, for `seconds`, behind a `shield` damage shell (Petrified).
         public static HitRider Petrify(float seconds, float shield, float delay) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Petrify, A = seconds, B = shield, Direction = new Vector3(delay, 0f, 0f) };
@@ -49,17 +49,17 @@ namespace Anathema.Combat
         // Poison damage is credited to the hit's source. Adds `stacks` stacks (see Poisoned).
         public static HitRider Poison(int stacks, float damagePerSecondPerStack, float seconds) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Poison, A = damagePerSecondPerStack, B = seconds, Direction = new Vector3(stacks, 0f, 0f) };
-        // Balefire damage is credited to the hit's source, and only that source's next hit makes it burst.
-        public static HitRider Balefire(float damagePerSecond, float seconds) =>
-            new HitRider { Kind = (int)NetPlayer.StatusKind.Balefire, A = damagePerSecond, B = seconds };
+        // WispBurn damage is credited to the hit's source, and only that source's next hit makes it burst.
+        public static HitRider WispBurn(float damagePerSecond, float seconds) =>
+            new HitRider { Kind = (int)NetPlayer.StatusKind.WispBurn, A = damagePerSecond, B = seconds };
         // Damage amplification, held where damage is resolved (the rider already runs there).
         public static HitRider Irradiate(float extraFraction, float seconds) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.Irradiated, A = extraFraction, B = seconds };
         // Less healing received, held where damage is resolved (the rider already runs there).
         public static HitRider HealCut(float share, float seconds) =>
             new HitRider { Kind = (int)NetPlayer.StatusKind.HealCut, A = share, B = seconds };
-        public static HitRider Maim(float seconds, float slowFraction) =>
-            new HitRider { Kind = (int)NetPlayer.StatusKind.Maim, A = seconds, B = slowFraction };
+        public static HitRider TendonCut(float seconds, float slowFraction) =>
+            new HitRider { Kind = (int)NetPlayer.StatusKind.TendonCut, A = seconds, B = slowFraction };
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -114,8 +114,8 @@ namespace Anathema.Combat
         public Hit WithTaunt(float seconds) => With(HitRider.Taunt(seconds));
         public Hit WithBurn(float damagePerSecond, float seconds) => With(HitRider.Burn(damagePerSecond, seconds));
         public Hit WithBleed(float damagePerSecond, float seconds) => With(HitRider.Bleed(damagePerSecond, seconds));
-        public Hit WithBalefire(float damagePerSecond, float seconds) => With(HitRider.Balefire(damagePerSecond, seconds));
-        public Hit WithMaim(float seconds, float slowFraction) => With(HitRider.Maim(seconds, slowFraction));
+        public Hit WithWispBurn(float damagePerSecond, float seconds) => With(HitRider.WispBurn(damagePerSecond, seconds));
+        public Hit WithTendonCut(float seconds, float slowFraction) => With(HitRider.TendonCut(seconds, slowFraction));
         public Hit WithIrradiate(float extraFraction, float seconds) => With(HitRider.Irradiate(extraFraction, seconds));
         public Hit WithPoison(int stacks, float damagePerSecondPerStack, float seconds) => With(HitRider.Poison(stacks, damagePerSecondPerStack, seconds));
 
@@ -149,8 +149,8 @@ namespace Anathema.Combat
             {
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(victim, r.A); break;
                 case NetPlayer.StatusKind.Slow: Slowed.Apply(victim, r.A, r.B, r.Direction.x > 0f); break;
-                case NetPlayer.StatusKind.RubricMark: Combat.RubricMark.Apply(victim, attacker, r.A, r.B); break;
-                case NetPlayer.StatusKind.RubricBurst: Combat.RubricMark.Detonate(victim, attacker, r.A > 0f); break;
+                case NetPlayer.StatusKind.HourglassMark: Combat.HourglassMark.Apply(victim, attacker, r.A, r.B); break;
+                case NetPlayer.StatusKind.HourglassBurst: Combat.HourglassMark.Detonate(victim, attacker, r.A > 0f); break;
                 case NetPlayer.StatusKind.Petrify: Petrified.Apply(victim, r.A, r.B, r.Direction.x, attacker); break;
                 case NetPlayer.StatusKind.Knockback: Knockback.Apply(victim, r.Direction, r.A, r.B); break;
                 case NetPlayer.StatusKind.Root: Rooted.Apply(victim, r.A); break;
@@ -158,8 +158,8 @@ namespace Anathema.Combat
                 case NetPlayer.StatusKind.Panic: Panicked.Apply(victim, attacker, r.A, r.B > 0f); break;
                 case NetPlayer.StatusKind.Burn: Burning.Apply(victim, attacker, r.A, r.B); break;
                 case NetPlayer.StatusKind.Bleed: Bleeding.Apply(victim, attacker, r.A, r.B); break;
-                case NetPlayer.StatusKind.Balefire: Balefire.Apply(victim, attacker, r.A, r.B); break;
-                case NetPlayer.StatusKind.Maim: Maimed.Apply(victim, r.A, r.B); break;
+                case NetPlayer.StatusKind.WispBurn: WispBurn.Apply(victim, attacker, r.A, r.B); break;
+                case NetPlayer.StatusKind.TendonCut: Hamstrung.Apply(victim, r.A, r.B); break;
                 case NetPlayer.StatusKind.Irradiated: Irradiated.Apply(victim, r.A, r.B); break;
                 case NetPlayer.StatusKind.HealCut:
                     if (victim.TryGetComponent(out Health cut) && cut.IsAuthority) cut.CutHealing(r.A, r.B);

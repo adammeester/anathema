@@ -70,7 +70,7 @@ namespace Anathema.Tests
         }
 
         // A solo run held in its first countdown, the hero standing at the counter with this much gold.
-        IEnumerator StartRun(int gold = 0, string champion = "OrkNob")
+        IEnumerator StartRun(int gold = 0, string champion = "Varkesh")
         {
             SceneManager.LoadScene(NetGame.MenuScene);
             yield return null;
@@ -735,7 +735,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator Trinkets_ThatRestore()
         {
-            yield return StartRun(champion: "Psyker"); // the Ork Nob takes part of every hit later
+            yield return StartRun(champion: "Vael"); // the Varkesh takes part of every hit later
             Wear(SiegeItemCatalog.EmberFeather);
             me.Invulnerable = false;
             CutTo(0.5f);
@@ -1077,7 +1077,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ForgedItems_ThatAnswerKillsAndGold()
         {
-            yield return StartRun(champion: "Psyker");
+            yield return StartRun(champion: "Vael");
             me.Invulnerable = false;
             BonesEffect crown = M.Of(M.Bones, SiegeItemCatalog.CrownOfBone), king = M.Of(M.Bones, SiegeItemCatalog.BoneKingsCrown);
             Wear(SiegeItemCatalog.CrownOfBone);
@@ -1130,7 +1130,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(120000)]
         public IEnumerator ForgedItems_ThatRestore()
         {
-            yield return StartRun(champion: "Psyker");
+            yield return StartRun(champion: "Vael");
             me.Invulnerable = false;
             MoveTo(new Vector3(0f, 0f, -15f));
             Wear(SiegeItemCatalog.PhoenixHeart);

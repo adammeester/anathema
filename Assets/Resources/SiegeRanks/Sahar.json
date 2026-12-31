@@ -1,0 +1,11 @@
+{
+  "primary": "intelligence",
+  "abilities": {
+    "Dawnfall": { "heal": 0.15, "radius": 0.05, "rechargeTime": -0.04 },
+    "Stillglass": { "shieldDuration": 0.06, "cooldown": -0.05, "ex": { "riftDuration": 0.08 } },
+    "HourglassFall": { "damage": 0.15, "snareSeconds": 0.06, "cooldown": -0.04 },
+    "CrystalSweep": { "damage": 0.3, "petrifyShield": 0.4, "cooldown": -0.05 },
+    "Driftwind": { "allyHeal": 0.15, "range": 0.04, "cooldown": -0.05 },
+    "StolenHour": { "cooldownCut": 0.3, "arrivalStun": 0.05, "arrivalRadius": 0.15 }
+  }
+}

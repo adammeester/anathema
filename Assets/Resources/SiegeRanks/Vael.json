@@ -1,0 +1,11 @@
+{
+  "primary": "intelligence",
+  "abilities": {
+    "ForkedSky": { "damage": 0.15, "jumpRange": 0.06, "cooldown": -0.04 },
+    "Thunderclap": { "damage": 0.2, "range": 0.05, "cooldown": -0.04 },
+    "GaleWard": { "strength": 0.18, "cooldown": -0.04, "ex": { "screamPanicSeconds": 0.06 } },
+    "FulminatingBind": { "damage": 0.2, "stunDuration": 0.07, "cooldown": -0.04, "ex": { "wellDetonationDamage": 0.15 } },
+    "Flashstep": { "fireDamagePerSecond": 0.15, "cooldown": -0.05 },
+    "TempestRay": { "damagePerTick": 0.35, "beamRadius": 0.2 }
+  }
+}

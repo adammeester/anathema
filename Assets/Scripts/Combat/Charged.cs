@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace Anathema.Combat
 {
-    // Status effect (mark): the Psyker's Chain Lightning leaves its victims "charged". A small glowing rune floats
+    // Status effect (mark): Vael's Forked Sky leaves its victims "charged". A small glowing rune floats
     // above their head, visible to everyone. It has no stats of its own; other abilities ask IsCharged / Consume to
     // react to it. Re-applying refreshes the duration.
     //
-    // Online there is no status message: every machine replays the Psyker's Chain Lightning (the owner for real, the
+    // Online there is no status message: every machine replays Vael's Forked Sky (the owner for real, the
     // others as a visual replica) and each applies the mark to whoever the bolt struck, so all players see the rune
-    // and a Psyker's own machine can read it when deciding what their other abilities do.
+    // and a Vael's own machine can read it when deciding what their other abilities do.
     public class Charged : MonoBehaviour
     {
         public const float DefaultDuration = 6f;

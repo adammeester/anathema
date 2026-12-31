@@ -244,7 +244,7 @@ namespace Anathema.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator AttackSpeed_ShortensEveryBasicAttack([ValueSource(nameof(Champions))] string champion)
+        public IEnumerator AttackSpeed_ShortensEveryVigilBolt([ValueSource(nameof(Champions))] string champion)
         {
             yield return StartRun(champion);
             Time.captureDeltaTime = Step;
@@ -252,8 +252,8 @@ namespace Anathema.Tests
             Ability lmb = Basic(Me);
             Stand();
             float slow = 0f;
-            // The Hospitaller's is one steady beam: attack speed is how often it strikes.
-            IEnumerator Measure(Action<float> done) => champion == "Hospitaller" ? Ticks(lmb, n => done(1f / n)) : Rhythm(lmb, 6, done);
+            // The Ilyra's is one steady beam: attack speed is how often it strikes.
+            IEnumerator Measure(Action<float> done) => champion == "Ilyra" ? Ticks(lmb, n => done(1f / n)) : Rhythm(lmb, 6, done);
             yield return Measure(s => slow = s);
             foreach (int level in new[] { 20, SiegeLevels.MaxLevel }) // where a long run ends, and the limit
             {
@@ -297,7 +297,7 @@ namespace Anathema.Tests
         // Levels don't give these, only equipment does. The test lets a level give them, so it needs no item. The basic attack
         // comes back faster only by the attack speed a level's Agility gives.
         [UnityTest, Timeout(300000)]
-        public IEnumerator CooldownReduction_ReachesEverythingButTheBasicAttack([ValueSource(nameof(Champions))] string champion)
+        public IEnumerator CooldownReduction_ReachesEverythingButTheVigilBolt([ValueSource(nameof(Champions))] string champion)
         {
             yield return StartRun(champion);
             Health health = Me.GetComponent<Health>();
@@ -410,7 +410,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator ANewRun_StartsFromNothing()
         {
-            yield return StartRun("Bullgryn");
+            yield return StartRun("Torvald");
             float own = Me.GetComponent<Health>().Max;
             SetLevel(8);
             Hero.Award(400f, 0f);
@@ -432,7 +432,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator AKill_PaysAtOnce_AndAFallingBossPaysForItsEscort()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             var gains = new List<int>();
             Action<SiegeHero, int, int> note = (who, gold, xp) => gains.Add(gold);
             SiegeHero.Gained += note;
@@ -460,7 +460,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator SmallAwards_AddUp_AndSpendingIsRefusedWithoutTheGold()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             for (int i = 0; i < 100; i++) Hero.Award(0.3f, 0.7f);
             Assert.AreEqual(30, Hero.Gold);
             Assert.AreEqual(70, Hero.Xp);
@@ -476,7 +476,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator ACrowd_IsToldToTheOthersInOneMessage()
         {
-            yield return StartRun("Psyker");
+            yield return StartRun("Vael");
             FieldInfo unsent = typeof(SiegeHero).GetField("unsent", Any), lastSent = typeof(SiegeHero).GetField("lastSent", Any);
             yield return Wait(0.3f);
             Hero.Award(1f, 1f);

@@ -45,41 +45,41 @@ namespace Anathema.Siege
         public const float RestSeconds = 6f, RestBarrier = 15f, RestBarrierSeconds = 8f; // about one hit of a swarmer
         public const int ExtraPoints = 1;
 
-        // Grey Knight.
+        // Vesper.
         public const float CloseRange = 5f, CloseBonus = 0.2f;
         public const float AnswerStun = 1f, AnswerRadius = 4f, AnswerGap = 6f; // his counter can be up every 4 s
-        // Khorne Berserker.
+        // Haldren.
         public const float TrailHeal = 3f, TrailGap = 0.5f;
         public const float WoundDamage = 2f, WoundSeconds = 4f;
-        // Plague Surgeon.
+        // Morcant.
         public const float SharedRotRadius = 4f, SharedRotGap = 3f; // a stack lasts a little longer than that
         public const int PartingStacks = 2;
         public const float PartingRadius = 4f;
-        // Psyker.
-        public const float ArrivalRadius = 4f, ArrivalSeconds = 6f; // as long as Chain Lightning leaves them Charged
+        // Vael.
+        public const float ArrivalRadius = 4f, ArrivalSeconds = 6f; // as long as Forked Sky leaves them Charged
         public const float CurrentRadius = 8f, CurrentEach = 0.04f;
         public const int CurrentMost = 4;
-        // Skitarii Ranger. Three rounds a shot, so six hits are two shots in a row.
+        // Rook. Three rounds a shot, so six hits are two shots in a row.
         public const int PinningHits = 6;
         public const float PinningSlow = 0.4f, PinningSeconds = 1.5f;
         public const float ThroughFrom = 10f, ThroughReach = 4f, ThroughShare = 0.25f;
-        // Hospitaller. Her tether burns every quarter second, so a target not burned for `HeldFor` has been let go.
+        // Ilyra. Her tether burns every quarter second, so a target not burned for `HeldFor` has been let go.
         public const float HeldEach = 0.06f, HeldFor = 0.6f;
         public const int HeldMost = 2, GraceStacks = 3;
-        // Mandrake.
+        // Neth.
         public const int VenomStacks = 2;
         public const float VenomRadius = 4f, VenomDamage = 1f, VenomSeconds = 4f; // the poison of his third strike
         public const float UnseenHeal = 5f, UnseenTick = 0.5f;
-        // Bullgryn.
+        // Torvald.
         public const float CoverRadius = 6f, CoverShare = 0.4f;
         public const float StoredShare = 0.5f, StoredMost = 40f, StoredRadius = 3.5f;
-        // Sorcerer. The curse is the one his basic attack lays.
+        // Sahar. The curse is the one his basic attack lays.
         public const float WakeRadius = 4f, WakeDamage = 10f, WakeSeconds = 3.5f;
         public const float PassOnRadius = 4f, PassOnGap = 3f;
-        // Sanguinary Guard.
+        // Caelith.
         public const int CrowdSize = 3;
         public const float CrowdBarrier = 15f, CrowdSeconds = 5f;
-        // Ork Nob.
+        // Varkesh.
         public const float LoadedCut = 0.1f;
         public const float DareRadius = 5f, DareSeconds = 1.5f;
 
@@ -195,70 +195,70 @@ namespace Anathema.Siege
             Any(HeadStart, T.Medium, new Color(1f, 0.9f, 0.6f), "candle", "Head Start",
                 $"Start each run with {T.ExtraPoints} additional ability point.");
 
-            Of("GreyKnight", new Color(0.65f, 0.8f, 1f));
-            Own(PointBlank, T.Medium, "BasicAttack", "Point Blank",
+            Of("Vesper", new Color(0.65f, 0.8f, 1f));
+            Own(PointBlank, T.Medium, "VigilBolt", "Point Blank",
                 $"LMB deals {P(T.CloseBonus)} more damage to enemies within {N(T.CloseRange)} m of you.");
-            Own(StunningReply, T.Large, "InterceptorCounter", "Stunning Reply",
+            Own(StunningReply, T.Large, "MirrorGuard", "Stunning Reply",
                 $"When Space catches a hit, enemies within {N(T.AnswerRadius)} m are stunned for {N(T.AnswerStun)} s. Once every {N(T.AnswerGap)} s.");
 
-            Of("KhorneBerserker", new Color(1f, 0.35f, 0.25f));
-            Own(BloodTrail, T.Medium, "AxeToss", "Blood Trail",
+            Of("Haldren", new Color(1f, 0.35f, 0.25f));
+            Own(BloodTrail, T.Medium, "HuntingAxe", "Blood Trail",
                 $"LMB hits on bleeding enemies restore {N(T.TrailHeal)} healable health to you, at most once every {N(T.TrailGap)} s. RMB, E and F cause bleeding once you have learned them.");
-            Own(OpenWounds, T.Large, "AxeChop", "Open Wounds",
-                $"At full Rage, LMB hits cause bleeding: {N(T.WoundDamage)} damage per second for {N(T.WoundSeconds)} s.");
+            Own(OpenWounds, T.Large, "TwinFangs", "Open Wounds",
+                $"At full HuntingFury, LMB hits cause bleeding: {N(T.WoundDamage)} damage per second for {N(T.WoundSeconds)} s.");
 
-            Of("PlagueSurgeon", new Color(0.65f, 0.9f, 0.3f));
-            Own(SharedRot, T.Medium, "PlagueSpit", "Shared Rot",
+            Of("Morcant", new Color(0.65f, 0.9f, 0.3f));
+            Own(SharedRot, T.Medium, "VenomPsalm", "Shared Rot",
                 $"LMB hits on an enemy with full Festering also add 1 stack to the nearest other enemy within {N(T.SharedRotRadius)} m of it. Once every {N(T.SharedRotGap)} s.");
-            Own(PartingGift, T.Large, "WingedEscape", "Parting Gift",
+            Own(PartingGift, T.Large, "HollowFlight", "Parting Gift",
                 $"Using Space adds {T.PartingStacks} stacks of Festering to every enemy within {N(T.PartingRadius)} m of where you take off.");
 
-            Of("Psyker", new Color(0.78f, 0.6f, 1f));
-            Own(ChargedArrival, T.Medium, "WarpStep", "Charged Arrival",
+            Of("Vael", new Color(0.78f, 0.6f, 1f));
+            Own(ChargedArrival, T.Medium, "Flashstep", "Charged Arrival",
                 $"Space leaves enemies within {N(T.ArrivalRadius)} m of where you arrive Charged for {N(T.ArrivalSeconds)} s.");
-            Own(LivingCurrent, T.Large, "Discharge", "Living Current",
+            Own(LivingCurrent, T.Large, "Thunderclap", "Living Current",
                 $"Each Charged enemy within {N(T.CurrentRadius)} m of you reduces the damage you take by {P(T.CurrentEach)}, up to {P(T.CurrentEach * T.CurrentMost)}. RMB leaves enemies Charged once you have learned it.");
 
-            Of("SkitariiRanger", new Color(1f, 0.55f, 0.35f));
-            Own(PinningFire, T.Medium, "ShrapnelField", "Pinning Fire",
+            Of("Rook", new Color(1f, 0.55f, 0.35f));
+            Own(PinningFire, T.Medium, "Thornstorm", "Pinning Fire",
                 $"Every {T.PinningHits}th LMB hit in a row on the same enemy slows it by {P(T.PinningSlow)} for {N(T.PinningSeconds)} s. LMB fires 3 rounds, each of them a hit.");
-            Own(ThroughShot, T.Large, "GalvanicShot", "Through Shot",
+            Own(ThroughShot, T.Large, "GhostfireBurst", "Through Shot",
                 $"LMB hits on enemies at least {N(T.ThroughFrom)} m away also deal {P(T.ThroughShare)} of their damage to the nearest enemy within {N(T.ThroughReach)} m behind the target.");
 
-            Of("Hospitaller", new Color(1f, 0.88f, 0.5f));
-            Own(BindingLight, T.Medium, "SanctifiedTether", "Binding Light",
+            Of("Ilyra", new Color(1f, 0.88f, 0.5f));
+            Own(BindingLight, T.Medium, "Heartstring", "Binding Light",
                 $"Each enemy held by your LMB reduces the damage you take by {P(T.HeldEach)}. LMB can hold {T.HeldMost}.");
-            Own(FaithRewarded, T.Large, "MartyrsGrace", "Faith Rewarded",
+            Own(FaithRewarded, T.Large, "ShelteringWings", "Faith Rewarded",
                 $"When Space catches a hit, gain {T.GraceStacks} stacks of Faith.");
 
-            Of("Mandrake", new Color(0.45f, 0.9f, 0.55f));
-            Own(VenomousReply, T.Medium, "UmbralRiposte", "Venomous Reply",
+            Of("Neth", new Color(0.45f, 0.9f, 0.55f));
+            Own(VenomousReply, T.Medium, "Blindside", "Venomous Reply",
                 $"When Space catches a hit, enemies within {N(T.VenomRadius)} m gain {T.VenomStacks} stacks of poison for {N(T.VenomSeconds)} s.");
-            Own(UnseenRecovery, T.Large, "ShadowVeil", "Unseen Recovery",
+            Own(UnseenRecovery, T.Large, "NightShroud", "Unseen Recovery",
                 $"While enemies can't see you, recover {N(T.UnseenHeal)} healable health per second. Space hides you when it catches a hit, and E once you have learned it.");
 
-            Of("Bullgryn", new Color(1f, 0.75f, 0.3f));
-            Own(ShrineCover, T.Medium, "Brace", "Shrine Cover",
+            Of("Torvald", new Color(1f, 0.75f, 0.3f));
+            Own(ShrineCover, T.Medium, "OxGuard", "Shrine Cover",
                 $"While you hold Space within {N(T.CoverRadius)} m of the shrine, the shrine takes {P(T.CoverShare)} less damage.");
-            Own(StoredImpact, T.Large, "SlabMaul", "Stored Impact",
+            Own(StoredImpact, T.Large, "Forgehammer", "Stored Impact",
                 $"{P(T.StoredShare)} of the damage you block with Space is stored, up to {N(T.StoredMost)}. Your next LMB hit deals it to every enemy within {N(T.StoredRadius)} m of the target.");
 
-            Of("Sorcerer", new Color(0.95f, 0.8f, 0.4f));
-            Own(CursedWake, T.Medium, "DustForm", "Cursed Wake",
+            Of("Sahar", new Color(0.95f, 0.8f, 0.4f));
+            Own(CursedWake, T.Medium, "Driftwind", "Cursed Wake",
                 $"Using Space curses every enemy within {N(T.WakeRadius)} m of where you start, as an LMB hit does.");
-            Own(WanderingCurse, T.Large, "SandsOfProspero", "Wandering Curse",
+            Own(WanderingCurse, T.Large, "Duskbolt", "Wandering Curse",
                 $"When your curse bursts on an enemy, the nearest enemy within {N(T.PassOnRadius)} m of it that has no curse is cursed too. Once every {N(T.PassOnGap)} s.");
 
-            Of("SanguinaryGuard", new Color(1f, 0.4f, 0.35f));
-            Own(FullChalice, T.Medium, "ChaliceOffering", "Full Chalice",
-                "Start each wave with a full Blood Chalice, which makes your next LMB swing an Exsanguinating Arc.");
-            Own(CrowdedArc, T.Large, "Chainsword", "Crowded Arc",
-                $"An Exsanguinating Arc that hits {T.CrowdSize} or more enemies grants you a {N(T.CrowdBarrier)} health barrier for {N(T.CrowdSeconds)} s.");
+            Of("Caelith", new Color(1f, 0.4f, 0.35f));
+            Own(FullChalice, T.Medium, "BloodGift", "Full Chalice",
+                "Start each wave with a full Blood Chalice, which makes your next LMB swing an Harvest Arc.");
+            Own(CrowdedArc, T.Large, "Tithe", "Crowded Arc",
+                $"An Harvest Arc that hits {T.CrowdSize} or more enemies grants you a {N(T.CrowdBarrier)} health barrier for {N(T.CrowdSeconds)} s.");
 
-            Of("OrkNob", new Color(0.6f, 0.9f, 0.35f));
-            Own(LoadedGuard, T.Medium, "ItMe", "Loaded Guard",
+            Of("Varkesh", new Color(0.6f, 0.9f, 0.35f));
+            Own(LoadedGuard, T.Medium, "BaredFangs", "Loaded Guard",
                 $"While your LMB is fully charged, you take {P(T.LoadedCut)} less damage.");
-            Own(ComeCloser, T.Large, "BigChoppa", "Come Closer",
+            Own(ComeCloser, T.Large, "FangRake", "Come Closer",
                 $"A charged LMB swing forces enemies within {N(T.DareRadius)} m to come at you for {N(T.DareSeconds)} s, less for elites and bosses.");
 
             return list.ToArray();

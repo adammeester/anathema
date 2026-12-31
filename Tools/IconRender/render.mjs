@@ -4,7 +4,7 @@
 // scheme: Art/SiegeItems/ goes to Assets/Resources/SiegeItems/.
 //
 //   cd Tools/IconRender && npm install && npm run render            (everything)
-//   npm run render -- KhorneBerserker                               (one character, or SiegeItems)
+//   npm run render -- Haldren                                       (one character, or SiegeItems)
 import { Resvg } from "@resvg/resvg-js";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

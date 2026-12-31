@@ -330,7 +330,7 @@ namespace Anathema.Tests
         }
 
         // A run held in its first countdown, so the only enemies are the ones a test brings.
-        IEnumerator StartRun(string champion = "Psyker")
+        IEnumerator StartRun(string champion = "Vael")
         {
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
@@ -886,7 +886,7 @@ namespace Anathema.Tests
         [UnityTest, Timeout(180000)]
         public IEnumerator WalkingAtTheWalls_ThePlayerStaysInside()
         {
-            yield return StartRun("Bullgryn");
+            yield return StartRun("Torvald");
             me.GetComponent<PlayerMovement>().enabled = false; // stepped by hand
             var body = me.GetComponent<CharacterController>();
             foreach ((Vector3 at, Vector3 away) in Edges(1.5f))
@@ -909,7 +909,7 @@ namespace Anathema.Tests
         [UnityTest]
         public IEnumerator TheWalkToTheCounter_EndsInBuyingRange()
         {
-            yield return StartRun("Bullgryn");
+            yield return StartRun("Torvald");
             me.GetComponent<PlayerMovement>().enabled = false;
             var body = me.GetComponent<CharacterController>();
             Put(me, new Vector3(0f, 0f, -SiegeMap.SpawnRing));
@@ -947,14 +947,14 @@ namespace Anathema.Tests
         // picked, here out over the drop. It must still come down on the floor, and in that very frame: the slam strikes from
         // where it lands, and once a run is over nothing moves any more, so no later step would put the hero back.
         [UnityTest, Timeout(120000)]
-        public IEnumerator ALeapThroughLongFrames_ComesDownOnTheFloor([Values("SanguinaryGuard", "PlagueSurgeon")] string champion)
+        public IEnumerator ALeapThroughLongFrames_ComesDownOnTheFloor([Values("Caelith", "Morcant")] string champion)
         {
             yield return StartRun(champion);
             me.GetComponent<SiegeHero>().GrantRanks(); // everything learned
             var aim = me.GetComponent<MouseAim>();
             foreach (Ability ability in me.GetComponents<Ability>())
             {
-                if (ability.MovementRange <= 0f || ability.GetType().Name == "CrimsonRush") continue; // that one is a dash
+                if (ability.MovementRange <= 0f || ability.GetType().Name == "Wingstrike") continue; // that one is a dash
                 int tooFar = 0;
                 foreach ((Vector3 at, Vector3 away) in Edges(0.7f))
                     foreach (float facing in new[] { 1f, -1f })
@@ -988,8 +988,8 @@ namespace Anathema.Tests
 
         // Every ability that moves its champion, used right at the edge, out over it and back from it.
         [UnityTest, Timeout(300000)]
-        public IEnumerator LeapingAtTheWalls_ThePlayerStaysInside([Values("Psyker", "SanguinaryGuard", "SkitariiRanger", "Mandrake", "PlagueSurgeon",
-            "Sorcerer", "KhorneBerserker", "GreyKnight", "Bullgryn")] string champion)
+        public IEnumerator LeapingAtTheWalls_ThePlayerStaysInside([Values("Vael", "Caelith", "Rook", "Neth", "Morcant",
+            "Sahar", "Haldren", "Vesper", "Torvald")] string champion)
         {
             yield return StartRun(champion);
             me.GetComponent<SiegeHero>().GrantRanks(); // everything learned, at the longest reach ranks give it

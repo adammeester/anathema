@@ -43,7 +43,7 @@ namespace Anathema.Combat
 
             if (Time.time < nextPulse) return;
             nextPulse = Time.time + 0.6f;
-            Anathema.Abilities.Psyker.PsykerFx.Ring(transform.position, 0.3f, 1.1f, 0.5f, Glow, 0.2f);
+            Anathema.Abilities.Vael.VaelFx.Ring(transform.position, 0.3f, 1.1f, 0.5f, Glow, 0.2f);
         }
     }
 }

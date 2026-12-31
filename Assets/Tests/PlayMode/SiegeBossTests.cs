@@ -36,7 +36,10 @@ namespace Anathema.Tests
                     float height = SiegeBosses.Build(kind, root.transform, out float radius, out string displayName);
                     Assert.That(height, Is.InRange(3f, 4f), kind.ToString());
                     Assert.That(radius, Is.InRange(0.6f, 1.4f), kind.ToString());
-                    Assert.Greater(root.GetComponentsInChildren<Renderer>().Length, 5);
+                    // The final bosses that came later are still built from primitives.
+                    bool modelled = !SiegeFinalBosses.Adds(kind);
+                    Assert.AreEqual(modelled, root.GetComponent<SiegeMonsterAnimator>() != null, kind.ToString());
+                    Assert.AreEqual(modelled, root.GetComponentInChildren<SkinnedMeshRenderer>() != null, kind.ToString());
                     foreach (Collider c in root.GetComponentsInChildren<Collider>()) Assert.IsFalse(c.enabled, "a body part would block shots");
                     Assert.IsTrue(names.Add(displayName));
                     Assert.IsTrue(titles.Add(SiegeBosses.Title(kind)));
@@ -537,7 +540,7 @@ namespace Anathema.Tests
         {
             Call("StartSolo");
             Assert.AreEqual("Lobby", Phase, (string)Field("notice"));
-            int index = Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Psyker"));
+            int index = Array.FindIndex(CharacterSelectView.Roster, c => c.prefabPath.EndsWith("_Vael"));
             Assert.GreaterOrEqual(index, 0);
             Call("SetMyCharacter", index);
             yield return null;

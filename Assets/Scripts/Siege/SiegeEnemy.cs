@@ -37,6 +37,7 @@ namespace Anathema.Siege
         public bool ImmuneToKnockback => IsBoss;
 
         public Transform Body { get; private set; }
+        SiegeMonsterAnimator monsterAnimator;
 
         bool simulated; // the server's (or a solo player's) copy
         int attackId;
@@ -67,7 +68,8 @@ namespace Anathema.Siege
             enemy.Body = new GameObject("Body").transform;
             enemy.Body.SetParent(go.transform, false);
             float height = enemy.IsBoss ? SiegeBosses.Build(kind, enemy.Body, out float radius, out string bossName)
-                : BuildGrunt(kind, enemy.Body, out radius, out bossName);
+                : BuildGrunt(kind, enemy.Body, id, elite, out radius, out bossName);
+            enemy.monsterAnimator = enemy.Body.GetComponent<SiegeMonsterAnimator>();
             float scale = elite ? 1.35f : 1f;
             enemy.Body.localScale = Vector3.one * scale;
             enemy.Radius = radius * scale;
@@ -104,43 +106,18 @@ namespace Anathema.Siege
             return enemy;
         }
 
-        static float BuildGrunt(SiegeEnemyKind kind, Transform body, out float radius, out string displayName)
+        // Gameplay dimensions stay identical across model variants and on headless servers.
+        static float BuildGrunt(SiegeEnemyKind kind, Transform body, int id, bool elite, out float radius, out string displayName)
         {
+            float height;
             switch (kind)
             {
-                case SiegeEnemyKind.Marksman:
-                {
-                    var c = new Color(0.25f, 0.4f, 0.5f);
-                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.95f, 0f), new Vector3(0.6f, 0.8f, 0.6f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.5f, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.42f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.12f, 0.12f, 0.14f), new Vector3(0.28f, 1.15f, 0.55f), new Vector3(0.12f, 0.12f, 1.3f));
-                    radius = 0.42f;
-                    displayName = "Marksman";
-                    return 2.1f;
-                }
-                case SiegeEnemyKind.Brute:
-                {
-                    var c = new Color(0.45f, 0.3f, 0.2f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, c, new Vector3(0f, 1.25f, 0f), new Vector3(1.5f, 1.5f, 1f));
-                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(-0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
-                    SiegeBody.Part(body, PrimitiveType.Cube, c * 0.7f, new Vector3(0.4f, 0.3f, 0f), new Vector3(0.45f, 0.7f, 0.5f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 2.2f, 0.15f), Vector3.one * 0.55f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.3f, 0.3f, 0.33f), new Vector3(0.95f, 1.1f, 0.5f), new Vector3(0.45f, 0.45f, 1.1f));
-                    radius = 0.8f;
-                    displayName = "Brute";
-                    return 2.6f;
-                }
-                default:
-                {
-                    var c = new Color(0.5f, 0.18f, 0.2f);
-                    SiegeBody.Part(body, PrimitiveType.Capsule, c, new Vector3(0f, 0.7f, 0f), new Vector3(0.6f, 0.6f, 0.6f));
-                    SiegeBody.Part(body, PrimitiveType.Sphere, c * 1.4f, new Vector3(0f, 1.35f, 0.1f), Vector3.one * 0.4f);
-                    SiegeBody.Part(body, PrimitiveType.Cube, new Color(0.6f, 0.6f, 0.62f), new Vector3(0.35f, 0.8f, 0.45f), new Vector3(0.07f, 0.16f, 0.8f));
-                    radius = 0.4f;
-                    displayName = "Swarmer";
-                    return 1.6f;
-                }
+                case SiegeEnemyKind.Marksman: radius = 0.42f; height = 2.1f; displayName = "Marksman"; break;
+                case SiegeEnemyKind.Brute: radius = 0.8f; height = 2.6f; displayName = "Brute"; break;
+                default: radius = 0.4f; height = 1.6f; displayName = "Swarmer"; break;
             }
+            SiegeMonsterVisuals.Build(body, kind, id, elite);
+            return height;
         }
 
         void OnDestroy() => All.Remove(this);
@@ -173,7 +150,7 @@ namespace Anathema.Siege
             {
                 case NetPlayer.StatusKind.Stun: Stunned.Apply(gameObject, a); break;
                 case NetPlayer.StatusKind.Silence: Silenced.Apply(gameObject, a, b > 0f); break;
-                case NetPlayer.StatusKind.Maim: Maimed.Apply(gameObject, a, b); break;
+                case NetPlayer.StatusKind.TendonCut: Hamstrung.Apply(gameObject, a, b); break;
                 case NetPlayer.StatusKind.Knockback: Knockback.Apply(gameObject, direction, a, b); break;
                 case NetPlayer.StatusKind.Root: Rooted.Apply(gameObject, a); break;
                 case NetPlayer.StatusKind.Slow: Slowed.Apply(gameObject, a, b, direction.x > 0f); break;
@@ -182,10 +159,10 @@ namespace Anathema.Siege
                 case NetPlayer.StatusKind.Bleed: Bleeding.Apply(gameObject, source, a, b); break;
                 case NetPlayer.StatusKind.Burn: Burning.Apply(gameObject, source, a, b); break;
                 case NetPlayer.StatusKind.Poison: Poisoned.Apply(gameObject, source, Mathf.Clamp(Mathf.RoundToInt(direction.x), 1, 20), a, b); break;
-                case NetPlayer.StatusKind.Balefire: Balefire.Apply(gameObject, source, a, b); break;
-                case NetPlayer.StatusKind.RubricMark: RubricMark.Apply(gameObject, source, a, b); break;
-                case NetPlayer.StatusKind.RubricBurst: RubricMark.Detonate(gameObject, source); break;
-                case NetPlayer.StatusKind.Leech: Anathema.Abilities.PlagueSurgeon.LeechMark.Refresh(gameObject, source, a); break;
+                case NetPlayer.StatusKind.WispBurn: WispBurn.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.HourglassMark: HourglassMark.Apply(gameObject, source, a, b); break;
+                case NetPlayer.StatusKind.HourglassBurst: HourglassMark.Detonate(gameObject, source); break;
+                case NetPlayer.StatusKind.Leech: Anathema.Abilities.Morcant.LeechMark.Refresh(gameObject, source, a); break;
             }
         }
 
@@ -200,12 +177,12 @@ namespace Anathema.Siege
             Vector3 face = next.Spec.Direction.sqrMagnitude > 0.0001f ? next.Spec.Origin + next.Spec.Direction : next.Spec.Origin;
             if ((face - transform.position).sqrMagnitude > 0.25f) Face(face);
             attack = next;
-            attackId = SiegeGame.Current.StartHazard(this, next);
+            attackId = SiegeGame.Current.StartHazard(this, next, animateOwner: true);
         }
 
         public void AttackLanded(int id)
         {
-            strikePose = Time.time;
+            if (monsterAnimator != null) monsterAnimator.Strike(id);
             if (id != attackId || attack == null) return;
             recoverUntil = Time.time + attack.Recovery;
             attackId = 0;
@@ -246,7 +223,7 @@ namespace Anathema.Siege
         {
             if (simulated) Simulate();
             else Follow();
-            if (!NetGame.IsDedicated) Pose();
+            if (monsterAnimator != null) monsterAnimator.Tick(Staggered, Disabled);
         }
 
         void Simulate()
@@ -371,7 +348,7 @@ namespace Anathema.Siege
         {
             if (Rooted.IsRooted(gameObject) || GetComponent<Knockback>() != null || Recovering) return false;
             float speed = SiegeTuning.SpeedOf(Kind) * speedScale * Slowed.Multiplier(gameObject) * ReflectDome.SlowMultiplier(gameObject)
-                          * (TryGetComponent(out Maimed maimed) ? maimed.SpeedMultiplier : 1f)
+                          * (TryGetComponent(out Hamstrung maimed) ? maimed.SpeedMultiplier : 1f)
                           * (SiegeGame.Current != null ? SiegeGame.Current.Modifiers.EnemySpeed : 1f);
             float step = Mathf.Min(speed * Time.deltaTime, furthest);
             if (step <= 0f) return false;
@@ -437,28 +414,26 @@ namespace Anathema.Siege
 
         // --- Shown on every machine -------------------------------------------------------------------------------------
 
-        float windupStart, windupSeconds, strikePose = -10f;
-
-        public void ShowWindup(float seconds)
+        public void ShowWindup(int id, float seconds)
         {
-            windupStart = Time.time;
-            windupSeconds = seconds;
+            if (monsterAnimator != null) monsterAnimator.Windup(id, seconds);
         }
 
-        // Placeholder animation: rear back through the wind-up, pitch forward on the strike, slump while staggered.
-        void Pose()
+        public void CancelWindup(int id)
         {
-            float pitch = 0f;
-            float since = Time.time - strikePose;
-            if (Staggered) pitch = 22f + Mathf.Sin(Time.time * 9f) * 5f;
-            else if (since < 0.25f) pitch = Mathf.Lerp(30f, 0f, since / 0.25f);
-            else if (Time.time < windupStart + windupSeconds && (!simulated || Attacking)) pitch = -20f * Mathf.Clamp01((Time.time - windupStart) / windupSeconds);
-            Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            if (monsterAnimator != null) monsterAnimator.Cancel(id);
+        }
+
+        public void PlayDeath()
+        {
+            if (monsterAnimator == null) return;
+            monsterAnimator.Die();
+            monsterAnimator = null;
         }
 
         // --- Snapshots --------------------------------------------------------------------------------------------------
 
-        const int FlagStun = 1, FlagRoot = 2, FlagPanic = 4, FlagBurn = 8, FlagBleed = 16, FlagPoison = 32, FlagBalefire = 64, FlagRubric = 128,
+        const int FlagStun = 1, FlagRoot = 2, FlagPanic = 4, FlagBurn = 8, FlagBleed = 16, FlagPoison = 32, FlagWispBurn = 64, FlagHourglass = 128,
                   FlagPetrify = 256, FlagStagger = 512;
 
         Vector3 targetPosition;
@@ -474,8 +449,8 @@ namespace Anathema.Siege
             if (Burning.IsBurning(gameObject)) f |= FlagBurn;
             if (Bleeding.IsBleedingForReal(gameObject)) f |= FlagBleed;
             if (Poisoned.IsPoisoned(gameObject)) f |= FlagPoison;
-            if (Balefire.IsBurning(gameObject)) f |= FlagBalefire;
-            if (RubricMark.IsMarked(gameObject)) f |= FlagRubric;
+            if (WispBurn.IsBurning(gameObject)) f |= FlagWispBurn;
+            if (HourglassMark.IsMarked(gameObject)) f |= FlagHourglass;
             if (Petrified.IsActive(gameObject)) f |= FlagPetrify;
             if (Staggered) f |= FlagStagger;
             return f;
@@ -495,8 +470,8 @@ namespace Anathema.Siege
             Toggle<Burning>(changed, flags, FlagBurn, Burning.ShowReplica);
             Toggle<Bleeding>(changed, flags, FlagBleed, Bleeding.ShowReplica);
             Toggle<Poisoned>(changed, flags, FlagPoison, Poisoned.ShowReplica);
-            Toggle<Balefire>(changed, flags, FlagBalefire, Balefire.ShowReplica);
-            Toggle<RubricMark>(changed, flags, FlagRubric, RubricMark.ShowReplica);
+            Toggle<WispBurn>(changed, flags, FlagWispBurn, WispBurn.ShowReplica);
+            Toggle<HourglassMark>(changed, flags, FlagHourglass, HourglassMark.ShowReplica);
             Toggle<Petrified>(changed, flags, FlagPetrify, Petrified.ShowReplica);
             if ((changed & FlagStun) != 0 && (flags & FlagStun) == 0 && TryGetComponent(out StunFx stars)) Destroy(stars);
         }

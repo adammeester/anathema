@@ -148,7 +148,7 @@ namespace Anathema.Siege
 
             var champions = new SortedSet<string>(StringComparer.Ordinal);
             foreach (string name in PlayerPrefs.GetString(ChampionsKey, "").Split(','))
-                if (name.Trim().Length > 0) champions.Add(name.Trim());
+                if (name.Trim().Length > 0) champions.Add(Upgrades.SavedBuilds.CurrentName(name.Trim()));
             if (!string.IsNullOrWhiteSpace(result.Champion)) champions.Add(result.Champion.Trim().Replace(",", ""));
             PlayerPrefs.SetString(ChampionsKey, string.Join(",", champions));
 

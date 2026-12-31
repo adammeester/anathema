@@ -4,7 +4,7 @@ namespace Anathema.Combat
 {
     // Status effect: a small, short-lived barrier that soaks damage (area and damage over time included) before any
     // other shield. Granting more while one is up tops it up to a cap and refreshes its timer.
-    // Used by the Plague Surgeon's Overdose (overhealing becomes a barrier) and Chitinous Wings (a barrier on landing).
+    // Used by Morcant's Overdose (overhealing becomes a barrier) and Chitinous Wings (a barrier on landing).
     // Like a ward, it lives on the server's copy of the holder, where damage is resolved; every other machine draws a
     // visual-only copy from the server's published state (NetPlayer.SyncServerFx).
     public class Barrier : MonoBehaviour
@@ -117,7 +117,7 @@ namespace Anathema.Combat
 
             if (Bleeding.IsBleedingForReal(target)) Object.Destroy(target.GetComponent<Bleeding>());
             if (Burning.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Burning>());
-            if (Balefire.IsBurningForReal(target)) Object.Destroy(target.GetComponent<Balefire>());
+            if (WispBurn.IsBurningForReal(target)) Object.Destroy(target.GetComponent<WispBurn>());
             if (Poisoned.IsPoisonedForReal(target)) Object.Destroy(target.GetComponent<Poisoned>());
             holder.GrantDotWard(dotReduction, seconds);
         }

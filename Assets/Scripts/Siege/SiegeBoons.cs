@@ -151,7 +151,7 @@ namespace Anathema.Siege
             if (taken.Count == 0 || ability == null || ability.gameObject != gameObject || health.IsDead) return;
             switch (SlotOf(ability))
             {
-                case "LMB": BasicAttackUsed(); break;
+                case "LMB": VigilBoltUsed(); break;
                 case "RMB":
                     if (Triggers(SiegeBoonCatalog.ShardRing)) Shards();
                     if (Triggers(SiegeBoonCatalog.EchoingBlast)) Echo();
@@ -204,7 +204,7 @@ namespace Anathema.Siege
         }
 
         // Counted per attack rather than per hit, so a swing through a crowd doesn't reach the next step on its own.
-        void BasicAttackUsed()
+        void VigilBoltUsed()
         {
             basicAttacks++;
             if (Authority && Has(SiegeBoonCatalog.RendingWave) && basicAttacks % T.WaveEvery == 0)
