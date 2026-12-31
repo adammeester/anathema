@@ -119,6 +119,9 @@ namespace Anathema.Tests
             readonly Dictionary<SiegeHazard, float> seen = new Dictionary<SiegeHazard, float>();
             readonly List<(HazardSpec spec, float left)> known = new List<(HazardSpec, float)>();
 
+            public bool Melee;       // goes back to the nearest enemy whenever nothing is marked
+            public bool OneAtATime;  // only has eyes for the mark that came last
+
             public Dodger(NetPlayer hero) => this.hero = hero;
 
             public void Tick(SiegeHazard[] marks)
@@ -129,7 +132,13 @@ namespace Anathema.Tests
                     if (!seen.TryGetValue(m, out float at)) seen[m] = at = Time.time;
                     if (Time.time - at >= React) known.Add((m.Spec, Mathf.Max(0f, at + m.Spec.Windup - Time.time)));
                 }
-                if (known.Count == 0 || hero.TryGetComponent(out Knockback _)) return;
+                if (hero.TryGetComponent(out Knockback _)) return;
+                if (known.Count == 0)
+                {
+                    if (Melee && SiegeEnemy.All.Count > 0) Close(SiegeEnemy.All.OrderBy(e => Flat(e.transform.position, At(hero))).First());
+                    return;
+                }
+                if (OneAtATime) known.RemoveAll(k => k.left < known.Max(other => other.left));
                 Vector3 here = At(hero), best = here;
                 int cost = Struck(here, here);
                 for (float far = 0.4f; cost > 0 && far <= 6f; far += 0.4f)
@@ -143,6 +152,13 @@ namespace Anathema.Tests
                         best = to;
                     }
                 hero.GetComponent<CharacterController>().Move(Vector3.ClampMagnitude(best - here, Walk * Time.deltaTime));
+            }
+
+            void Close(SiegeEnemy enemy)
+            {
+                Vector3 to = Vector3.ProjectOnPlane(enemy.transform.position, Vector3.up) - At(hero);
+                float far = to.magnitude - 1.8f;
+                if (far > 0f) hero.GetComponent<CharacterController>().Move(to.normalized * Mathf.Min(far, Walk * Time.deltaTime));
             }
 
             // By scenery or another hero.
@@ -355,9 +371,11 @@ namespace Anathema.Tests
     [Explicit]
     public class SiegeThemeMeasures : SiegeThemesRun
     {
-        // How often somebody who dodges as well as they can is hit by several brutes at once.
+        public enum Style { KeepsAway, Melee, MeleeOneAtATime }
+
+        // How often somebody who gets out of the way is hit by several brutes at once.
         [UnityTest, Timeout(1200000)]
-        public IEnumerator SeveralBrutes([Values(1, 2, 3)] int count, [Values] bool anElite)
+        public IEnumerator SeveralBrutes([Values(1, 2, 3)] int count, [Values] bool anElite, [Values] Style style)
         {
             yield return Ready(SiegeTheme.Choir);
             foreach (SiegeTheme theme in new[] { SiegeTheme.Choir, SiegeTheme.Court })
@@ -372,7 +390,7 @@ namespace Anathema.Tests
                     Clear();
                     Put(Me, Floor);
                     yield return null;
-                    var dodger = new Dodger(Me);
+                    var dodger = new Dodger(Me) { Melee = style != Style.KeepsAway, OneAtATime = style == Style.MeleeOneAtATime };
                     var seen = new HashSet<SiegeHazard>();
                     for (int i = 0; i < count; i++)
                     {
@@ -393,7 +411,7 @@ namespace Anathema.Tests
                     dealt += blows.Skip(before).Sum(b => b.Damage) / scale;
                 }
                 float minutes = Goes * Seconds / 60f;
-                Debug.Log($"[report] {theme}, {count} brutes{(anElite ? ", one of them an elite" : "")}: {marks / minutes:0.0} marks and {hits / minutes:0.0} hits a minute ({(float)hits / marks:P1} of the marks), "
+                Debug.Log($"[report] {style}: {theme}, {count} brutes{(anElite ? ", one of them an elite" : "")}: {marks / minutes:0.0} marks and {hits / minutes:0.0} hits a minute ({(float)hits / marks:P1} of the marks), "
                           + $"{dealt / Goes / Seconds:0.0} damage a second, two or more marks at once {ground / (Goes * Seconds * 60f):P0} of the time");
             }
         }
