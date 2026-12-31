@@ -66,6 +66,9 @@ namespace Anathema.Tests
             Assert.GreaterOrEqual(CourtBruteBrain.Open, 1.2f);
             Assert.Greater(CourtBruteBrain.EliteOpen, CourtBruteBrain.Open);
 
+            // The next brute's slam, for somebody who stays in the safe middle until the ring has struck, or an elite's second slam.
+            Assert.Greater(CourtBruteBrain.SlamTime - Mathf.Max(CourtBruteBrain.Overlap, react), slam, "out of the next one's");
+
             HazardSpec ring = HazardSpec.Ring(Vector3.zero, CourtBruteBrain.Slam, CourtBruteBrain.Outer, 1f);
             Assert.IsTrue(ring.Contains(Vector3.forward * (CourtBruteBrain.Slam + Body)), "whoever only just left the slam has to go back");
             Assert.IsFalse(ring.Contains(Vector3.forward * (CourtBruteBrain.Slam - 0.01f)));

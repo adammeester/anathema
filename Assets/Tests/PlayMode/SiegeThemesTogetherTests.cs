@@ -368,14 +368,20 @@ namespace Anathema.Tests
         }
     }
 
-    // Court brutes at one hero take turns, for where their rings cross there is no safe ground left to read.
+    // Court brutes at one hero take turns, for where their rings cross there is no safe ground left to read. The next one's slam
+    // begins shortly before the last blow of the one before it (CourtBruteBrain.Overlap).
     public class SiegeCourtTurnTests : SiegeThemesRun
     {
-        static readonly FieldInfo owner = typeof(SiegeHazard).GetField("owner", Any), id = typeof(SiegeHazard).GetField("id", Any);
+        static readonly FieldInfo owner = typeof(SiegeHazard).GetField("owner", Any), id = typeof(SiegeHazard).GetField("id", Any), start = typeof(SiegeHazard).GetField("start", Any);
         // Still filling: one that has just struck is there until the end of the frame.
         static SiegeHazard[] Filling => Marks.Where(m => SiegeHazard.Pending((int)id.GetValue(m))).ToArray();
         static SiegeEnemy By(SiegeHazard mark) => (SiegeEnemy)owner.GetValue(mark);
         static bool IsSlam(SiegeHazard mark) => mark.Spec.Shape == HazardShape.Circle && mark.Spec.Length == CourtBruteBrain.Slam;
+
+        static float Left(SiegeHazard mark) => (float)start.GetValue(mark) + mark.Spec.Windup - Time.time;
+        // Until the pattern this mark belongs to is over.
+        static float PatternLeft(SiegeHazard mark) =>
+            Left(mark) + (IsSlam(mark) ? CourtBruteBrain.RingTime : 0f) + (By(mark).Elite && mark.Spec.Length != CourtBruteBrain.SecondSlam ? CourtBruteBrain.RingTime : 0f);
 
         // All within reach of the hero from the start.
         static SiegeEnemy[] Round(int count, bool anElite, Vector3 hero) => Enumerable.Range(0, count)
@@ -400,18 +406,61 @@ namespace Anathema.Tests
             var began = brutes.ToDictionary(e => e, e => 0);
             var seen = new HashSet<SiegeHazard>();
             const float Seconds = 60f;
+            float earliest = 0f;
             for (float end = Time.time + Seconds; Time.time < end;)
             {
                 Put(Me, Floor); // whatever threw them
                 yield return null;
                 SiegeHazard[] marks = Filling;
-                Assert.LessOrEqual(marks.Select(By).Distinct().Count(), 1, "two patterns at once");
-                foreach (SiegeHazard mark in marks) if (IsSlam(mark) && seen.Add(mark)) began[By(mark)]++;
+                foreach (SiegeHazard mark in marks)
+                {
+                    if (!IsSlam(mark) || !seen.Add(mark)) continue;
+                    began[By(mark)]++;
+                    foreach (SiegeHazard other in marks) if (By(other) != By(mark)) earliest = Mathf.Max(earliest, PatternLeft(other));
+                }
             }
-            Debug.Log($"[report] {count} Court brutes{(anElite ? ", one of them an elite" : "")}, slams in {Seconds} s: {string.Join(" / ", began.Values)}");
+            Debug.Log($"[report] {count} Court brutes{(anElite ? ", one of them an elite" : "")}, slams in {Seconds} s: {string.Join(" / ", began.Values)}, at most {earliest:0.000} s before the other's end");
+            Assert.AreEqual(CourtBruteBrain.Overlap, earliest, 0.04f, "how long before the end of another's pattern the next one begins"); // to a frame or two
             Assert.LessOrEqual(began.Values.Max() - began.Values.Min(), 1, string.Join(" / ", began.Values));
-            float round = count * (CourtBruteBrain.SlamTime + CourtBruteBrain.RingTime) + (anElite ? CourtBruteBrain.RingTime : 0f);
+            float round = count * (CourtBruteBrain.SlamTime + CourtBruteBrain.RingTime - CourtBruteBrain.Overlap) + (anElite ? CourtBruteBrain.RingTime : 0f);
             Assert.GreaterOrEqual(began.Values.Min(), Mathf.FloorToInt(Seconds / Mathf.Max(round, CourtBruteBrain.EliteCycle)) - 1, "time lost between two turns");
+        }
+
+        // The slowest champion, who sees each mark late and leaves it at the last moment: they stay in the very middle of the safe
+        // ground until the ring has struck, and only then walk out of the next one's slam.
+        [UnityTest, Timeout(300000)]
+        public IEnumerator WhoeverWaitsForEachRing_StillWalksOutOfTheNextSlam([Values(2, 3)] int count, [Values] bool anElite)
+        {
+            yield return Ready(SiegeTheme.Court);
+            Round(count, anElite, Floor);
+            var seen = new Dictionary<SiegeHazard, float>();
+            int inTheMiddle = 0, hits = 0;
+            var how = new List<string>();
+            for (float end = Time.time + 60f; Time.time < end;)
+            {
+                SiegeHazard[] marks = Filling;
+                foreach (SiegeHazard mark in marks) if (!seen.ContainsKey(mark)) seen[mark] = Time.time;
+                for (; hits < blows.Count; hits++) // what struck is there until the end of the frame
+                    how.Add(string.Join(" and ", Marks.Except(marks).Select(m => $"{m.Spec.Shape} {m.Spec.Length} seen for {Time.time - seen[m]:0.00} s, {Flat(m.Spec.Origin, At(Me)):0.00} m from its middle"))
+                            + " while " + string.Join(", ", marks.Select(m => $"{m.Spec.Shape} {m.Spec.Length} strikes in {Left(m):0.00} s")));
+                SiegeHazard next = marks.Where(m => Time.time - seen[m] >= React).OrderBy(Left).FirstOrDefault();
+                if (next != null)
+                {
+                    Vector3 here = At(Me), middle = Vector3.ProjectOnPlane(next.Spec.Origin, Vector3.up), to = here;
+                    if (next.Spec.Shape == HazardShape.Ring)
+                    {
+                        to = middle;
+                        if (Flat(here, middle) < 0.05f && marks.Any(m => m != next && IsSlam(m) && m.Spec.Contains(here))) inTheMiddle++;
+                    }
+                    else if (next.Spec.Contains(here, 0.4f)) to = middle + (Flat(here, middle) > 0.05f ? here - middle : Floor - middle + Vector3.right * 0.01f).normalized * (next.Spec.Length + 0.45f);
+                    Me.GetComponent<CharacterController>().Move(Vector3.ClampMagnitude(to - here, Walk * Time.deltaTime));
+                }
+                yield return null;
+            }
+            Debug.Log($"[report] waits for each ring, {count} brutes{(anElite ? ", one of them an elite" : "")}: {seen.Count} marks, {blows.Count} hits, {inTheMiddle} frames in the middle of a ring with the next slam on them");
+            Assert.Greater(seen.Count, 40);
+            if (!anElite) Assert.Greater(inTheMiddle, 0, "it never came to that"); // whoever has just left an elite's second slam may stand clear
+            Assert.AreEqual(0, blows.Count, string.Join("\n", how));
         }
 
         [UnityTest, Timeout(120000)]
