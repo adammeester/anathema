@@ -217,10 +217,10 @@ it is a random one. Numbers and texts are in `SiegeArtefactTuning`, the pictures
 | Undying Mask | 2 | +100 health | Once per wave a killing hit leaves you at 50% health and immune for a moment; enemies within 7 m take 150 and are thrown back |
 | Wellspring Orb | 2 | +8% ability damage, +8% attack speed | Every 10 energy spent throws a spark: 40 damage to an enemy within 10 m, 4 healable health to you and allies there |
 
-- They have two places of their own (`SiegeItemSlot.Artefact`), so nothing bought or forged comes off for one, and they are worn
+- They have two places of their own (`SiegeItemSlot.Artefact`), so nothing comes off for one, and they are worn
   beside the one unique item.
-- They can't be bought, sold or forged, and the merchant's advice leaves them out.
-- The first duel's are worth about what a forged item of tier 3 does beside its numbers, the second's about a unique item's.
+- They can't be bought, sold or put into the bag, and the merchant's advice leaves them out.
+- The first duel's are worth about what a finished item of tier 3 does beside its numbers, the second's about a unique item's.
 
 ## Gates and the final bosses
 
@@ -475,9 +475,9 @@ Attack speed has two limits:
 | Those and equipment together (`MaxAttackSpeed`) | +125%* | +125%* |
 
 - Levels and ranks alone never reach +125%. An Agility hero needs another 25% from items, everyone else 65%, which takes the
-  fastest weapon, helmet, armour and gloves there are, all four.
+  fastest weapon, helmet, armour, gloves, necklace and ring there are.
 - Levels bring a hero to the first limit around level 35 to 41, sooner with ranks. In the fifteen waves nobody meets either: at
-  level 15 an Agility hero has 42% from levels and everyone else 21%, and the fastest set adds 66%.
+  level 15 an Agility hero has 42% from levels and everyone else 21%, and the fastest set adds 73%.
 - More Agility still counts up beyond a limit, but raises attack speed no further. An Agility hero still gets its LMB damage, so
   ranks stay on sale. For everyone else it would do nothing, so no rank of it is sold. The panel shows MAX, and the tip and the
   shop say which limit it is.
@@ -542,40 +542,58 @@ players go on (Endless).
 
 ## Shop and equipment
 
-Walk up to the shop (`SiegeShop.Reach`) and press `B` to trade, also during a wave. `I` shows what is worn, anywhere.
-Buying equips the item at once; there is no bag. A hero has one place each for a weapon, helmet, armour, gloves and
-necklace, and two each for rings and trinkets.
+Walk up to the shop (`SiegeShop.Reach`) and press `B` to trade, also during a wave. `I` shows what is worn and carried, anywhere.
+A hero has one place each for a weapon, helmet, armour, gloves and necklace, two each for rings and trinkets, and a bag of six.
 
-Items come in three tiers. A better tier of an item that is already worn costs the difference, and an item that is sold or
-replaced pays back part of its price (`SellShare`). Most items add to a hero's numbers (`SiegeStats`); trinkets have an
-effect instead.
+The merchant sells **basic items** and **recipes**. A recipe and the parts it names make a finished item, which may be a part of
+the next one. Most items add to a hero's numbers (`SiegeStats`); basic trinkets have an effect instead, and finished items from
+tier 2 on have an effect too.
+
+- **Everything can be bought by itself,** a recipe too, in any order. As soon as a hero owns all parts of an item and its
+  recipe, worn or in the bag, they combine by themselves, and the result may complete the next item at once.
+- **Picking an item shows what it is built from,** which of that is owned, what the rest costs, and what it builds into. One
+  press buys everything that is missing. If the gold doesn't reach, it buys the dearest part that it does reach for.
+- **A recipe is always paid in full,** and no part counts for more than it cost. So an item costs the same however it is paid.
+- **Only what is worn counts.** A bought item goes on if its place is free and into the bag if not; what is built takes the
+  place of its parts. Right click, or WEAR and TAKE OFF, exchanges the two at any time and anywhere. That never heals: only
+  health that is bought counts at once.
+- With a full bag only what goes on at once or completes something can be bought.
+- Everything but artefacts sells for half of what it cost (`SellShare`), from the bag too.
+- The tabs (`Q` and `E`) choose the place, the filter (`R`) an attribute; it opens on the champion's own. RECOMMENDED only names
+  what is meant for that attribute.
+
+| Place | Basic | Tier 1 | Tier 2 | Tier 3 | Unique |
+| --- | --- | --- | --- | --- | --- |
+| Weapon | 5 | 4 | 5 | 4 | 2 |
+| Helmet | 5 | 3 | 4 | 3 | 1 |
+| Armour | 5 | 3 | 5 | 4 | 2 |
+| Gloves | 4 | 3 | 3 | 3 | 2 |
+| Necklace | 5 | 3 | 4 | 3 | 1 |
+| Ring | 5 | 3 | 3 | 3 | - |
+| Trinket | 14 | - | 7 | 3 | - |
 
 ### Attributes on items
 
-Most items carry points of an attribute beside their other numbers: Strength on helmets, armour and stone rings, Agility on
-gloves, Intelligence on staves and amulets, Agility and Intelligence on wraps, and whatever is forged from them.
+Most items carry points of an attribute beside their other numbers. Every place has basic and finished items for each attribute:
+who an item is meant for is marked S, A or I below, and `SiegeItem.For` is what the filter and the merchant's advice go by.
 
-| Attribute | Shop items, tier 1 to 3* | Forged items* |
+| Attribute | Basic items* | Finished items* |
 | --- | --- | --- |
-| Strength | 3 to 21 | 4 to 52 |
-| Agility | 2 to 10 | 2 to 14 |
-| Intelligence | 2 to 19 | 3 to 30 |
+| Strength | 2 to 5 | 4 to 54 |
+| Agility | 1 to 2 | 1 to 12 |
+| Intelligence | 2 to 5 | 5 to 29 |
 
-- A point is worth the same as one from a level, so 10 Agility on a pair of gloves is 15% attack speed, and 7.5% LMB damage*
-  besides for an Agility hero. That is why Agility comes in smaller numbers: a point of it does about as much for a hero as two
-  of the others.
-- With the pointer on an item, the shop's bottom line gives what its points come to for the hero who is looking, LMB damage
-  included.
+- A point is worth the same as one from a level, so 10 Agility is 15% attack speed, and 7.5% LMB damage* besides for an Agility
+  hero. That is why Agility comes in smaller numbers: a point of it does about as much for a hero as two of the others.
 - They cost no ability points, open no ranks and go when the item does. The panel's tip and the inventory say how many there are.
-- They stand in for most of the plain health, attack speed and ability damage items used to have. Helmets keep plain attack
-  speed, and the Quartz Ring's line plain ability damage, and so does what is forged from them.
+- Robes are the armour for Intelligence: ability damage and cooldown reduction, and about half the damage reduction of a plate.
 - `SiegeAttributes.Effects` turns an item's points into bonuses. Compare items by what comes out of it, not by their fields.
 
 ### Critical hits
 
 An LMB hit can be a critical one, which deals 1.5 times its damage (`SiegeHero.CriticalDamage`). The chance comes from
-equipment alone: the Copper Band's line of rings, the Leather Gloves' line, and whatever is forged from them. It adds up over
-everything worn: 23%* with the best of each the shop sells, 53%* with everything forged for it.
+equipment alone, mostly from what is meant for Agility. It adds up over everything worn: 13%* with the best basic items, 59%*
+with the best of tier 3.
 
 - Gates and the other player in a duel can be struck critically as well.
 - The server rolls once for every enemy a hit strikes, so a swing through a crowd can be critical for some of them, and a beam
@@ -585,90 +603,161 @@ everything worn: 23%* with the best of each the shop sells, 53%* with everything
 - It multiplies LMB damage and attack speed. At a run's usual numbers 1% is worth about as much as 0.6% attack speed, which is
   how items are weighed against each other.
 
-### Forging
+### Recipes
 
-The shop's last tab makes items out of others. Its recipes come in four tiers, and what one tier makes goes into the next. A
-forged item gives all its parts' numbers and more, and takes one place where its parts took two.
+| Tier | Built from | What it adds | Recipe* | In all* |
+| --- | --- | --- | --- | --- |
+| 1 | Two basic items | Numbers only | 200 to 210 | 400 to 490 |
+| 2 | Mostly a tier 1 item and a basic trinket | The trinket's effect, a little stronger | 350 to 390 | 830 to 1,170 |
+| 3 | A tier 2 item and something smaller | More of the effect, or something added to it | 610 to 690 | 1,410 to 1,930 |
+| Unique | A tier 3 item and something more | An effect nothing else has | 900 to 1,000 | 3,090 to 3,780 |
 
-| Tier | Made of | What it adds | Price* |
+- A finished item has at least each number of each of its parts, and their effects.
+- **Unique items open when the second boss falls** (`SiegeItemCatalog.UniqueBosses`), at the end of wave 10 or in an early finale,
+  and so do their recipes. A hero wears one at most.
+- The same effect from two worn items never adds up: the stronger one counts. No finished item and no trinket can be worn
+  twice; basic rings can.
+- Damage from items sets nothing on fire.
+
+**Basic items** (who they are for, price: numbers)
+
+| Place | Basic items* |
+| --- | --- |
+| Weapon | Militia Sword (S A, 150: +12% LMB damage); Hunting Dagger (A, 140: +2 Agility, +3% critical chance); Iron Mace (S, 140: +5 Strength, +5% LMB damage); Ashwood Staff (I, 150: +5 Intelligence); Willow Wand (I, 140: +5% ability damage, +1% cooldown reduction) |
+| Helmet | Iron Helm (S, 120: +5 Strength, +2% attack speed); Archer's Cap (A, 120: +2 Agility, +3% LMB damage); Bronze Circlet (I, 120: +3 Intelligence, +1% ability damage); Woollen Hood (S I, 120: +3 Strength, +2 Intelligence, +2% cooldown reduction); Chain Coif (S, 120: +4 Strength, +3% damage reduction) |
+| Armour | Iron Plate (S, 130: +5 Strength, +6% damage reduction); Apprentice's Robe (I, 130: +3 Intelligence, +3% damage reduction, +1% cooldown reduction); Quilted Vest (S, 100: +5 Strength, +2% damage reduction); Hide Jerkin (A, 130: +2 Strength, +2 Agility, +3% damage reduction, +3% movement speed); Travelling Cloak (I, 120: +2 Intelligence, +2% cooldown reduction, +3% movement speed) |
+| Gloves | Leather Gloves (A, 120: +2 Agility, +2% critical chance); Iron Gauntlets (S, 120: +4 Strength, +4% LMB damage); Silk Gloves (I, 120: +3% ability damage, +2% cooldown reduction); Linen Wraps (I, 120: +1 Agility, +3 Intelligence) |
+| Necklace | Garnet Amulet (I, 120: +4 Intelligence); Fang Necklace (A, 120: +1 Agility, +5% LMB damage); Iron Torc (S, 120: +5 Strength, +3% LMB damage); Silver Pendant (S A I, 120: +4% cooldown reduction); Prayer Beads (S I, 120: +3 Strength, +3% ability damage) |
+| Ring | Copper Band (S A, 100: +4% LMB damage, +3% critical chance); Swift Ring (A, 100: +2 Agility, +2% movement speed); Jade Ring (I, 100: +3 Intelligence); Quartz Ring (I, 100: +4% ability damage, +1% cooldown reduction); Stone Ring (S, 100: +3 Strength, +2% damage reduction) |
+
+| Basic trinket | For | Price* | Effect |
 | --- | --- | --- | --- |
-| 1 | Two shop items of tier 1 | Numbers only | 250 to 310 |
-| 2 | A tier 1 recipe and a trinket | The trinket's effect, a little stronger | 630 to 900 |
-| 3 | Mostly a tier 2 recipe and an item from another place | More of the effect, or something added to it | 1,480 to 1,760 |
-| Unique | A tier 3 recipe and something dear | An effect nothing else has | 2,700 to 2,900 |
-
-- **Whatever is worn of a recipe is used up and counts at its full price**, however deep in the recipe it is: two tier 1 items
-  count towards a unique one. The merchant adds the rest, so anything can be built up step by step or bought outright for
-  the same gold. A lower tier of a part counts too, and so does a higher one worn in the new item's place, unless that is
-  worth more than what is being made.
-- If something else is worn in its place, that is traded in like any other item.
-- **Unique items open when the second boss falls** (`SiegeItemCatalog.UniqueBosses`), at the end of wave 10 or in an early finale. A hero wears one at most.
-- The same effect from two worn items never adds up: the stronger one counts. That is why a trinket isn't sold to a hero who
-  wears something made with it, and why no forged item can be worn twice.
+| Ward Stone | I | 260 | Q, E and R grant you a barrier of 6 health for 5 s, up to 40 in total. Once every 4 s. |
+| Sparkstone | I | 270 | Every 5 uses of RMB, Q, E, R or Space restore 6 energy. |
+| Cinder Vial | I | 270 | Your ability damage sets enemies on fire: 18 damage over 3 s. Damage from items doesn't. |
+| Whetstone | A | 260 | A critical LMB hit makes the enemy bleed: 24 damage over 3 s. |
+| War Drum | S | 270 | Your LMB hit deals 10% of your maximum health as damage to enemies within 3 m of the target. Once every 5 s. |
+| Thorn Idol | S | 250 | A hit on you deals 8% of your maximum health as damage to enemies within 3 m. Once every 1.5 s. |
+| Storm Chime | S A | 280 | Every 6 LMB uses, lightning strikes the 5 enemies nearest your aim point: 24 damage. |
+| Fencer's Token | S A | 260 | After Q, E or R, your next LMB hit within 5 s deals 35 additional damage. Once every 2 s. |
+| Sand Glass | I | 290 | Every 5 uses of RMB, Q, E, R or Space, the remaining cooldowns of all of them are reduced by 1.5 s. |
+| Bone Charm | S A | 260 | Each kill grants you a barrier of 2 health for 6 s, up to 40 in total. |
+| Ember Feather | S A I | 300 | A hit that leaves you below 30% health restores 35% of your maximum health. Once every 60 s. |
+| Keeper's Candle | S I | 260 | Every 2 s within 6 m of the shrine restores 5 healable health to you and mends the shrine by 2. |
+| Lucky Coin | S A I | 220 | Enemies award you 12% more gold. |
+| Swift Anklet | A | 240 | Space increases your movement speed by 25% for 3 s. |
 
 **Tier 1**
 
-| Item | Made of | Price* |
-| --- | --- | --- |
-| Tempered Sabre | Militia Sword, Copper Band | 300 |
-| Bound Staff | Ashwood Staff, Quartz Ring | 300 |
-| Lined Helm | Iron Helm, Woollen Hood | 290 |
-| Studded Coat | Iron Plate, Hide Jerkin | 310 |
-| Corded Grips | Leather Gloves, Linen Wraps | 290 |
-| Twin Locket | Garnet Amulet, Silver Pendant | 290 |
-| Braided Ring | Stone Ring, Copper Band | 250 |
+| Item | Place | For | Built from | Recipe* | In all* |
+| --- | --- | --- | --- | --- | --- |
+| Footman's Hammer | Weapon | S | Iron Mace, Militia Sword | 200 | 490 |
+| Twin Daggers | Weapon | A | Hunting Dagger, Hunting Dagger | 200 | 480 |
+| Tempered Sabre | Weapon | S A | Militia Sword, Hunting Dagger | 200 | 490 |
+| Bound Staff | Weapon | I | Ashwood Staff, Willow Wand | 200 | 490 |
+| Scholar's Hood | Helmet | I | Woollen Hood, Bronze Circlet | 200 | 440 |
+| Hawk Cap | Helmet | S A | Archer's Cap, Iron Helm | 200 | 440 |
+| Lined Helm | Helmet | S | Iron Helm, Chain Coif | 200 | 440 |
+| Studded Coat | Armour | S A | Hide Jerkin, Quilted Vest | 210 | 440 |
+| Banded Plate | Armour | S | Iron Plate, Quilted Vest | 210 | 440 |
+| Runed Robe | Armour | I | Apprentice's Robe, Travelling Cloak | 210 | 460 |
+| Corded Grips | Gloves | A | Leather Gloves, Hunting Dagger | 200 | 460 |
+| Knuckled Gauntlets | Gloves | S A | Iron Gauntlets, Leather Gloves | 200 | 440 |
+| Runed Wraps | Gloves | I | Linen Wraps, Silk Gloves | 200 | 440 |
+| Twin Locket | Necklace | I | Garnet Amulet, Silver Pendant | 200 | 440 |
+| Hunter's Talisman | Necklace | A | Fang Necklace, Swift Ring | 210 | 430 |
+| Soldier's Gorget | Necklace | S | Iron Torc, Stone Ring | 210 | 430 |
+| Braided Ring | Ring | S | Stone Ring, Copper Band | 200 | 400 |
+| Duelist's Band | Ring | A | Copper Band, Swift Ring | 200 | 400 |
+| Amethyst Ring | Ring | I | Quartz Ring, Jade Ring | 200 | 400 |
 
 **Tier 2**
 
-| Item | Made of | Price* | Effect, in short |
-| --- | --- | --- | --- |
-| Thunder Falchion | Tempered Sabre, Storm Chime | 780 | Lightning every 6 LMB uses, harder than the chime's |
-| Sundial Staff | Bound Staff, Sand Glass | 800 | Ability uses shorten cooldowns more |
-| Boneset Helm | Lined Helm, Bone Charm | 730 | Kills give a larger barrier for longer |
-| Votive Cowl | Lined Helm, Keeper's Candle | 750 | The candle's healing and mending, more and from further away |
-| Votive Mail | Studded Coat, Keeper's Candle | 770 | The same, on armour |
-| Courier's Coat | Studded Coat, Swift Anklet | 710 | More speed after Space |
-| Duelling Gauntlets | Corded Grips, Fencer's Token | 750 | A harder prepared LMB hit |
-| Ember Locket | Twin Locket, Ember Feather | 820 | Restores more health, sooner again |
-| Gilded Ring | Braided Ring, Lucky Coin | 630 | More gold from enemies |
-| Thunderstep Anklet | Storm Chime, Swift Anklet | 900 | Both effects, and Space calls the lightning too |
+| Item | Place | For | Built from | Recipe* | In all* | Effect, in short |
+| --- | --- | --- | --- | --- | --- | --- |
+| Thunder Falchion | Weapon | S A | Tempered Sabre, Storm Chime | 390 | 1,160 | Lightning every 6 LMB uses, harder than the chime's |
+| Sundial Staff | Weapon | I | Bound Staff, Sand Glass | 390 | 1,170 | Ability uses shorten cooldowns more |
+| Cinder Rod | Weapon | I | Bound Staff, Cinder Vial | 380 | 1,140 | Ability damage sets enemies on fire |
+| Quake Maul | Weapon | S | Footman's Hammer, War Drum | 380 | 1,140 | LMB hits shake the ground for a share of maximum health |
+| Serpent Fangs | Weapon | A | Twin Daggers, Whetstone | 370 | 1,110 | Critical hits make enemies bleed harder |
+| Boneset Helm | Helmet | S | Lined Helm, Bone Charm | 370 | 1,070 | Kills give a larger barrier for longer |
+| Votive Cowl | Helmet | I | Scholar's Hood, Keeper's Candle | 370 | 1,070 | The candle's healing and mending, more and from further away |
+| Hunter's Mask | Helmet | S A | Hawk Cap, Fang Necklace | 380 | 940 | More damage to enemies below 35% health |
+| Seer's Circlet | Helmet | I | Scholar's Hood, Sparkstone | 370 | 1,080 | Ability uses restore more energy |
+| Votive Mail | Armour | S | Banded Plate, Keeper's Candle | 370 | 1,070 | As the Votive Cowl, on armour |
+| Courier's Coat | Armour | A | Studded Coat, Swift Anklet | 370 | 1,050 | More speed after Space |
+| Bramble Plate | Armour | S | Banded Plate, Thorn Idol | 370 | 1,060 | Hits on the wearer hurt enemies nearby |
+| Warded Robe | Armour | I | Runed Robe, Ward Stone | 370 | 1,090 | Q, E and R raise a barrier |
+| Frostweave Robe | Armour | I | Runed Robe, Travelling Cloak | 390 | 970 | Space slows enemies nearby |
+| Duelling Gauntlets | Gloves | A | Corded Grips, Fencer's Token | 370 | 1,090 | A harder prepared LMB hit |
+| Butcher's Grips | Gloves | S | Knuckled Gauntlets, Iron Gauntlets | 370 | 930 | More damage to enemies below 35% health |
+| Emberweave Gloves | Gloves | I | Runed Wraps, Cinder Vial | 370 | 1,080 | Ability damage sets enemies on fire |
+| Ember Locket | Necklace | I | Twin Locket, Ember Feather | 370 | 1,110 | Restores more health, sooner again |
+| Pilgrim's Chain | Necklace | S I | Twin Locket, Prayer Beads | 380 | 940 | Q, E and R heal the wearer and nearby allies |
+| Raven Talisman | Necklace | A | Hunter's Talisman, Silver Pendant | 390 | 940 | Every 6 kills shorten cooldowns |
+| Lionheart Gorget | Necklace | S | Soldier's Gorget, Ember Feather | 370 | 1,100 | The same, for Strength |
+| Gilded Ring | Ring | S | Braided Ring, Lucky Coin | 350 | 970 | More gold from enemies |
+| Conduit Ring | Ring | I | Amethyst Ring, Sparkstone | 360 | 1,030 | Ability uses restore more energy |
+| Hawkeye Ring | Ring | A | Duelist's Band, Archer's Cap | 360 | 880 | More damage to enemies below 35% health |
+| Thunderstep Anklet | Trinket | S A | Storm Chime, Swift Anklet | 350 | 870 | Lightning and speed, and Space calls the lightning too |
+| Fuming Censer | Trinket | I | Cinder Vial, Sand Glass | 360 | 920 | Fire and shorter cooldowns |
+| Barbed Drum | Trinket | S | War Drum, Thorn Idol | 350 | 870 | The ground shakes, and hits on the wearer hurt enemies |
+| Gravedigger's Purse | Trinket | S A | Bone Charm, Lucky Coin | 350 | 830 | Barriers from kills, and more gold |
+| Stormglass | Trinket | I | Sparkstone, Sand Glass | 360 | 920 | Energy and shorter cooldowns |
+| Pilgrim's Lantern | Trinket | S I | Keeper's Candle, Ember Feather | 350 | 910 | The feather's rescue and the candle's healing |
+| Assassin's Kit | Trinket | A | Whetstone, Fencer's Token | 350 | 870 | Bleeding and the prepared hit |
 
 **Tier 3**
 
-| Item | Made of | Price* | Effect, in short |
-| --- | --- | --- | --- |
-| Tempest Blade | Thunder Falchion, Champion's Band | 1,750 | Lightning on more enemies, more often and harder |
-| Staff of Hours | Sundial Staff, Heartfire Amulet | 1,760 | Cooldowns shortened more often |
-| Crown of Bone | Boneset Helm, Warden's Ring | 1,600 | Kills also restore health |
-| Vigil Hood | Votive Cowl, Ruby Amulet | 1,480 | Q, E and R heal the wearer and nearby allies |
-| Shrinewarden's Plate | Votive Mail, Guard's Ring | 1,500 | Heals everyone near the shrine and mends it faster |
-| Windrunner's Leathers | Courier's Coat, Fencer's Gloves | 1,480 | Space also gives damage reduction |
-| Riposte Gauntlets | Duelling Gauntlets, Duelist's Band | 1,500 | The prepared hit also strikes enemies around the target |
-| Starweaver's Wraps | Corded Grips, Starlit Pendant | 1,550 | Q, E and R call down a star |
-| Phoenix Heart | Ember Locket, Amethyst Ring | 1,600 | Restores more, and burns enemies nearby |
-| Ring of Two Paths | Champion's Band, Archmage's Ring | 1,700 | RMB, Q, E and R raise LMB damage for a moment |
-| Miser's Signet | Gilded Ring, Warden's Ring | 1,500 | More gold, and damage reduction for gold that is carried |
+| Item | Place | For | Built from | Recipe* | In all* | Effect, in short |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tempest Blade | Weapon | S A | Thunder Falchion, Copper Band | 640 | 1,900 | Lightning on more enemies, more often and harder |
+| Staff of Hours | Weapon | I | Sundial Staff, Garnet Amulet | 640 | 1,930 | Cooldowns shortened more often |
+| Pyre Staff | Weapon | I | Cinder Rod, Garnet Amulet | 640 | 1,900 | Hotter fire, which spreads from enemies that die burning |
+| Mountainbreaker | Weapon | S | Quake Maul, Iron Torc | 640 | 1,900 | The strongest shaking |
+| Crown of Bone | Helmet | S | Boneset Helm, Stone Ring | 640 | 1,810 | Kills also restore health |
+| Vigil Hood | Helmet | I | Votive Cowl, Prayer Beads | 640 | 1,830 | Q, E and R heal the wearer and nearby allies; the candle's healing |
+| Nightstalker's Mask | Helmet | A | Hunter's Mask, Whetstone | 640 | 1,840 | More damage to enemies below 35% health, and bleeding |
+| Shrinewarden's Plate | Armour | S | Votive Mail, Stone Ring | 650 | 1,820 | Heals everyone near the shrine and mends it faster |
+| Windrunner's Leathers | Armour | A | Courier's Coat, Leather Gloves | 650 | 1,820 | Space also gives damage reduction |
+| Mantle of Nine Wards | Armour | I | Warded Robe, Bronze Circlet | 650 | 1,860 | Q, E and R raise a barrier on allies too |
+| Briarheart Plate | Armour | S | Bramble Plate, Iron Torc | 650 | 1,830 | The strongest thorns |
+| Riposte Gauntlets | Gloves | A | Duelling Gauntlets, Copper Band | 640 | 1,830 | The prepared hit also strikes enemies around the target |
+| Starweaver's Wraps | Gloves | I | Runed Wraps, Twin Locket | 690 | 1,570 | Q, E and R call down a star |
+| Bloodletter Claws | Gloves | S A | Butcher's Grips, Whetstone | 640 | 1,830 | The most damage to enemies below 35% health, and bleeding |
+| Phoenix Heart | Necklace | I | Ember Locket, Quartz Ring | 640 | 1,850 | Restores more, and burns enemies nearby |
+| Rosary of Mercy | Necklace | S I | Pilgrim's Chain, Keeper's Candle | 640 | 1,840 | The strongest healing with Q, E and R; the candle's healing |
+| Talon of the Pack | Necklace | A | Raven Talisman, Swift Anklet | 640 | 1,820 | Every 5 kills shorten cooldowns more; speed after Space |
+| Ring of Two Paths | Ring | A I | Duelist's Band, Amethyst Ring | 610 | 1,410 | RMB, Q, E and R raise LMB damage for a moment |
+| Miser's Signet | Ring | S | Gilded Ring, Stone Ring | 610 | 1,680 | More gold, and damage reduction for gold that is carried |
+| Deepwell Ring | Ring | I | Conduit Ring, Jade Ring | 610 | 1,740 | Energy more often |
+| Everburning Lamp | Trinket | I | Fuming Censer, Ward Stone | 610 | 1,790 | Fire, a barrier and shorter cooldowns |
+| Colossus Heart | Trinket | S | Barbed Drum, Bone Charm | 610 | 1,740 | Shaking, thorns and barriers from kills |
+| Windcutter Charm | Trinket | A | Assassin's Kit, Swift Anklet | 610 | 1,720 | Bleeding, the prepared hit and speed after Space |
 
 **Unique**
 
-| Item | Made of | Price* | Effect, in short |
-| --- | --- | --- | --- |
-| Worldsplitter | Tempest Blade, Thunderstep Anklet | 2,900 | The strongest lightning, also with Space, which gives speed |
-| Endless Hour | Staff of Hours, Archmage's Wraps | 2,850 | The ultimate makes the other abilities ready at once |
-| Bone King's Crown | Crown of Bone, Champion's Gloves | 2,700 | Every 25th kill sends out a wave of bone |
-| Sanctuary Plate | Shrinewarden's Plate, Champion's Helm | 2,700 | Heals further and more; the shrine takes less damage while the wearer is near |
-| Sunheart | Phoenix Heart, Archmage's Ring | 2,700 | Restores the most, burns the hardest, and heals allies nearby |
-| Cometfall Wraps | Starweaver's Wraps, Heartfire Amulet | 2,700 | Three stars, each on an enemy of its own |
+| Item | Place | For | Built from | Recipe* | In all* | Effect, in short |
+| --- | --- | --- | --- | --- | --- | --- |
+| Worldsplitter | Weapon | S A | Tempest Blade, Thunderstep Anklet | 900 | 3,670 | The strongest lightning, also with Space, which gives speed |
+| Endless Hour | Weapon | I | Staff of Hours, Amethyst Ring | 950 | 3,280 | The ultimate makes the other abilities ready at once |
+| Bone King's Crown | Helmet | S A | Crown of Bone, Hawk Cap | 950 | 3,200 | Every 25 kills send out a wave of bone |
+| Sanctuary Plate | Armour | S | Shrinewarden's Plate, Lined Helm | 950 | 3,210 | Heals further and more; the shrine takes less damage while the wearer is near |
+| Astral Vestments | Armour | I | Mantle of Nine Wards, Frostweave Robe | 950 | 3,780 | The strongest barrier, for allies too, and Space slows further |
+| Cometfall Wraps | Gloves | I | Starweaver's Wraps, Emberweave Gloves | 950 | 3,600 | Three stars, each on an enemy of its own, and fire |
+| Thousand Cuts | Gloves | A | Riposte Gauntlets, Whetstone | 1,000 | 3,090 | Critical hits make four enemies bleed; the strongest prepared hit |
+| Sunheart | Necklace | I | Phoenix Heart, Amethyst Ring | 950 | 3,200 | Restores the most, burns the hardest, and heals allies nearby |
 
-A run pays about 5,500 gold a hero: one or two tier 1 recipes by wave 3, tier 2 around wave 5, tier 3 from wave 8, and one
-unique item with a modest set around it, or two of tier 3.
+A run pays about 5,500 gold a hero: about 530 by wave 3, 1,170 by wave 5 and 3,000 by wave 10. That is the first tier 1 item in
+wave 3, tier 2 in wave 5, tier 3 in wave 8 and a unique item from wave 11. A whole run pays for a unique item and two of tier 2, or
+two of tier 3 and one of tier 2, with basic items in the other places.
 
 ### How far effects strike
 
 Effects that look for enemies by themselves strike no further than 14 m* from the hero (`SiegeReach.Strikes`), measured to the
 edge of the enemy's body. A champion whose LMB reaches further has that range instead, which is only the Skitarii Ranger with 22 m.
 
-- **What is called down at the aim point:** the Storm Chime's lightning and everything forged from it, the stars of
+- **What is called down at the aim point:** the Storm Chime's lightning and that of everything built from it, the stars of
   Starweaver's and Cometfall Wraps, and Skyfall. An aim beyond the range counts as at its edge in that direction, and the enemies
   nearest to there are struck. A star still hurts whoever stands within 2.5 m of the enemy it falls on.
 - **What goes on from enemy to enemy without an end of its own:** Skybreaker, the chain of Volatile Remains and Wandering Curse.
@@ -815,10 +904,10 @@ needs one first.
 | `Siege/SiegeRanks.cs`, `SiegeHero.Ranks.cs` | The rules of ability points; the ranks a hero holds, and what they and upgrade cards change |
 | `Siege/SiegeAttributes.cs` | Strength, Agility and Intelligence: growth, worth, and the ranks ability points buy |
 | `Siege/SiegeStats.cs`, `SiegeStatKind.cs`, `SiegeLevels.cs`, `SiegeRewards.cs` | The bonuses there are, and how they are written; what levels cost and give; what kills pay |
-| `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items and prices; the places a hero wears them in |
+| `Siege/SiegeItemCatalog.cs`, `SiegeInventory.cs` | Items, recipes and prices; what a hero wears and carries, and how parts combine |
 | `Siege/SiegeShop.cs`, `SiegeStall.cs` | Buying and selling; how the stall looks |
 | `Siege/SiegeReach.cs` | How far from the hero lightning, stars and chains may strike |
-| `Siege/SiegeForge.cs`, `SiegeTrinkets.cs` | Numbers and texts of forged items' effects; what trinkets and forged items do |
+| `Siege/SiegeEffects.cs`, `SiegeTrinkets.cs`, `SiegeTrinkets.Wounds.cs` | Numbers and texts of finished items' effects; what trinkets and finished items do; fire, bleeding, shaking and thorns |
 | `Siege/SiegeBoonCatalog.cs`, `SiegeBoonCatalog.Champions.cs` | General upgrade cards, their numbers and the draw; each champion's own cards |
 | `Siege/SiegeBoons.cs` | The upgrades a player has taken, and what the general ones do |
 | `Siege/SiegeCurses.cs`, `SiegeProfile.cs` | Curses; unlocks, and records in all and per tier (`BestWave` counts waves on the way to a victory, the tiers' own also those after it) |
@@ -838,7 +927,7 @@ needs one first.
 | `Net/NetGame.SiegeLobbyUi.cs` | The Siege page of the main menu, and the party in champion select |
 | `Net/NetGame.SiegeUi.cs` | Waves, shrine, break, cards, votes, pointers and the result screen |
 | `Net/NetGame.SiegeGates.cs`, `NetGame.SiegeGateUi.cs` | A joined player's hits on a gate; the gate panel, bars and pointers, and the wording of the finale |
-| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeForgeUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its forge tab |
+| `Net/NetGame.SiegeHeroUi.cs`, `NetGame.SiegeShopUi.cs`, `NetGame.SiegeBuildUi.cs` | Gold and bonuses; the equipment grid, the inventory and the shop's panel; its shelf, build tree and bag |
 | `Player/PlayerHud.Siege.cs` | The experience bar and the level |
 | `Player/PlayerHud.Ranks.cs` | Rank pips, padlocks and the plus buttons on the ability bar |
 | `Player/KitNumbers.cs` | The numbers in an ability's texts: the field, times what the hero makes of it |
@@ -903,10 +992,15 @@ needs one first.
 - **A gate warden is a boss that leads nothing.** Code that asks whether a wave's boss is there uses `SiegeTuning.LeadsWave`, not `IsBoss`.
 - **The HUD's lower corners are taken:** levels on the left from y 604, equipment on the right from y 540 (of 1080). The gate panel is in
   the upper left corner, the list of upgrades in the upper right.
-- **A recipe** is one `Forge` line in `SiegeItemCatalog`, under its tier and after everything it is made of, and a picture named
-  after its line. An effect that several items share is a ladder in `SiegeForgeTuning`, the strongest first: a new item has to
-  stand above what goes into it. `SiegeShopTests` checks that no recipe is weaker than its parts or loses their effect. The shop
-  has twelve keys for a tab (`WareKeys`), so a tier holds twelve recipes at most.
+- **A finished item** is one line in `SiegeItemCatalog`, after everything it is built from, with the price of its recipe, and a
+  picture named after its line. An item's number is what travels, so new ones go at the end; a recipe's is its item's plus
+  `RecipeBase`. An effect that several items share is a ladder in `SiegeEffectTuning`, the strongest first: a new item has to stand
+  above what goes into it. `SiegeBuildTests` checks that no item is weaker than its parts or loses their effect, that recipes get
+  dearer with the tier, and that every place has something for each attribute. The first twelve items of a tab have a key
+  (`WareKeys`).
+- **An item effect that picks enemies by itself** at the aim point, or goes on from one to the next, takes its range from
+  `SiegeReach` and says so (How far effects strike). One that raises all of its wearer's damage at any time belongs in
+  `SiegeTrinkets.StandingDealtScale`, or ability tooltips leave it out.
 - **Item pictures** are drawn by `Tools/IconRender/generate/siege_items.mjs` and rendered like the ability icons.
 - **A run pays the account the difference** between what it is worth by now and what it has paid already (`SiegeAccountRun.Settle`,
   from `SiegeGame.EnterStage`). Nothing may therefore make a run worth less than before: waves, bosses, gates and curses only go up.
