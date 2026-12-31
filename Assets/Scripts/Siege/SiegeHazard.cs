@@ -108,14 +108,21 @@ namespace Anathema.Siege
 
         public static void Cancel(int id)
         {
-            if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null) Destroy(hazard.gameObject);
+            if (active.TryGetValue(id, out SiegeHazard hazard) && hazard != null) hazard.StopWarning();
             active.Remove(id);
+        }
+
+        void StopWarning()
+        {
+            enabled = false;
+            if (owner != null) owner.CancelWindup(id);
+            Destroy(gameObject);
         }
 
         public static void ClearAll()
         {
             foreach (SiegeHazard hazard in active.Values)
-                if (hazard != null) Destroy(hazard.gameObject);
+                if (hazard != null) hazard.StopWarning();
             active.Clear();
         }
 

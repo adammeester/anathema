@@ -4,9 +4,8 @@ using UnityEngine;
 namespace Anathema.Siege
 {
     // Siege: one to three players defend a shrine against waves from the gates at the ends of the lanes. Between waves they
-    // spend the gold their kills earned, and every boss that falls lets them choose upgrades for the rest of the run. The
-    // enemies are nameless placeholders built from primitives, and nothing in this mode names the setting, so models and lore
-    // can be swapped in later without touching the rules.
+    // spend the gold their kills earned, and every boss that falls lets them choose upgrades for the rest of the run.
+    // SiegeMonsterVisuals assigns appearances independently of enemy combat rules.
     public enum SiegeStage : byte
     {
         Warmup, // the break before a wave: shopping, until the countdown ends or everyone is ready

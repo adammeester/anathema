@@ -7,7 +7,8 @@ to take 20 to 30 minutes. Five difficulty tiers and waves without an end after a
 Champions start a run as they are in the arena, with up to three passives the player has unlocked for them (Champion passives).
 What they gain during a run lasts for that run only. What stays is the player's account: experience and Sigils.
 
-Enemies are nameless placeholders built from primitives. No names or text in this mode refer to the Warhammer setting.
+Enemies use 27 animated models. Their combat roles, attack warnings and collision sizes are independent of their appearance.
+See [Monster animation](SiegeMonsters.md) for the roster, playback timing and death previews.
 
 Numbers marked * are being balanced: the constants named beside them are what counts.
 
@@ -457,6 +458,7 @@ needs one first.
 | `Siege/SiegeGame.cs` | The director: stages, spawning, votes, readiness, returns, win and loss |
 | `Siege/SiegeMap.cs` | Where the shrine, shop, lanes and gates are, and where the floor ends |
 | `Assets/Editor/SiegeSceneBuilder.cs` | Builds `Siege.unity` from the same numbers |
+| `Siege/SiegeMonsterVisuals.cs`, `SiegeMonsterAnimator.cs` | Monster models, clip playback and detached death visuals |
 | `Siege/SiegeEnemy.cs`, `SiegeBrain.cs` | One enemy; how the three ordinary kinds behave |
 | `Siege/SiegeBossBrain.cs`, `SiegeBossBrains.cs`, `SiegeBosses.cs` | Moves bosses share; each boss's attacks and numbers; their names and bodies |
 | `Siege/SiegeHazard.cs` | Marked ground and the blow that lands on it |
